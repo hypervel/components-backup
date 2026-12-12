@@ -5,10 +5,19 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Benchmarks\Eloquent\Fixtures;
 
 /**
- * A chirp with its own version of every step a save may skip, so its saves run them all.
+ * A chirp with its own version of every step a save may skip, and of one check
+ * every attribute shortcut skips, so its saves and its attributes run them all.
  */
 class CustomizedInstantChirp extends InstantChirp
 {
+    /**
+     * Determine whether an attribute should be cast to a native type.
+     */
+    public function hasCast(string $key, array|string|null $types = null): bool
+    {
+        return parent::hasCast($key, $types);
+    }
+
     /**
      * Get the attributes that have been changed since the last sync.
      */

@@ -4976,6 +4976,8 @@ class DatabaseEloquentModelTest extends TestCase
         for ($i = 0; $i < $limit; ++$i) {
             $model->hasAttributeGetMutator("report_{$i}");
             $model->hasAttributeSetMutator("report_{$i}");
+            $model->setAttribute("report_{$i}", $i);
+            $model->getAttribute("report_{$i}");
         }
 
         $this->assertCount($limit, $this->attributeMethodNames(AttributeLookupTestModel::class));
@@ -4988,7 +4990,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayHasKey('report_' . ($limit - 1), $names);
         $this->assertArrayHasKey('email', $names);
 
-        foreach (['attributeMutatorCache', 'getAttributeMutatorCache', 'setAttributeMutatorCache'] as $property) {
+        foreach (['attributeMutatorCache', 'getAttributeMutatorCache', 'setAttributeMutatorCache', 'directAttributes', 'directWrites'] as $property) {
             $results = (new ReflectionProperty(Model::class, $property))->getValue()[AttributeLookupTestModel::class];
 
             $this->assertArrayNotHasKey('report_0', $results);

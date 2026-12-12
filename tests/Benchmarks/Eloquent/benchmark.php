@@ -15,6 +15,7 @@ use Hypervel\Testbench\Bootstrapper;
 use Hypervel\Testbench\Foundation\Application;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Account;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Author;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\CastInstantChirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Chirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\ChirpsDatabase;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\CustomizedInstantChirp;
@@ -23,6 +24,7 @@ use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\GeneralAccount;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantChirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantConnection;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\ObservedChirp;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\UuidInstantChirp;
 use Hypervel\Tests\Benchmarks\MicroBenchmark;
 use Swoole\Runtime;
 
@@ -204,11 +206,12 @@ try {
 
     // Each write starts from the row as a query read it: a loop that saved one model again and again
     // would find its update timestamp already current, which a request's first save never does.
-    $writeStored = static fn (Closure $write, string $model = InstantChirp::class): Closure => static function (int $operations) use ($storedChirp, $write, $model): void {
-        $chirp = (new $model)->newFromBuilder($storedChirp);
+    $writeStored = static fn (Closure $write, string $model = InstantChirp::class, array $stored = []): Closure => static function (int $operations) use ($storedChirp, $write, $model, $stored): void {
+        $stored += $storedChirp;
+        $chirp = (new $model)->newFromBuilder($stored);
 
         for ($index = 0; $index < $operations; ++$index) {
-            $chirp->setRawAttributes($storedChirp, true);
+            $chirp->setRawAttributes($stored, true);
             $chirp->exists = true;
             $write($chirp);
         }
@@ -217,6 +220,18 @@ try {
     $saveChanged = static function (InstantChirp $chirp): void {
         $chirp->text = 'Another text';
         $chirp->save();
+    };
+
+    $uuidChirp = ['id' => '0198c7a2-6f3e-7c1a-9d2b-3f4e5a6b7c8d', 'pinned' => 0];
+
+    $readStored = static fn (string $model, array $stored = []): Closure => static function (int $operations) use ($storedChirp, $model, $stored): void {
+        $chirp = (new $model)->newFromBuilder($stored + $storedChirp);
+
+        for ($index = 0; $index < $operations; ++$index) {
+            $chirp->id;
+            $chirp->text;
+            $chirp->pinned;
+        }
     };
 
     MicroBenchmark::run([
@@ -351,6 +366,8 @@ try {
                 $chirp->toArray();
             }
         },
+        'model-read' => $readStored(CastInstantChirp::class, ['pinned' => 0]),
+        'model-read-uuid' => $readStored(UuidInstantChirp::class, $uuidChirp),
         'model-new' => static function (int $operations): void {
             for ($index = 0; $index < $operations; ++$index) {
                 new Chirp;
@@ -373,6 +390,21 @@ try {
                 new InstantChirp(['text' => 'A new chirp', 'author_id' => 1]);
             }
         },
+        'model-new-filled-casts' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                new CastInstantChirp(['text' => 'A new chirp', 'author_id' => 1, 'pinned' => true, 'published_at' => '2026-01-01 00:00:00', 'tags' => ['first', 'second']]);
+            }
+        },
+        'model-new-filled-decimal' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                new CastInstantChirp(['rating' => '4.5']);
+            }
+        },
+        'model-new-filled-customized' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                new CustomizedInstantChirp(['text' => 'A new chirp', 'author_id' => 1]);
+            }
+        },
         'save-insert' => static function (int $operations): void {
             for ($index = 0; $index < $operations; ++$index) {
                 $chirp = new InstantChirp;
@@ -388,6 +420,12 @@ try {
         },
         'save-update' => $writeStored($saveChanged),
         'save-update-customized' => $writeStored($saveChanged, CustomizedInstantChirp::class),
+        'save-update-casts' => $writeStored(static function (InstantChirp $chirp): void {
+            $chirp->pinned = true;
+            $chirp->author_id = 2;
+            $chirp->save();
+        }, CastInstantChirp::class, ['pinned' => 0]),
+        'save-update-uuid' => $writeStored($saveChanged, UuidInstantChirp::class, $uuidChirp),
         'save-update-zone' => static function (int $operations) use ($writeStored, $saveChanged): void {
             $zone = date_default_timezone_get();
             date_default_timezone_set('America/New_York');

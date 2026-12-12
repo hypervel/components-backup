@@ -46,13 +46,19 @@ The script creates a temporary SQLite database with 10 authors and 200 chirps, t
 | `resource-collection-100` | `JsonResource::collection()` over resources that return their model's array |
 | `collection-json-15`, `collection-json-100` | `json_encode()` on the shared-author collections |
 | `model-to-array`, `model-to-array-plain` | One model on its own, with and without its author |
+| `model-read`, `model-read-uuid` | Reading the key, a plain attribute and a `bool` attribute of one stored model, and the same for a model with a UUID key |
 | `model-new` | One new model with no attributes |
 | `model-new-defaults` | The same for a class with its own `defaults()`, which runs every construction step for each instance |
 | `model-new-instance` | `newInstance()` on a model with casts, as a query calls it for the models it builds |
 | `model-new-filled` | One new model given two fillable attributes |
+| `model-new-filled-casts` | One new model given five, with an `int`, a `bool`, a `datetime` and an `array` cast among them |
+| `model-new-filled-decimal` | One new model given one attribute with a `decimal` cast, which takes the general checks |
+| `model-new-filled-customized` | The two attributes for a class with its own version of a check the attribute shortcuts skip |
 | `save-insert`, `create` | Inserting a new model with two attributes set, through `save()` and through `create()` |
 | `save-update`, `model-update` | Saving a stored model with one changed attribute, and the same through `update()` |
-| `save-update-customized` | The same save for a class with its own version of every step a save may skip |
+| `save-update-customized` | The same save for a class with its own version of every step a save may skip, and of a check the attribute shortcuts skip |
+| `save-update-casts` | A save with a changed `bool` and a changed `int` attribute |
+| `save-update-uuid` | The save of `save-update` for a model with a UUID key |
 | `save-update-zone` | The same save in a time zone other than UTC, where stored dates are parsed to compare them |
 | `save-unchanged` | Saving a stored model with nothing changed |
 | `model-delete` | Deleting a stored model |

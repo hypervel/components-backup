@@ -3683,6 +3683,10 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$attributeMethodNames = [];
         static::$defaultAttributeReads = [];
         static::$directAttributes = [];
+        static::$defaultKeyCasts = [];
+        static::$defaultAttributeWrites = [];
+        static::$directWrites = [];
+        static::$defaultAttributeComparisons = [];
         static::$defaultCastSerialization = [];
         static::$defaultDateSerialization = [];
         static::$defaultDateFormats = [];

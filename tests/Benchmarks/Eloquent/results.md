@@ -657,3 +657,87 @@ Microseconds per request.
 | `request-chirp` | 383.1 | 379.8 | level | 377.0–388.3 / 374.7–393.1 |
 
 Both requests only read.
+
+## Direct attribute writes and comparisons
+
+Setting an attribute that has no mutator, and no cast or a common one, stores it without the mutator, date and cast checks, and a changed attribute of that kind is compared the same way. A new model given two attributes is 52% faster to build, an insert 34%, a save with one changed attribute 18%. A model with a UUID or ULID key, which every direct attribute path refused, now takes them all: reading three of its attributes is 80% faster.
+
+### What changed
+
+- `setAttribute()` stores a value directly when the name has no set mutator and is not a JSON path, and its cast is none, `int`, `float`, `string`, `bool`, a date or a JSON cast, by its exact spelling. Dates still go through `fromDateTime()`, booleans are cast and JSON is encoded. Any other cast, and a class with its own version of a check this skips, takes the checks as before.
+- `originalIsEquivalent()` compares an attribute with no cast, or an `int`, `string` or `bool` cast, without the date and cast checks, for a class that inherits them.
+- `fromDateTime()` returns a stored UTC timestamp string as it is, and formats a date of the framework's own immutable class without copying it first, on the conditions the stored-timestamp comparison above has.
+- The key's type and incrementing getters are no longer on the lists that refuse a class. They only decide the cast of the key, so a class with its own (`HasUuids` and `HasUlids` give a model both) is asked for its key's cast and every other attribute does without them.
+
+### Method
+
+- Before: components `90a187e1f`.
+- After: the same code with the changes above.
+- The machine, the PHP build and the micro method are the ones above. Five processes per revision.
+- The scenarios that write run on a connection that answers every statement at once, with the SQLite grammar, so the database is not in the figures.
+- Whole requests: `tests/Benchmarks/Http/benchmark.php`, five processes per revision.
+
+### Results
+
+#### Micro
+
+Microseconds per call.
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `model-read-uuid` | 3.13 | 0.613 | −80.4% | 3.05–3.22 / 0.602–0.623 |
+| `model-new-filled-casts` | 24.59 | 5.77 | −76.6% | 24.46–24.99 / 5.68–5.81 |
+| `model-new-filled` | 7.74 | 3.75 | −51.5% | 7.59–7.89 / 3.63–3.95 |
+| `save-insert` | 44.59 | 29.63 | −33.6% | 44.11–44.92 / 28.35–29.98 |
+| `create` | 57.37 | 41.02 | −28.5% | 55.45–58.82 / 40.83–41.76 |
+| `save-update-casts` | 54.24 | 40.26 | −25.8% | 52.89–54.92 / 40.12–41.62 |
+| `save-update-uuid` | 48.68 | 39.14 | −19.6% | 47.50–50.13 / 38.98–39.57 |
+| `save-update` | 47.00 | 38.41 | −18.3% | 46.17–47.34 / 38.06–38.97 |
+| `model-update` | 47.90 | 40.19 | −16.1% | 47.75–48.94 / 39.76–41.55 |
+| `save-update-zone` | 60.42 | 54.14 | −10.4% | 59.71–62.44 / 54.10–55.13 |
+| `builder-update` | 24.11 | 23.28 | −3.5% | 23.54–25.05 / 22.91–23.67 |
+| `model-delete` | 8.32 | 8.33 | level | 8.07–8.75 / 8.27–8.40 |
+| `save-unchanged` | 4.25 | 4.36 | level | 4.21–4.37 / 4.29–4.41 |
+
+Outside UTC a date still takes the parser to be stored and compared, and the rest applies. The ranges of `builder-update` overlap.
+
+The cases the change does not serve, and the read it adds a test to:
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `model-new-filled-decimal` | 4.45 | 4.64 | +4.3% | 4.43–4.61 / 4.54–4.69 |
+| `model-new-filled-customized` | 8.12 | 8.45 | +4.1% | 8.04–8.18 / 8.28–8.51 |
+| `save-update-customized` | 93.57 | 97.43 | +4.1% | 93.37–99.15 / 96.11–99.06 |
+| `model-read` | 0.493 | 0.516 | +4.5% | 0.491–0.505 / 0.507–0.526 |
+
+- A cast outside the list, and a class with its own version of a skipped check, pay for finding that out: one lookup per attribute written, about 0.1 to 0.2 µs.
+- `model-read` reads an integer key, a plain attribute and a `bool` attribute. The key read tests whether its class has a key getter of its own. With the read written out on its own in one process, an integer key read costs 147 ns against 140 and the other two reads are within 3 ns; with the tracing JIT all three are level.
+
+The scenarios that gather keys, hydrate and convert are level:
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `query-1` | 54.70 | 55.08 | level | 53.40–56.89 / 54.46–56.54 |
+| `query-100` | 147.8 | 148.3 | level | 145.3–153.5 / 145.7–152.1 |
+| `hydrate-100` | 28.34 | 28.32 | level | 27.83–28.90 / 27.64–28.66 |
+| `relation-keys-15` | 3.55 | 3.65 | level | 3.53–3.63 / 3.60–3.68 |
+| `relation-keys-100` | 22.62 | 22.88 | level | 22.48–23.48 / 22.53–23.53 |
+| `relation-keys-1000` | 270.9 | 262.2 | level | 268.4–272.8 / 252.6–268.1 |
+| `belongs-to-keys-100` | 24.20 | 23.89 | level | 23.94–25.02 / 23.55–24.95 |
+| `eager-load-belongs-to-50` | 132.5 | 134.0 | level | 128.2–139.0 / 132.4–135.4 |
+| `model-to-array` | 8.56 | 8.56 | level | 8.19–8.71 / 8.35–8.94 |
+| `collection-to-array-100` | 178.6 | 182.2 | level | 176.4–183.2 / 177.0–188.2 |
+| `collection-to-array-casts-100` | 138.5 | 139.9 | level | 135.6–141.5 / 137.3–145.5 |
+| `model-new` | 0.214 | 0.215 | level | 0.211–0.217 / 0.214–0.220 |
+| `model-new-instance` | 0.477 | 0.484 | level | 0.472–0.482 / 0.475–0.491 |
+
+#### Whole request
+
+Microseconds per request.
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `request-chirps-page` | 750.3 | 750.6 | level | 744.6–768.1 / 744.1–763.5 |
+| `request-chirp` | 386.2 | 378.2 | level | 373.7–392.5 / 373.0–390.7 |
+
+Both requests only read.

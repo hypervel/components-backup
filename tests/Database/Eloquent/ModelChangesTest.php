@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\SQLiteConnection;
+use Hypervel\Support\CarbonImmutable;
 use Hypervel\Tests\Database\Concerns\InteractsWithInMemoryConnection;
 use Hypervel\Tests\TestCase;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -123,6 +124,24 @@ class ModelChangesTest extends TestCase
 
             $this->assertFalse($post->originalIsEquivalent('published_at'), $step);
             $this->assertSame(2, $post::$calls, $step);
+        }
+    }
+
+    public function testAClassWithItsOwnDateConversionIsAskedToStoreDates(): void
+    {
+        $dates = [
+            'asDateTime' => ['2026-01-01 00:00:00', CarbonImmutable::parse('2026-01-01 00:00:00')],
+            'isStandardDateFormat' => ['2026-01-01 00:00:00'],
+        ];
+
+        foreach ($dates as $step => $values) {
+            foreach ($values as $value) {
+                $post = $this->customizedPosts()[$step];
+                $post::$calls = 0;
+
+                $this->assertSame('2026-01-01 00:00:00', $post->fromDateTime($value), $step);
+                $this->assertSame(1, $post::$calls, $step);
+            }
         }
     }
 
