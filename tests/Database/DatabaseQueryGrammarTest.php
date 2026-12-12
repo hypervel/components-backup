@@ -11,6 +11,8 @@ use Hypervel\Database\Query\Builder;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\Grammar;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
+use Hypervel\Database\Query\Grammars\PostgresGrammar;
+use Hypervel\Database\Query\Grammars\SQLiteGrammar;
 use Hypervel\Database\Query\Processors\Processor;
 use Hypervel\Database\SQLiteConnection;
 use Hypervel\Tests\TestCase;
@@ -222,6 +224,68 @@ class DatabaseQueryGrammarTest extends TestCase
         $this->assertSame(implode(', ', $bindings), $sql);
     }
 
+    public function testRawSqlBindingSubstitutionCopiesTheTextAroundItsMarks(): void
+    {
+        $connection = Double::for(Connection::class)->strict();
+        $connection->allows('escape')->resolves(static fn (string $value, bool $binary): string => "<{$value}>");
+        $grammar = new Grammar($connection);
+
+        $queries = [
+            'select 1' => 'select 1',
+            '?' => '<a>',
+            'select ? from dual' => 'select <a> from dual',
+            // A backslash that escapes nothing is copied, at the end of the query too.
+            "select 'a\\b', ?\\" => "select 'a\\b', <a>\\",
+            "select 'it''s ?', ?, '\\'?'" => "select 'it''s ?', <a>, '\\'?'",
+            'select ??, ?' => 'select ??, <a>',
+            "select ?, '" => "select <a>, '",
+        ];
+
+        foreach ($queries as $sql => $expected) {
+            $this->assertSame($expected, $grammar->substituteBindingsIntoRawSql($sql, ['a']), $sql);
+        }
+    }
+
+    public function testPlainUpdateColumnsCompileTheSameThroughAGrammarThatGroupsThem(): void
+    {
+        $connection = Double::for(Connection::class)->strict();
+        $connection->allows('getTablePrefix')->returns('');
+
+        $columns = ['name' => 'Taylor', 'options' => ['a' => 1], 'votes' => new Expression('(select 30)')];
+        $values = ['name' => 'Taylor', 'options' => ['a' => 1], 'votes' => fn () => [30]];
+
+        // The stock grammars skip the grouping for plain column names. MySQL groups for a joined update only.
+        $grammars = [
+            [new PostgresGrammar($connection), new class($connection) extends PostgresGrammar {
+                use GroupsEveryUpdateColumn;
+            }, false],
+            [new SQLiteGrammar($connection), new class($connection) extends SQLiteGrammar {
+                use GroupsEveryUpdateColumn;
+            }, false],
+            [new MySqlGrammar($connection), new class($connection) extends MySqlGrammar {
+                use GroupsEveryUpdateColumn;
+            }, true],
+        ];
+
+        foreach ($grammars as [$stock, $grouping, $joined]) {
+            $query = (new Builder($connection, $stock, Double::for(Processor::class)->strict()))->from('users')->where('id', 1);
+            $prepare = 'prepareBindingsForUpdate';
+
+            if ($joined) {
+                $query->join('contacts', 'users.id', '=', 'contacts.user_id');
+                $prepare = 'prepareBindingsForUpdateWithJoins';
+            }
+
+            $this->assertSame($grouping->compileUpdate($query, $columns), $stock->compileUpdate($query, $columns), $stock::class);
+            $this->assertSame(
+                $grouping->{$prepare}($query->getRawBindings(), $values),
+                $stock->{$prepare}($query->getRawBindings(), $values),
+                $stock::class
+            );
+            $this->assertSame(2, $grouping->grouped, $stock::class);
+        }
+    }
+
     public function testParameterizeUsesOnePlaceholderPerBoundValue(): void
     {
         $grammar = new Grammar(Double::for(Connection::class)->strict());
@@ -275,5 +339,26 @@ class DatabaseQueryGrammarTest extends TestCase
         $builder->from('users')->where('id', '=', 1, 'AND')->where('name', '=', 'a', 'OR');
 
         $this->assertSame('select * from "users" where "id" = ? OR "name" = ?', $builder->toSql());
+    }
+}
+
+trait GroupsEveryUpdateColumn
+{
+    public int $grouped = 0;
+
+    /**
+     * Group update values by column in order of first appearance.
+     */
+    protected function groupJsonColumnsForUpdate(array $values): ?array
+    {
+        ++$this->grouped;
+
+        $groups = [];
+
+        foreach ($values as $key => $value) {
+            $groups[$key][$key] = $value;
+        }
+
+        return $groups;
     }
 }

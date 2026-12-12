@@ -5227,7 +5227,7 @@ class Builder implements BuilderContract
         // the query so they are all in one huge, flattened array for execution.
         return $this->connection->insert(
             $this->grammar->compileInsert($this, $values),
-            $this->cleanBindings(Arr::flatten($values, 1))
+            $this->recordBindings($values)
         );
     }
 
@@ -5257,7 +5257,7 @@ class Builder implements BuilderContract
 
         return $this->connection->affectingStatement(
             $this->grammar->compileInsertOrIgnore($this, $values),
-            $this->cleanBindings(Arr::flatten($values, 1))
+            $this->recordBindings($values)
         );
     }
 
@@ -5305,7 +5305,7 @@ class Builder implements BuilderContract
         $result = new Collection(
             $this->connection->selectFromWriteConnection(
                 $sql,
-                $this->cleanBindings(Arr::flatten($values, 1))
+                $this->recordBindings($values)
             )
         );
 
@@ -5376,27 +5376,30 @@ class Builder implements BuilderContract
     {
         $this->applyBeforeQueryCallbacks();
 
-        $values = (new Collection($values))->map(function ($value) {
+        $columns = [];
+        $bindings = [];
+
+        foreach ($values as $key => $value) {
+            if (! is_object($value)) {
+                $columns[$key] = $bindings[$key] = $value;
+
+                continue;
+            }
+
             if ($value instanceof Collection) {
-                $value = $value->all();
+                $columns[$key] = $bindings[$key] = $value->all();
+            } elseif ($value instanceof self || $value instanceof EloquentBuilder || $value instanceof Relation) {
+                [$query, $subBindings] = $this->parseSub($value);
+
+                $columns[$key] = new Expression("({$query})");
+                $bindings[$key] = fn () => $subBindings;
+            } else {
+                $columns[$key] = $value;
+                $bindings[$key] = $value instanceof UnitEnum ? enum_value($value) : $value;
             }
+        }
 
-            if (! $value instanceof self
-                && ! $value instanceof EloquentBuilder
-                && ! $value instanceof Relation) {
-                return ['value' => $value, 'bindings' => match (true) {
-                    $value instanceof UnitEnum => enum_value($value),
-                    default => $value,
-                }];
-            }
-
-            [$query, $bindings] = $this->parseSub($value);
-
-            return ['value' => new Expression("({$query})"), 'bindings' => fn () => $bindings];
-        });
-
-        $sql = $this->grammar->compileUpdate($this, $values->map(fn ($value) => $value['value'])->all());
-        $bindings = $values->map(fn ($value) => $value['bindings'])->all();
+        $sql = $this->grammar->compileUpdate($this, $columns);
 
         return $this->connection->update($sql, $this->cleanBindings(
             isset($this->joins)
@@ -5427,10 +5430,22 @@ class Builder implements BuilderContract
         $bindings['join'] = [];
 
         foreach ($this->joins ?? [] as $join) {
-            $joinBindings = $join->getRawBindings();
+            foreach ($join->getRawBindings() as $type => $joinBindings) {
+                if ($type === 'from') {
+                    array_push($bindings['from'], ...$joinBindings);
 
-            array_push($bindings['from'], ...$joinBindings['from']);
-            array_push($bindings['join'], ...Arr::flatten(Arr::except($joinBindings, 'from')));
+                    continue;
+                }
+
+                foreach ($joinBindings as $binding) {
+                    if (is_array($binding) || $binding instanceof Enumerable) {
+                        // Laravel flattens these groups with Arr::flatten(), which flattens a nested value too.
+                        array_push($bindings['join'], ...Arr::flatten([$binding]));
+                    } else {
+                        $bindings['join'][] = $binding;
+                    }
+                }
+            }
         }
 
         return $this->connection->update($sql, $this->cleanBindings(
@@ -5502,12 +5517,15 @@ class Builder implements BuilderContract
 
         $this->applyBeforeQueryCallbacks();
 
-        $bindings = $this->cleanBindings(array_merge(
-            Arr::flatten($values, 1),
-            (new Collection($update))
-                ->reject(fn ($value, $key) => is_int($key))
-                ->all()
-        ));
+        $updates = [];
+
+        foreach ($update as $key => $value) {
+            if (! is_int($key)) {
+                $updates[] = $value;
+            }
+        }
+
+        $bindings = $this->recordBindings($values, $updates);
 
         return $this->connection->affectingStatement(
             $this->grammar->compileUpsert($this, $values, (array) $uniqueBy, $update),
@@ -5797,8 +5815,16 @@ class Builder implements BuilderContract
             // Unlike Laravel, only the new values are cast: setBindings() casts what it stores.
             $bindings = &$this->bindings[$type];
 
-            foreach ($value as $binding) {
-                $bindings[] = $this->castBinding($binding);
+            // @phpstan-ignore identical.alwaysFalse (PHPStan does not see that static can be JoinClause, which extends this generic class)
+            if (static::class === self::class || static::class === JoinClause::class) {
+                // castBinding() is overridable, so only this class and JoinClause, which inherit it, cast in place.
+                foreach ($value as $binding) {
+                    $bindings[] = $binding instanceof UnitEnum ? enum_value($binding) : $binding;
+                }
+            } else {
+                foreach ($value as $binding) {
+                    $bindings[] = $this->castBinding($binding);
+                }
             }
         } else {
             $this->bindings[$type][] = $this->castBinding($value);
@@ -5842,6 +5868,20 @@ class Builder implements BuilderContract
     {
         $cleaned = [];
 
+        // @phpstan-ignore identical.alwaysFalse (PHPStan does not see that static can be JoinClause, which extends this generic class)
+        if (static::class === self::class || static::class === JoinClause::class) {
+            // castBinding() is overridable, so only this class and JoinClause, which inherit it, cast in place.
+            foreach ($bindings as $binding) {
+                if (! is_object($binding)) {
+                    $cleaned[] = $binding;
+                } elseif (! $binding instanceof ExpressionContract) {
+                    $cleaned[] = $binding instanceof UnitEnum ? enum_value($binding) : $binding;
+                }
+            }
+
+            return $cleaned;
+        }
+
         foreach ($bindings as $binding) {
             if (! $binding instanceof ExpressionContract) {
                 $cleaned[] = $this->castBinding($binding);
@@ -5849,6 +5889,49 @@ class Builder implements BuilderContract
         }
 
         return $cleaned;
+    }
+
+    /**
+     * Get the bindings for the values of the given records, followed by any extra values.
+     *
+     * @param array<array-key, array<array-key, mixed>> $records
+     * @param list<mixed> $extra
+     * @return list<mixed>
+     */
+    private function recordBindings(array $records, array $extra = []): array
+    {
+        $bindings = [];
+
+        if (static::class === self::class) {
+            // cleanBindings() and castBinding() are overridable, so only this class, which inherits them, does their work here.
+            foreach ($records as $record) {
+                foreach ($record as $value) {
+                    if (! is_object($value)) {
+                        $bindings[] = $value;
+                    } elseif (! $value instanceof ExpressionContract) {
+                        $bindings[] = $value instanceof UnitEnum ? enum_value($value) : $value;
+                    }
+                }
+            }
+
+            if ($extra !== []) {
+                array_push($bindings, ...$this->cleanBindings($extra));
+            }
+
+            return $bindings;
+        }
+
+        foreach ($records as $record) {
+            foreach ($record as $value) {
+                $bindings[] = $value;
+            }
+        }
+
+        if ($extra !== []) {
+            array_push($bindings, ...$extra);
+        }
+
+        return $this->cleanBindings($bindings);
     }
 
     /**

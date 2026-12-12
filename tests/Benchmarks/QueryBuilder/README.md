@@ -13,7 +13,7 @@ php -d opcache.enable_cli=1 -d opcache.jit=disable tests/Benchmarks/QueryBuilder
 
 Each scenario is a tight loop over one query. `--scenarios` accepts comma-separated names. `--samples` sets the number of timed samples (default 7) and `--sample-ms` their length (default 200); `--operations` fixes the loop count instead. The table shows nanoseconds per query (median, minimum and maximum of the samples) and the peak heap one query adds.
 
-The queries are built on a MySQL connection that is never opened: compiling SQL needs the grammar, not the database. The `read-*` scenarios run their statements on a connection whose `select()` and `cursor()` return prepared rows at once, so the builder's read methods are timed and the database is not.
+The queries are built on a MySQL connection that is never opened: compiling SQL needs the grammar, not the database. The `read-*` and `write-*` scenarios run their statements on a connection that answers every statement at once (`Fixtures/ReturnsAtOnce.php`), so the builder's read and write methods are timed and the database is not. A scenario whose name ends in `-pgsql` or `-sqlite` runs on that driver's connection and grammar; those exist only where the driver's own code differs.
 
 ## Coverage
 
@@ -46,6 +46,27 @@ The queries are built on a MySQL connection that is never opened: compiling SQL 
 | `read-cursor-100-after-query` | The same 100 rows with an after-query callback, which every row is passed through |
 | `read-get-own-builder`, `read-count-own-builder` | `get()` and `count()` on a builder subclass, which keeps every overridable step |
 | `clone-without-own-clause` | `cloneWithout()` of a property only a builder subclass has |
+| `where-in-100-own-builder` | `whereIn()` with 100 integers on a builder subclass, whose `castBinding()` is called for every value |
+| `write-insert`, `write-insert-100` | `insert()` of one row and of 100 rows with eight columns each |
+| `write-insert-100-expression` | The same 100 rows with a raw expression as one value of each |
+| `write-insert-100-own-builder` | The same 100 rows on a builder subclass |
+| `write-insert-get-id` | `insertGetId()` of one row, which a new model's `save()` runs |
+| `write-update`, `write-update-pgsql`, `write-update-sqlite` | `update()` of three columns with a `where` on the key |
+| `write-update-json`, `write-update-json-pgsql`, `write-update-json-sqlite` | `update()` of a JSON path and a column |
+| `write-update-sub` | `update()` with a query as a value |
+| `write-update-join` | `update()` on a query with a join |
+| `write-update-limit`, `write-update-limit-pgsql`, `write-update-limit-sqlite` | `update()` with an `orderBy` and a `limit`, which PostgreSQL and SQLite rewrite around a row identifier |
+| `write-update-from-pgsql` | PostgreSQL's `updateFrom()` with a join |
+| `write-increment` | `increment()` of one column |
+| `write-update-or-insert` | `updateOrInsert()` for a row that exists: an `exists()` and an `update()` |
+| `write-upsert`, `write-upsert-pgsql`, `write-upsert-sqlite` | `upsert()` of one row that updates three columns |
+| `write-upsert-100` | `upsert()` of 100 rows that updates two columns |
+| `write-delete`, `write-delete-join` | `delete()` with a `where` on the key, and on a query with a join |
+| `write-delete-limit`, `write-delete-limit-pgsql`, `write-delete-limit-sqlite` | `delete()` with an `orderBy` and a `limit` |
+| `raw-sql`, `raw-sql-pgsql` | `toRawSql()` of a select with two integer bindings |
+| `raw-sql-where-in-100` | `toRawSql()` of a `whereIn()` with 100 integers |
+| `select-where-json-pgsql` | A `where` on a JSON path, compiled by the PostgreSQL grammar |
+| `select-full-text-pgsql` | `whereFullText()` on two columns, compiled by the PostgreSQL grammar |
 
 ## Comparing revisions
 

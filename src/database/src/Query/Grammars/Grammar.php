@@ -14,24 +14,24 @@ use Hypervel\Database\Query\Expression as QueryExpression;
 use Hypervel\Database\Query\JoinClause;
 use Hypervel\Database\Query\JoinLateralClause;
 use Hypervel\Support\Arr;
-use Hypervel\Support\Collection;
+use Hypervel\Support\Enumerable;
 use InvalidArgumentException;
 use RuntimeException;
 
 use function array_first;
 use function array_keys;
 use function array_last;
-use function array_map;
 use function array_merge;
+use function array_push;
 use function array_values;
 use function count;
 use function explode;
 use function gettype;
 use function implode;
-use function in_array;
 use function is_array;
 use function is_null;
 use function is_resource;
+use function is_scalar;
 use function is_string;
 use function json_encode;
 use function ltrim;
@@ -39,7 +39,9 @@ use function preg_replace;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
+use function strcspn;
 use function strlen;
+use function strrpos;
 use function substr;
 use function trim;
 use function ucfirst;
@@ -1413,24 +1415,48 @@ class Grammar extends BaseGrammar
      */
     protected function compileUpdateColumns(Builder $query, array $values): string
     {
-        return (new Collection($values))
-            ->map(fn ($value, $key) => $this->wrap($key) . ' = ' . $this->parameter($value))
-            ->implode(', ');
+        $columns = [];
+
+        foreach ($values as $key => $value) {
+            $columns[] = $this->wrap($key) . ' = ' . $this->parameter($value);
+        }
+
+        return implode(', ', $columns);
     }
 
     /**
      * Group update values by column in order of first appearance.
      *
+     * Returns null when every key is a plain column name, which leaves nothing to group.
+     *
      * @param array<string, mixed> $values
-     * @return array<string, array<string, mixed>>
+     * @return null|array<string, array<string, mixed>>
      */
-    protected function groupJsonColumnsForUpdate(array $values): array
+    protected function groupJsonColumnsForUpdate(array $values): ?array
     {
+        $plain = true;
+
+        foreach ($values as $key => $value) {
+            if (str_contains($key, '->') || str_contains($key, '.')) {
+                $plain = false;
+
+                break;
+            }
+        }
+
+        if ($plain) {
+            return null;
+        }
+
         $groups = [];
 
         foreach ($values as $key => $value) {
             // Qualified and unqualified references must share one assignment.
-            $column = last(explode('.', explode('->', $key, 2)[0]));
+            $column = str_contains($key, '->') ? explode('->', $key, 2)[0] : $key;
+
+            if (($qualifier = strrpos($column, '.')) !== false) {
+                $column = substr($column, $qualifier + 1);
+            }
 
             $groups[$column][$key] = $value;
         }
@@ -1483,13 +1509,25 @@ class Grammar extends BaseGrammar
      */
     public function prepareBindingsForUpdate(array $bindings, array $values): array
     {
-        $cleanBindings = Arr::except($bindings, ['select', 'join']);
+        $prepared = array_values($bindings['join']);
 
-        $values = Arr::flatten(array_map(fn ($value) => value($value), $values));
+        foreach ($values as $value) {
+            if ($value instanceof Closure) {
+                $value = $value();
+            }
 
-        return array_values(
-            array_merge($bindings['join'], $values, Arr::flatten($cleanBindings))
-        );
+            if (is_array($value) || $value instanceof Enumerable) {
+                array_push($prepared, ...Arr::flatten([$value]));
+            } else {
+                $prepared[] = $value;
+            }
+        }
+
+        unset($bindings['select'], $bindings['join']);
+
+        array_push($prepared, ...$this->flattenBindings($bindings));
+
+        return $prepared;
     }
 
     /**
@@ -1512,20 +1550,60 @@ class Grammar extends BaseGrammar
      */
     protected function prepareValueBindingsForUpdate(array $values): array
     {
-        $bindings = [];
+        $groups = $this->groupJsonColumnsForUpdate($values);
 
-        foreach ($this->groupJsonColumnsForUpdate($values) as $group) {
-            foreach ($group as $key => $value) {
-                // Subquery closures contain SQL bindings, not a JSON value to encode.
-                $bindings[] = $value instanceof Closure
-                    ? $value()
-                    : (is_array($value) || ($this->isJsonSelector($key) && ! $this->isExpression($value))
-                        ? json_encode($value, JSON_THROW_ON_ERROR)
-                        : $value);
+        if ($groups !== null) {
+            $values = [];
+
+            foreach ($groups as $group) {
+                foreach ($group as $key => $value) {
+                    $values[$key] = $value;
+                }
             }
         }
 
-        return Arr::flatten($bindings);
+        $bindings = [];
+
+        foreach ($values as $key => $value) {
+            // Subquery closures contain SQL bindings, not a JSON value to encode.
+            if ($value instanceof Closure) {
+                $value = $value();
+            } elseif (is_array($value) || ($this->isJsonSelector($key) && ! $this->isExpression($value))) {
+                $value = json_encode($value, JSON_THROW_ON_ERROR);
+            }
+
+            if (is_array($value) || $value instanceof Enumerable) {
+                array_push($bindings, ...Arr::flatten([$value]));
+            } else {
+                $bindings[] = $value;
+            }
+        }
+
+        return $bindings;
+    }
+
+    /**
+     * Flatten the given binding groups into one list.
+     *
+     * @param array<string, list<mixed>> $bindings
+     * @return list<mixed>
+     */
+    protected function flattenBindings(array $bindings): array
+    {
+        $flattened = [];
+
+        foreach ($bindings as $group) {
+            foreach ($group as $binding) {
+                if (is_array($binding) || $binding instanceof Enumerable) {
+                    // Laravel flattens the groups with Arr::flatten(), which flattens a nested value too.
+                    array_push($flattened, ...Arr::flatten([$binding]));
+                } else {
+                    $flattened[] = $binding;
+                }
+            }
+        }
+
+        return $flattened;
     }
 
     /**
@@ -1599,9 +1677,9 @@ class Grammar extends BaseGrammar
      */
     public function prepareBindingsForDelete(array $bindings): array
     {
-        return Arr::flatten(
-            Arr::except($bindings, 'select')
-        );
+        unset($bindings['select']);
+
+        return $this->flattenBindings($bindings);
     }
 
     /**
@@ -1721,31 +1799,46 @@ class Grammar extends BaseGrammar
      */
     public function substituteBindingsIntoRawSql(string $sql, array $bindings): string
     {
-        $bindings = array_map(function ($value): string {
+        foreach ($bindings as $key => $value) {
             if ($value instanceof BinaryParameter) {
-                return $this->escape($value->value, true);
+                $bindings[$key] = $this->escape($value->value, true);
+
+                continue;
             }
 
-            if (is_resource($value) || gettype($value) === 'resource (closed)') {
+            if (! is_scalar($value) && (is_resource($value) || gettype($value) === 'resource (closed)')) {
                 $value = (string) $value;
             }
 
-            return $this->escape($value);
-        }, $bindings);
+            $bindings[$key] = $this->escape($value);
+        }
 
         $query = '';
         $bindingIndex = 0;
 
         $isStringLiteral = false;
+        $length = strlen($sql);
 
-        for ($i = 0; $i < strlen($sql); ++$i) {
+        for ($i = 0; $i < $length; ++$i) {
+            // Only a quote, a question mark or a backslash needs a look; the text between them is copied whole.
+            $plain = strcspn($sql, "'?\\", $i);
+
+            if ($plain > 0) {
+                $query .= substr($sql, $i, $plain);
+                $i += $plain;
+
+                if ($i === $length) {
+                    break;
+                }
+            }
+
             $char = $sql[$i];
             $nextChar = $sql[$i + 1] ?? null;
 
             // Single quotes can be escaped as '' according to the SQL standard while
             // MySQL uses \'. Postgres has operators like ?| that must get encoded
             // in PHP like ??|. We should skip over the escaped characters here.
-            if (in_array($char . $nextChar, ["\\'", "''", '??'])) {
+            if (($char === '\\' && $nextChar === "'") || ($char === "'" && $nextChar === "'") || ($char === '?' && $nextChar === '?')) {
                 $query .= $char . $nextChar;
                 ++$i;
             } elseif ($char === "'") { // Starting / leaving string literal...

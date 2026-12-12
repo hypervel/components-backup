@@ -3,13 +3,17 @@
 
 declare(strict_types=1);
 
+use Hypervel\Database\Connection;
 use Hypervel\Database\MySqlConnection;
+use Hypervel\Database\PostgresConnection;
 use Hypervel\Database\Query\Builder;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\Query\JoinClause;
+use Hypervel\Database\SQLiteConnection;
 use Hypervel\Support\Collection;
 use Hypervel\Tests\Benchmarks\MicroBenchmark;
+use Hypervel\Tests\Benchmarks\QueryBuilder\Fixtures\ReturnsAtOnce;
 
 require dirname(__DIR__, 3) . '/tests/bootstrap.php';
 
@@ -59,38 +63,27 @@ $insert = static fn (MySqlGrammar $grammar, Expression|string $updatedAt): Closu
     }
 };
 
-// The read methods run on a connection whose select() returns at once, so the builder's
-// own work around a statement is timed and the database is not.
-$reader = new class(static fn () => throw new LogicException('Reading must not open a database connection.'), 'benchmark') extends MySqlConnection {
-    /**
-     * The rows every select returns.
-     *
-     * @var array<int, mixed>
-     */
-    public array $rows = [];
+// The read and write methods run on connections that answer every statement at once, so
+// the builder's own work around a statement is timed and the database is not.
+$noDatabase = static fn () => throw new LogicException('Running a statement must not open a database connection.');
 
-    /**
-     * Run a select statement against the database.
-     */
-    public function select(string $query, array $bindings = [], bool $useReadPdo = true, array $fetchUsing = []): array
-    {
-        return $this->rows;
-    }
+$mysql = new class($noDatabase, 'benchmark') extends MySqlConnection {
+    use ReturnsAtOnce;
+};
 
-    /**
-     * Run a select statement against the database and return a generator.
-     */
-    public function cursor(string $query, array $bindings = [], bool $useReadPdo = true, array $fetchUsing = []): Generator
-    {
-        yield from $this->rows;
-    }
+$postgres = new class($noDatabase, 'benchmark') extends PostgresConnection {
+    use ReturnsAtOnce;
+};
+
+$sqlite = new class($noDatabase, 'benchmark') extends SQLiteConnection {
+    use ReturnsAtOnce;
 };
 
 $chirp = (object) ['id' => 1, 'author_id' => 5, 'text' => 'Chirp', 'likes' => 3, 'aggregate' => 5, 'exists' => 1];
 
-$read = static fn (Closure $statement, ?Closure $build = null, ?array $rows = null, string $builder = Builder::class): Closure => static function (int $operations) use ($reader, $chirp, $statement, $build, $rows, $builder): void {
-    $reader->rows = $rows ?? [$chirp];
-    $query = (new $builder($reader))->from('chirps');
+$read = static fn (Closure $statement, ?Closure $build = null, ?array $rows = null, string $builder = Builder::class): Closure => static function (int $operations) use ($mysql, $chirp, $statement, $build, $rows, $builder): void {
+    $mysql->rows = $rows ?? [$chirp];
+    $query = (new $builder($mysql))->from('chirps');
     $query = $build === null ? $query->where('author_id', 5)->orderByDesc('id') : $build($query);
 
     // A read method changes its builder, so each one gets its own copy.
@@ -98,6 +91,38 @@ $read = static fn (Closure $statement, ?Closure $build = null, ?array $rows = nu
         $statement(clone $query);
     }
 };
+
+$write = static fn (Connection $connection, Closure $statement, ?Closure $build = null, string $builder = Builder::class): Closure => static function (int $operations) use ($connection, $chirp, $statement, $build, $builder): void {
+    $connection->rows = [$chirp];
+    $query = (new $builder($connection))->from('chirps');
+    $query = $build === null ? $query->where('id', 1) : $build($query);
+
+    for ($index = 0; $index < $operations; ++$index) {
+        $statement(clone $query);
+    }
+};
+
+$record = [
+    'author_id' => 5,
+    'text' => 'Chirp',
+    'status' => 'published',
+    'likes' => 0,
+    'reposts' => 0,
+    'language' => 'en',
+    'created_at' => '2026-01-01 00:00:00',
+    'updated_at' => '2026-01-01 00:00:00',
+];
+$records = array_fill(0, 100, $record);
+$expressionRecords = array_fill(0, 100, ['updated_at' => new Expression('now()')] + $record);
+$likes = $mysql->query()->from('likes')->selectRaw('count(*)')->whereColumn('likes.chirp_id', 'chirps.id');
+$edit = ['text' => 'Edited', 'status' => 'draft', 'updated_at' => '2026-01-02 00:00:00'];
+$jsonEdit = ['meta->lang' => 'en', 'text' => 'Edited'];
+$table = static fn (Builder $query): Builder => $query;
+$drafts = static fn (Builder $query): Builder => $query->where('status', 'draft')->orderBy('id')->limit(10);
+$withAuthors = static fn (Builder $query): Builder => $query
+    ->join('authors', 'authors.id', '=', 'chirps.author_id')
+    ->where('authors.active', false);
+$rawSql = static fn (Builder $query): Builder => $query->where('author_id', 5)->where('likes', '>', 3);
 
 $builderSubclass = (new class($connection) extends Builder {})::class;
 
@@ -242,4 +267,48 @@ MicroBenchmark::run([
             $builderWithOwnClause->cloneWithout(['samples']);
         }
     },
+    'where-in-100-own-builder' => static function (int $operations) use ($connection, $builderSubclass): void {
+        $ids = range(1, 100);
+
+        for ($index = 0; $index < $operations; ++$index) {
+            (new $builderSubclass($connection))->from('chirps')->whereIn('id', $ids)->toSql();
+        }
+    },
+    'write-insert' => $write($mysql, static fn (Builder $query) => $query->insert($record), $table),
+    'write-insert-100' => $write($mysql, static fn (Builder $query) => $query->insert($records), $table),
+    'write-insert-100-expression' => $write(
+        $mysql,
+        static fn (Builder $query) => $query->insert($expressionRecords),
+        $table,
+    ),
+    'write-insert-100-own-builder' => $write($mysql, static fn (Builder $query) => $query->insert($records), $table, $builderSubclass),
+    'write-insert-get-id' => $write($mysql, static fn (Builder $query) => $query->insertGetId($record), $table),
+    'write-update' => $write($mysql, static fn (Builder $query) => $query->update($edit)),
+    'write-update-pgsql' => $write($postgres, static fn (Builder $query) => $query->update($edit)),
+    'write-update-sqlite' => $write($sqlite, static fn (Builder $query) => $query->update($edit)),
+    'write-update-json' => $write($mysql, static fn (Builder $query) => $query->update($jsonEdit)),
+    'write-update-json-pgsql' => $write($postgres, static fn (Builder $query) => $query->update($jsonEdit)),
+    'write-update-json-sqlite' => $write($sqlite, static fn (Builder $query) => $query->update($jsonEdit)),
+    'write-update-sub' => $write($mysql, static fn (Builder $query) => $query->update(['likes' => $likes])),
+    'write-update-join' => $write($mysql, static fn (Builder $query) => $query->update(['chirps.status' => 'hidden']), $withAuthors),
+    'write-update-limit' => $write($mysql, static fn (Builder $query) => $query->update(['status' => 'hidden']), $drafts),
+    'write-update-limit-pgsql' => $write($postgres, static fn (Builder $query) => $query->update(['status' => 'hidden']), $drafts),
+    'write-update-limit-sqlite' => $write($sqlite, static fn (Builder $query) => $query->update(['status' => 'hidden']), $drafts),
+    'write-update-from-pgsql' => $write($postgres, static fn (Builder $query) => $query->updateFrom(['status' => 'hidden']), $withAuthors),
+    'write-increment' => $write($mysql, static fn (Builder $query) => $query->increment('likes')),
+    'write-update-or-insert' => $write($mysql, static fn (Builder $query) => $query->updateOrInsert(['id' => 1], ['text' => 'Edited']), $table),
+    'write-upsert' => $write($mysql, static fn (Builder $query) => $query->upsert([$record + ['id' => 1]], ['id'], ['text', 'status', 'updated_at']), $table),
+    'write-upsert-pgsql' => $write($postgres, static fn (Builder $query) => $query->upsert([$record + ['id' => 1]], ['id'], ['text', 'status', 'updated_at']), $table),
+    'write-upsert-sqlite' => $write($sqlite, static fn (Builder $query) => $query->upsert([$record + ['id' => 1]], ['id'], ['text', 'status', 'updated_at']), $table),
+    'write-upsert-100' => $write($mysql, static fn (Builder $query) => $query->upsert($records, ['author_id', 'text'], ['status', 'updated_at']), $table),
+    'write-delete' => $write($mysql, static fn (Builder $query) => $query->delete()),
+    'write-delete-join' => $write($mysql, static fn (Builder $query) => $query->delete(), $withAuthors),
+    'write-delete-limit' => $write($mysql, static fn (Builder $query) => $query->delete(), $drafts),
+    'write-delete-limit-pgsql' => $write($postgres, static fn (Builder $query) => $query->delete(), $drafts),
+    'write-delete-limit-sqlite' => $write($sqlite, static fn (Builder $query) => $query->delete(), $drafts),
+    'raw-sql' => $write($mysql, static fn (Builder $query) => $query->toRawSql(), $rawSql),
+    'raw-sql-pgsql' => $write($postgres, static fn (Builder $query) => $query->toRawSql(), $rawSql),
+    'raw-sql-where-in-100' => $write($mysql, static fn (Builder $query) => $query->toRawSql(), static fn (Builder $query): Builder => $query->whereIn('id', range(1, 100))),
+    'select-where-json-pgsql' => $write($postgres, static fn (Builder $query) => $query->toSql(), static fn (Builder $query): Builder => $query->where('meta->settings->language', 'en')),
+    'select-full-text-pgsql' => $write($postgres, static fn (Builder $query) => $query->toSql(), static fn (Builder $query): Builder => $query->whereFullText(['title', 'body'], 'swoole')),
 ]);

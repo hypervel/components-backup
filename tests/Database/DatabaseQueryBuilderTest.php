@@ -66,6 +66,7 @@ use TypeError;
 use function array_column;
 use function count;
 use function error_reporting;
+use function is_int;
 use function json_encode;
 use function restore_error_handler;
 use function set_error_handler;
@@ -522,6 +523,63 @@ class DatabaseQueryBuilderTest extends TestCase
 
         $this->assertSame(1, $builder->flattened);
         $this->assertSame([1], $builder->getBindings());
+    }
+
+    public function testBindingsAreCastTheSameWithAndWithoutTheCastMethod(): void
+    {
+        $values = [1, 'a', 1.5, null, true, new Raw('now()'), IntegerStatus::Done, StringStatus::Draft, NonBackedStatus::pending];
+        $builder = $this->getBuilder();
+
+        // Builder and JoinClause cast in place; a subclass of either calls castBinding() for every value.
+        $pairs = [
+            [$builder, new class($builder->connection, $builder->grammar, $builder->processor) extends Builder {}],
+            [new JoinClause($builder, 'inner', 'contacts'), new class($builder, 'inner', 'contacts') extends JoinClause {}],
+        ];
+
+        foreach ($pairs as [$plain, $checked]) {
+            $this->assertSame([1, 'a', 1.5, null, true, 2, 'draft', 'pending'], $plain->cleanBindings($values));
+            $this->assertSame($checked->cleanBindings($values), $plain->cleanBindings($values));
+            $this->assertSame($checked->addBinding($values)->getRawBindings(), $plain->addBinding($values)->getRawBindings());
+        }
+    }
+
+    public function testBindingsGoThroughTheCastMethodOfABuilderSubclass(): void
+    {
+        $base = $this->getPostgresBuilder();
+        $builder = new class($base->connection, $base->grammar, $base->processor) extends Builder {
+            /**
+             * The lists given to cleanBindings().
+             *
+             * @var list<array<mixed>>
+             */
+            public array $cleaned = [];
+
+            public function cleanBindings(array $bindings): array
+            {
+                $this->cleaned[] = $bindings;
+
+                return parent::cleanBindings($bindings);
+            }
+
+            public function castBinding(mixed $value): mixed
+            {
+                return is_int($value) ? $value * 10 : parent::castBinding($value);
+            }
+        };
+
+        $this->assertSame([10, 'a'], $builder->cleanBindings([1, 'a']));
+        $this->assertSame([20, 30], $builder->addBinding([2, 3])->getRawBindings()['where']);
+
+        $builder->getConnection()->expects('insert')->with('insert into "users" ("id") values (?)', [40])->returns(true);
+        $this->assertTrue($builder->from('users')->insert(['id' => 4]));
+
+        // An upsert hands its record values and its bound update values to cleanBindings() as one list.
+        $builder->cleaned = [];
+        $builder->getConnection()->expects('affectingStatement')
+            ->with('insert into "users" ("id") values (?) on conflict ("id") do update set "votes" = ?', [50, 60])
+            ->returns(1);
+        $this->assertSame(1, $builder->from('users')->upsert(['id' => 5], 'id', ['votes' => 6]));
+        $this->assertSame([[5, 6]], $builder->cleaned);
     }
 
     public function testWheresWithArrayValue(): void
@@ -5549,6 +5607,33 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertTrue($result);
     }
 
+    public function testRecordBindingsAreCastTheSameWithAndWithoutTheCastMethod(): void
+    {
+        $records = [
+            ['email' => 'foo', 'status' => StringStatus::Draft, 'stage' => NonBackedStatus::pending, 'created_at' => new Raw('now()')],
+            ['email' => 'bar', 'status' => IntegerStatus::Done, 'stage' => null, 'created_at' => new Raw('now()')],
+        ];
+        $values = '(now(), ?, ?, ?), (now(), ?, ?, ?)';
+        $bindings = ['foo', 'pending', 'draft', 'bar', null, 2];
+
+        // Builder casts record values in place; a subclass calls cleanBindings() and castBinding() for them.
+        $plain = $this->getPostgresBuilder();
+        $base = $this->getPostgresBuilder();
+        $checked = new class($base->connection, $base->grammar, $base->processor) extends Builder {};
+
+        foreach ([$plain, $checked] as $builder) {
+            $builder->getConnection()->expects('insert')
+                ->with('insert into "users" ("created_at", "email", "stage", "status") values ' . $values, $bindings)
+                ->returns(true);
+            $builder->getConnection()->expects('affectingStatement')
+                ->with('insert into "users" ("created_at", "email", "stage", "status") values ' . $values . ' on conflict ("email") do update set "status" = "excluded"."status", "stage" = ?', [...$bindings, 'draft'])
+                ->returns(2);
+
+            $this->assertTrue($builder->from('users')->insert($records));
+            $this->assertSame(2, $builder->from('users')->upsert($records, 'email', ['status', 'stage' => StringStatus::Draft]));
+        }
+    }
+
     public function testInsertUsingMethod(): void
     {
         $builder = $this->getBuilder();
@@ -6258,6 +6343,22 @@ class DatabaseQueryBuilderTest extends TestCase
         );
         $builder->getConnection()->expects('update')->with('update "users" set "credits" = (select sum(credits) from "transactions" where "transactions"."user_id" = "users"."id" and "type" = ?) where "id" = ?', ['foo', 1])->returns(1);
         $result = $builder->from('users')->where('id', '=', 1)->update(['credits' => $subquery]);
+
+        $this->assertSame(1, $result);
+    }
+
+    public function testUpdateMethodBindsEnumAndCollectionValues(): void
+    {
+        $builder = $this->getMySqlBuilder();
+        $builder->getConnection()->expects('update')
+            ->with('update `users` set `status` = ?, `stage` = ?, `tags` = ? where `id` = ?', ['done', 'pending', '["a","b"]', 1])
+            ->returns(1);
+
+        $result = $builder->from('users')->where('id', '=', 1)->update([
+            'status' => StringStatus::Done,
+            'stage' => NonBackedStatus::pending,
+            'tags' => new Collection(['a', 'b']),
+        ]);
 
         $this->assertSame(1, $result);
     }

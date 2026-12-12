@@ -224,3 +224,126 @@ All four ranges overlap. A select is about 0.7 µs cheaper, and these run one to
 
 - `get()` calling `runSelect()`, with the test for the base class inside `runSelect()`: about 0.1 µs slower per select than running the steps in `get()`.
 - A truthiness test in place of `=== []` for the cursor's callbacks: the two differ by at most 3 ns per row in any JIT mode.
+
+## The builder's write methods
+
+A fourth pass, over `update()`, `insert()`, `upsert()`, `delete()` and `toRawSql()` and the grammar code behind them. An update takes 47% to 64% less time, an upsert of one row 38% to 39% less, an insert or upsert of 100 rows 26% to 31% less, a delete 10% to 27% less, and `toRawSql()` 27% to 52% less. The statements run on a connection that answers at once, so the database is not in these figures.
+
+### What changed
+
+The SQL and the bindings are the same.
+
+- `update()` builds its column values and their bindings in one loop. Before, it mapped three closures over a Collection of the values.
+- The grammars' `compileUpdateColumns()`, `prepareBindingsForUpdate()`, `prepareBindingsForUpdateFrom()`, `prepareBindingsForDelete()` and `compileUpsert()` use loops in place of Collections, closures, `Arr::except()` and `Arr::flatten()`. `compileUpsert()` wraps each column once.
+- `groupJsonColumnsForUpdate()` returns null when no key is a JSON path or a qualified name (on MySQL: when no key is a JSON path), and the plain columns are then compiled and bound as they stand. Before, PostgreSQL and SQLite built a group per column for every update, and MySQL for every joined one.
+- `insert()`, `insertOrIgnore()`, `insertOrIgnoreReturning()` and `upsert()` on `Builder` itself gather and cast the bindings of their records in one pass. `cleanBindings()` and `castBinding()` are overridable, so any other builder class still goes through both.
+- `cleanBindings()` and `addBinding()` with a list of values cast in place on `Builder` and `JoinClause`. A subclass of either still calls `castBinding()` for every value.
+- `upsert()` reads the values to bind from its update list in a loop, with no Collection, and `updateFrom()` adds each join's bindings in a loop, with no `Arr::except()` and `Arr::flatten()` per join.
+- `substituteBindingsIntoRawSql()` copies the text between quotes, question marks and backslashes whole. Before, it looked at every character of the SQL, with a `strlen()` and an `in_array()` call for each. The PostgreSQL grammar returns before its operator loop when the result holds no `??`.
+- The PostgreSQL grammar's `wrapJsonPathAttributes()`, `parseJsonPathArrayKeys()`, `compileUpdateFrom()` and the column list of `whereFullText()` use loops in place of Collections and closures.
+
+### Method
+
+Measured December 12, 2026, on the same machine and PHP settings as above.
+
+- Before: components `ce9013714`.
+- After: the same code with the changes of this section.
+
+Each figure is the median of five processes per revision. A scenario without a suffix runs on the MySQL grammar, `-pgsql` on PostgreSQL's and `-sqlite` on SQLite's.
+
+### Results
+
+Microseconds per statement.
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `write-update` | 11.95 (11.68–12.15) | 4.29 (4.25–4.32) | −64.1% |
+| `write-update-pgsql` | 11.34 (11.21–11.55) | 4.27 (4.22–4.34) | −62.4% |
+| `write-update-sqlite` | 11.28 (10.93–11.46) | 4.34 (4.26–4.38) | −61.5% |
+| `write-update-json` | 14.63 (14.26–14.92) | 5.48 (5.44–5.57) | −62.5% |
+| `write-update-json-pgsql` | 16.17 (15.91–16.43) | 6.79 (6.75–6.93) | −58.0% |
+| `write-update-json-sqlite` | 12.90 (12.50–13.04) | 6.16 (6.01–6.26) | −52.2% |
+| `write-update-sub` | 19.16 (19.03–19.30) | 10.06 (9.65–10.21) | −47.5% |
+| `write-update-join` | 15.92 (15.84–16.55) | 6.89 (6.73–7.07) | −56.7% |
+| `write-update-from-pgsql` | 12.08 (11.93–12.39) | 6.08 (5.97–6.28) | −49.6% |
+| `write-update-limit` | 11.00 (10.91–11.16) | 4.01 (3.93–4.12) | −63.6% |
+| `write-update-limit-pgsql` | 16.74 (16.54–17.16) | 8.63 (8.55–8.83) | −48.5% |
+| `write-update-limit-sqlite` | 14.56 (14.35–14.68) | 7.02 (6.96–7.12) | −51.7% |
+| `write-increment` | 11.16 (11.04–11.46) | 4.28 (4.17–4.32) | −61.6% |
+| `write-update-or-insert` | 23.31 (23.01–23.72) | 12.43 (12.32–12.63) | −46.7% |
+| `write-insert` | 3.74 (3.69–3.86) | 3.37 (3.33–3.44) | −9.7% |
+| `write-insert-get-id` | 3.68 (3.63–3.74) | 3.57 (3.53–3.62) | −3.0% |
+| `write-insert-100` | 90.98 (90.29–93.10) | 67.20 (66.36–67.45) | −26.1% |
+| `write-insert-100-expression` | 123.98 (123.21–125.77) | 98.54 (97.89–99.98) | −20.5% |
+| `write-upsert` | 9.79 (9.70–9.88) | 5.95 (5.90–6.07) | −39.2% |
+| `write-upsert-pgsql` | 10.00 (9.89–10.06) | 6.20 (6.18–6.26) | −38.0% |
+| `write-upsert-sqlite` | 10.03 (9.79–10.17) | 6.21 (6.04–6.28) | −38.1% |
+| `write-upsert-100` | 99.31 (97.90–99.49) | 68.13 (67.37–70.27) | −31.4% |
+| `write-delete` | 2.91 (2.81–2.94) | 2.11 (2.08–2.19) | −27.4% |
+| `write-delete-join` | 6.18 (6.07–6.26) | 5.20 (5.14–5.35) | −15.9% |
+| `write-delete-limit` | 3.69 (3.64–3.75) | 2.85 (2.80–2.93) | −22.8% |
+| `write-delete-limit-pgsql` | 8.02 (7.81–8.11) | 7.23 (6.89–7.34) | −9.9% |
+| `write-delete-limit-sqlite` | 6.42 (6.22–6.58) | 5.63 (5.58–5.83) | −12.2% |
+| `raw-sql` | 9.79 (9.61–9.86) | 5.09 (4.95–5.10) | −48.0% |
+| `raw-sql-pgsql` | 10.59 (10.46–10.72) | 5.05 (4.92–5.23) | −52.3% |
+| `raw-sql-where-in-100` | 47.35 (46.60–48.38) | 34.42 (34.30–34.69) | −27.3% |
+
+Selects that run the same code:
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `where-in-15` | 5.16 (5.06–5.20) | 4.73 (4.59–4.84) | −8.4% |
+| `where-in-100` | 11.18 (10.95–11.35) | 8.70 (8.60–8.97) | −22.2% |
+| `where-in-1000` | 70.83 (69.95–71.52) | 47.63 (47.21–47.86) | −32.8% |
+| `select-where-json-pgsql` | 6.65 (6.34–6.65) | 4.08 (3.95–4.13) | −38.7% |
+| `select-full-text-pgsql` | 5.38 (5.32–5.49) | 3.34 (3.26–3.44) | −37.9% |
+
+The cases the direct paths do not serve:
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `where-in-100-own-builder` | 11.19 (10.92–11.34) | 11.39 (11.22–11.42) | +1.8% |
+| `write-insert-100-own-builder` | 91.35 (91.28–92.80) | 86.61 (86.32–87.00) | −5.2% |
+
+A builder subclass keeps `cleanBindings()` and `castBinding()` for every value. Its `whereIn()` is level: the ranges overlap, and two earlier runs of the pair gave +0.2% and 0.0%. Its insert still gains from the records flattened in a loop.
+
+Selects the changes do not touch are level: `select-where-id` +1.6%, `select-three-wheres` +0.3%, `select-where-sub` +0.9%, `read-get` +0.8%, and over seven processes `select-join-closure` +0.2%, `select-union` +1.2% and `select-where-nested` −1.8%.
+
+Two of the changes were also measured by themselves. `groupJsonColumnsForUpdate()` returning null for plain columns, against the same code with the groups always built:
+
+| Scenario | Groups always built | Null for plain columns | Change |
+|---|---:|---:|---:|
+| `write-update-pgsql` | 5.31 (5.04–5.46) | 4.23 (4.11–4.26) | −20.3% |
+| `write-update-sqlite` | 5.26 (5.10–5.30) | 4.28 (4.21–4.38) | −18.7% |
+| `write-update-limit-pgsql` | 9.33 (8.96–9.45) | 8.54 (8.44–8.69) | −8.5% |
+| `write-update-from-pgsql` | 7.38 (7.31–7.44) | 6.59 (6.52–6.69) | −10.7% |
+| `write-update-join` | 7.11 (6.98–7.23) | 6.77 (6.62–6.87) | −4.8% |
+| `write-update-json-pgsql` | 6.56 (6.40–6.71) | 6.56 (6.45–6.71) | +0.1% |
+| `write-update-json-sqlite` | 5.86 (5.70–6.18) | 6.06 (5.89–6.09) | +3.4% |
+
+An update with a JSON path still builds its groups and pays for the look at its keys first; the ranges of the two JSON scenarios overlap.
+
+The record bindings gathered and cast in one pass, against the same code with the records flattened first and cleaned second:
+
+| Scenario | Two passes | One pass | Change |
+|---|---:|---:|---:|
+| `write-insert` | 3.55 (3.49–3.60) | 3.34 (3.31–3.42) | −5.9% |
+| `write-insert-100` | 76.16 (75.78–77.17) | 65.94 (65.27–68.35) | −13.4% |
+| `write-insert-100-expression` | 109.85 (107.78–112.80) | 98.84 (97.22–99.40) | −10.0% |
+| `write-insert-100-own-builder` | 86.94 (85.56–89.20) | 87.50 (86.56–88.74) | +0.6% |
+
+Whole queries and requests, with the Eloquent and Http suites. They run selects only, so they are the check that the shared binding code costs a read nothing:
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `query-1` (Eloquent) | 57.40 (56.35–58.10) | 57.78 (56.00–58.45) | +0.7% |
+| `eager-load-belongs-to-50` (Eloquent) | 135.36 (131.85–138.23) | 132.73 (132.49–135.69) | −1.9% |
+| `request-chirps-page` (Http) | 756.61 (751.98–772.43) | 753.31 (743.99–767.24) | −0.4% |
+| `request-chirp` (Http) | 386.86 (381.31–389.18) | 381.91 (378.02–389.13) | −1.3% |
+
+All four ranges overlap.
+
+### Checked and dropped
+
+- Sorting each record's keys into a new array in `insert()`, in place of `ksort()` on a copy: 6% faster for 100 rows and twice as slow for one.
+- A test for the `]` at the end of a JSON path segment ahead of the regular expression in `parseJsonPathArrayKeys()`: 130 ns with it against 125 without, for a segment without array keys.
