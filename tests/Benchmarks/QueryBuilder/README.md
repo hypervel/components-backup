@@ -15,6 +15,8 @@ Each scenario is a tight loop over one query. `--scenarios` accepts comma-separa
 
 The queries are built on a MySQL connection that is never opened: compiling SQL needs the grammar, not the database. The `read-*` and `write-*` scenarios run their statements on a connection that answers every statement at once (`Fixtures/ReturnsAtOnce.php`), so the builder's read and write methods are timed and the database is not. A scenario whose name ends in `-pgsql` or `-sqlite` runs on that driver's connection and grammar; those exist only where the driver's own code differs.
 
+The `connection-*` scenarios are the exception: they run real statements on an in-memory SQLite table of 100 rows, so what the connection adds on top of PDO is timed. Swoole's SQLite hook is off while they run, since inside a coroutine it sends every SQLite step to a thread pool.
+
 ## Coverage
 
 | Scenarios | Purpose |
@@ -67,6 +69,14 @@ The queries are built on a MySQL connection that is never opened: compiling SQL 
 | `raw-sql-where-in-100` | `toRawSql()` of a `whereIn()` with 100 integers |
 | `select-where-json-pgsql` | A `where` on a JSON path, compiled by the PostgreSQL grammar |
 | `select-full-text-pgsql` | `whereFullText()` on two columns, compiled by the PostgreSQL grammar |
+| `connection-select` | `select()` of one row by its key, with one binding |
+| `connection-select-read-handle` | The same on a connection that has a read handle of its own |
+| `connection-select-own-connection` | The same on a connection subclass with its own `runQueryCallback()`, which keeps `run()` and its callback |
+| `connection-select-session-configurator` | The same with a session configurator registered, which every handle a statement asks for is checked against |
+| `connection-select-in-100`, `connection-select-in-100-strings`, `connection-select-in-100-nulls` | `select()` with 100 bindings: integers, strings, and nulls, which no shortcut in `bindValues()` serves |
+| `connection-update`, `connection-update-own-connection` | `update()` of one row with two bindings, and the same on the connection subclass |
+| `connection-insert` | `insert()` of one row with three bindings |
+| `connection-cursor`, `connection-cursor-100` | `cursor()` read to its end, over one row and over 100 |
 
 ## Comparing revisions
 

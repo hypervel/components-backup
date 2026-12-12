@@ -3,17 +3,22 @@
 
 declare(strict_types=1);
 
+use Hypervel\Container\Container;
 use Hypervel\Database\Connection;
 use Hypervel\Database\MySqlConnection;
+use Hypervel\Database\PdoConnection;
 use Hypervel\Database\PostgresConnection;
 use Hypervel\Database\Query\Builder;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\Query\JoinClause;
+use Hypervel\Database\SessionConfigurator;
 use Hypervel\Database\SQLiteConnection;
+use Hypervel\Events\Dispatcher;
 use Hypervel\Support\Collection;
 use Hypervel\Tests\Benchmarks\MicroBenchmark;
 use Hypervel\Tests\Benchmarks\QueryBuilder\Fixtures\ReturnsAtOnce;
+use Swoole\Runtime;
 
 require dirname(__DIR__, 3) . '/tests/bootstrap.php';
 
@@ -142,6 +147,84 @@ $grammarWithOwnParameter = new class($connection) extends MySqlGrammar {
     public function parameter(mixed $value): string|int|float
     {
         return parent::parameter($value);
+    }
+};
+
+// The connection-* scenarios run real statements on in-memory SQLite, so what the connection adds on top of
+// PDO is timed. Inside a coroutine Swoole runs each SQLite step on its thread pool, about 9 µs a row, which
+// would bury that, so the hook is off while one of them runs.
+$items = static function (): PDO {
+    $pdo = new PDO('sqlite::memory:', options: [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_EMULATE_PREPARES => false,
+        PDO::ATTR_STRINGIFY_FETCHES => false,
+    ]);
+    $pdo->exec('create table items (id integer primary key, name text, score integer)');
+
+    for ($id = 1; $id <= 100; ++$id) {
+        $pdo->exec("insert into items (id, name, score) values ({$id}, 'item {$id}', {$id})");
+    }
+
+    return $pdo;
+};
+
+$handles = [];
+
+$statement = static fn (Closure $run, string $class = SQLiteConnection::class, bool $readHandle = false): Closure => static function (int $operations) use (&$handles, $items, $run, $class, $readHandle): void {
+    $flags = Runtime::getHookFlags();
+    Runtime::setHookFlags($flags & ~SWOOLE_HOOK_PDO_SQLITE);
+
+    try {
+        $database = new $class($handles['write'] ??= $items(), ':memory:');
+        $database->setEventDispatcher(new Dispatcher(new Container));
+
+        if ($readHandle) {
+            $database->setReadPdo($handles['read'] ??= $items());
+        }
+
+        for ($index = 0; $index < $operations; ++$index) {
+            $run($database);
+        }
+    } finally {
+        Runtime::setHookFlags($flags);
+    }
+};
+
+$selectItem = static fn (PdoConnection $database): array => $database->select('select * from items where id = ?', [1]);
+$updateItem = static fn (PdoConnection $database): int => $database->update('update items set score = ? where id = ?', [5, 1]);
+$selectIn = static function (string $column, array $values): Closure {
+    $query = "select count(*) from items where {$column} in (" . implode(', ', array_fill(0, count($values), '?')) . ')';
+
+    return static fn (PdoConnection $database): array => $database->select($query, $values);
+};
+$readCursor = static fn (int $rows): Closure => static function (PdoConnection $database) use ($rows): void {
+    foreach ($database->cursor('select * from items where id <= ?', [$rows]) as $item);
+};
+
+$connectionWithOwnCallback = (new class($noDatabase) extends SQLiteConnection {
+    /**
+     * Run a SQL statement.
+     */
+    protected function runQueryCallback(string $query, array $bindings, Closure $callback): mixed
+    {
+        return parent::runQueryCallback($query, $bindings, $callback);
+    }
+})::class;
+
+$sessionConfigurator = new class implements SessionConfigurator {
+    /**
+     * Return the complete desired state identity for the connection.
+     */
+    public function state(PdoConnection $connection): ?string
+    {
+        return 'tenant:7';
+    }
+
+    /**
+     * Apply the complete desired state to the physical database session.
+     */
+    public function apply(PDO $pdo, string $state, PdoConnection $connection): void
+    {
     }
 };
 
@@ -311,4 +394,27 @@ MicroBenchmark::run([
     'raw-sql-where-in-100' => $write($mysql, static fn (Builder $query) => $query->toRawSql(), static fn (Builder $query): Builder => $query->whereIn('id', range(1, 100))),
     'select-where-json-pgsql' => $write($postgres, static fn (Builder $query) => $query->toSql(), static fn (Builder $query): Builder => $query->where('meta->settings->language', 'en')),
     'select-full-text-pgsql' => $write($postgres, static fn (Builder $query) => $query->toSql(), static fn (Builder $query): Builder => $query->whereFullText(['title', 'body'], 'swoole')),
+    'connection-select' => $statement($selectItem),
+    'connection-select-read-handle' => $statement($selectItem, readHandle: true),
+    'connection-select-own-connection' => $statement($selectItem, $connectionWithOwnCallback),
+    'connection-select-session-configurator' => static function (int $operations) use ($statement, $selectItem, $sessionConfigurator): void {
+        PdoConnection::configureSessionUsing($sessionConfigurator);
+
+        try {
+            $statement($selectItem)($operations);
+        } finally {
+            PdoConnection::flushState();
+        }
+    },
+    'connection-select-in-100' => $statement($selectIn('id', range(1, 100))),
+    'connection-select-in-100-strings' => $statement($selectIn('name', array_map(static fn (int $id): string => "item {$id}", range(1, 100)))),
+    'connection-select-in-100-nulls' => $statement($selectIn('id', array_fill(0, 100, null))),
+    'connection-update' => $statement($updateItem),
+    'connection-update-own-connection' => $statement($updateItem, $connectionWithOwnCallback),
+    'connection-insert' => $statement(static fn (PdoConnection $database): bool => $database->insert(
+        'insert or replace into items (id, name, score) values (?, ?, ?)',
+        [101, 'item 101', 101],
+    )),
+    'connection-cursor' => $statement($readCursor(1)),
+    'connection-cursor-100' => $statement($readCursor(100)),
 ]);

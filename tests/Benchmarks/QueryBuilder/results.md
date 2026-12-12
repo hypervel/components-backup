@@ -347,3 +347,74 @@ All four ranges overlap.
 
 - Sorting each record's keys into a new array in `insert()`, in place of `ksort()` on a copy: 6% faster for 100 rows and twice as slow for one.
 - A test for the `]` at the end of a JSON path segment ahead of the regular expression in `parseJsonPathArrayKeys()`: 130 ns with it against 125 without, for a segment without array keys.
+
+## The connection
+
+A fifth pass, over what `PdoConnection` does around PDO for every statement. A one-row select takes 13% less time, an update 15% less, an insert 10% less and a cursor 9% less. These scenarios run real statements on in-memory SQLite, so PDO's own time is in the figures: the gain is 0.7 to 1.5 µs a statement, and 2.6 to 3.9 µs for one with 100 bindings.
+
+### What changed
+
+The statements, their results, events and errors are the same.
+
+- `select()`, `cursor()`, `statement()` and `affectingStatement()` run their statement inside the connection's own frame, without building a closure for `run()` to hand to `runQueryCallback()`. Both methods are overridable, so a connection class that overrides either still goes through them. The statement code is one method that both routes call.
+- `getPdo()` and `getReadPdo()` return an open handle at once while the worker has no session configurator and no session state to check. With a configurator registered they go straight to the session synchronization, which reads an open handle and its state without the two calls that resolved them.
+- `getReadPdo()` on a connection without a read handle calls `getPdo()`. Before, it resolved the write handle itself.
+- `logQuery()` returns once it has added the duration when there is no `QueryExecuted` listener, no duration handler and no query log.
+- `bindValues()` binds integers and strings before it tests for the other kinds of value.
+- `cursor()` hands its rows on with `yield from`.
+
+### Method
+
+Measured December 12, 2026, on the same machine and PHP settings as above.
+
+- Before: components `9c2d43f07`.
+- After: the same code with the changes of this section.
+
+Each figure is the median of five processes per revision. Swoole's SQLite hook is off, as in the Eloquent suite's `query-*` scenarios.
+
+### Results
+
+Microseconds per statement.
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `connection-select` | 9.53 (9.29–10.24) | 8.26 (7.96–8.29) | −13.4% |
+| `connection-select-read-handle` | 9.46 (9.20–10.13) | 8.37 (8.11–8.46) | −11.5% |
+| `connection-select-session-configurator` | 10.33 (9.95–11.19) | 8.84 (8.61–8.89) | −14.5% |
+| `connection-select-in-100` | 58.37 (57.29–59.59) | 54.54 (54.41–55.36) | −6.6% |
+| `connection-select-in-100-strings` | 82.90 (81.35–85.43) | 79.05 (77.40–79.52) | −4.6% |
+| `connection-select-in-100-nulls` | 53.19 (52.59–54.21) | 50.55 (50.02–50.73) | −5.0% |
+| `connection-update` | 6.65 (6.29–7.03) | 5.63 (5.54–5.93) | −15.3% |
+| `connection-insert` | 6.53 (6.40–7.04) | 5.87 (5.76–5.96) | −10.1% |
+| `connection-cursor` | 11.36 (11.25–12.67) | 10.33 (9.95–10.36) | −9.0% |
+| `connection-cursor-100` | 57.39 (55.05–58.65) | 54.86 (52.97–56.24) | −4.4% |
+
+The ranges of `connection-cursor-100` overlap.
+
+The worst case, a connection class with its own `runQueryCallback()`:
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `connection-select-own-connection` | 9.52 (9.28–10.37) | 9.00 (8.73–9.22) | −5.5% |
+| `connection-update-own-connection` | 6.58 (6.51–7.12) | 6.24 (6.03–6.60) | −5.1% |
+
+It keeps `run()` and `runQueryCallback()` for every statement and still gains from the handle getters, `logQuery()` and `bindValues()`.
+
+Whole queries and requests, with the Eloquent and Http suites:
+
+| Scenario | Before | After | Change |
+|---|---:|---:|---:|
+| `query-1` (Eloquent) | 58.22 (57.15–58.60) | 55.94 (55.21–56.54) | −3.9% |
+| `query-15` (Eloquent) | 75.31 (74.12–76.19) | 72.89 (70.49–73.30) | −3.2% |
+| `query-100` (Eloquent) | 150.09 (147.28–152.64) | 150.74 (144.13–151.84) | +0.4% |
+| `query-200` (Eloquent) | 238.74 (234.51–242.17) | 240.31 (236.41–243.98) | +0.7% |
+| `eager-load-belongs-to-50` (Eloquent) | 135.37 (132.02–137.23) | 132.90 (132.24–134.54) | −1.8% |
+| `request-chirps-page` (Http) | 757.76 (742.95–772.65) | 753.77 (748.74–775.30) | −0.5% |
+| `request-chirp` (Http) | 383.55 (382.40–392.92) | 386.69 (373.66–390.83) | +0.8% |
+
+The ranges of the last five overlap: a request runs three statements, and about 1 µs each is below what these scenarios can show.
+
+### Checked and dropped
+
+- The statement code and the small steps around it written into the frame: 0.12 to 0.26 µs more per statement, for the statement code twice and seven more methods whose override would turn the path off.
+- The steady state of the session synchronization written into the two handle getters: 22 ns more per `getPdo()`, for a second copy of the code that keeps a pooled session's settings matched to its caller.
