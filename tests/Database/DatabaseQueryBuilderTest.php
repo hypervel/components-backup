@@ -2052,7 +2052,7 @@ class DatabaseQueryBuilderTest extends TestCase
 
     public function testWhereInRejectsNestedValues(): void
     {
-        foreach ([[[1, 2], [3]], [new Collection([1, 2])]] as $values) {
+        foreach ([[[1, 2], [3]], [[[1, 2]]], [new Collection([1, 2])]] as $values) {
             try {
                 $this->getBuilder()->from('users')->whereIn('id', $values);
                 $this->fail('Nested values were accepted.');

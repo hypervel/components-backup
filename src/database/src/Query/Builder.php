@@ -1544,19 +1544,16 @@ class Builder implements BuilderContract
             $values = $values->toArray();
         }
 
-        // The count one level of flattening would give, without building the flattened copy.
-        $flattened = 0;
-
+        // Unlike Laravel, check full flattening depth so deeply nested multi-value lists
+        // cannot slip past and produce more bindings than placeholders.
         foreach ($values as $value) {
-            if ($value instanceof Enumerable) {
-                $value = $value->all();
+            if (is_array($value) || $value instanceof Enumerable) {
+                if (count($values) !== count(Arr::flatten($values))) {
+                    throw new InvalidArgumentException('Nested arrays may not be passed to whereIn method.');
+                }
+
+                break;
             }
-
-            $flattened += is_array($value) ? count($value) : 1;
-        }
-
-        if (count($values) !== $flattened) {
-            throw new InvalidArgumentException('Nested arrays may not be passed to whereIn method.');
         }
 
         if (is_string($column) && str_contains($column, '->') && array_any($values, static fn (mixed $value): bool => is_bool($value))) {
