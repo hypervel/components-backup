@@ -87,6 +87,7 @@ use function enum_exists;
 use function explode;
 use function filter_var;
 use function func_get_args;
+use function func_num_args;
 use function get_class;
 use function get_class_methods;
 use function Hypervel\Support\enum_from;
@@ -2948,9 +2949,10 @@ trait HasAttributes
      */
     public function isDirty(array|string|null $attributes = null): bool
     {
+        // Unlike Laravel, an explicit null names no attribute, as leaving the argument out does.
         return $this->hasChanges(
             $this->getDirty(),
-            is_array($attributes) ? $attributes : func_get_args()
+            is_array($attributes) || ($attributes === null && func_num_args() <= 1) ? (array) $attributes : func_get_args()
         );
     }
 
@@ -2988,9 +2990,10 @@ trait HasAttributes
      */
     public function wasChanged(array|string|null $attributes = null): bool
     {
+        // Unlike Laravel, an explicit null names no attribute, as leaving the argument out does.
         return $this->hasChanges(
             $this->getChanges(),
-            is_array($attributes) ? $attributes : func_get_args()
+            is_array($attributes) || ($attributes === null && func_num_args() <= 1) ? (array) $attributes : func_get_args()
         );
     }
 

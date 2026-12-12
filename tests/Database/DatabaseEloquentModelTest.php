@@ -497,6 +497,18 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertFalse($model->isClean(['foo', 'bar']));
     }
 
+    public function testANullAttributeListAsksAboutEveryAttribute(): void
+    {
+        $model = new ModelStub(['foo' => '1', 'bar' => 2]);
+        $model->syncOriginal();
+        $model->bar = 20;
+        $model->syncChanges();
+
+        $this->assertTrue($model->isDirty(null));
+        $this->assertFalse($model->isClean(null));
+        $this->assertTrue($model->wasChanged(null));
+    }
+
     public function testCleanWhenFloatUpdateAttribute(): void
     {
         // test is equivalent
@@ -1564,6 +1576,20 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayNotHasKey('age', $array);
         $this->assertArrayNotHasKey('address', $array);
         $this->assertArrayHasKey('id', $array);
+    }
+
+    public function testMakingNoAttributesHiddenOrVisibleKeepsTheListsOfNames(): void
+    {
+        $model = new ModelStub(['name' => 'foo', 'age' => 'bar']);
+        $model->setHidden(['age']);
+        $model->setVisible(['name', 'age']);
+
+        $model->makeHidden(null);
+        $this->assertSame(['age'], $model->getHidden());
+
+        $model->makeVisible(null);
+        $this->assertSame(['name', 'age'], $model->getVisible());
+        $this->assertSame(['name' => 'foo'], $model->toArray());
     }
 
     public function testDynamicVisible(): void
