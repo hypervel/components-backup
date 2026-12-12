@@ -14,6 +14,7 @@ use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\Grammar;
 use Hypervel\Database\Query\Processors\Processor;
+use Hypervel\Support\Collection;
 use Hypervel\Support\Stringable;
 use Hypervel\Tests\TestCase;
 use InvalidArgumentException;
@@ -316,6 +317,16 @@ class QueryBuilderClausesTest extends TestCase
                 $this->assertSame([], $builder->wheres);
             }
         }
+    }
+
+    public function testInListsCountTheValuesOfANestedCollection(): void
+    {
+        $builder = $this->builder()->from('events')->whereIn('id', [new Collection([7]), 8]);
+
+        $this->assertSame([7, 8], $builder->getBindings());
+
+        $this->expectException(InvalidArgumentException::class);
+        $builder->whereIn('id', [new Collection([1, 2])]);
     }
 
     public function testBetweenBoundsKeepFirstTwoValuesWhilePreservingCompositeEndpoints(): void
