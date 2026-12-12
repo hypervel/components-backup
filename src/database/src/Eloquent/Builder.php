@@ -1648,25 +1648,30 @@ class Builder implements BuilderContract
             return $values;
         }
 
-        if (! array_key_exists($column, $values)) {
-            $timestamp = $this->model->freshTimestampString();
-
-            if (
-                $this->model->hasSetMutator($column)
-                || $this->model->hasAttributeSetMutator($column)
-                || $this->model->hasCast($column)
-            ) {
-                $timestamp = $this->model->newInstance()
-                    ->forceFill([$column => $timestamp])
-                    ->getAttributes()[$column] ?? $timestamp;
-            }
-
-            $values = array_merge([$column => $timestamp], $values);
-        }
-
         $qualifiedColumn = $alias . '.' . $column;
 
-        $values[$qualifiedColumn] = Arr::get($values, $qualifiedColumn, $values[$column]);
+        // Unlike Laravel, the qualified name is looked up as one key: a dotted lookup would
+        // read the timestamp out of an array value stored under the table's own name. A
+        // timestamp is only worked out when the caller gave none under either name.
+        if (! array_key_exists($qualifiedColumn, $values)) {
+            if (array_key_exists($column, $values)) {
+                $timestamp = $values[$column];
+            } else {
+                $timestamp = $this->model->freshTimestampString();
+
+                if (
+                    $this->model->hasSetMutator($column)
+                    || $this->model->hasAttributeSetMutator($column)
+                    || $this->model->hasCast($column)
+                ) {
+                    $timestamp = $this->model->newInstance()
+                        ->forceFill([$column => $timestamp])
+                        ->getAttributes()[$column] ?? $timestamp;
+                }
+            }
+
+            $values[$qualifiedColumn] = $timestamp;
+        }
 
         unset($values[$column]);
 

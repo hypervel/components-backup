@@ -487,7 +487,7 @@ class PostgresGrammar extends Grammar
         $groups = $this->groupJsonColumnsForUpdate($values);
 
         if ($groups === null) {
-            return parent::compileUpdateColumns($query, $values);
+            return $this->compileUnqualifiedUpdateColumns($values);
         }
 
         // Joined sources can share the JSON column name; its source must name the updated table.

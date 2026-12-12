@@ -335,7 +335,7 @@ class SQLiteGrammar extends Grammar
         $groups = $this->groupJsonColumnsForUpdate($values);
 
         if ($groups === null) {
-            return parent::compileUpdateColumns($query, $values);
+            return $this->compileUnqualifiedUpdateColumns($values);
         }
 
         $columns = [];

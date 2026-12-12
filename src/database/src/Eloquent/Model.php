@@ -428,6 +428,20 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     protected static array $defaultInstanceSetup = [];
 
     /**
+     * Whether each class reads the changes an update stores with the framework's own methods.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultUpdateChanges = [];
+
+    /**
+     * Whether each class touches its owners with the framework's own method.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultOwnerTouching = [];
+
+    /**
      * The table name each class's own name gives.
      *
      * @var array<class-string, string>
@@ -1882,7 +1896,10 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     {
         $this->fireModelEvent('saved', false);
 
-        if ($this->isDirty() && ($options['touch'] ?? true)) {
+        // The framework's touchOwners() does nothing without touched relations, so the changes are not looked for.
+        if (($options['touch'] ?? true)
+            && ($this->getTouchedRelations() !== [] || ! (static::$defaultOwnerTouching[static::class] ??= static::inheritsModelMethods(['touchOwners'])))
+            && $this->isDirty()) {
             $this->touchOwners();
         }
 
@@ -1924,8 +1941,12 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
             // Cached setters were merged while building the statement values. Read
             // the raw array here so nondeterministic setters are not run again.
+            // The framework's getDirtyForUpdate() returned getDirty(), the set Laravel records
+            // here, and with nothing refreshed the attributes have not changed since.
             $this->syncChangesFrom(
-                $this->getDirtyFromAttributes($this->attributes)
+                $this->refreshes === [] && (static::$defaultUpdateChanges[static::class] ??= static::inheritsModelMethods(['getDirtyForUpdate', 'refreshSavedAttributes']))
+                    ? $dirty
+                    : $this->getDirtyFromAttributes($this->attributes)
             );
 
             $this->fireModelEvent('updated', false);
@@ -3627,6 +3648,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$defaultRowHydration = [];
         static::$defaultEventFiring = [];
         static::$defaultInstanceSetup = [];
+        static::$defaultUpdateChanges = [];
+        static::$defaultOwnerTouching = [];
         static::$derivedTables = [];
         static::$defaultRecursionGuards = [];
         static::$defaultRelationSerialization = [];
@@ -3663,6 +3686,9 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$defaultCastSerialization = [];
         static::$defaultDateSerialization = [];
         static::$defaultDateFormats = [];
+        static::$defaultDateStorage = [];
+        static::$defaultDirtyChecks = [];
+        static::$defaultChangeSync = [];
         static::$serializationPlans = [];
         static::$casterCache = [];
         static::$castTypeCache = [];

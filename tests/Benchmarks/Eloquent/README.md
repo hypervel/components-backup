@@ -49,6 +49,16 @@ The script creates a temporary SQLite database with 10 authors and 200 chirps, t
 | `model-new` | One new model with no attributes |
 | `model-new-defaults` | The same for a class with its own `defaults()`, which runs every construction step for each instance |
 | `model-new-instance` | `newInstance()` on a model with casts, as a query calls it for the models it builds |
+| `model-new-filled` | One new model given two fillable attributes |
+| `save-insert`, `create` | Inserting a new model with two attributes set, through `save()` and through `create()` |
+| `save-update`, `model-update` | Saving a stored model with one changed attribute, and the same through `update()` |
+| `save-update-customized` | The same save for a class with its own version of every step a save may skip |
+| `save-update-zone` | The same save in a time zone other than UTC, where stored dates are parsed to compare them |
+| `save-unchanged` | Saving a stored model with nothing changed |
+| `model-delete` | Deleting a stored model |
+| `builder-update` | An update through the model's query builder, which adds the timestamp |
+
+The scenarios that write run on a connection that answers every statement at once, so they time the model's own work around the statement and not the database. Each write starts from the row as a query read it.
 
 ## Comparing revisions
 

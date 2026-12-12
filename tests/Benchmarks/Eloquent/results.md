@@ -580,3 +580,80 @@ Microseconds per request.
 
 - A shortcut in `setRelation()` that skips the call that hands a relation autoload callback on, for a class that inherits it: 1.6% faster for such a class with ranges overlapping, and 31% slower for a class with its own method (5.19 → 6.78 µs for 50 calls). The per-class lookup costs what the two calls it saves cost.
 - The test for an empty name kept above the direct read: 3% to 5% slower per read than moving it.
+
+## The changed attributes and timestamps of a save
+
+A save works out which attributes changed once where it did so for every step that asked, and compares stored timestamps without parsing them. Saving a model with one changed attribute is 58% faster, a delete 47%, a save with nothing changed 37%, an insert 21%.
+
+### What changed
+
+- Two date values that differ were each parsed by Carbon to compare them. When both are stored timestamps, null or `''`, they are their own stored form and are not parsed. This holds for a class that inherits the date conversion methods, in UTC, with the default date factory, no test clock and the `Y-m-d H:i:s` format; any other model parses as before.
+- An update records the changes it has just written, and no longer works them out again from the attributes. A class with its own `getDirtyForUpdate()` or `refreshSavedAttributes()`, or with `$refreshes`, keeps the second pass.
+- `finishSave()` looks for changes only when `touchOwners()` can do something with the answer: the model has touched relations, or its class has its own `touchOwners()`. `touchOwners()` returns before the recursion guard when there are no touched relations.
+- `isDirty()` of one name compares that attribute alone, and with no name it stops at the first changed attribute, for a class that inherits `getDirty()` and `hasChanges()`.
+- The saved changes are stored directly for a class that inherits `syncChanges()`.
+- `originalIsEquivalent()` reads its two values directly.
+- The statement: the PostgreSQL and SQLite grammars no longer group an update's columns because one of them carries a table name, as Eloquent's `updated_at` does; `Query\Builder::getFromAlias()` returns a name without whitespace as it is; and `Eloquent\Builder::addUpdatedAtColumn()` looks the caller's timestamp up by its exact key.
+
+### Method
+
+- Before: components `8c553b08b`.
+- After: the same code with the changes above.
+- The machine, the PHP build and the micro method are the ones above. Five processes per revision.
+- The scenarios that write run on a connection that answers every statement at once, with the SQLite grammar, so the database is not in the figures.
+- Whole requests: `tests/Benchmarks/Http/benchmark.php`, five processes per revision.
+
+### Results
+
+#### Micro
+
+Microseconds per call.
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `save-update` | 112.1 | 47.2 | −57.8% | 111.6–113.5 / 46.9–47.9 |
+| `model-update` | 116.9 | 48.9 | −58.1% | 114.6–117.2 / 48.4–50.4 |
+| `model-delete` | 16.03 | 8.47 | −47.1% | 15.87–16.21 / 8.41–8.57 |
+| `save-unchanged` | 6.76 | 4.24 | −37.2% | 6.65–6.90 / 4.20–4.36 |
+| `save-insert` | 57.3 | 45.2 | −21.2% | 54.7–57.6 / 44.1–45.7 |
+| `create` | 68.5 | 57.6 | −15.9% | 66.1–70.2 / 57.1–57.9 |
+| `builder-update` | 27.88 | 24.34 | −12.7% | 27.48–28.22 / 24.14–24.70 |
+| `model-new-filled` | 7.68 | 7.82 | level | 7.60–7.88 / 7.67–7.99 |
+
+`model-new-filled` runs none of the changed code. The peak heap of a save falls with it: `save-update` 11,416 → 10,112 bytes, `save-insert` 8,368 → 6,784.
+
+The worst cases:
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `save-update-customized` | 114.5 | 93.4 | −18.5% | 112.8–114.8 / 91.0–95.1 |
+| `save-update-zone` | 114.0 | 60.2 | −47.2% | 113.1–116.4 / 60.0–61.6 |
+
+A class with its own version of every skipped step keeps every general path. It still gains from the changes that are not shortcuts: `touchOwners()` returning before the recursion guard, the direct reads and the statement. Outside UTC the dates are parsed as before and the rest applies.
+
+Read queries, which reach `getFromAlias()`, and the base builder's own writes, with `tests/Benchmarks/QueryBuilder/benchmark.php`:
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `query-1` | 56.07 | 55.18 | level | 54.48–56.37 / 54.37–55.30 |
+| `query-15` | 74.27 | 72.13 | level | 71.86–74.72 / 71.83–72.83 |
+| `query-100` | 151.9 | 148.6 | level | 151.4–152.3 / 146.8–159.3 |
+| `query-200` | 242.3 | 241.6 | level | 237.6–243.9 / 238.3–242.9 |
+| `eager-load-belongs-to-50` | 134.9 | 132.5 | level | 134.4–138.4 / 128.6–138.0 |
+| `write-update-limit-sqlite` (QueryBuilder) | 7.13 | 6.75 | −5.3% | 7.08–7.15 / 6.69–6.95 |
+| `write-delete-limit-pgsql` (QueryBuilder) | 7.19 | 6.86 | −4.6% | 7.08–7.24 / 6.79–7.02 |
+| `write-update-limit-pgsql` (QueryBuilder) | 8.67 | 8.38 | −3.3% | 8.52–8.87 / 8.29–8.59 |
+| `write-delete-limit-sqlite` (QueryBuilder) | 5.64 | 5.50 | −2.5% | 5.60–5.73 / 5.40–5.64 |
+
+The ranges of the last two overlap. The four limited writes qualify a row identifier with the alias. The other thirteen `write-update*`, `write-upsert*`, `write-increment` and `write-update-or-insert` scenarios of that suite are level, between −1.4% and +1.8% with overlapping ranges: none of them gives the PostgreSQL or SQLite grammar a column with its table name, which the Eloquent scenarios above do.
+
+#### Whole request
+
+Microseconds per request.
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `request-chirps-page` | 753.6 | 746.2 | level | 739.5–760.9 / 741.9–789.3 |
+| `request-chirp` | 383.1 | 379.8 | level | 377.0–388.3 / 374.7–393.1 |
+
+Both requests only read.

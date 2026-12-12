@@ -97,6 +97,7 @@ use function str_ends_with;
 use function str_replace;
 use function str_starts_with;
 use function stripos;
+use function strpbrk;
 use function strripos;
 use function strrpos;
 use function strtolower;
@@ -693,7 +694,14 @@ class Builder implements BuilderContract
      */
     public function getFromAlias(): ?string
     {
-        return $this->fromAlias ?? (is_string($this->from) ? last(preg_split('/\s+as\s+/i', $this->from)) : null);
+        if ($this->fromAlias !== null || ! is_string($this->from)) {
+            return $this->fromAlias;
+        }
+
+        // A name without whitespace cannot hold an alias.
+        return strpbrk($this->from, " \t\n\r\v\f") === false
+            ? $this->from
+            : last(preg_split('/\s+as\s+/i', $this->from));
     }
 
     /**

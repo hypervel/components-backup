@@ -364,6 +364,27 @@ trait HasAttributes
     protected static array $defaultDateFormats = [];
 
     /**
+     * Whether each class converts dates for storage with the framework's own methods.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultDateStorage = [];
+
+    /**
+     * Whether each class works out its changed attributes with the framework's own methods.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultDirtyChecks = [];
+
+    /**
+     * Whether each class stores its saved changes with the framework's own method.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultChangeSync = [];
+
+    /**
      * The serialization plan of each class, or false for a class that converts through the general methods.
      *
      * @var array<class-string, false|SerializationPlan>
@@ -740,11 +761,7 @@ trait HasAttributes
         $createsDefaultDates = $pass?->createsDefaultDates;
 
         if ($createsDefaultDates === null) {
-            $createsDefaultDates = Date::getFacadeRoot()::class === DateFactory::class
-                && DateFactory::usesDefault()
-                && date_default_timezone_get() === 'UTC'
-                // Carbon consults a test clock on every parse, and a clock given as a closure can count on that.
-                && ! CarbonImmutable::hasTestNow();
+            $createsDefaultDates = self::createsDefaultDates();
 
             if ($pass !== null) {
                 $pass->createsDefaultDates = $createsDefaultDates;
@@ -767,6 +784,18 @@ trait HasAttributes
         }
 
         return $pass->standardDateFormats[$connection] ??= $this->getConnectionDateFormat() === 'Y-m-d H:i:s';
+    }
+
+    /**
+     * Determine whether dates are created by the default date factory, in UTC and without a test clock.
+     */
+    private static function createsDefaultDates(): bool
+    {
+        return Date::getFacadeRoot()::class === DateFactory::class
+            && DateFactory::usesDefault()
+            && date_default_timezone_get() === 'UTC'
+            // Carbon consults a test clock on every parse, and a clock given as a closure can count on that.
+            && ! CarbonImmutable::hasTestNow();
     }
 
     /**
@@ -2917,10 +2946,8 @@ trait HasAttributes
     {
         /** @var null|array{model: static, changes: array<string, mixed>} $pending */
         $pending = CoroutineContext::get(self::SYNC_CHANGES_CONTEXT_KEY);
-        $this->changes = ($pending['model'] ?? null) === $this ? $pending['changes'] : $this->getDirty();
-        $this->previous = array_intersect_key($this->getRawOriginal(), $this->changes);
 
-        return $this;
+        return $this->storeChanges(($pending['model'] ?? null) === $this ? $pending['changes'] : $this->getDirty());
     }
 
     /**
@@ -2931,6 +2958,10 @@ trait HasAttributes
      */
     private function syncChangesFrom(array $changes): static
     {
+        if (static::$defaultChangeSync[static::class] ??= static::inheritsModelMethods(['syncChanges'])) {
+            return $this->storeChanges($changes);
+        }
+
         // Pass stored values through the zero-argument hook so overrides run without repeating cached setters.
         $previous = CoroutineContext::get(self::SYNC_CHANGES_CONTEXT_KEY);
         CoroutineContext::set(self::SYNC_CHANGES_CONTEXT_KEY, ['model' => $this, 'changes' => $changes]);
@@ -2943,12 +2974,44 @@ trait HasAttributes
     }
 
     /**
+     * Store the changed attributes and the values they replaced.
+     *
+     * @param array<string, mixed> $changes
+     * @return $this
+     */
+    private function storeChanges(array $changes): static
+    {
+        $this->changes = $changes;
+        $this->previous = array_intersect_key($this->getRawOriginal(), $changes);
+
+        return $this;
+    }
+
+    /**
      * Determine if the model or any of the given attribute(s) have been modified.
      *
      * @param null|array<string>|string $attributes
      */
     public function isDirty(array|string|null $attributes = null): bool
     {
+        // One name, or none, is answered without the list of every changed attribute.
+        if (! is_array($attributes) && func_num_args() <= 1
+            && (static::$defaultDirtyChecks[static::class] ??= static::inheritsModelMethods(['getDirty', 'hasChanges']))) {
+            if ($attributes !== null) {
+                return array_key_exists($attributes, $this->getAttributes()) && ! $this->originalIsEquivalent($attributes);
+            }
+
+            // Known difference: the first changed attribute ends the search, so a comparison
+            // that would throw for a later attribute is not reached.
+            foreach ($this->getAttributes() as $key => $value) {
+                if (! $this->originalIsEquivalent($key)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Unlike Laravel, an explicit null names no attribute, as leaving the argument out does.
         return $this->hasChanges(
             $this->getDirty(),
@@ -3095,8 +3158,8 @@ trait HasAttributes
             return false;
         }
 
-        $attribute = Arr::get($this->attributes, $key);
-        $original = Arr::get($this->original, $key);
+        $attribute = array_key_exists($key, $this->attributes) ? $this->attributes[$key] : Arr::get($this->attributes, $key);
+        $original = $this->original[$key];
 
         if ($attribute === $original) {
             return true;
@@ -3105,6 +3168,18 @@ trait HasAttributes
             return false;
         }
         if ($this->isDateAttribute($key) || $this->isDateCastableWithCustomFormat($key)) {
+            // A stored UTC timestamp, null and '' each convert to themselves, and the two values already differ.
+            // serializeStoredDate() accepts only such timestamps.
+            if (is_string($attribute)
+                && ($original === null || is_string($original))
+                && (static::$defaultDateStorage[static::class] ??= static::inheritsModelMethods(['asDateTime', 'isStandardDateFormat', 'fromDateTime']))
+                && ($attribute === '' || static::serializeStoredDate($attribute) !== null)
+                && ($original === null || $original === '' || static::serializeStoredDate($original) !== null)
+                && self::createsDefaultDates()
+                && $this->getDateFormat() === 'Y-m-d H:i:s') {
+                return false;
+            }
+
             return $this->fromDateTime($attribute)
                 === $this->fromDateTime($original);
         }

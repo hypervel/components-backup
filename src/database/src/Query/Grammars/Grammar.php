@@ -1425,9 +1425,26 @@ class Grammar extends BaseGrammar
     }
 
     /**
+     * Compile the columns for an update statement whose targets cannot carry a table name.
+     *
+     * @param array<string, mixed> $values
+     */
+    protected function compileUnqualifiedUpdateColumns(array $values): string
+    {
+        $columns = [];
+
+        foreach ($values as $key => $value) {
+            $columns[] = $this->wrap(($qualifier = strrpos($key, '.')) === false ? $key : substr($key, $qualifier + 1))
+                . ' = ' . $this->parameter($value);
+        }
+
+        return implode(', ', $columns);
+    }
+
+    /**
      * Group update values by column in order of first appearance.
      *
-     * Returns null when every key is a plain column name, which leaves nothing to group.
+     * Returns null when no key is a JSON path, which leaves nothing to group.
      *
      * @param array<string, mixed> $values
      * @return null|array<string, array<string, mixed>>
@@ -1437,7 +1454,7 @@ class Grammar extends BaseGrammar
         $plain = true;
 
         foreach ($values as $key => $value) {
-            if (str_contains($key, '->') || str_contains($key, '.')) {
+            if (str_contains($key, '->')) {
                 $plain = false;
 
                 break;

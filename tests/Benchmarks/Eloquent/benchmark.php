@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use Hypervel\Database\DatabaseManager;
 use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -16,8 +17,11 @@ use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Account;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Author;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\Chirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\ChirpsDatabase;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\CustomizedInstantChirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\DefaultedChirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\GeneralAccount;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantChirp;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantConnection;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\ObservedChirp;
 use Hypervel\Tests\Benchmarks\MicroBenchmark;
 use Swoole\Runtime;
@@ -186,6 +190,35 @@ try {
         }
     };
 
+    // A write runs on a connection that answers every statement at once, so the model's own work
+    // around the statement is timed and the database is not.
+    $application->make('config')->set('database.connections.instant', ['driver' => 'sqlite', 'database' => 'instant', 'prefix' => '']);
+    $application->make(DatabaseManager::class)->extend('instant', static fn (array $config): InstantConnection => new InstantConnection(
+        static fn () => throw new LogicException('Running a statement must not open a database connection.'),
+        $config['database'],
+        $config['prefix'],
+        $config,
+    ));
+
+    $storedChirp = ['id' => 1, 'text' => 'Chirp 1', 'author_id' => 1, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00'];
+
+    // Each write starts from the row as a query read it: a loop that saved one model again and again
+    // would find its update timestamp already current, which a request's first save never does.
+    $writeStored = static fn (Closure $write, string $model = InstantChirp::class): Closure => static function (int $operations) use ($storedChirp, $write, $model): void {
+        $chirp = (new $model)->newFromBuilder($storedChirp);
+
+        for ($index = 0; $index < $operations; ++$index) {
+            $chirp->setRawAttributes($storedChirp, true);
+            $chirp->exists = true;
+            $write($chirp);
+        }
+    };
+
+    $saveChanged = static function (InstantChirp $chirp): void {
+        $chirp->text = 'Another text';
+        $chirp->save();
+    };
+
     MicroBenchmark::run([
         'query-1' => $query(1),
         'query-15' => $query(15),
@@ -333,6 +366,44 @@ try {
 
             for ($index = 0; $index < $operations; ++$index) {
                 $account->newInstance([], true);
+            }
+        },
+        'model-new-filled' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                new InstantChirp(['text' => 'A new chirp', 'author_id' => 1]);
+            }
+        },
+        'save-insert' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                $chirp = new InstantChirp;
+                $chirp->text = 'A new chirp';
+                $chirp->author_id = 1;
+                $chirp->save();
+            }
+        },
+        'create' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                InstantChirp::create(['text' => 'A new chirp', 'author_id' => 1]);
+            }
+        },
+        'save-update' => $writeStored($saveChanged),
+        'save-update-customized' => $writeStored($saveChanged, CustomizedInstantChirp::class),
+        'save-update-zone' => static function (int $operations) use ($writeStored, $saveChanged): void {
+            $zone = date_default_timezone_get();
+            date_default_timezone_set('America/New_York');
+
+            try {
+                $writeStored($saveChanged)($operations);
+            } finally {
+                date_default_timezone_set($zone);
+            }
+        },
+        'save-unchanged' => $writeStored(static fn (InstantChirp $chirp) => $chirp->save()),
+        'model-update' => $writeStored(static fn (InstantChirp $chirp) => $chirp->update(['text' => 'Another text'])),
+        'model-delete' => $writeStored(static fn (InstantChirp $chirp) => $chirp->delete()),
+        'builder-update' => static function (int $operations): void {
+            for ($index = 0; $index < $operations; ++$index) {
+                InstantChirp::query()->whereKey(1)->update(['text' => 'Another text']);
             }
         },
     ]);
