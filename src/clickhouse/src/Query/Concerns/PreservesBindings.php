@@ -13,6 +13,7 @@ use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Support\Arr;
+use Hypervel\Support\Enumerable;
 use InvalidArgumentException;
 
 use function array_first;
@@ -33,7 +34,15 @@ trait PreservesBindings
      */
     public function getBindings(): array
     {
-        return Arr::flatten($this->getBindingsForSelect(), 1);
+        $bindings = [];
+
+        foreach ($this->getBindingsForSelect() as $group) {
+            foreach ($group as $binding) {
+                $bindings[] = $binding;
+            }
+        }
+
+        return $bindings;
     }
 
     /**
@@ -69,14 +78,26 @@ trait PreservesBindings
             $values = $values->toArray();
         }
 
-        if (count($values) !== count(Arr::flatten($values))) {
+        $nested = false;
+
+        foreach ($values as $value) {
+            if (is_array($value) || $value instanceof Enumerable) {
+                $nested = true;
+
+                break;
+            }
+        }
+
+        if ($nested && count($values) !== count(Arr::flatten($values))) {
             throw new InvalidArgumentException('Nested arrays may not be passed to whereIn method.');
         }
 
         $this->wheres[] = compact('type', 'column', 'values', 'boolean');
 
+        $bindings = $this->cleanBindings($values);
+
         // Flatten only this IN list; subquery bindings may contain actual Array values.
-        $this->addBinding(Arr::flatten($this->cleanBindings($values)), 'where');
+        $this->addBinding($nested ? Arr::flatten($bindings) : $bindings, 'where');
 
         return $this;
     }

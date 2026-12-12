@@ -136,6 +136,13 @@ class Builder implements BuilderContract
     protected static array $macros = [];
 
     /**
+     * Whether each builder class creates new model instances with the framework's own method.
+     *
+     * @var array<class-string, bool>
+     */
+    protected static array $defaultModelCreation = [];
+
+    /**
      * All of the locally registered builder macros.
      *
      * @var array<string, callable>
@@ -540,25 +547,39 @@ class Builder implements BuilderContract
      */
     public function hydrate(array $items): Collection
     {
-        $instance = $this->newModelInstance();
+        // Unlike Laravel, the rows are hydrated from the query's own model and given the connection they
+        // were read on, so no model is built only to hand its settings on. A builder with its own
+        // newModelInstance() still has it called.
+        if (self::usesDefaultModelCreation()) {
+            $instance = $this->model;
+            $connection = $this->query->getConnection()->getWritableName();
+        } else {
+            $instance = $this->newModelInstance();
+            $connection = null;
+        }
+
         $preventsLazyLoading = count($items) > 1 && Model::preventsLazyLoading();
 
         // Unlike Laravel, we copy ordinary models from one prototype. Models with custom per-instance setup
         // go through newFromBuilder() for every row.
-        if (count($items) > 1 && ($models = $instance->newManyFromBuilder($items, $preventsLazyLoading)) !== null) {
+        if (count($items) > 1 && ($models = $instance->newManyFromBuilder($items, $preventsLazyLoading, $connection)) !== null) {
             return $instance->newCollection($models);
         }
 
-        return $instance->newCollection(array_map(function ($item) use ($instance, $preventsLazyLoading) {
-            $model = $instance->newFromBuilder($item);
+        $models = [];
+
+        foreach ($items as $key => $item) {
+            $model = $instance->newFromBuilder($item, $connection);
 
             // Preserve a model's own lazy-loading opt-in when the global default is off.
             if ($preventsLazyLoading) {
                 $model->preventsLazyLoading = true;
             }
 
-            return $model;
-        }, $items));
+            $models[$key] = $model;
+        }
+
+        return $instance->newCollection($models);
     }
 
     /**
@@ -1040,9 +1061,24 @@ class Builder implements BuilderContract
      */
     public function getModels(array|string $columns = ['*']): array
     {
-        return $this->model->hydrate(
-            $this->query->get($columns)->all()
-        )->all();
+        $items = $this->query->get($columns)->all();
+
+        // Unlike Laravel, the rows are hydrated on this builder: the model would forward the call to a
+        // new builder and base query made only for that. A model that declares hydrate() is still asked.
+        // So is the model of a builder with its own newModelInstance() when the query has pending
+        // attributes: on this builder that method would fill them into a model, which a new builder never does.
+        return (method_exists($this->model, 'hydrate')
+            || ($this->pendingAttributes !== [] && ! self::usesDefaultModelCreation())
+            ? $this->model->hydrate($items)
+            : $this->hydrate($items))->all();
+    }
+
+    /**
+     * Determine whether this builder class creates new model instances with the framework's own method.
+     */
+    private static function usesDefaultModelCreation(): bool
+    {
+        return static::$defaultModelCreation[static::class] ??= (new ReflectionMethod(static::class, 'newModelInstance'))->class === self::class;
     }
 
     /**
@@ -1612,25 +1648,30 @@ class Builder implements BuilderContract
             return $values;
         }
 
-        if (! array_key_exists($column, $values)) {
-            $timestamp = $this->model->freshTimestampString();
-
-            if (
-                $this->model->hasSetMutator($column)
-                || $this->model->hasAttributeSetMutator($column)
-                || $this->model->hasCast($column)
-            ) {
-                $timestamp = $this->model->newInstance()
-                    ->forceFill([$column => $timestamp])
-                    ->getAttributes()[$column] ?? $timestamp;
-            }
-
-            $values = array_merge([$column => $timestamp], $values);
-        }
-
         $qualifiedColumn = $alias . '.' . $column;
 
-        $values[$qualifiedColumn] = Arr::get($values, $qualifiedColumn, $values[$column]);
+        // Unlike Laravel, the qualified name is looked up as one key: a dotted lookup would
+        // read the timestamp out of an array value stored under the table's own name. A
+        // timestamp is only worked out when the caller gave none under either name.
+        if (! array_key_exists($qualifiedColumn, $values)) {
+            if (array_key_exists($column, $values)) {
+                $timestamp = $values[$column];
+            } else {
+                $timestamp = $this->model->freshTimestampString();
+
+                if (
+                    $this->model->hasSetMutator($column)
+                    || $this->model->hasAttributeSetMutator($column)
+                    || $this->model->hasCast($column)
+                ) {
+                    $timestamp = $this->model->newInstance()
+                        ->forceFill([$column => $timestamp])
+                        ->getAttributes()[$column] ?? $timestamp;
+                }
+            }
+
+            $values[$qualifiedColumn] = $timestamp;
+        }
 
         unset($values[$column]);
 
@@ -2433,6 +2474,7 @@ class Builder implements BuilderContract
     public static function flushState(): void
     {
         static::$macros = [];
+        static::$defaultModelCreation = [];
     }
 
     /**
