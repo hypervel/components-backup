@@ -3806,26 +3806,6 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Execute the given callback without custom fetch mode arguments.
-     *
-     * @template TReturn
-     *
-     * @param callable(): TReturn $callback
-     * @return TReturn
-     */
-    protected function withoutFetchUsing(callable $callback): mixed
-    {
-        $previousOverride = $this->fetchUsingOverride;
-        $this->fetchUsingOverride = [];
-
-        try {
-            return $callback();
-        } finally {
-            $this->fetchUsingOverride = $previousOverride;
-        }
-    }
-
-    /**
      * Remove the group limit keys from the results in the collection.
      *
      * @param Collection<TKey, TValue> $items
