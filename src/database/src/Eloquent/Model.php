@@ -555,7 +555,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
         // The instance that boots its class is handed to the boot events, which can change it, so the
         // record is taken from a later one.
-        $before = $state === null && $attributes === [] && isset(static::$booted[$class]) && ! isset(static::$booting[$class])
+        $before = $state === null && isset(static::$booted[$class]) && ! isset(static::$booting[$class])
             ? get_object_vars($this)
             : null;
 
@@ -571,11 +571,12 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
         $this->syncOriginal();
 
-        $this->fill($attributes);
-
+        // Taken before the given attributes are filled in, so they are not part of the record.
         if ($before !== null) {
             static::$initialStates[$class] = $this->initialStateSince($before);
         }
+
+        $this->fill($attributes);
     }
 
     /**

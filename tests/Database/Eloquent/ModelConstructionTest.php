@@ -39,11 +39,10 @@ class ModelConstructionTest extends TestCase
     {
         $attributes = ['title' => 'first'];
 
-        // The first instance boots the class, and the record is taken from a later one built without
-        // attributes. So the three instances here all run the constructor's steps.
-        new $model;
-        $filled = new $model($attributes);
+        // The first instance boots the class, and the record is taken from the next one, before its
+        // attributes are filled in. So the two instances here both run the constructor's steps.
         $empty = new $model;
+        $filled = new $model($attributes);
 
         $this->assertNotEmpty($this->initialState($model));
         $this->assertSame((array) $empty, (array) new $model);

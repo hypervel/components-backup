@@ -741,3 +741,35 @@ Microseconds per request.
 | `request-chirp` | 386.2 | 378.2 | level | 373.7–392.5 / 373.0–390.7 |
 
 Both requests only read.
+
+## The construction record of a class first built with attributes
+
+A class had what its construction changes recorded only from an instance built with no attributes. A worker that only ever builds a class as `new Post([...])`, and never queries it, ran every construction step for each instance. The record is now taken before the given attributes are filled in, so the first instance built after the class has booted gives it, with or without attributes. A new model given two attributes is 62% faster for such a class.
+
+### Method
+
+- Before: components `6e4d0fd93`.
+- After: the same code with the change above.
+- The machine, the PHP build and the micro method are the ones above. Five processes per revision. Each process runs only the scenarios below, so no class in the first four is built without attributes before it is timed.
+- Whole requests: `tests/Benchmarks/Http/benchmark.php`, five processes per revision.
+
+### Results
+
+Microseconds per call.
+
+| Scenario | Before | After | Change | Range before / after |
+| --- | ---: | ---: | ---: | --- |
+| `model-new-filled` | 3.63 | 1.39 | −61.7% | 3.60–3.72 / 1.38–1.41 |
+| `model-new-filled-decimal` | 7.25 | 4.57 | −37.0% | 7.18–7.32 / 4.51–4.67 |
+| `model-new-filled-casts` | 8.74 | 5.70 | −34.7% | 8.49–8.82 / 5.60–5.78 |
+| `model-new-filled-customized` | 8.22 | 5.52 | −32.8% | 8.04–8.41 / 5.41–5.62 |
+| `model-new` | 0.216 | 0.215 | level | 0.212–0.216 / 0.212–0.217 |
+| `model-new-defaults` | 2.57 | 2.61 | level | 2.52–2.58 / 2.57–2.72 |
+| `model-new-instance` | 0.474 | 0.479 | level | 0.469–0.476 / 0.475–0.485 |
+| `hydrate-1` | 2.49 | 2.50 | level | 2.46–2.52 / 2.49–2.52 |
+| `hydrate-100` | 28.43 | 28.34 | level | 27.94–29.10 / 28.18–28.61 |
+| `create` | 40.49 | 40.04 | level | 40.11–41.03 / 39.83–40.95 |
+| `request-plain` | 65.05 | 63.96 | level | 64.28–66.79 / 63.75–64.36 |
+| `request-chirps-page` | 752.2 | 741.0 | level | 731.5–773.9 / 738.2–761.4 |
+
+`create()` builds its class once without attributes for the query, so it was recorded before too. A class with its own version of a construction step is not recorded and runs every step, as `model-new-defaults` shows.
