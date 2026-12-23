@@ -34,8 +34,6 @@
 - [Eager Loading](#eager-loading)
     - [Constraining Eager Loads](#constraining-eager-loads)
     - [Lazy Eager Loading](#lazy-eager-loading)
-    - [Automatic Eager Loading](#automatic-eager-loading)
-    - [Preventing Lazy Loading](#preventing-lazy-loading)
 - [Inserting and Updating Related Models](#inserting-and-updating-related-models)
     - [The `save` Method](#the-save-method)
     - [The `create` Method](#the-create-method)
@@ -100,11 +98,13 @@ class User extends Model
 }
 ```
 
-The first argument passed to the `hasOne` method is the name of the related model class. Once the relationship is defined, we may retrieve the related record using Eloquent's dynamic properties. Dynamic properties allow you to access relationship methods as if they were properties defined on the model:
+The first argument passed to the `hasOne` method is the name of the related model class. Once the relationship is defined, we may load the related record using the `with` method and read it as a property of the model:
 
 ```php
-$phone = User::find(1)->phone;
+$phone = User::with('phone')->find(1)->phone;
 ```
+
+Reading a relationship as a property never runs a query, so the relationship must be [loaded first](#relationship-methods-vs-dynamic-properties).
 
 Eloquent determines the foreign key of the relationship based on the parent model name. In this case, the `Phone` model is automatically assumed to have a `user_id` foreign key. If you wish to override this convention, you may pass a second argument to the `hasOne` method:
 
@@ -196,12 +196,12 @@ class Post extends Model
 
 Remember, Eloquent will automatically determine the proper foreign key column for the `Comment` model. By convention, Eloquent will take the "snake case" name of the parent model and suffix it with `_id`. So, in this example, Eloquent will assume the foreign key column on the `Comment` model is `post_id`.
 
-Once the relationship method has been defined, we can access the [collection](/docs/{{version}}/eloquent-collections) of related comments by accessing the `comments` property. Remember, since Eloquent provides "dynamic relationship properties", we can access relationship methods as if they were defined as properties on the model:
+Once the relationship method has been defined, we can load the related comments using the `with` method and read the [collection](/docs/{{version}}/eloquent-collections) of comments from the `comments` property:
 
 ```php
 use App\Models\Post;
 
-$comments = Post::find(1)->comments;
+$comments = Post::with('comments')->find(1)->comments;
 
 foreach ($comments as $comment) {
     // ...
@@ -298,12 +298,12 @@ class Comment extends Model
 }
 ```
 
-Once the relationship has been defined, we can retrieve a comment's parent post by accessing the `post` "dynamic relationship property":
+Once the relationship has been defined, we can retrieve a comment's parent post by loading the `post` relationship and reading it as a property:
 
 ```php
 use App\Models\Comment;
 
-$comment = Comment::find(1);
+$comment = Comment::with('post')->find(1);
 
 return $comment->post->title;
 ```
@@ -599,11 +599,7 @@ The first argument passed to the `hasOneThrough` method is the name of the final
 Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by invoking the `through` method and supplying the names of those relationships. For example, if the `Mechanic` model has a `cars` relationship and the `Car` model has an `owner` relationship, you may define a "has-one-through" relationship connecting the mechanic and the owner like so:
 
 ```php
-// String based syntax...
 return $this->through('cars')->has('owner');
-
-// Dynamic syntax...
-return $this->throughCars()->hasOwner();
 ```
 
 <a name="has-one-through-key-conventions"></a>
@@ -634,11 +630,7 @@ class Mechanic extends Model
 Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by invoking the `through` method and supplying the names of those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
 
 ```php
-// String based syntax...
 return $this->through('cars')->has('owner');
-
-// Dynamic syntax...
-return $this->throughCars()->hasOwner();
 ```
 
 <a name="has-many-through"></a>
@@ -689,11 +681,7 @@ The first argument passed to the `hasManyThrough` method is the name of the fina
 Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by invoking the `through` method and supplying the names of those relationships. For example, if the `Application` model has an `environments` relationship and the `Environment` model has a `deployments` relationship, you may define a "has-many-through" relationship connecting the application and the deployments like so:
 
 ```php
-// String based syntax...
 return $this->through('environments')->has('deployments');
-
-// Dynamic syntax...
-return $this->throughEnvironments()->hasDeployments();
 ```
 
 Though the `Deployment` model's table does not contain a `application_id` column, the `hasManyThrough` relation provides access to an application's deployments via `$application->deployments`. To retrieve these models, Eloquent inspects the `application_id` column on the intermediate `Environment` model's table. After finding the relevant environment IDs, they are used to query the `Deployment` model's table.
@@ -723,11 +711,7 @@ class Application extends Model
 Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by invoking the `through` method and supplying the names of those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
 
 ```php
-// String based syntax...
 return $this->through('environments')->has('deployments');
-
-// Dynamic syntax...
-return $this->throughEnvironments()->hasDeployments();
 ```
 
 <a name="scoped-relationships"></a>
@@ -840,12 +824,12 @@ class User extends Model
 }
 ```
 
-Once the relationship is defined, you may access the user's roles using the `roles` dynamic relationship property:
+Once the relationship is defined, you may load the user's roles and read them from the `roles` property:
 
 ```php
 use App\Models\User;
 
-$user = User::find(1);
+$user = User::with('roles')->find(1);
 
 foreach ($user->roles as $role) {
     // ...
@@ -900,12 +884,12 @@ As you can see, the relationship is defined exactly the same as its `User` model
 <a name="retrieving-intermediate-table-columns"></a>
 ### Retrieving Intermediate Table Columns
 
-As you have already learned, working with many-to-many relations requires the presence of an intermediate table. Eloquent provides some very helpful ways of interacting with this table. For example, let's assume our `User` model has many `Role` models that it is related to. After accessing this relationship, we may access the intermediate table using the `pivot` attribute on the models:
+As you have already learned, working with many-to-many relations requires the presence of an intermediate table. Eloquent provides some very helpful ways of interacting with this table. For example, let's assume our `User` model has many `Role` models that it is related to. After loading this relationship, we may access the intermediate table using the `pivot` attribute on the models:
 
 ```php
 use App\Models\User;
 
-$user = User::find(1);
+$user = User::with('roles')->find(1);
 
 foreach ($user->roles as $role) {
     echo $role->pivot->created_at;
@@ -1211,22 +1195,22 @@ class User extends Model
 <a name="one-to-one-polymorphic-retrieving-the-relationship"></a>
 #### Retrieving the Relationship
 
-Once your database table and models are defined, you may access the relationships via your models. For example, to retrieve the image for a post, we can access the `image` dynamic relationship property:
+Once your database table and models are defined, you may access the relationships via your models. For example, to retrieve the image for a post, we can load the `image` relationship and read it as a property:
 
 ```php
 use App\Models\Post;
 
-$post = Post::find(1);
+$post = Post::with('image')->find(1);
 
 $image = $post->image;
 ```
 
-You may retrieve the parent of the polymorphic model by accessing the name of the method that performs the call to `morphTo`. In this case, that is the `imageable` method on the `Image` model. So, we will access that method as a dynamic relationship property:
+You may retrieve the parent of the polymorphic model by accessing the name of the method that performs the call to `morphTo`. In this case, that is the `imageable` method on the `Image` model. So, we will load that relationship and read it as a property:
 
 ```php
 use App\Models\Image;
 
-$image = Image::find(1);
+$image = Image::with('imageable')->find(1);
 
 $imageable = $image->imageable;
 ```
@@ -1330,24 +1314,24 @@ class Video extends Model
 <a name="one-to-many-polymorphic-retrieving-the-relationship"></a>
 #### Retrieving the Relationship
 
-Once your database table and models are defined, you may access the relationships via your model's dynamic relationship properties. For example, to access all of the comments for a post, we can use the `comments` dynamic property:
+Once your database table and models are defined, you may access the relationships via your models. For example, to access all of the comments for a post, we can load the `comments` relationship and read it as a property:
 
 ```php
 use App\Models\Post;
 
-$post = Post::find(1);
+$post = Post::with('comments')->find(1);
 
 foreach ($post->comments as $comment) {
     // ...
 }
 ```
 
-You may also retrieve the parent of a polymorphic child model by accessing the name of the method that performs the call to `morphTo`. In this case, that is the `commentable` method on the `Comment` model. So, we will access that method as a dynamic relationship property in order to access the comment's parent model:
+You may also retrieve the parent of a polymorphic child model by accessing the name of the method that performs the call to `morphTo`. In this case, that is the `commentable` method on the `Comment` model. So, we will load that relationship and read it as a property in order to access the comment's parent model:
 
 ```php
 use App\Models\Comment;
 
-$comment = Comment::find(1);
+$comment = Comment::with('commentable')->find(1);
 
 $commentable = $comment->commentable;
 ```
@@ -1535,12 +1519,12 @@ class Tag extends Model
 <a name="many-to-many-polymorphic-retrieving-the-relationship"></a>
 #### Retrieving the Relationship
 
-Once your database table and models are defined, you may access the relationships via your models. For example, to access all of the tags for a post, you may use the `tags` dynamic relationship property:
+Once your database table and models are defined, you may access the relationships via your models. For example, to access all of the tags for a post, you may load the `tags` relationship and read it as a property:
 
 ```php
 use App\Models\Post;
 
-$post = Post::find(1);
+$post = Post::with('tags')->find(1);
 
 foreach ($post->tags as $tag) {
     // ...
@@ -1552,7 +1536,7 @@ You may retrieve the parent of a polymorphic relation from the polymorphic child
 ```php
 use App\Models\Tag;
 
-$tag = Tag::find(1);
+$tag = Tag::with(['posts', 'videos'])->find(1);
 
 foreach ($tag->posts as $post) {
     // ...
@@ -1702,19 +1686,25 @@ where user_id = ? and (active = 1 or votes >= 100)
 <a name="relationship-methods-vs-dynamic-properties"></a>
 ### Relationship Methods vs. Dynamic Properties
 
-If you do not need to add additional constraints to an Eloquent relationship query, you may access the relationship as if it were a property. For example, continuing to use our `User` and `Post` example models, we may access all of a user's posts like so:
+A relationship method returns a query for the related models, so you may add constraints to it before running it. Reading the relationship as a property returns the related models that have already been loaded. For example, continuing to use our `User` and `Post` example models, we may load a user's posts and then read them like so:
 
 ```php
 use App\Models\User;
 
-$user = User::find(1);
+$user = User::with('posts')->find(1);
 
 foreach ($user->posts as $post) {
     // ...
 }
 ```
 
-Dynamic relationship properties perform "lazy loading", meaning they will only load their relationship data when you actually access them. Because of this, developers often use [eager loading](#eager-loading) to pre-load relationships they know will be accessed after loading the model. Eager loading provides a significant reduction in SQL queries that must be executed to load a model's relations.
+Unlike Laravel, reading a relationship as a property never runs a query. You should load the relationship first using [eager loading](#eager-loading): the `with` method when retrieving the model, or the `load` and `loadMissing` methods on a model or collection you have already retrieved. Reading a relationship that has not been loaded throws a `Hypervel\Database\LazyLoadingViolationException` that names the model and the relationship.
+
+If you only need the related models once and do not need them kept on the parent model, you may call the relationship method and run its query:
+
+```php
+$posts = $user->posts()->get();
+```
 
 <a name="querying-relationship-existence"></a>
 ### Querying Relationship Existence
@@ -2075,7 +2065,7 @@ $activities->loadMorphCount('parentable', [
 <a name="eager-loading"></a>
 ## Eager Loading
 
-When accessing Eloquent relationships as properties, the related models are "lazy loaded". This means the relationship data is not actually loaded until you first access the property. However, Eloquent can "eager load" relationships at the time you query the parent model. Eager loading alleviates the "N + 1" query problem. To illustrate the N + 1 query problem, consider a `Book` model that "belongs to" to an `Author` model:
+A relationship must be loaded before it is read as a property. Eloquent can "eager load" relationships at the time you query the parent model, retrieving the related models for every parent in a single query. Eager loading avoids the "N + 1" query problem. To illustrate the N + 1 query problem, consider a `Book` model that "belongs to" an `Author` model:
 
 ```php
 <?php
@@ -2097,7 +2087,7 @@ class Book extends Model
 }
 ```
 
-Now, let's retrieve all books and their authors:
+Now, let's retrieve all books and their authors by querying each book's author in a loop:
 
 ```php
 use App\Models\Book;
@@ -2105,7 +2095,7 @@ use App\Models\Book;
 $books = Book::all();
 
 foreach ($books as $book) {
-    echo $book->author->name;
+    echo $book->author()->first()->name;
 }
 ```
 
@@ -2432,92 +2422,6 @@ $activities = ActivityFeed::with('parentable')
     ]);
 ```
 
-<a name="automatic-eager-loading"></a>
-### Automatic Eager Loading
-
-In many cases, Hypervel can automatically eager load the relationships you access. To enable automatic eager loading, you should invoke the `Model::automaticallyEagerLoadRelationships` method within the `boot` method of your application's `AppServiceProvider`:
-
-```php
-use Hypervel\Database\Eloquent\Model;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Model::automaticallyEagerLoadRelationships();
-}
-```
-
-When this feature is enabled, Hypervel will attempt to automatically load any relationships you access that have not been previously loaded. For example, consider the following scenario:
-
-```php
-use App\Models\User;
-
-$users = User::all();
-
-foreach ($users as $user) {
-    foreach ($user->posts as $post) {
-        foreach ($post->comments as $comment) {
-            echo $comment->content;
-        }
-    }
-}
-```
-
-Typically, the code above would execute a query for each user in order to retrieve their posts, as well as a query for each post to retrieve its comments. However, when the `automaticallyEagerLoadRelationships` feature has been enabled, Hypervel will automatically [lazy eager load](#lazy-eager-loading) the posts for all users in the user collection when you attempt to access the posts on any of the retrieved users. Likewise, when you attempt to access the comments for any retrieved post, all comments will be lazy eager loaded for all posts that were originally retrieved.
-
-If you do not want to globally enable automatic eager loading, you can still enable this feature for a single Eloquent collection instance by invoking the `withRelationshipAutoloading` method on the collection:
-
-```php
-$users = User::where('vip', true)->get();
-
-return $users->withRelationshipAutoloading();
-```
-
-When automatic eager loading is enabled globally, you may disable it for the models retrieved or made within a closure by invoking the `withoutAutomaticallyEagerLoadingRelationships` method. Like `withoutEvents`, it only affects the current coroutine:
-
-```php
-$users = Model::withoutAutomaticallyEagerLoadingRelationships(function () {
-    return User::where('vip', true)->get();
-});
-```
-
-<a name="preventing-lazy-loading"></a>
-### Preventing Lazy Loading
-
-As previously discussed, eager loading relationships can often provide significant performance benefits to your application. Therefore, if you would like, you may instruct Hypervel to always prevent the lazy loading of relationships. To accomplish this, you may invoke the `preventLazyLoading` method offered by the base Eloquent model class. Typically, you should call this method within the `boot` method of your application's `AppServiceProvider` class.
-
-The `preventLazyLoading` method accepts an optional boolean argument that indicates if lazy loading should be prevented. For example, you may wish to only disable lazy loading in non-production environments so that your production environment will continue to function normally even if a lazy loaded relationship is accidentally present in production code:
-
-```php
-use Hypervel\Database\Eloquent\Model;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Model::preventLazyLoading(! $this->app->isProduction());
-}
-```
-
-After preventing lazy loading, Eloquent will throw a `Hypervel\Database\LazyLoadingViolationException` exception when your application attempts to lazy load any Eloquent relationship.
-
-You may customize the behavior of lazy loading violations using the `handleLazyLoadingViolationUsing` method. For example, using this method, you may instruct lazy loading violations to only be logged instead of interrupting the application's execution with exceptions:
-
-```php
-use Hypervel\Database\LazyLoadingViolationException;
-
-Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation, LazyLoadingViolationException $exception) {
-    $class = $model::class;
-
-    info("Attempted to lazy load [{$relation}] on model [{$class}].", ['exception' => $exception]);
-});
-```
-
-The callback receives the violation exception as its third argument.
-
 <a name="inserting-and-updating-related-models"></a>
 ## Inserting and Updating Related Models
 
@@ -2537,7 +2441,7 @@ $post = Post::find(1);
 $post->comments()->save($comment);
 ```
 
-Note that we did not access the `comments` relationship as a dynamic property. Instead, we called the `comments` method to obtain an instance of the relationship. The `save` method will automatically add the appropriate `post_id` value to the new `Comment` model.
+Note that we did not read the `comments` relationship as a property. Instead, we called the `comments` method to obtain an instance of the relationship. The `save` method will automatically add the appropriate `post_id` value to the new `Comment` model.
 
 If you need to save multiple related models, you may use the `saveMany` method:
 
@@ -2567,7 +2471,7 @@ $post->comments;
 If you would like to `save` your model and all of its associated relationships, you may use the `push` method. In this example, the `Post` model will be saved as well as its comments and the comment's authors:
 
 ```php
-$post = Post::find(1);
+$post = Post::with('comments.author')->find(1);
 
 $post->comments[0]->message = 'Message';
 $post->comments[0]->author->name = 'Author Name';

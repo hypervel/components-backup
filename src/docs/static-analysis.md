@@ -61,6 +61,7 @@
     - [Conditional Bindings](#conditional-bindings)
     - [Model Relations](#model-relations)
     - [Model Columns](#model-columns)
+    - [Model Declarations](#model-declarations)
     - [Model Scopes and Accessors](#model-scopes-and-accessors)
     - [Model Observers](#model-observers)
     - [Appended Attributes](#appended-attributes)
@@ -481,7 +482,7 @@ Each callback in an eager loading array receives its own key's relation, followi
 
 A relationship method without a relation return type, such as an untyped method, is still recognized, but its related model is unknown: `$user->posts` is `mixed`, and a nested path such as `posts.comments` is not checked beyond it.
 
-A relationship registered using `resolveRelationUsing` while the application boots is typed by its resolver's return type, which the analysis reads without running the resolver. Calls such as `throughCars()` and `hasOwner()` have the types of `through('cars')` and `has('owner')`.
+A relationship registered using `resolveRelationUsing` while the application boots is typed by its resolver's return type, which the analysis reads without running the resolver.
 
 <a name="custom-builders-and-collections"></a>
 ### Custom Builders and Collections
@@ -856,7 +857,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Conditional Bindings](#conditional-bindings) | `hypervel.requestDependentBinding` |
 | [Model Relations](#model-relations) | `hypervel.relationExistence` |
 | [Model Columns](#model-columns) | `argument.type` for column names |
-| [Declared Columns](#declared-columns) | `hypervel.modelColumns` |
+| [Model Declarations](#model-declarations) | `hypervel.modelDeclaration` |
 | [Model Scopes and Accessors](#model-scopes-and-accessors) | `hypervel.legacyModelScope`, `hypervel.noPublicModelScopeMethod`, `hypervel.noPublicModelAccessorMethod` |
 | [Model Observers](#model-observers) | `hypervel.observerAttribute` |
 | [Appended Attributes](#appended-attributes) | `hypervel.modelAppends` |
@@ -1464,10 +1465,10 @@ A name qualified by a table, such as `users.email`, is checked against that tabl
 
 You may check the column arguments of your own code using the [`model-property`](#model-property) type. These checks may be disabled using the `checkModelProperties` parameter.
 
-<a name="declared-columns"></a>
-### Declared Columns
+<a name="model-declarations"></a>
+### Model Declarations
 
-A model that declares its columns with the `UseColumns` attribute is checked when it is first used, and a mistake in its columns class throws an exception then. The same mistakes are reported during analysis, on the columns class or the model, with the message the exception would carry:
+Eloquent checks a model's class when the model is first used, and throws an exception for a declaration it does not support, such as a mistake in the model's columns class or a Laravel setting that Hypervel replaced. The same mistakes are reported during analysis, on the model or its columns class, with the message the exception would carry:
 
 ```php
 class FlightColumns extends Columns
@@ -1479,7 +1480,7 @@ class FlightColumns extends Columns
 }
 ```
 
-Fix the declaration the message names. A model's own settings are checked too, such as a `$casts` property on a model whose columns class already declares each column's type.
+Fix the declaration the message names. A model's own settings are checked too, such as a `$casts` property on a model whose columns class already declares each column's type, or a `$visible` property.
 
 <a name="model-scopes-and-accessors"></a>
 ### Model Scopes and Accessors

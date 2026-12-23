@@ -893,7 +893,7 @@ use App\Models\Invoice;
 use App\Notifications\InvoicePaid;
 
 Route::get('/notification', function () {
-    $invoice = Invoice::find(1);
+    $invoice = Invoice::with('user')->find(1);
 
     return (new InvoicePaid($invoice))
         ->toMail($invoice->user);

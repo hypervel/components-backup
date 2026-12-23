@@ -87,15 +87,9 @@ In addition, the `Hypervel\Database\Eloquent\Collection` class provides a supers
 [load](#method-load)
 [loadMissing](#method-loadMissing)
 [modelKeys](#method-modelKeys)
-[makeVisible](#method-makeVisible)
-[makeHidden](#method-makeHidden)
-[mergeVisible](#method-mergeVisible)
-[mergeHidden](#method-mergeHidden)
 [only](#method-only)
 [partition](#method-partition)
 [setAppends](#method-setAppends)
-[setVisible](#method-setVisible)
-[setHidden](#method-setHidden)
 [toQuery](#method-toquery)
 [unique](#method-unique)
 [withoutAppends](#method-withoutAppends)
@@ -233,42 +227,6 @@ $users->modelKeys();
 // [1, 2, 3, 4, 5]
 ```
 
-<a name="method-makeVisible"></a>
-#### `makeVisible($attributes)` {.collection-method}
-
-The `makeVisible` method [makes attributes visible](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json) that are typically "hidden" on each model in the collection:
-
-```php
-$users = $users->makeVisible(['address', 'phone_number']);
-```
-
-<a name="method-makeHidden"></a>
-#### `makeHidden($attributes)` {.collection-method}
-
-The `makeHidden` method [hides attributes](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json) that are typically "visible" on each model in the collection:
-
-```php
-$users = $users->makeHidden(['address', 'phone_number']);
-```
-
-<a name="method-mergeVisible"></a>
-#### `mergeVisible($attributes)` {.collection-method}
-
-The `mergeVisible` method [makes additional attributes visible](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json) while retaining existing visible attributes:
-
-```php
-$users = $users->mergeVisible(['middle_name']);
-```
-
-<a name="method-mergeHidden"></a>
-#### `mergeHidden($attributes)` {.collection-method}
-
-The `mergeHidden` method [hides additional attributes](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json) while retaining existing hidden attributes:
-
-```php
-$users = $users->mergeHidden(['last_login_at']);
-```
-
 <a name="method-only"></a>
 #### `only($keys)` {.collection-method}
 
@@ -298,24 +256,6 @@ The `setAppends` method temporarily overrides all of the [appended attributes](/
 
 ```php
 $users = $users->setAppends(['is_admin']);
-```
-
-<a name="method-setVisible"></a>
-#### `setVisible($attributes)` {.collection-method}
-
-The `setVisible` method [temporarily overrides](/docs/{{version}}/eloquent-serialization#temporarily-modifying-attribute-visibility) all of the visible attributes on each model in the collection:
-
-```php
-$users = $users->setVisible(['id', 'name']);
-```
-
-<a name="method-setHidden"></a>
-#### `setHidden($attributes)` {.collection-method}
-
-The `setHidden` method [temporarily overrides](/docs/{{version}}/eloquent-serialization#temporarily-modifying-attribute-visibility) all of the hidden attributes on each model in the collection:
-
-```php
-$users = $users->setHidden(['email', 'password', 'remember_token']);
 ```
 
 <a name="method-toquery"></a>
@@ -395,13 +335,7 @@ class User extends Model
      */
     public function newCollection(array $models = []): UserCollection
     {
-        $collection = new UserCollection($models);
-
-        if (Model::isAutomaticallyEagerLoadingRelationships()) {
-            $collection->withRelationshipAutoloading();
-        }
-
-        return $collection;
+        return new UserCollection($models);
     }
 }
 ```

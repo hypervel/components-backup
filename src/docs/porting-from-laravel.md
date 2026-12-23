@@ -51,6 +51,7 @@
     - [JSON Schema](#json-schema)
     - [Validation](#validation)
     - [Request and Input Data](#request-and-input-data)
+    - [Dynamic Methods](#dynamic-methods)
     - [Data Objects](#data-objects)
     - [Rate Limiting](#rate-limiting)
     - [Pagination](#pagination)
@@ -752,7 +753,7 @@ Hypervel uses `typesense/typesense-php` `^6.1.1` in place of Laravel Scout's sug
 
 Applications using `sentry/sentry-laravel` can switch to `hypervel/sentry` and replace the `Sentry\Laravel\` namespace with `Hypervel\Sentry\`. Hypervel's Sentry configuration reads the DSN from `SENTRY_HYPERVEL_DSN`, falling back to `SENTRY_DSN`, so rename `SENTRY_LARAVEL_DSN` in your environment files; otherwise, Sentry stays disabled. Likewise, replace `SENTRY_LOGS_LEVEL` with `SENTRY_LOG_LEVEL`. See the [Sentry documentation](/docs/{{version}}/sentry).
 
-Remove registrations of `Integration::missingAttributeViolationReporter()`. Sentry reports `MissingAttributeException` through the exception handler.
+Remove registrations of `Integration::missingAttributeViolationReporter()`, `lazyLoadingViolationReporter()` and `discardedAttributeViolationReporter()`. Sentry reports these exceptions through the exception handler.
 
 <a name="socialite"></a>
 ### Socialite
@@ -798,6 +799,11 @@ Laravel's deprecated `InvokableRule` contract is not available. Change rules tha
 Hypervel resolves [PSR-7 requests and responses](/docs/{{version}}/requests#psr7-requests) using Guzzle instead of discovering a factory from installed packages. If your application relies on another implementation, bind `Psr\Http\Message\ServerRequestInterface` and `Psr\Http\Message\ResponseInterface` in a service provider.
 
 `all([])` on requests, validated input, `Fluent`, URI query strings, and command input returns an empty array. Check dynamically constructed key lists; use `all()` to retrieve every field. See [retrieving input](/docs/{{version}}/requests#retrieving-all-input-data).
+
+<a name="dynamic-methods"></a>
+### Dynamic Methods
+
+Hypervel does not derive behavior from a method's name, so a misspelled method is an unknown method instead of a different operation. Replace dynamic where methods such as `whereEmail($email)` and `whereNameAndEmail($name, $email)` with `where('email', $email)`. Replace dynamic `with` methods on views, redirects and mailables with `with('name', $value)`. A view or mailable used the camel case name, while a redirect flashed the snake case name, so `withOrderStatus($status)` on a redirect becomes `with('order_status', $status)`. In a model's relationship methods, replace `throughCars()->hasOwner()` with `through('cars')->has('owner')`.
 
 <a name="data-objects"></a>
 ### Data Objects
@@ -900,11 +906,17 @@ Hypervel's drivers are designed around its Swoole runtime and do not mirror ever
 
 Hypervel supports MySQL, MariaDB, PostgreSQL, and SQLite database connections. SQL Server, MongoDB, and DynamoDB database integrations are not supported.
 
-Move `#[Table]` arguments to [typed properties](#inherited-properties) on the model. Use `$table`, `$primaryKey` (`null` for `key: false`), `$keyType`, `$incrementing`, `$timestamps` and `$dateFormat`. Set the corresponding boolean to `false` for `WithoutIncrementing` or `WithoutTimestamps`. Replace `Connection`, `DateFormat`, `Fillable`, `Guarded`, `Hidden`, `Visible`, `Appends`, `Touches` and `Refreshes` with their matching properties. Use `$guarded = []` for `Unguarded`. Remove parent calls to `initializeGuardsAttributes()`, `initializeHidesAttributes()`, `initializeHasTimestamps()` and `initializeHasRelationships()`.
+Move `#[Table]` arguments to [typed properties](#inherited-properties) on the model. Use `$table`, `$primaryKey` (`null` for `key: false`), `$keyType`, `$incrementing`, `$timestamps` and `$dateFormat`. Set the corresponding boolean to `false` for `WithoutIncrementing` or `WithoutTimestamps`. Replace `Connection`, `DateFormat`, `Fillable`, `Guarded`, `Hidden`, `Appends`, `Touches` and `Refreshes` with their matching properties. Use `$guarded = []` for `Unguarded`. Remove parent calls to `initializeGuardsAttributes()`, `initializeHidesAttributes()`, `initializeHasTimestamps()` and `initializeHasRelationships()`.
 
 Replace static `$builder`, `$collectionClass` and `$factory` with `#[UseEloquentBuilder]`, `#[CollectedBy]` and `#[UseFactory]`. For dynamic choices, override `newEloquentBuilder()`, `newCollection()` or `newFactory()`. Use `newFactory()` for an inherited factory or to keep its target model. `#[UseFactory]` binds only the declaring model. On the [factory](/docs/{{version}}/eloquent-factories), replace `#[UseModel]` with `protected ?string $model`. The constructor and `useModel()` can override this default. Override `modelName()` for a fixed target.
 
+A model always [hides the same attributes](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json). Replace `$visible` and `#[Visible]` with a `$hidden` list of the attributes to leave out. Replace `makeHidden`, `makeVisible`, `setHidden`, `setVisible`, `mergeHidden`, `mergeVisible` and their `If` forms, on models and collections, with an [API resource](/docs/{{version}}/eloquent-resources) that lists the fields for that response. A trait that hides an attribute appends its name to `$this->hidden` in its initializer.
+
 Eloquent always throws when you read a [missing attribute](/docs/{{version}}/eloquent#missing-attributes) on a retrieved model. Remove calls to `preventAccessingMissingAttributes`, `preventsAccessingMissingAttributes`, and `handleMissingAttributeViolationUsing`. Review partial selects, including relationship keys. Load counters and JSON columns before incrementing a model or updating a JSON path, even after `create` when the database supplies a default. Mark [custom casts](/docs/{{version}}/eloquent-mutators#custom-casts) that require their column with `RequiresRetrievedAttribute`. Check [user models](/docs/{{version}}/authentication#introduction-database-considerations) without a password or remember token column. In tests, supply the attributes your guard reads or reload the user before calling `actingAs`.
+
+Reading a relationship as a property [never runs a query](/docs/{{version}}/eloquent-relationships#relationship-methods-vs-dynamic-properties), and a relationship that is not loaded throws a `LazyLoadingViolationException`. Load every relationship your code reads with `with`, `load` or `loadMissing`, or call the relationship method. This includes single models, models you have just created, `isset` checks, and relationships read inside accessors, resources, policies and views. Remove calls to `preventLazyLoading`, `handleLazyLoadingViolationUsing`, `automaticallyEagerLoadRelationships`, `withoutAutomaticallyEagerLoadingRelationships`, `withRelationshipAutoloading` and `shouldBeStrict`, and any `$preventsLazyLoading` property a model declares.
+
+Filling an attribute that is not fillable always throws a `MassAssignmentException`. Remove calls to `preventSilentlyDiscardingAttributes` and `handleDiscardedAttributeViolationUsing`, and pass only the input you intend to store, such as validated request data. This includes the lookup attributes passed to `firstOrNew`, `firstOrCreate` and `updateOrCreate`, which are filled when no row matches.
 
 If you reuse a [model factory](/docs/{{version}}/eloquent-factories#persisting-models) after `createMany`, `createManyQuietly`, or `makeMany`, its count stays set. Use `createOne` or `makeOne` for a single model.
 

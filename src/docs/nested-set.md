@@ -515,7 +515,7 @@ Immediately before a structural change, Hypervel reloads each existing participa
 The `HasNode` trait adds `parent`, `children`, `ancestors`, `descendants`, `siblings`, and `siblingsAndSelf` relationships:
 
 ```php
-$category = Category::find(1);
+$category = Category::with(['parent', 'children', 'ancestors', 'descendants', 'siblings'])->find(1);
 
 $parent = $category->parent;
 
@@ -849,13 +849,20 @@ $mobile = Category::defaultOrder()
     ->first();
 ```
 
-Linked nodes include their `parent` relation when serialized. To leave it out, call `makeHidden('parent')` on the collection before calling `toTree` or `linkNodes`:
+Linked nodes include their `parent` relation when serialized. To leave it out, return the tree through an [API resource](/docs/{{version}}/eloquent-resources) that lists each node's fields and its `children`:
 
 ```php
-$tree = Category::defaultOrder()
-    ->get()
-    ->makeHidden('parent')
-    ->toTree();
+class CategoryResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'children' => CategoryResource::collection($this->children),
+        ];
+    }
+}
 ```
 
 <a name="rebuilding-and-repairing-trees"></a>

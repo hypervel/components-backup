@@ -10,7 +10,7 @@
     - [Database Connections](#database-connections)
     - [Default Attribute Values](#default-attribute-values)
     - [Refreshing Attributes After Writes](#refreshing-attributes-after-writes)
-    - [Configuring Eloquent Strictness](#configuring-eloquent-strictness)
+    - [Eloquent Strictness](#eloquent-strictness)
     - [Missing Attributes](#missing-attributes)
 - [Retrieving Models](#retrieving-models)
     - [Collections](#collections)
@@ -412,41 +412,14 @@ Eloquent reads the row back using its primary key. Models without a primary key 
 
 When you create a model on PostgreSQL, MariaDB, or SQLite, Eloquent may receive these values from the insert itself instead of running another query. They do not include changes made by `AFTER INSERT` triggers, so call the `refresh` method after creating the model if a trigger changes its row.
 
-<a name="configuring-eloquent-strictness"></a>
-### Configuring Eloquent Strictness
+<a name="eloquent-strictness"></a>
+### Eloquent Strictness
 
-Hypervel offers several methods that allow you to configure Eloquent's behavior and "strictness" in a variety of situations.
+Eloquent's strictness checks are always enabled in Hypervel and cannot be turned off. A mistake throws an exception where it happens, in every environment, instead of quietly doing something else:
 
-First, the `preventLazyLoading` method accepts an optional boolean argument that indicates if lazy loading should be prevented. For example, you may wish to only disable lazy loading in non-production environments so that your production environment will continue to function normally even if a lazy loaded relationship is accidentally present in production code. Typically, this method should be invoked in the `boot` method of your application's `AppServiceProvider`:
-
-```php
-use Hypervel\Database\Eloquent\Model;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Model::preventLazyLoading(! $this->app->isProduction());
-}
-```
-
-Also, you may instruct Hypervel to throw an exception when attempting to fill an unfillable attribute by invoking the `preventSilentlyDiscardingAttributes` method. This can help prevent unexpected errors during local development when attempting to set an attribute that has not been added to the model's `fillable` array:
-
-```php
-Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
-```
-
-You may enable both checks using the `shouldBeStrict` method:
-
-```php
-Model::shouldBeStrict(! $this->app->isProduction());
-```
-
-You may customize how Eloquent handles lazy loading and discarded attributes using the `handleLazyLoadingViolationUsing` and `handleDiscardedAttributeViolationUsing` methods. Each callback receives the corresponding exception as its third argument.
-
-> [!WARNING]
-> Eloquent strictness methods configure worker-wide static state in Hypervel. These methods should be called while your application is booting, such as from a service provider, and not from request-specific code.
+- Reading a relationship that has not been loaded throws a `LazyLoadingViolationException`. Reading a relationship as a property [never runs a query](/docs/{{version}}/eloquent-relationships#relationship-methods-vs-dynamic-properties).
+- Filling an attribute that is not fillable throws a [`MassAssignmentException`](#mass-assignment-exceptions).
+- Reading an attribute that was not retrieved throws a [`MissingAttributeException`](#missing-attributes).
 
 <a name="missing-attributes"></a>
 ### Missing Attributes
@@ -1212,20 +1185,12 @@ To restore the default guard on a subclass of an unguarded model, declare `prote
 <a name="mass-assignment-exceptions"></a>
 #### Mass Assignment Exceptions
 
-By default, Eloquent silently discards attributes missing from a model's `$fillable` list during mass assignment. During local development, this can make it difficult to tell why a change has no effect.
+Filling an attribute that is missing from a model's `$fillable` list throws a `Hypervel\Database\Eloquent\MassAssignmentException`. Unlike Laravel, Eloquent never silently discards the attribute, so a change can't quietly have no effect.
 
-If you wish, you may instruct Hypervel to throw an exception when attempting to fill an unfillable attribute by invoking the `preventSilentlyDiscardingAttributes` method. Typically, this method should be invoked in the `boot` method of your application's `AppServiceProvider` class:
+You should pass only the input you intend to store, such as the validated input of a request:
 
 ```php
-use Hypervel\Database\Eloquent\Model;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Model::preventSilentlyDiscardingAttributes($this->app->isLocal());
-}
+$flight->fill($request->validated());
 ```
 
 <a name="upserts"></a>
@@ -1895,11 +1860,12 @@ The `afterQuery` method allows you to register a closure that will be invoked wi
 ```php
 use App\Models\Post;
 use Hypervel\Database\Eloquent\Collection;
+use Hypervel\Support\Facades\Log;
 
 $posts = Post::where('published', true)
     ->afterQuery(function (Collection $posts) {
-        // Hide the full post body when the posts are serialized...
-        $posts->makeHidden('body');
+        // Record how many posts the query returned...
+        Log::debug('Published posts loaded.', ['count' => $posts->count()]);
     })
     ->get();
 ```

@@ -109,55 +109,7 @@ class User extends Model
 > [!NOTE]
 > To hide a relationship, add its method name to `$hidden`.
 
-Alternatively, list the attributes you want to include in the `$visible` property. Eloquent will hide all other attributes when it converts the model to an array or JSON.
-
-```php
-<?php
-
-namespace App\Models;
-
-use Hypervel\Database\Eloquent\Model;
-
-class User extends Model
-{
-    protected array $visible = ['first_name', 'last_name'];
-}
-```
-
-<a name="temporarily-modifying-attribute-visibility"></a>
-#### Temporarily Modifying Attribute Visibility
-
-If you would like to make some typically hidden attributes visible on a given model instance, you may use the `makeVisible` or `mergeVisible` methods. The `makeVisible` method returns the model instance:
-
-```php
-return $user->makeVisible('attribute')->toArray();
-
-return $user->mergeVisible(['name', 'email'])->toArray();
-```
-
-Likewise, if you would like to hide some attributes that are typically visible, you may use the `makeHidden` or `mergeHidden` methods:
-
-```php
-return $user->makeHidden('attribute')->toArray();
-
-return $user->mergeHidden(['name', 'email'])->toArray();
-```
-
-You may use the `makeVisibleIf` and `makeHiddenIf` methods to conditionally modify attribute visibility:
-
-```php
-return $user->makeVisibleIf($request->user()->isAdmin(), 'email')->toArray();
-
-return $user->makeHiddenIf(! $request->user()->isAdmin(), 'email')->toArray();
-```
-
-If you wish to temporarily override all of the visible or hidden attributes, you may use the `setVisible` and `setHidden` methods respectively:
-
-```php
-return $user->setVisible(['id', 'name'])->toArray();
-
-return $user->setHidden(['email', 'password', 'remember_token'])->toArray();
-```
+A model always hides the same attributes. When the output depends on the request, such as showing an email address only to administrators, return the model through an [API resource](/docs/{{version}}/eloquent-resources) that lists the fields for that response.
 
 <a name="appending-values-to-json"></a>
 ## Appending Values to JSON
