@@ -564,7 +564,8 @@ class SanctumIntegrationTest extends TestCase
      */
     protected function token(mixed $tenantKey): PersonalAccessToken
     {
-        return (new SanctumIntegrationPersonalAccessToken)->forceFill([
+        // A token is checked as its row was stored. The model itself rejects a tenant key that is not a string.
+        return (new SanctumIntegrationPersonalAccessToken)->setRawAttributes([
             'tenant_id' => $tenantKey,
         ]);
     }

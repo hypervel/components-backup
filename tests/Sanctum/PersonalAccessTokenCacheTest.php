@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Sanctum;
 
+use Carbon\CarbonImmutable;
 use Hypervel\Cache\CacheManager;
 use Hypervel\Cache\Repository as CacheRepository;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
+use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Engine\Channel;
+use Hypervel\Sanctum\Concerns\TokenColumns;
 use Hypervel\Sanctum\PersonalAccessToken;
+use Hypervel\Sanctum\PersonalAccessTokenColumns;
 use Hypervel\Sanctum\Sanctum;
 use Hypervel\Sanctum\SanctumServiceProvider;
 use Hypervel\Support\Facades\DB;
@@ -210,13 +217,11 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertSame(0, $this->countQueriesForTable('personal_access_tokens'));
     }
 
-    #[TestWith([PersonalAccessToken::class])]
-    #[TestWith([IntegerKeyPersonalAccessToken::class])]
-    public function testNonNumericTokenIdForIntegerKeyModelDoesNotQueryOrCache(string $modelClass): void
+    public function testNonNumericTokenIdForIntegerKeyModelDoesNotQueryOrCache(): void
     {
         DB::enableQueryLog();
 
-        $this->assertNull($modelClass::findToken('abc|missing'));
+        $this->assertNull(PersonalAccessToken::findToken('abc|missing'));
 
         $this->assertSame(0, $this->countQueriesForTable('personal_access_tokens'));
         $this->assertNull($this->cacheRepository()->getRaw('sanctum:abc'));
@@ -242,14 +247,12 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertNull($this->cacheRepository()->getRaw('sanctum:1'));
     }
 
-    #[TestWith([PersonalAccessToken::class])]
-    #[TestWith([IntegerKeyPersonalAccessToken::class])]
-    public function testOverflowingIntegerTokenIdDoesNotQueryOrCache(string $modelClass): void
+    public function testOverflowingIntegerTokenIdDoesNotQueryOrCache(): void
     {
         $id = PHP_INT_MAX . '0';
         DB::enableQueryLog();
 
-        $this->assertNull($modelClass::findToken("{$id}|missing"));
+        $this->assertNull(PersonalAccessToken::findToken("{$id}|missing"));
 
         $this->assertSame(0, $this->countQueriesForTable('personal_access_tokens'));
         $this->assertNull($this->cacheRepository()->getRaw("sanctum:{$id}"));
@@ -1793,18 +1796,18 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     }
 }
 
-class IntegerKeyPersonalAccessToken extends PersonalAccessToken
+class StringKeyTokenColumns extends Columns
 {
-    protected string $keyType = 'integer';
+    use TimestampColumns;
+    use TokenColumns;
+
+    public string $id;
 }
 
+#[UseColumns(StringKeyTokenColumns::class)]
 class StringKeyPersonalAccessToken extends PersonalAccessToken
 {
     protected ?string $table = 'string_key_personal_access_tokens';
-
-    protected string $keyType = 'string';
-
-    public bool $incrementing = false;
 }
 
 class EagerTokenablePersonalAccessToken extends PersonalAccessToken
@@ -1812,6 +1815,15 @@ class EagerTokenablePersonalAccessToken extends PersonalAccessToken
     protected array $with = ['tokenable'];
 }
 
+class NamespacedTokenColumns extends Columns
+{
+    use TimestampColumns;
+    use TokenColumns;
+
+    public int $token_id;
+}
+
+#[UseColumns(NamespacedTokenColumns::class)]
 class NamespacedPersonalAccessToken extends PersonalAccessToken
 {
     protected ?string $table = 'namespaced_personal_access_tokens';
@@ -1827,6 +1839,12 @@ class NamespacedPersonalAccessToken extends PersonalAccessToken
     }
 }
 
+class SoftDeletingTokenColumns extends PersonalAccessTokenColumns
+{
+    use SoftDeleteColumns;
+}
+
+#[UseColumns(SoftDeletingTokenColumns::class)]
 class SoftDeletingPersonalAccessToken extends PersonalAccessToken
 {
     use SoftDeletes;
@@ -1837,6 +1855,12 @@ class TimestampDisabledPersonalAccessToken extends PersonalAccessToken
     public bool $timestamps = false;
 }
 
+class CustomTimestampTokenColumns extends PersonalAccessTokenColumns
+{
+    public ?CarbonImmutable $modified_at;
+}
+
+#[UseColumns(CustomTimestampTokenColumns::class)]
 class CustomTimestampPersonalAccessToken extends PersonalAccessToken
 {
     public const ?string UPDATED_AT = 'modified_at';

@@ -8,6 +8,7 @@ use Hypervel\Auth\Authenticatable;
 use Hypervel\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Hypervel\Contracts\Auth\Factory as AuthFactory;
 use Hypervel\Contracts\Auth\Guard;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Passport\AccessToken;
@@ -16,6 +17,7 @@ use Hypervel\Passport\Integrations\Tenancy\PassportTokenTenantSource;
 use Hypervel\Passport\Token;
 use Hypervel\Sanctum\HasApiTokens;
 use Hypervel\Sanctum\Integrations\Tenancy\SanctumTokenTenantSource;
+use Hypervel\Sanctum\Integrations\Tenancy\TenantPersonalAccessTokenColumns;
 use Hypervel\Sanctum\PersonalAccessToken;
 use Hypervel\Sanctum\SanctumGuard;
 use Hypervel\Sanctum\TransientToken;
@@ -30,7 +32,7 @@ class TokenTenantSourcesTest extends TestCase
     public function testSanctumSourceReturnsCurrentEloquentTokenTenantKeyForSanctumGuard(): void
     {
         $user = (new SanctumTokenSourceUser)->withAccessToken(
-            (new PersonalAccessToken)->forceFill([
+            (new SanctumTokenSourceToken)->forceFill([
                 'tenant_id' => '019bf7ad-4dbc-7a5c-b971-ea427aa542d9',
             ]),
         );
@@ -72,9 +74,10 @@ class TokenTenantSourcesTest extends TestCase
         $user = new SanctumTokenSourceUser;
         $source = $this->sanctumSource($user);
 
-        foreach ([null, '', 123] as $tenantKey) {
+        // The column is declared as a string, so a stored key always reads as one or as null.
+        foreach ([null, ''] as $tenantKey) {
             $user->withAccessToken(
-                (new PersonalAccessToken)->forceFill([
+                (new SanctumTokenSourceToken)->setRawAttributes([
                     'tenant_id' => $tenantKey,
                 ]),
             );
@@ -147,6 +150,11 @@ class TokenTenantSourcesTest extends TestCase
 
         return new PassportTokenTenantSource($auth);
     }
+}
+
+#[UseColumns(TenantPersonalAccessTokenColumns::class)]
+class SanctumTokenSourceToken extends PersonalAccessToken
+{
 }
 
 class SanctumTokenSourceUser extends Model implements AuthenticatableContract

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Sanctum;
 
-use Carbon\CarbonInterface;
 use Hypervel\Cache\ModelCacheCoordinator;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Cache\Repository as CacheRepository;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Sanctum\Contracts\HasAbilities;
@@ -25,29 +25,10 @@ use function in_array;
 use function str_contains;
 use function strlen;
 
-/**
- * @property int|string $id
- * @property array<int, int|string> $abilities
- * @property string $token
- * @property string $name
- * @property Model $tokenable
- * @property ?CarbonInterface $last_used_at
- * @property ?CarbonInterface $expires_at
- */
+#[UseColumns(PersonalAccessTokenColumns::class)]
 class PersonalAccessToken extends Model implements HasAbilities
 {
     protected ?string $table = 'personal_access_tokens';
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'abilities' => 'array',
-        'last_used_at' => 'datetime',
-        'expires_at' => 'datetime',
-    ];
 
     /**
      * The attributes that are mass assignable.
@@ -116,7 +97,7 @@ class PersonalAccessToken extends Model implements HasAbilities
         }
 
         if ((! ctype_digit($id) || filter_var($id, FILTER_VALIDATE_INT) === false)
-            && in_array((new static)->getKeyType(), ['int', 'integer'], true)) {
+            && (new static)->getKeyType() === 'int') {
             return null;
         }
 
@@ -258,7 +239,7 @@ class PersonalAccessToken extends Model implements HasAbilities
         $connection = $this->getConnection();
         // A successful internal audit write should not change the application's sticky read routing.
         $hasModifiedRecords = $connection->hasModifiedRecords();
-        $previousLastUsedAt = $this->getRawOriginal('last_used_at');
+        $previousLastUsedAt = $this->getOriginal('last_used_at');
 
         $saved = $this->forceFill(['last_used_at' => $now])->save();
 

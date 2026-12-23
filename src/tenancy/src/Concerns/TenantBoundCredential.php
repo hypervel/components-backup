@@ -50,7 +50,8 @@ trait TenantBoundCredential
         $tenancy = Container::getInstance()->make(TenancyManager::class);
         $tenantKey = $tenancy->tenantOrFail()->getTenantKey();
         $tenancy->ensureTenantWriteAllowed($credential::class);
-        $given = $credential->getAttribute('tenant_id');
+        // A credential that declares its columns has no tenant to read until one is set.
+        $given = $credential->tenant_id ?? null;
 
         if ($given === null) {
             $credential->setAttribute('tenant_id', $tenantKey);
