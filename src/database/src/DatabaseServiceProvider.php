@@ -31,6 +31,7 @@ use Hypervel\Database\Console\Seeds\SeederMakeCommand;
 use Hypervel\Database\Console\ShowCommand;
 use Hypervel\Database\Console\ShowModelCommand;
 use Hypervel\Database\Console\TableCommand;
+use Hypervel\Database\Console\VerifyModelSchemaCommand;
 use Hypervel\Database\Console\WipeCommand;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\QueueEntityResolver;
@@ -99,6 +100,7 @@ class DatabaseServiceProvider extends ServiceProvider
             ShowModelCommand::class,
             StatusCommand::class,
             TableCommand::class,
+            VerifyModelSchemaCommand::class,
             WipeCommand::class,
         ]);
     }
