@@ -6,7 +6,6 @@
     - [Replacing the Service Provider](#replacing-the-service-provider)
     - [Testing Your Installation](#testing-your-installation)
 - [Reporting Exceptions](#reporting-exceptions)
-    - [Model Violations](#model-violations)
 - [Logging](#logging)
     - [Sentry Events](#sentry-events)
     - [Sentry Logs](#sentry-logs)
@@ -117,42 +116,6 @@ php artisan sentry:test --transaction
 Once Sentry is registered with Hypervel's exception handler, reportable exceptions are captured automatically. Hypervel's normal exception filtering still applies, so exceptions the handler does not report, such as validation exceptions, are not sent to Sentry.
 
 You may also capture exceptions and messages yourself using the Sentry SDK's [`captureException` and `captureMessage` functions](https://docs.sentry.io/platforms/php/guides/laravel/usage/).
-
-<a name="model-violations"></a>
-### Model Violations
-
-Eloquent can [prevent lazy loading](/docs/{{version}}/eloquent-relationships#preventing-lazy-loading) and [silently discarding attributes](/docs/{{version}}/eloquent#configuring-eloquent-strictness). You may report these violations to Sentry in production from the `boot` method of your application's `AppServiceProvider`.
-
-```php
-use Hypervel\Database\Eloquent\Model;
-use Hypervel\Sentry\Integration;
-
-Model::preventLazyLoading();
-
-if ($this->app->isProduction()) {
-    Model::handleLazyLoadingViolationUsing(
-        Integration::lazyLoadingViolationReporter()
-    );
-}
-```
-
-To report discarded attributes, pass `Integration::discardedAttributeViolationReporter()` to `Model::handleDiscardedAttributeViolationUsing`.
-
-By default, each violation is reported once per request or job, after it finishes. You may change this behavior, or pass a closure that should also be called for each violation:
-
-```php
-use Hypervel\Support\Facades\Log;
-
-Model::handleLazyLoadingViolationUsing(
-    Integration::lazyLoadingViolationReporter(
-        function (Model $model, string $relation): void {
-            Log::warning('Lazy loading violation', ['model' => $model::class, 'relation' => $relation]);
-        },
-        suppressDuplicateReports: false,
-        reportAfterResponse: false,
-    )
-);
-```
 
 <a name="logging"></a>
 ## Logging

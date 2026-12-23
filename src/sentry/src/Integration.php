@@ -8,7 +8,6 @@ use Hypervel\Context\CoroutineContext;
 use Hypervel\Foundation\Configuration\Exceptions;
 use Hypervel\Routing\Route;
 use Hypervel\Sentry\Features\AiIntegration;
-use Hypervel\Sentry\Integration\ModelViolations as ModelViolationReports;
 use Sentry\Breadcrumb;
 use Sentry\Event;
 use Sentry\EventHint;
@@ -227,25 +226,8 @@ class Integration implements IntegrationInterface
         return SentrySdk::getCurrentHub()->captureException($throwable, $hint);
     }
 
-    /**
-     * Return a callback for `Model::handleLazyLoadingViolationUsing` to report lazy loading violations to Sentry.
-     *
-     * @param null|callable $callback optional callback to be called after the violation is reported to Sentry
-     */
-    public static function lazyLoadingViolationReporter(?callable $callback = null, bool $suppressDuplicateReports = true, bool $reportAfterResponse = true): callable
-    {
-        return new ModelViolationReports\LazyLoadingModelViolationReporter($callback, $suppressDuplicateReports, $reportAfterResponse);
-    }
-
-    /**
-     * Return a callback for `Model::handleDiscardedAttributeViolationUsing` to report discarded attribute violations to Sentry.
-     *
-     * @param null|callable $callback optional callback to be called after the violation is reported to Sentry
-     */
-    public static function discardedAttributeViolationReporter(?callable $callback = null, bool $suppressDuplicateReports = true, bool $reportAfterResponse = true): callable
-    {
-        return new ModelViolationReports\DiscardedAttributeViolationReporter($callback, $suppressDuplicateReports, $reportAfterResponse);
-    }
+    // Unlike upstream, there are no model violation reporters: a lazy loading violation or a fill of an attribute
+    // that is not fillable always throws, so the exception handler reports it.
 
     /**
      * Try to make an educated guess if the call came from the `report` helper.
