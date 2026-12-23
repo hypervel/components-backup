@@ -685,12 +685,12 @@ Hypervel uses stricter types than Laravel. Laravel-trained habits produce incomp
 ```php
 // Laravel
 protected $table = 'users';
-protected $fillable = ['name'];
+protected $perPage = 25;
 public $timestamps = false;
 
 // Hypervel
 protected ?string $table = 'users';
-protected array $fillable = ['name'];
+protected int $perPage = 25;
 public bool $timestamps = false;
 ```
 

@@ -46,7 +46,7 @@ These can look like magic but each carries something an application needs:
 - Scoped callbacks such as `withoutEvents()` and `withoutTimestamps()`: they are coroutine-scoped and end with the callback, unlike a process-wide switch.
 - `forceFill()` and `forceCreate()`: the explicit way around mass-assignment protection.
 - Query methods called on a relation, such as `$user->posts()->where(...)`: that is the relation's query interface.
-- `$perPage`, `$connection`, `$table`, `$primaryKey`, `$incrementing` and `$timestamps`: typed settings of the class with one form each.
+- `$perPage`, `$connection`, `$table` and `$timestamps`: typed settings of the class with one form each. `$table` and `$connection` can also change per instance, which is why they are properties and not attributes.
 - `$escapeWhenCastingToString`: Blade uses it through `CanBeEscapedWhenCastToString` to escape a model printed in a template.
 - The relation name `belongsTo()` reads from a bounded backtrace. The owner rejected passing `__FUNCTION__` as noise.
 
@@ -64,12 +64,14 @@ use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\Columns\Hidden;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 
 class FlightColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
     #[Fillable]
@@ -106,7 +108,7 @@ class Flight extends Model
 }
 ```
 
-`#[Fillable]` and `#[Hidden]` are part of the remaining work below; the rest of the example is implemented.
+`#[PrimaryKey]`, `#[Fillable]` and `#[Hidden]` are part of the remaining work below; the rest of the example is implemented. Until `#[PrimaryKey]` lands, the key is the column `$primaryKey` names.
 
 The rules, all enforced in `ColumnMap::fromClass()` and `HasAttributes::ensureModelSuitsDeclaredColumns()`:
 
@@ -173,6 +175,7 @@ Monorepo consumers are changed on the monorepo's `main` once the framework chang
 | `$hidden` | String list away from the column; a typo leaks a secret | `#[Hidden]` on the column in the columns class | `getHidden()` stays as a read backed by the column map, for `ModelInspector` and `TinkerCaster`. The serialized column list is built once per class. Hiding a relation is left to resources |
 | `$fillable`, `fillable()`, `mergeFillable()` | String list away from the columns; a per-instance change to a class fact; each filled key is searched for in the list | `#[Fillable]` on the column in the columns class, or on the `Attribute` method of a name that only has a set mutator | The fillable names are built once per class, so the check is one lookup. A JSON path cannot be marked: pass validated input, or use `forceFill()`. Reject the marker on a `#[DatabaseGenerated]` column and on a method that is not an `Attribute` with a setter |
 | `$guarded`, `mergeGuarded()`, `unguard()`, `reguard()`, `unguarded()` | `$guarded` is a second form, and guarding asks the database for the table's columns. The unguard methods are a second way around protection, and every `fill()` reads coroutine context to check for them | `forceFill()` and `forceCreate()`, which assign directly | Factories, `Builder::forceCreate()` and the insert helpers build their models with `forceFill()`. Seeders use `forceCreate()` |
+| `$primaryKey`, `$incrementing`, `setKeyName()`, `setIncrementing()`, `setKeyType()` | A string naming a column, and two more settings that follow from that column | `#[PrimaryKey]` on the key column in the columns class. An int key the database does not number is `#[PrimaryKey(incrementing: false)]`; a string key never increments. A model without a key has no marker | Nothing in the framework changes the key name or incrementing per instance. Scout's `RemoveFromSearch` sets the key type on a rebuilt model, which the declared column makes unnecessary. Reject the marker on more than one column, on a nullable column, on a type other than int or string, together with `#[DatabaseDefault]` or `#[DatabaseGenerated]`, and `incrementing: true` on a string key. Without a marked column `getKeyName()` is null: guard the direct uses of it as an array key in `AsPivot` and `Eloquent\Collection`, and give `getQualifiedKeyName()`, `destroy()` and `HasUniqueStringIds::uniqueIds()` a clear error. Leaving the marker off is valid for a model without a key, so `model:verify-schema` fails in both directions: a marker the table's primary key does not match, and a single-column primary key with no marker |
 | `$appends`, `append()`, `setAppends()`, `mergeAppends()`, `withoutAppends()` | String list away from the accessor; per-instance change to a class fact | `#[Appended]` on the accessor's `Attribute` method. Output that differs per response belongs in a resource | Removes `ModelAppendsRule`. Reject the marker on a method that is not an `Attribute` with a getter |
 | `$with`, `$withCount`, and the builder's `without()` and `withOnly()` | Queries every caller pays for and cannot see | `with()` and `withCount()` at the query. A model that must always load a relation adds a global scope | |
 | `$touches`, `setTouchedRelations()` | String list of relations; per-instance change to a class fact | `#[Touches]` on the relation method | `getTouchedRelations()` and `touches()` stay as reads of the list built once per class, which `BelongsToMany` uses. Reject the marker on a method that does not return a relation |
@@ -198,12 +201,11 @@ Monorepo consumers are changed on the monorepo's `main` once the framework chang
 
 ## Approved `AGENTS.md` changes
 
-The owner approved these wordings. The removal rule and the PHPStan rule approval are already in `AGENTS.md`. Apply each of the following in the change that lands its code, not before:
+The owner approved these wordings. The removal rule, the PHPStan rule approval and the typed properties example are already in `AGENTS.md`. Apply each of the following in the change that lands its code, not before:
 
 - **Trait hooks** (Code conventions), replacing the current bullet: "**Use attributed Eloquent trait hooks** — In model traits, put `#[Boot]` on a public or protected static method and `#[Initialize]` on a public or protected instance method. The `boot{Trait}` and `initialize{Trait}` names are not supported."
 - **Scopes** (Code conventions), replacing the end of the current bullet: "define local Eloquent query scopes as protected methods marked with `#[Scope]`. `scopeFoo()` methods are not supported."
 - **Test fixtures** (Helper class namespacing): remove the two bullets saying `$table` and explicit foreign keys are not needed, and add "Every model sets `$table`, and every relation names its keys. Eloquent does not derive them."
-- **Typed properties example** (Stricter typing): replace the `$fillable` line in both the Laravel and Hypervel halves with `$primaryKey` (`protected ?string $primaryKey = 'id';` in the Hypervel half).
 
 ## Candidates to check
 
