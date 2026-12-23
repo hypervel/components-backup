@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Properties;
 
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Migrations\Migration;
 use Hypervel\PHPStan\Properties\Schema\DataTypeToPhpTypeConverter;
+use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
 use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\PHPStan\Support\ConfigSourceResolver;
 use Hypervel\PHPStan\Support\RuntimeInputs;
 use Hypervel\Support\Str;
+use LogicException;
 use PDO;
 use PHPStan\Analyser\DeclarationDependencyTracker;
 use PHPStan\Analyser\DependencyTracker;
@@ -25,12 +30,20 @@ use PHPStan\PhpDoc\TypeStringResolver;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\TrinaryLogic;
+use PHPStan\Type\ArrayType;
+use PHPStan\Type\BooleanType;
+use PHPStan\Type\FloatType;
+use PHPStan\Type\IntegerType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\NeverType;
 use PHPStan\Type\NullType;
+use PHPStan\Type\ObjectType;
+use PHPStan\Type\ObjectWithoutClassType;
+use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
+use PHPStan\Type\UnionType;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
@@ -73,6 +86,12 @@ class ModelPropertyHelper
     /** @var array<string, array<array-key, string>> the column names by fetched attribute name, per table and ATTR_CASE */
     private array $fetchedNames = [];
 
+    /** @var array<string, null|ClassReflection> the columns classes of models, null for a model that declares none */
+    private array $columnsClasses = [];
+
+    /** @var array<string, null|ColumnMap> the declared columns of columns classes, null for a class that is not a valid one */
+    private array $columnMaps = [];
+
     /**
      * Create a new model property helper instance.
      */
@@ -89,6 +108,7 @@ class ModelPropertyHelper
         private DataTypeToPhpTypeConverter $converter,
         private ConfigSourceResolver $configSourceResolver,
         private RuntimeInputs $runtimeInputs,
+        private AttributeClassNameResolver $attributeClassNames,
     ) {
     }
 
@@ -126,6 +146,13 @@ class ModelPropertyHelper
             return TrinaryLogic::createNo();
         }
 
+        if (($columns = $this->declaredColumns($classReflection)) !== null) {
+            $map = $this->declaredColumnMap($columns);
+
+            // A columns class Eloquent rejects declares nothing certain. ModelColumnsRule reports it.
+            return $map === null ? TrinaryLogic::createMaybe() : TrinaryLogic::createFromBoolean(isset($map->kinds[$propertyName]));
+        }
+
         // Unlike upstream, a model without readable schema facts is not claimed to lack the property:
         // an abstract model stands for its subclasses, and an uninstantiable one has no known table.
         if ($classReflection->isAbstract()) {
@@ -161,6 +188,12 @@ class ModelPropertyHelper
             $modelInstance = $this->modelHelper->getInstance($classReflection);
         } catch (ReflectionException) {
             return true;
+        }
+
+        if ($table === $modelInstance->getTable() && ($columns = $this->declaredColumns($classReflection)) !== null) {
+            $map = $this->declaredColumnMap($columns);
+
+            return $map === null || isset($map->kinds[$column]);
         }
 
         $lookup = $this->findTable($classReflection, $modelInstance, $table);
@@ -232,6 +265,12 @@ class ModelPropertyHelper
      */
     public function getDatabasePropertyNames(ClassReflection $classReflection): ?array
     {
+        if (($columns = $this->declaredColumns($classReflection)) !== null) {
+            $map = $this->declaredColumnMap($columns);
+
+            return $map === null ? null : array_keys($map->kinds);
+        }
+
         try {
             $model = $this->modelHelper->getInstance($classReflection);
         } catch (ReflectionException) {
@@ -257,10 +296,112 @@ class ModelPropertyHelper
     }
 
     /**
+     * Get the class that declares the model's columns, or null for a model that declares none.
+     *
+     * The attribute is read from the class, then its traits, then each parent, as Model::resolveClassAttribute() reads it.
+     */
+    private function declaredColumns(ClassReflection $classReflection): ?ClassReflection
+    {
+        $className = $classReflection->getName();
+
+        if (array_key_exists($className, $this->columnsClasses)) {
+            return $this->columnsClasses[$className];
+        }
+
+        foreach ([$classReflection, ...$classReflection->getParents()] as $class) {
+            foreach ([$class, ...array_values($class->getTraits())] as $source) {
+                $attributes = $source->getNativeReflection()->getAttributes(UseColumns::class);
+
+                if ($attributes === []) {
+                    continue;
+                }
+
+                $arguments = $attributes[0]->getArgumentsExpressions();
+                $name = $this->attributeClassNames->resolve($arguments[0] ?? $arguments['class'] ?? null, $source, $classReflection);
+
+                if ($name === null || ! $this->reflectionProvider->hasClass($name)) {
+                    return $this->columnsClasses[$className] = null;
+                }
+
+                return $this->columnsClasses[$className] = $this->reflectionProvider->getClass($name);
+            }
+        }
+
+        return $this->columnsClasses[$className] = null;
+    }
+
+    /**
+     * Get the kinds of the columns a columns class declares, or null when the class is not a valid columns class.
+     */
+    private function declaredColumnMap(ClassReflection $columns): ?ColumnMap
+    {
+        $name = $columns->getName();
+
+        if (! array_key_exists($name, $this->columnMaps)) {
+            try {
+                $this->columnMaps[$name] = ColumnMap::fromClass($name);
+            } catch (LogicException) {
+                // ModelColumnsRule reports why Eloquent rejects the columns class.
+                $this->columnMaps[$name] = null;
+            }
+        }
+
+        return $this->columnMaps[$name];
+    }
+
+    /**
+     * Get the property a model reads and writes for one of its declared columns.
+     */
+    private function getDeclaredProperty(ClassReflection $classReflection, ClassReflection $columns, ColumnMap $map, string $propertyName): ModelProperty
+    {
+        $readableType = $columns->getNativeProperty($propertyName)->getReadableType();
+        $kind = $map->kinds[$propertyName];
+        $nullable = $map->nullable[$propertyName];
+
+        $writableType = match ($kind) {
+            ColumnMap::FLOAT => TypeCombinator::union($readableType, new IntegerType),
+            ColumnMap::DATETIME, ColumnMap::DATE => new ObjectType(DateTimeInterface::class),
+            // A cast's setter decides what it accepts.
+            ColumnMap::CAST => $this->modelCastHelper->getWriteableType($map->casts[$propertyName], new MixedType),
+            default => $readableType,
+        };
+
+        if ($nullable) {
+            $writableType = TypeCombinator::addNull($writableType);
+        } elseif ($writableType instanceof MixedType) {
+            // A column that is not nullable rejects null whatever its cast takes, and mixed accepts null
+            // however it is narrowed, so a cast that takes anything is given every other type.
+            $writableType = new UnionType([
+                new ArrayType(new MixedType, new MixedType), new BooleanType, new FloatType, new IntegerType,
+                new ObjectWithoutClassType, new StringType,
+            ]);
+        } else {
+            $writableType = TypeCombinator::removeNull($writableType);
+        }
+
+        return new ModelProperty(
+            $classReflection,
+            $readableType,
+            $writableType,
+            writeable: ! in_array($propertyName, $map->databaseGenerated, true),
+            // These kinds read back exactly what was assigned.
+            canChangeTypeAfterAssignment: in_array($kind, [
+                ColumnMap::INT, ColumnMap::STRING, ColumnMap::BOOL, ColumnMap::ID, ColumnMap::STRING_ENUM, ColumnMap::INT_ENUM,
+            ], true),
+        );
+    }
+
+    /**
      * Get the database property of a model, which also types the directions its accessors and mutators leave to Eloquent.
      */
     public function getDatabaseProperty(ClassReflection $classReflection, string $propertyName): ModelProperty
     {
+        if (($columns = $this->declaredColumns($classReflection)) !== null
+            && ($map = $this->declaredColumnMap($columns)) !== null
+            && isset($map->kinds[$propertyName])) {
+            return $this->getDeclaredProperty($classReflection, $columns, $map, $propertyName);
+        }
+
         try {
             $modelInstance = $this->modelHelper->getInstance($classReflection);
         } catch (ReflectionException) {

@@ -14,6 +14,7 @@ use Hypervel\PHPStan\Properties\ModelHelper;
 use Hypervel\PHPStan\Properties\ModelPropertyHelper;
 use Hypervel\PHPStan\Properties\Schema\DataTypeToPhpTypeConverter;
 use Hypervel\PHPStan\Properties\SquashedMigrationHelper;
+use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
 use Hypervel\PHPStan\Rules\Modules\ModuleTableAccessRule;
 use Hypervel\PHPStan\Support\ConfigSourceResolver;
 use Hypervel\PHPStan\Support\ModuleMap;
@@ -432,6 +433,7 @@ class ModuleTableAccessRuleTest extends RuleTestCase
             $phpstanContainer->getByType(DataTypeToPhpTypeConverter::class),
             $phpstanContainer->getByType(ConfigSourceResolver::class),
             $phpstanContainer->getByType(RuntimeInputs::class),
+            $phpstanContainer->getByType(AttributeClassNameResolver::class),
         );
 
         return new ModuleTableAccessRule(

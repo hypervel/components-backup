@@ -9,6 +9,7 @@ use Error;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Support\RuntimeInputs;
+use LogicException;
 use PHPStan\Analyser\DeclarationDependencyTracker;
 use PHPStan\DependencyInjection\AutowiredService;
 use PHPStan\Reflection\ClassReflection;
@@ -90,6 +91,14 @@ class ModelHelper
         // Initialize key settings in construction order without running arbitrary trait initializers.
         if (method_exists($model, 'initializeHasUniqueStringIds')) {
             $model->initializeHasUniqueStringIds();
+        }
+
+        // A model that declares its columns takes its casts and key settings from them, and one that declares
+        // them wrongly cannot be constructed. ModelColumnsRule reports why.
+        try {
+            $model->initializeDeclaredColumns();
+        } catch (LogicException $exception) {
+            throw new ReflectionException($exception->getMessage(), 0, $exception);
         }
 
         $model->initializeModelAttributes();

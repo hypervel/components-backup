@@ -23,6 +23,7 @@ use Hypervel\PHPStan\Properties\ModelHelper;
 use Hypervel\PHPStan\Properties\ModelPropertyHelper;
 use Hypervel\PHPStan\Properties\Schema\DataTypeToPhpTypeConverter;
 use Hypervel\PHPStan\Properties\SquashedMigrationHelper;
+use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
 use Hypervel\PHPStan\Support\ConfigSourceResolver;
 use Hypervel\PHPStan\Support\RuntimeInputs;
 use Hypervel\Tests\PHPStan\Fixtures\OverridesConfig;
@@ -418,6 +419,7 @@ class ModelPropertyHelperTest extends PHPStanTestCase
             self::getContainer()->getByType(DataTypeToPhpTypeConverter::class),
             self::getContainer()->getByType(ConfigSourceResolver::class),
             self::getContainer()->getByType(RuntimeInputs::class),
+            self::getContainer()->getByType(AttributeClassNameResolver::class),
         );
     }
 

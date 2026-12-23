@@ -176,6 +176,23 @@ class ModelPropertyDependencyTest extends ResultCacheTestCase
     }
 
     /**
+     * A model's attributes follow its columns class, which the model's file names but does not declare.
+     */
+    public function testChangedColumnsClassReanalyzesModelUsage(): void
+    {
+        $applicationPath = $this->copyApplication();
+
+        $this->assertSame(['Usage.php:14 property.notFound'], $this->diagnostics($this->analyse($applicationPath), 1));
+
+        $this->edit($applicationPath . '/app/Models/TicketColumns.php', 'public string $subject', 'public int $subject');
+
+        $this->assertSame(
+            ['TicketUsage.php:17 return.type', 'Usage.php:14 property.notFound'],
+            $this->diagnostics($this->analyse($applicationPath), 1),
+        );
+    }
+
+    /**
      * A guard reads one table's facts to decide what happens to another, so the files those facts were
      * read from are checked for every table.
      */
