@@ -406,6 +406,45 @@ By default, Hypervel will determine the relationship associated with the given m
 $posts = Post::whereBelongsTo($user, 'author')->get();
 ```
 
+<a name="date-relationship-keys"></a>
+#### Date Relationship Keys
+
+Relationships may also use date columns as their keys. Since a database can return a date in a different format than the one it was stored in, you should cast the column to a date on at least one of the related models, or on both of them if they use different types of databases:
+
+```php
+/**
+ * Get the bookings for the shift.
+ */
+public function bookings(): HasMany
+{
+    return $this->hasMany(Booking::class, 'shift_starts_at', 'starts_at');
+}
+
+/**
+ * Get the attributes that should be cast.
+ *
+ * @return array<string, string>
+ */
+protected function casts(): array
+{
+    return [
+        'starts_at' => 'datetime',
+    ];
+}
+```
+
+If the dates include microseconds, set the `$dateFormat` property of both models to `Y-m-d H:i:s.u`. SQLite compares dates as text, so the columns should always use the same format there.
+
+Methods such as `sync` and `detach` accept dates as well as related models. When you pass a date to the `sync` or `toggle` method, or a new model whose key is still a date, the related model or a custom pivot model must cast the column to a date. Models retrieved from the database may be passed without the cast. If you cast the column to a string instead, its text is compared exactly as written and may match another record when it differs from the stored text. When using the `sync` method, a single date should be wrapped in an array:
+
+```php
+$planner->shifts()->sync([$shift->starts_at]);
+
+$planner->shifts()->detach($shift->starts_at);
+```
+
+If a date doesn't fit the model's date format, an `InvalidArgumentException` is thrown instead of matching another record. In that case, you may pass the related model instead.
+
 <a name="has-one-of-many"></a>
 ### Has One of Many
 

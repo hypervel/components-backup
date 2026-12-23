@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder;
@@ -111,7 +112,7 @@ abstract class HasOneOrMany extends Relation
         $this->whereInEager(
             $whereIn,
             $this->foreignKey,
-            $this->getKeysForQuery($models, $this->localKey),
+            $this->getKeysForQuery($models, $this->localKey, $this->related->getDateKeyReader($this->getForeignKeyName())),
             $this->getRelationQuery()
         );
     }
@@ -158,7 +159,7 @@ abstract class HasOneOrMany extends Relation
     {
         $dictionary = $this->buildDictionary($results);
 
-        $localKeys = $this->takeEagerKeys($models, $this->localKey);
+        $localKeys = $this->takeDictionaryKeys($models, $this->localKey, $dictionary, $results->first()?->getDateKeyReader($this->getForeignKeyName()));
 
         $builtIn = in_array(static::class, [HasMany::class, MorphMany::class], true);
 
@@ -166,7 +167,7 @@ abstract class HasOneOrMany extends Relation
         // link them up with their children using the keyed dictionary to make the
         // matching very convenient and easy work. Then we'll just return them.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getAttribute($this->localKey));
+            $key = $this->getDictionaryKey($localKeys[$index]);
 
             if ($key !== null && isset($dictionary[$key])) {
                 // Set the relation, applying the inverse relation if we have one...
@@ -218,7 +219,8 @@ abstract class HasOneOrMany extends Relation
         $isAssociative = Arr::isAssoc($results->all());
 
         foreach ($results as $key => $item) {
-            $pairKey = $this->getDictionaryKey($item->{$foreign});
+            $pairKey = $item->{$foreign};
+            $pairKey = $this->getDictionaryKey($pairKey instanceof DateTimeInterface ? $item->getStoredDateKey($foreign, $pairKey) : $pairKey);
 
             if ($pairKey === null) {
                 continue;
@@ -386,8 +388,11 @@ abstract class HasOneOrMany extends Relation
             $values = [$values];
         }
 
+        $parentKey = $this->getParentKey();
+        $parentKey = $parentKey instanceof DateTimeInterface ? $this->prepareOwnerKey($this->parent, $this->localKey, $parentKey) : $parentKey;
+
         foreach ($values as $key => $value) {
-            $values[$key][$this->getForeignKeyName()] = $this->getParentKey();
+            $values[$key][$this->getForeignKeyName()] = $parentKey;
         }
 
         return $this->getQuery()->upsert($values, $uniqueBy, $update);
@@ -488,7 +493,7 @@ abstract class HasOneOrMany extends Relation
     public function forceCreate(array $attributes = []): Model
     {
         // Pending-attribute mutators may read the relationship key.
-        $attributes = [$this->getForeignKeyName() => $this->getParentKey()]
+        $attributes = [$this->getForeignKeyName() => $this->getForeignKeyFor($this->related, $this->parent)]
             + array_replace($this->getQuery()->pendingAttributes, $attributes);
 
         return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
@@ -568,7 +573,7 @@ abstract class HasOneOrMany extends Relation
      */
     protected function setForeignAttributesForCreate(Model $model): void
     {
-        $model->setAttribute($this->getForeignKeyName(), $this->getParentKey());
+        $model->setAttribute($this->getForeignKeyName(), $this->getForeignKeyFor($model, $this->parent));
 
         foreach ($this->getQuery()->pendingAttributes as $key => $value) {
             $attributes ??= $model->getAttributes();
@@ -652,6 +657,20 @@ abstract class HasOneOrMany extends Relation
     public function getParentKey(): mixed
     {
         return $this->parent->getAttribute($this->localKey);
+    }
+
+    /**
+     * Get the foreign key that points a related model to the given parent.
+     *
+     * @internal
+     */
+    public function getForeignKeyFor(Model $related, Model $parent): mixed
+    {
+        $key = $parent === $this->parent ? $this->getParentKey() : $parent->{$this->localKey};
+
+        return $key instanceof DateTimeInterface
+            ? $this->prepareForeignKey($related, $this->getForeignKeyName(), $parent, $this->localKey, $key)
+            : $key;
     }
 
     /**

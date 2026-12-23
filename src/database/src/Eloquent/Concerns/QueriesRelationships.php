@@ -6,6 +6,7 @@ namespace Hypervel\Database\Eloquent\Concerns;
 
 use BadMethodCallException;
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
 use Hypervel\Database\ClassMorphViolationException;
 use Hypervel\Database\Eloquent\Builder;
@@ -29,6 +30,7 @@ use RuntimeException;
 
 use function array_any;
 use function array_key_exists;
+use function array_keys;
 use function array_map;
 use function count;
 use function explode;
@@ -695,7 +697,7 @@ trait QueriesRelationships
             $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models) use ($query, $relation, $morphType, $foreignKey) {
                 $query->orWhere(function ($query) use ($relation, $models, $morphType, $foreignKey) {
                     $query->where($morphType, $models->first()->getMorphClass())
-                        ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName()));
+                        ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName(), $relation->getForeignKeyName()));
                 });
             });
         }, null, null, $boolean);
@@ -745,7 +747,7 @@ trait QueriesRelationships
             $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models) use ($query, $relation, $morphType, $foreignKey) {
                 $query->orWhere(function ($query) use ($relation, $models, $morphType, $foreignKey) {
                     $query->whereNullSafeEquals($morphType, $models->first()->getMorphClass())
-                        ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName()));
+                        ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName(), $relation->getForeignKeyName()));
                 });
             });
         }, null, null, $boolean);
@@ -803,12 +805,28 @@ trait QueriesRelationships
      * @param BaseCollection<array-key, *> $models
      * @return array<array-key, mixed>
      */
-    private function getOwnerKeys(BaseCollection $models, ?string $name): array
+    private function getOwnerKeys(BaseCollection $models, ?string $name, string $foreignKey): array
     {
         $owner = $models->first();
         $name ??= $owner->getKeyName();
 
-        return $owner->prepareKeysForQuery($name, array_map(static fn (Model $model): mixed => $model->getAttribute($name), $models->all()));
+        $reader = $this->model->getDateKeyReader($foreignKey);
+        $keys = $dates = [];
+
+        foreach ($models as $model) {
+            $key = $model->getAttribute($name);
+
+            if ($key instanceof DateTimeInterface) {
+                $dates[$model->getStoredDateKey($name, $key)] = true;
+                $reader = $model;
+            } else {
+                $keys[] = $key;
+            }
+        }
+
+        $keys = $owner->prepareKeysForQuery($name, $dates === [] ? $keys : [...$keys, ...array_keys($dates)]);
+
+        return $reader === null ? $keys : $owner->bindDateKeys($this->query->getConnection(), $keys, $reader);
     }
 
     /**
@@ -848,7 +866,7 @@ trait QueriesRelationships
 
         $this->whereIn(
             $this->qualifyColumn($relationship->getQualifiedForeignKeyName()),
-            $this->getOwnerKeys($relatedCollection, $relationship->getOwnerKeyName()),
+            $this->getOwnerKeys($relatedCollection, $relationship->getOwnerKeyName(), $relationship->getForeignKeyName()),
             $boolean,
         );
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\Database\EloquentKeyTypeTest;
 
 use Hypervel\Database\Eloquent\Casts\AsStringable;
+use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
@@ -17,10 +18,10 @@ use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
-use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 
 /**
@@ -271,44 +272,6 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertTrue($topic->load('replyWithSamePin')->replyWithSamePin->is($reply));
     }
 
-    public function testDateKeysMatchWhateverTextFormatDatesHave(): void
-    {
-        Schema::create('shifts', function (Blueprint $table) {
-            $table->id();
-            $table->dateTime('starts_at');
-        });
-
-        Schema::create('bookings', function (Blueprint $table) {
-            $table->id();
-            $table->dateTime('shift_starts_at');
-        });
-
-        Schema::create('post_shift', function (Blueprint $table) {
-            $table->foreignId('post_id');
-            $table->dateTime('shift_starts_at');
-        });
-
-        CarbonImmutable::setToStringFormat('Y-m-d');
-
-        $shifts = collect(['2026-01-01 09:00:00', '2026-01-01 18:00:00'])
-            ->map(fn (string $start): Shift => Shift::create(['starts_at' => $start]));
-
-        $bookings = $shifts->map(fn (Shift $shift): Booking => $shift->bookings()->create());
-
-        $this->assertTrue($bookings[1]->shift()->is($shifts[1]));
-        $this->assertFalse($bookings[1]->shift()->is($shifts[0]));
-        $this->assertSame($shifts[1]->id, $bookings[1]->shift?->id);
-
-        $this->assertSame($shifts->pluck('id')->all(), Booking::with('shift')->orderBy('id')->get()->pluck('shift.id')->all());
-        $this->assertSame([[$bookings[0]->id], [$bookings[1]->id]], Shift::with('bookings')->orderBy('id')->get()->map(fn (Shift $shift): array => $shift->bookings->modelKeys())->all());
-
-        $relation = Post::first()->shifts();
-        $relation->attach($shifts[0]);
-
-        $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->sync([$shifts[0]]));
-        $this->assertSame([$shifts[0]->id], $relation->pluck('shifts.id')->all());
-    }
-
     public function testFloatKeysKeepTheirPrecision(): void
     {
         $first = Reading::create(['id' => 1.0]);
@@ -349,6 +312,16 @@ class EloquentKeyTypeTest extends DatabaseTestCase
 
         $stores->attach(Code::Twelve);
         $this->assertSame(['0012' => null, '12' => null], $notes());
+    }
+
+    public function testSyncingAModelReadsOnlyItsKey(): void
+    {
+        $store = LabeledStore::find('0012');
+        $this->assertNull($store->name->label);
+
+        $changes = Post::first()->belongsToMany(LabeledStore::class, 'post_store', 'post_id', 'store_code')->sync([$store, '12']);
+
+        $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $changes);
     }
 }
 
@@ -394,6 +367,19 @@ class Store extends Model
     public function posts(): BelongsToMany
     {
         return $this->belongsToMany(Post::class);
+    }
+}
+
+class LabeledStore extends Store
+{
+    protected ?string $table = 'stores';
+
+    protected function name(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $name): object => (object) ['label' => $name],
+            set: fn (object $name) => throw new LogicException('The name must not be written.'),
+        );
     }
 }
 
@@ -527,39 +513,6 @@ class Post extends Model
     public function branches(string $related = Branch::class): BelongsToMany
     {
         return $this->belongsToMany($related, 'post_store', 'post_id', 'store_code', 'id', 'code');
-    }
-
-    public function shifts(): BelongsToMany
-    {
-        return $this->belongsToMany(Shift::class, 'post_shift', 'post_id', 'shift_starts_at', 'id', 'starts_at');
-    }
-}
-
-class Shift extends Model
-{
-    public bool $timestamps = false;
-
-    protected array $casts = ['starts_at' => 'datetime'];
-
-    protected array $guarded = [];
-
-    public function bookings(): HasMany
-    {
-        return $this->hasMany(Booking::class, 'shift_starts_at', 'starts_at');
-    }
-}
-
-class Booking extends Model
-{
-    public bool $timestamps = false;
-
-    protected array $casts = ['shift_starts_at' => 'datetime'];
-
-    protected array $guarded = [];
-
-    public function shift(): BelongsTo
-    {
-        return $this->belongsTo(Shift::class, 'shift_starts_at', 'starts_at');
     }
 }
 

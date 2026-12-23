@@ -8,7 +8,9 @@ use ArrayAccess;
 use Brick\Math\BigInteger;
 use Brick\Math\Exception\MathException;
 use Brick\Math\NumberSyntax;
+use Carbon\CarbonInterface;
 use Closure;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
@@ -24,6 +26,7 @@ use Hypervel\Contracts\Support\Jsonable;
 use Hypervel\Coroutine\Mutex;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Connection;
+use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\ConnectionResolverInterface as Resolver;
 use Hypervel\Database\DatabaseManager;
@@ -53,6 +56,7 @@ use Hypervel\Support\Str;
 use Hypervel\Support\StrCache;
 use Hypervel\Support\Stringable as SupportStringable;
 use Hypervel\Support\Traits\ForwardsCalls;
+use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
 use LogicException;
@@ -3541,27 +3545,173 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
+     * Get this model when it declares a key column as a date, so that it can read the stored dates.
+     *
+     * @internal
+     */
+    public function getDateKeyReader(string $column): ?static
+    {
+        return $this->isDateAttribute($column) || $this->isDateCastableWithCustomFormat($column) ? $this : null;
+    }
+
+    /**
+     * Get the stored value of a date key that was just read from this model.
+     *
+     * @internal
+     */
+    public function getStoredDateKey(string $column, DateTimeInterface $date): int|string
+    {
+        $stored = $this->attributes[$column] ?? null;
+
+        // The connection stores a date without a cast in its own format, even when that drops its fraction.
+        if ($stored instanceof DateTimeInterface) {
+            return $stored->format($this->getConnectionDateFormat());
+        }
+
+        if (! is_string($stored) && ! is_int($stored)) {
+            return $this->formatDateKey($date);
+        }
+
+        // An accessor or a cast to a day can return another time than the stored one.
+        $isStoredTime = match (true) {
+            $this->hasAnyGetMutator($column) => $this->readDateKey($stored) == $date,
+            $this->hasCast($column, ['date', 'immutable_date']) => $stored === $date->format('Y-m-d') || $this->readDateKey($stored) == $date,
+            default => true,
+        };
+
+        return $isStoredTime ? $stored : $this->formatDateKey($date);
+    }
+
+    /**
+     * Get the date that a key column still holds because no cast converted it to its stored value.
+     *
+     * @internal
+     */
+    public function getRawDateKey(string $column): ?DateTimeInterface
+    {
+        $key = $this->attributes[$column] ?? null;
+
+        return $key instanceof DateTimeInterface ? $key : null;
+    }
+
+    /**
+     * Get the date that the database holds for a date key that was just read from this model.
+     *
+     * @internal
+     */
+    public function getDateKeyAsStored(string $column, DateTimeInterface $date): DateTimeInterface
+    {
+        return $this->getRawDateKey($column) !== null
+            ? $this->readDateKey($this->getStoredDateKey($column, $date))
+            : $date;
+    }
+
+    /**
+     * Read the stored text of a date key.
+     *
+     * @internal
+     */
+    public function readDateKey(int|string $stored): CarbonInterface
+    {
+        $date = $this->asDateTime($stored);
+        $day = $date->copy()->startOfDay();
+
+        // A format without a time, such as "d/m/Y", is otherwise read with the current time.
+        return $this->fromDateTime($day) === $stored ? $day : $date;
+    }
+
+    /**
+     * Format a date key as this model stores it, unless that would point to another date.
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException
+     */
+    public function formatDateKey(DateTimeInterface $date): string
+    {
+        $stored = $this->fromDateTime($date);
+
+        if ($this->readDateKey($stored) != $date) {
+            throw new InvalidArgumentException(sprintf(
+                'The date key [%s] does not fit the date format [%s] of [%s]. Pass the model or its stored key instead.',
+                $date->format('Y-m-d H:i:s.uP'),
+                $this->getDateFormat(),
+                static::class,
+            ));
+        }
+
+        return $stored;
+    }
+
+    /**
+     * Get the format that tells date keys of this model's database apart.
+     *
+     * @internal
+     */
+    public function getDateKeyComparisonFormat(): string
+    {
+        // SQLite compares dates as text, so there the same time at another offset is another key.
+        return $this->getConnection()->getDriverName() === 'sqlite' ? 'U.uP' : 'U.u';
+    }
+
+    /**
+     * Prepare the stored date keys of this model for a query on the given connection.
+     *
+     * @internal
+     *
+     * @param array<array-key, mixed> $keys
+     * @param self $reader the model that declares the keys as dates
+     * @return array<array-key, mixed>
+     */
+    public function bindDateKeys(ConnectionInterface $connection, array $keys, self $reader): array
+    {
+        // ClickHouse binds dates itself.
+        $bindsDates = $connection->prepareBindings([new DateTimeImmutable])[0] instanceof DateTimeInterface;
+
+        if (! $bindsDates && $connection->getDriverName() === $this->getConnection()->getDriverName()) {
+            return $keys;
+        }
+
+        foreach ($keys as $index => $key) {
+            if (is_string($key)) {
+                $date = $reader->readDateKey($key);
+
+                // Another database can reject the stored text, and its connection binds dates without their fraction.
+                $keys[$index] = $bindsDates || (int) $date->format('u') === 0 ? $date : $date->format('Y-m-d H:i:s.u');
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * Determine if a foreign key points to the given value of one of this model's key columns.
      *
      * @internal
      */
-    public function matchesForeignKey(string $column, mixed $key, mixed $foreignKey): bool
+    public function matchesForeignKey(string $column, mixed $key, self $foreignModel, string $foreignColumn, mixed $foreignKey): bool
     {
-        $key = $this->getComparableKey($key);
-        $foreignKey = $this->getComparableKey($foreignKey);
+        if (is_int($key) && is_int($foreignKey)) {
+            return $key === $foreignKey;
+        }
+
+        if ($key !== null && $foreignKey !== null && ($key instanceof DateTimeInterface || $foreignKey instanceof DateTimeInterface)) {
+            $format = $this->getDateKeyComparisonFormat();
+            $key = $key instanceof DateTimeInterface
+                ? $this->getDateKeyAsStored($column, $key)
+                : $foreignModel->readDateKey($key);
+            $foreignKey = $foreignKey instanceof DateTimeInterface
+                ? $foreignModel->getDateKeyAsStored($foreignColumn, $foreignKey)
+                : $this->readDateKey($foreignKey);
+
+            return $key->format($format) === $foreignKey->format($format);
+        }
+
+        $key = self::normalizeKeyValue($key);
+        $foreignKey = self::normalizeKeyValue($foreignKey);
         $type = ! $this->shouldBindKeyAsString($column) && (is_int($key) || is_int($foreignKey)) ? 'int' : 'string';
 
         return self::normalizeKeyValue($key, $type) === self::normalizeKeyValue($foreignKey, $type);
-    }
-
-    /**
-     * Get the value to compare a key by, which for a date is the text that the database holds.
-     */
-    private function getComparableKey(mixed $key): mixed
-    {
-        return $key instanceof DateTimeInterface
-            ? $key->format($this->getConnectionDateFormat())
-            : self::normalizeKeyValue($key);
     }
 
     /**

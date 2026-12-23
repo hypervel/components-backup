@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent\Relations\Concerns;
 
-use DateTimeInterface;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Support\Number;
 use InvalidArgumentException;
 use UnitEnum;
@@ -33,11 +31,6 @@ trait InteractsWithDictionary
         }
 
         if (is_object($attribute)) {
-            // Applications can change how dates convert to text, so relations use the text that the database holds.
-            if ($attribute instanceof DateTimeInterface && $this instanceof Relation) {
-                return $attribute->format($this->getBaseQuery()->getConnection()->getQueryGrammar()->getDateFormat());
-            }
-
             if (method_exists($attribute, '__toString')) {
                 return $attribute->__toString();
             }

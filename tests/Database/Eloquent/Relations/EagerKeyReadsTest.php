@@ -30,8 +30,8 @@ class EagerKeyReadsTest extends TestCase
 
         $connection->statement('create table "countries" ("id" integer primary key)');
         $connection->statement('create table "teams" ("id" integer primary key, "code" text unique)');
-        $connection->statement('create table "users" ("id" integer primary key, "country_id" integer, "team_id" integer)');
-        $connection->statement('create table "posts" ("id" integer primary key, "user_id" integer)');
+        $connection->statement('create table "users" ("id" integer primary key, "country_id" integer, "team_id" integer, "code" text, "joined_at" text)');
+        $connection->statement('create table "posts" ("id" integer primary key, "user_id" integer, "user_code" text)');
         $connection->statement('create table "roles" ("id" integer primary key)');
         $connection->statement('create table "role_user" ("user_id" integer, "role_id" integer)');
 
@@ -39,6 +39,8 @@ class EagerKeyReadsTest extends TestCase
         $connection->statement('insert into "teams" ("id") values (1), (2)');
         $connection->statement('insert into "users" ("id", "country_id", "team_id") values (1, 2, 1), (2, 1, 1), (3, 1, 2), (4, 2, null)');
         $connection->statement('insert into "posts" ("id", "user_id") values (1, 1), (2, 1), (3, 2), (4, 3)');
+        $connection->statement('update "users" set "code" = \'user-\' || "id", "joined_at" = \'2026-01-01 09:00:00\'');
+        $connection->statement('update "posts" set "user_code" = \'user-\' || "user_id"');
         $connection->statement('insert into "roles" ("id") values (1), (2)');
         $connection->statement('insert into "role_user" ("user_id", "role_id") values (1, 1), (1, 2), (3, 2)');
     }
@@ -123,19 +125,24 @@ class EagerKeyReadsTest extends TestCase
         $this->assertSame([4], $this->relatedKeys($matched[0]->getRelation('posts')));
     }
 
-    public function testKeysReadUnderAnotherNameAreNotUsedForMatching(): void
+    #[TestWith(['postsReadingAnotherKey'])]
+    #[TestWith(['postsReadingADate'])]
+    public function testKeysReadUnderAnotherNameAreNotUsedForMatching(string $relation): void
     {
-        $users = User::with('postsReadingAnotherKey')->orderBy('id')->get();
+        $users = User::with($relation)->orderBy('id')->get();
 
-        $this->assertSame([1, 2], $this->relatedKeys($users[0]->getRelation('postsReadingAnotherKey')));
-        $this->assertSame([3], $this->relatedKeys($users[1]->getRelation('postsReadingAnotherKey')));
+        $this->assertSame([1, 2], $this->relatedKeys($users[0]->getRelation($relation)));
+        $this->assertSame([3], $this->relatedKeys($users[1]->getRelation($relation)));
+        $this->assertSame([], $this->relatedKeys($users[3]->getRelation($relation)));
     }
 
-    public function testARelationDoesNotHoldTheModelsItMatched(): void
+    #[TestWith(['id'])]
+    #[TestWith(['joined_at'])]
+    public function testARelationDoesNotHoldTheModelsItMatched(string $key): void
     {
         $users = User::query()->get()->all();
 
-        $relation = Relation::noConstraints(fn (): HasMany => (new User)->posts());
+        $relation = Relation::noConstraints(fn (): HasMany => (new User)->hasMany(Post::class, localKey: $key));
         $relation->addEagerConstraints($users);
         $relation->match($relation->initRelation($users, 'posts'), new Collection, 'posts');
 
@@ -277,6 +284,8 @@ class Country extends CountingModel
 
 class User extends CountingModel
 {
+    protected array $casts = ['joined_at' => 'datetime'];
+
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
@@ -301,6 +310,14 @@ class User extends CountingModel
     {
         return new PostsReadingAnotherKey((new Post)->newQuery(), $this, 'posts.user_id', 'id');
     }
+
+    public function postsReadingADate(): HasMany
+    {
+        $relation = new PostsReadingAnotherKey((new Post)->newQuery(), $this, 'posts.user_code', 'code');
+        $relation->otherKey = 'joined_at';
+
+        return $relation;
+    }
 }
 
 class Team extends Model
@@ -320,11 +337,13 @@ class Role extends Model
 
 class PostsReadingAnotherKey extends HasMany
 {
+    public string $otherKey = 'country_id';
+
     public function addEagerConstraints(array $models): void
     {
         parent::addEagerConstraints($models);
 
-        $this->getKeys($models, 'country_id');
+        $this->getKeys($models, $this->otherKey);
     }
 }
 

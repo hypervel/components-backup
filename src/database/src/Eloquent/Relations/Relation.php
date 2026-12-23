@@ -30,6 +30,7 @@ use function array_chunk;
 use function array_combine;
 use function array_first;
 use function array_is_list;
+use function array_key_exists;
 use function array_map;
 use function array_search;
 use function asort;
@@ -101,6 +102,11 @@ abstract class Relation implements BuilderContract
      * @var array<array-key, mixed>
      */
     protected array $eagerKeys = [];
+
+    /**
+     * A model whose eager key was read as a date, which can also read the stored dates of the others.
+     */
+    protected ?Model $dateKeyReader = null;
 
     /**
      * The context key for storing whether constraints are enabled.
@@ -265,9 +271,35 @@ abstract class Relation implements BuilderContract
      */
     protected function prepareOwnerKey(Model $owner, string $name, mixed $key): mixed
     {
-        return $key === null || is_string($key) || $key instanceof DateTimeInterface || ! $owner->shouldBindKeyAsString($name)
+        if ($key instanceof DateTimeInterface) {
+            return $owner->bindDateKeys($this->getBaseQuery()->getConnection(), [$owner->getStoredDateKey($name, $key)], $owner)[0];
+        }
+
+        return $key === null || is_string($key) || ! $owner->shouldBindKeyAsString($name)
             ? $key
             : Model::normalizeKeyValue($key, 'string');
+    }
+
+    /**
+     * Prepare the key of an owner for the foreign key of a model that will belong to it.
+     *
+     * A cast or mutator receives a date. Other columns take the owner's stored value.
+     *
+     * @internal
+     */
+    public static function prepareForeignKey(Model $child, string $foreignKey, Model $owner, string $ownerKey, mixed $key): mixed
+    {
+        if (! $key instanceof DateTimeInterface) {
+            return $key;
+        }
+
+        if ($child->hasCast($foreignKey) || $child->hasSetMutator($foreignKey) || $child->hasAttributeSetMutator($foreignKey)) {
+            return $owner->getDateKeyAsStored($ownerKey, $key);
+        }
+
+        $stored = $owner->bindDateKeys($child->getConnection(), [$owner->getStoredDateKey($ownerKey, $key)], $owner)[0];
+
+        return $stored === $key->format($child->getConnectionDateFormat()) ? $key : $stored;
     }
 
     /**
@@ -481,6 +513,7 @@ abstract class Relation implements BuilderContract
     {
         $keys = $integers = $strings = $objects = $others = $values = [];
         $position = 0;
+        $this->dateKeyReader = null;
 
         // Unlike Laravel, integer, string and object keys are deduplicated through array lookups, so the cost
         // does not grow with the square of the model count. Each key keeps the position of its first model.
@@ -493,6 +526,13 @@ abstract class Relation implements BuilderContract
                     $keys[$position] = $value;
                 }
             } elseif (is_string($value)) {
+                if (! isset($strings[$value])) {
+                    $strings[$value] = true;
+                    $keys[$position] = $value;
+                }
+            } elseif ($value instanceof DateTimeInterface) {
+                $value = $values[$index] = $this->getEagerDateKey($model, $key ?? $model->getKeyName(), $value);
+
                 if (! isset($strings[$value])) {
                     $strings[$value] = true;
                     $keys[$position] = $value;
@@ -518,16 +558,47 @@ abstract class Relation implements BuilderContract
     }
 
     /**
+     * Get the stored value of a date key, since other eager models can hold the same key as text.
+     */
+    protected function getEagerDateKey(Model $model, string $name, DateTimeInterface $date): int|string
+    {
+        $this->dateKeyReader ??= $model;
+
+        return $model->getStoredDateKey($name, $date);
+    }
+
+    /**
      * Get the keys of an array of models as they are bound in a query.
      *
      * @param array<array-key, Model> $models
+     * @param null|Model $reader the model that declares the other side of the relation as a date, if it does
      * @return array<int, mixed>
      */
-    protected function getKeysForQuery(array $models, string $key): array
+    protected function getKeysForQuery(array $models, string $key, ?Model $reader = null): array
     {
         $keys = $this->getKeys($models, $key);
 
-        return $models === [] ? $keys : array_first($models)->prepareKeysForQuery($key, $keys);
+        if ($models === []) {
+            return $keys;
+        }
+
+        $model = array_first($models);
+
+        return $this->bindDateKeys($model->prepareKeysForQuery($key, $keys), $model, $reader);
+    }
+
+    /**
+     * Prepare the stored keys of the eager models for the query when either side of the relation uses dates.
+     *
+     * @param array<array-key, mixed> $keys
+     * @param null|Model $reader the model that declares the other side of the relation as a date, if it does
+     * @return array<array-key, mixed>
+     */
+    protected function bindDateKeys(array $keys, Model $model, ?Model $reader): array
+    {
+        $reader = $this->dateKeyReader ?? $reader;
+
+        return $reader === null ? $keys : $model->bindDateKeys($this->getBaseQuery()->getConnection(), $keys, $reader);
     }
 
     /**
@@ -549,14 +620,94 @@ abstract class Relation implements BuilderContract
      * Unlike Laravel, a key changed between the eager constraints and the match is not read a second time.
      *
      * @param array<array-key, Model> $models
-     * @return null|array<array-key, mixed> null unless these models' keys were read under the given name
+     * @return array<array-key, mixed>
      */
-    protected function takeEagerKeys(array $models, ?string $name): ?array
+    protected function takeEagerKeys(array $models, ?string $name): array
     {
-        $keys = $name === $this->eagerKeyName && $models === $this->eagerModels ? $this->eagerKeys : null;
+        $keys = $this->eagerKeys;
+
+        // A relation with its own eager constraints did not read these keys yet.
+        if ($name !== $this->eagerKeyName || $models !== $this->eagerModels) {
+            $this->dateKeyReader = null;
+            $keys = array_map(function (Model $model) use ($name): mixed {
+                $key = $this->getEagerKeyFrom($model, $name);
+
+                return $key instanceof DateTimeInterface ? $this->getEagerDateKey($model, $name ?? $model->getKeyName(), $key) : $key;
+            }, $models);
+        }
 
         $this->eagerModels = $this->eagerKeyName = null;
         $this->eagerKeys = [];
+
+        return $keys;
+    }
+
+    /**
+     * Get the key of a model that is matched to the eager results.
+     */
+    protected function getEagerKeyFrom(Model $model, ?string $name): mixed
+    {
+        return $name !== null ? $model->getAttribute($name) : $model->getKey();
+    }
+
+    /**
+     * Take the keys of the given models as the dictionary has them.
+     *
+     * @param array<array-key, Model> $models
+     * @param array<array-key, mixed> $dictionary results by their stored key
+     * @param null|Model $resultReader the model that declares the key of the results as a date, if it does
+     * @return array<array-key, mixed>
+     */
+    protected function takeDictionaryKeys(array $models, ?string $name, array $dictionary, ?Model $resultReader): array
+    {
+        $keys = $this->takeEagerKeys($models, $name);
+        $reader = $this->dateKeyReader;
+        $this->dateKeyReader = null;
+
+        return $this->findDateKeys($keys, $dictionary, $reader, $resultReader);
+    }
+
+    /**
+     * Replace the stored date keys that have no exact match with the one key of the same time.
+     *
+     * Text that neither side of the relation reads as a date is compared as it is. A database can return
+     * "2026-01-01" for a new model's "2026-01-01 00:00:00". SQLite finds dates by their text, so there both
+     * models need the same date format.
+     *
+     * @param array<array-key, mixed> $keys
+     * @param array<array-key, mixed> $dictionary results by their stored key
+     * @param null|Model $reader a model whose key was read as a date, if there is one
+     * @param null|Model $resultReader the model that declares the key of the results as a date, if it does
+     * @return array<array-key, mixed>
+     */
+    protected function findDateKeys(array $keys, array $dictionary, ?Model $reader, ?Model $resultReader): array
+    {
+        $reader ??= $resultReader;
+
+        if ($reader === null || $dictionary === []) {
+            return $keys;
+        }
+
+        $resultReader ??= $reader;
+        $times = $found = [];
+        $format = null;
+
+        foreach ($keys as $index => $key) {
+            if ($key === null || isset($dictionary[$key])) {
+                continue;
+            }
+
+            if ($format === null) {
+                $format = $resultReader->getDateKeyComparisonFormat();
+
+                foreach ($dictionary as $stored => $value) {
+                    $time = $resultReader->readDateKey($stored)->format($format);
+                    $times[$time] = array_key_exists($time, $times) ? null : $stored;
+                }
+            }
+
+            $keys[$index] = $found[$key] ??= $times[$reader->readDateKey($key)->format($format)] ?? $key;
+        }
 
         return $keys;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use BadMethodCallException;
+use DateTimeInterface;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Hypervel\Support\Arr;
 use InvalidArgumentException;
 use Override;
 
+use function array_combine;
 use function array_keys;
 use function array_map;
 use function array_merge;
@@ -157,7 +159,8 @@ class MorphTo extends BelongsTo
                 continue;
             }
 
-            $foreignKeyKey = $this->getDictionaryKey($model->{$this->foreignKey});
+            $foreignKeyKey = $model->{$this->foreignKey};
+            $foreignKeyKey = $this->getDictionaryKey($foreignKeyKey instanceof DateTimeInterface ? $this->getEagerDateKey($model, $this->foreignKey, $foreignKeyKey) : $foreignKeyKey);
 
             if ($foreignKeyKey === null) {
                 continue;
@@ -211,10 +214,15 @@ class MorphTo extends BelongsTo
 
         $whereIn = $this->whereInMethod($instance, $ownerKey);
 
-        return $query->{$whereIn}(
-            $query->qualifyColumn($ownerKey),
-            $this->gatherKeysByType($type, $instance->shouldBindKeyAsString($ownerKey) ? 'string' : 'int')
-        )->get();
+        $keys = $this->gatherKeysByType($type, $instance->shouldBindKeyAsString($ownerKey) ? 'string' : 'int');
+
+        $reader = $this->dateKeyReader ?? $instance->getDateKeyReader($ownerKey);
+
+        if ($reader !== null) {
+            $keys = $this->parent->bindDateKeys($query->getQuery()->getConnection(), $keys, $reader);
+        }
+
+        return $query->{$whereIn}($query->qualifyColumn($ownerKey), $keys)->get();
     }
 
     /**
@@ -289,9 +297,26 @@ class MorphTo extends BelongsTo
     protected function matchToMorphParents(int|string $type, EloquentCollection $results): void
     {
         $declaredOwnerKey = $this->getDeclaredOwnerKeyName();
+        $ownerReader = $declaredOwnerKey === null ? null : $results->first()?->getDateKeyReader($declaredOwnerKey);
+
+        if ($declaredOwnerKey !== null && ($this->dateKeyReader !== null || $ownerReader !== null)) {
+            $owners = $this->ownerDictionary($results);
+            $stored = array_keys($this->dictionary[$type]);
+
+            foreach ($this->findDateKeys(array_combine($stored, $stored), $owners, $this->dateKeyReader, $ownerReader) as $stored => $key) {
+                if (isset($owners[$key])) {
+                    foreach ($this->dictionary[$type][$stored] as $model) {
+                        $model->setRelation($this->relationName, $owners[$key]);
+                    }
+                }
+            }
+
+            return;
+        }
 
         foreach ($results as $result) {
-            $ownerKey = $this->getDictionaryKey(! is_null($declaredOwnerKey) ? $result->{$declaredOwnerKey} : $result->getKey());
+            $ownerKey = ! is_null($declaredOwnerKey) ? $result->{$declaredOwnerKey} : $result->getKey();
+            $ownerKey = $this->getDictionaryKey($ownerKey instanceof DateTimeInterface ? $result->getStoredDateKey($declaredOwnerKey ?? $result->getKeyName(), $ownerKey) : $ownerKey);
 
             if ($ownerKey !== null && isset($this->dictionary[$type][$ownerKey])) {
                 foreach ($this->dictionary[$type][$ownerKey] as $model) {
@@ -320,7 +345,8 @@ class MorphTo extends BelongsTo
         $morphClass = null;
 
         if ($model instanceof Model) {
-            $foreignKeyValue = $model->{$this->getDeclaredOwnerKeyName() ?? $model->getKeyName()};
+            $ownerKey = $this->getDeclaredOwnerKeyName() ?? $model->getKeyName();
+            $foreignKeyValue = $this->prepareForeignKey($this->parent, $this->foreignKey, $model, $ownerKey, $model->{$ownerKey});
             $morphClass = $model->getMorphClass();
         }
 

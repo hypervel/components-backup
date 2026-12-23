@@ -96,7 +96,7 @@ class HasOne extends HasOneOrMany implements SupportsPartialRelations
     public function newRelatedInstanceFor(Model $parent): Model
     {
         return tap($this->related->newInstance(), function ($instance) use ($parent) {
-            $instance->setAttribute($this->getForeignKeyName(), $parent->{$this->localKey});
+            $instance->setAttribute($this->getForeignKeyName(), $this->getForeignKeyFor($instance, $parent));
             $this->applyInverseRelationToModel($instance, $parent);
         });
     }

@@ -98,6 +98,51 @@ class EloquentRelationshipTest extends TestCase
             }
         }
     }
+
+    public function testRelationshipsUseDateKeysWithMicroseconds(): void
+    {
+        $connection = ClickHouse::connection();
+        $options = 'ENGINE = MergeTree ORDER BY tuple() SETTINGS enable_block_number_column = 1, enable_block_offset_column = 1';
+        $tables = [
+            'eloquent_relationship_shifts' => "id String, starts_at DateTime64(6, 'UTC')",
+            'eloquent_relationship_bookings' => "id String, shift_starts_at DateTime64(6, 'UTC')",
+            'eloquent_relationship_planners' => 'id String',
+            'eloquent_relationship_planner_shift' => "planner_id String, shift_starts_at DateTime64(6, 'UTC'), note Nullable(String)",
+        ];
+
+        try {
+            foreach ($tables as $table => $columns) {
+                $connection->statement("CREATE TABLE {$table} ({$columns}) {$options}");
+            }
+
+            $planner = RelationshipClickHousePlanner::create(['id' => 'planner']);
+
+            foreach (['first' => '2026-01-01 09:00:00', 'second' => '2026-01-01 09:00:00.5'] as $id => $time) {
+                $shift = RelationshipClickHouseShift::create(['id' => $id, 'starts_at' => $time]);
+                $shift->bookings()->create(['id' => $id]);
+                $planner->shifts()->attach($shift, ['note' => $id]);
+            }
+
+            $shifts = RelationshipClickHouseShift::with(['bookings', 'planners'])->orderBy('id')->get();
+            $this->assertSame([['first'], ['second']], $shifts->map(fn (RelationshipClickHouseShift $shift): array => $shift->bookings->modelKeys())->all());
+            $this->assertSame([1, 1], $shifts->map(fn (RelationshipClickHouseShift $shift): int => $shift->planners->count())->all());
+            $this->assertSame(['first', 'second'], RelationshipClickHouseBooking::with('shift')->orderBy('id')->get()->pluck('shift.id')->all());
+            $this->assertSame(['second'], RelationshipClickHouseBooking::whereBelongsTo($shifts[1], 'shift')->pluck('id')->all());
+
+            $notes = fn (): array => $connection->table('eloquent_relationship_planner_shift')->orderBy('shift_starts_at')->pluck('note')->all();
+            $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $planner->shifts()->sync($shifts));
+
+            $planner->shifts()->updateExistingPivot($shifts[1], ['note' => 'updated']);
+            $this->assertSame(['first', 'updated'], $notes());
+
+            $planner->shifts()->detach($shifts[1]);
+            $this->assertSame(['first'], $notes());
+        } finally {
+            foreach (array_keys($tables) as $table) {
+                $connection->statement("DROP TABLE IF EXISTS {$table} SYNC");
+            }
+        }
+    }
 }
 
 class RelationshipClickHouseService extends Model
@@ -151,6 +196,55 @@ class RelationshipClickHouseLabel extends Model
     protected ?string $table = 'eloquent_relationship_labels';
 
     protected array $guarded = [];
+}
+
+class RelationshipClickHouseShift extends Model
+{
+    public bool $timestamps = false;
+
+    protected ?string $table = 'eloquent_relationship_shifts';
+
+    protected array $casts = ['starts_at' => 'datetime'];
+
+    protected array $guarded = [];
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(RelationshipClickHouseBooking::class, 'shift_starts_at', 'starts_at');
+    }
+
+    public function planners(): BelongsToMany
+    {
+        return $this->belongsToMany(RelationshipClickHousePlanner::class, 'eloquent_relationship_planner_shift', 'shift_starts_at', 'planner_id', 'starts_at');
+    }
+}
+
+class RelationshipClickHouseBooking extends Model
+{
+    public bool $timestamps = false;
+
+    protected ?string $table = 'eloquent_relationship_bookings';
+
+    protected array $guarded = [];
+
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(RelationshipClickHouseShift::class, 'shift_starts_at', 'starts_at');
+    }
+}
+
+class RelationshipClickHousePlanner extends Model
+{
+    public bool $timestamps = false;
+
+    protected ?string $table = 'eloquent_relationship_planners';
+
+    protected array $guarded = [];
+
+    public function shifts(): BelongsToMany
+    {
+        return $this->belongsToMany(RelationshipClickHouseShift::class, 'eloquent_relationship_planner_shift', 'planner_id', 'shift_starts_at', 'id', 'starts_at');
+    }
 }
 
 class RelationshipClickHouseEventFactory extends Factory

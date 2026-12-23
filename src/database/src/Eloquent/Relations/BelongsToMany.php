@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Pagination\CursorPaginator;
 use Hypervel\Contracts\Pagination\Paginator;
@@ -265,7 +266,7 @@ class BelongsToMany extends Relation
         $this->whereInEager(
             $whereIn,
             $this->getQualifiedForeignPivotKeyName(),
-            $this->getKeysForQuery($models, $this->parentKey)
+            $this->getKeysForQuery($models, $this->parentKey, $this->using === null ? null : $this->getPivotDateReader($this->foreignPivotKey))
         );
     }
 
@@ -282,13 +283,14 @@ class BelongsToMany extends Relation
     {
         $dictionary = $this->buildDictionary($results);
 
-        $parentKeys = $this->takeEagerKeys($models, $this->parentKey);
+        $pivot = $results->first()?->{$this->accessor};
+        $parentKeys = $this->takeDictionaryKeys($models, $this->parentKey, $dictionary, $pivot instanceof Model ? $pivot->getDateKeyReader($this->foreignPivotKey) : null);
 
         // Once we have an array dictionary of child objects we can easily match the
         // children back to their parent using the dictionary and the keys on the
         // parent models. Then we should return these hydrated models back out.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($parentKeys !== null ? $parentKeys[$index] : $model->{$this->parentKey});
+            $key = $this->getDictionaryKey($parentKeys[$index]);
 
             if ($key !== null && isset($dictionary[$key])) {
                 $items = $dictionary[$key];
@@ -329,7 +331,9 @@ class BelongsToMany extends Relation
         $isAssociative = Arr::isAssoc($results->all());
 
         foreach ($results as $key => $result) {
-            $value = $this->getDictionaryKey($result->{$this->accessor}->{$this->foreignPivotKey});
+            $pivot = $result->{$this->accessor};
+            $value = $pivot->{$this->foreignPivotKey};
+            $value = $this->getDictionaryKey($value instanceof DateTimeInterface ? $pivot->getStoredDateKey($this->foreignPivotKey, $value) : $value);
 
             if ($value === null) {
                 continue;

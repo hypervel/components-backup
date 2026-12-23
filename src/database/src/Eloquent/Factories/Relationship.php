@@ -45,11 +45,11 @@ class Relationship
         if ($relationship instanceof MorphOneOrMany) {
             $this->factoryFor($relationship, $parent)->state([
                 $relationship->getMorphType() => $relationship->getMorphClass(),
-                $relationship->getForeignKeyName() => $relationship->getParentKey(),
+                $relationship->getForeignKeyName() => $relationship->getForeignKeyFor($relationship->getRelated(), $parent),
             ])->prependState($relationship->getQuery()->pendingAttributes)->create([], $parent);
         } elseif ($relationship instanceof HasOneOrMany) {
             $this->factoryFor($relationship, $parent)->state([
-                $relationship->getForeignKeyName() => $relationship->getParentKey(),
+                $relationship->getForeignKeyName() => $relationship->getForeignKeyFor($relationship->getRelated(), $parent),
             ])->prependState($relationship->getQuery()->pendingAttributes)->create([], $parent);
         } elseif ($relationship instanceof BelongsToMany) {
             $relationship->attach(
@@ -78,7 +78,7 @@ class Relationship
                 $foreignKey = $model->getAttribute($relationship->getForeignKeyName());
 
                 // Unlike upstream, avoid a loose comparison: text keys such as "0012" and "12" name different parents.
-                $belongsToParent = $parent->matchesForeignKey($relationship->getLocalKeyName(), $relationship->getParentKey(), $foreignKey)
+                $belongsToParent = $parent->matchesForeignKey($relationship->getLocalKeyName(), $relationship->getParentKey(), $model, $relationship->getForeignKeyName(), $foreignKey)
                     && (! $relationship instanceof MorphOneOrMany || $model->getAttribute($relationship->getMorphType()) === $relationship->getMorphClass());
 
                 if (! $belongsToParent && $model->relationLoaded($inverse) && $model->getRelation($inverse) === $parent) {

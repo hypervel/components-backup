@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Factories;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
+use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Support\Collection;
 
 use function assert;
@@ -42,13 +44,31 @@ class BelongsToRelationship
     public function attributesFor(Model $model): array
     {
         $relationship = $model->{$this->relationship}();
+        $foreignKey = $relationship->getForeignKeyName();
 
         return $relationship instanceof MorphTo ? [
             $relationship->getMorphType() => $this->factory instanceof Factory ? $this->factory->newModel()->getMorphClass() : $this->factory->getMorphClass(),
-            $relationship->getForeignKeyName() => $this->resolver($relationship->getDeclaredOwnerKeyName()),
+            $foreignKey => $this->foreignKeyResolver($model, $foreignKey, $relationship->getDeclaredOwnerKeyName()),
         ] : [
-            $relationship->getForeignKeyName() => $this->resolver($relationship->getOwnerKeyName()),
+            $foreignKey => $this->foreignKeyResolver($model, $foreignKey, $relationship->getOwnerKeyName()),
         ];
+    }
+
+    /**
+     * Get the deferred resolver for the foreign key of the given child model.
+     */
+    private function foreignKeyResolver(Model $model, string $foreignKey, ?string $ownerKey): Closure
+    {
+        $resolver = $this->resolver($ownerKey);
+
+        // The resolved key is shared by every child, and each can store a date differently.
+        return function () use ($resolver, $model, $foreignKey, $ownerKey): mixed {
+            $key = $resolver();
+
+            return $key instanceof DateTimeInterface
+                ? Relation::prepareForeignKey($model, $foreignKey, $this->resolvedInstance, $ownerKey ?? $this->resolvedInstance->getKeyName(), $key)
+                : $key;
+        };
     }
 
     /**
@@ -110,7 +130,13 @@ class BelongsToRelationship
 
         $key = $relationship->getOwnerKeyName() ?? $this->resolvedInstance->getKeyName();
 
-        return $this->resolvedInstance->matchesForeignKey($key, $this->resolvedInstance->{$key}, $relationship->getParentKey());
+        return $this->resolvedInstance->matchesForeignKey(
+            $key,
+            $this->resolvedInstance->{$key},
+            $model,
+            $relationship->getForeignKeyName(),
+            $relationship->getParentKey()
+        );
     }
 
     /**

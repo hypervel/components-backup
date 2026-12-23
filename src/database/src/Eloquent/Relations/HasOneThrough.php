@@ -69,13 +69,13 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
     {
         $dictionary = $this->buildDictionary($results);
 
-        $localKeys = $this->takeEagerKeys($models, $this->localKey);
+        $localKeys = $this->takeDictionaryKeys($models, $this->localKey, $dictionary, $this->throughParent->getDateKeyReader($this->firstKey));
 
         // Once we have the dictionary we can simply spin through the parent models to
         // link them up with their children using the keyed dictionary to make the
         // matching very convenient and easy work. Then we'll just return them.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getAttribute($this->localKey));
+            $key = $this->getDictionaryKey($localKeys[$index]);
 
             if ($key !== null && isset($dictionary[$key])) {
                 $value = $dictionary[$key];

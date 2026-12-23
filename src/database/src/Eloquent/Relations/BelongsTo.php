@@ -101,7 +101,10 @@ class BelongsTo extends Relation
             // or has many relationships, we need to actually query on the primary key
             // of the related models matching on the foreign key that's on a parent.
             $key = $this->getQualifiedOwnerKeyName();
-            $foreignKey = $this->prepareOwnerKey($this->related, $this->ownerKey, $this->getForeignKeyFrom($this->child));
+            $foreignKey = $this->getForeignKeyFrom($this->child);
+            $foreignKey = $foreignKey instanceof DateTimeInterface
+                ? $this->prepareOwnerKey($this->child, $this->foreignKey, $foreignKey)
+                : $this->prepareOwnerKey($this->related, $this->ownerKey, $foreignKey);
 
             $this->addKeyConstraint($this->query, $key, $foreignKey);
         }
@@ -116,7 +119,7 @@ class BelongsTo extends Relation
 
         $whereIn = $this->whereInMethod($this->related, $this->ownerKey);
 
-        $this->whereInEager($whereIn, $key, $this->related->prepareKeysForQuery($this->ownerKey, $this->getEagerModelKeys($models)));
+        $this->whereInEager($whereIn, $key, $this->prepareForeignKeysForQuery($this->getEagerModelKeys($models)));
     }
 
     /**
@@ -170,7 +173,7 @@ class BelongsTo extends Relation
         $this->whereInEager(
             $this->whereInMethod($this->related, $this->ownerKey),
             $this->getQualifiedOwnerKeyName(),
-            $this->related->prepareKeysForQuery($this->ownerKey, $keys)
+            $this->prepareForeignKeysForQuery($keys)
         );
 
         return $values;
@@ -191,6 +194,7 @@ class BelongsTo extends Relation
         }
 
         $dictionary = $this->ownerDictionary($this->getEager());
+        $keys = $this->findDateKeys($keys, $dictionary, null, $this->related->getDateKeyReader($this->ownerKey));
         $matches = [];
 
         foreach ($keys as $index => $key) {
@@ -210,6 +214,7 @@ class BelongsTo extends Relation
     {
         $keys = $dates = $values = [];
         $integers = $strings = true;
+        $this->dateKeyReader = null;
 
         // Inline getForeignKeyFrom() for the base relation, preserving public properties and magic reads.
         $foreignKey = static::class === self::class ? $this->foreignKey : null;
@@ -245,9 +250,8 @@ class BelongsTo extends Relation
                 $integers = false;
                 $keys[$value] = $value;
             } elseif ($value instanceof DateTimeInterface) {
-                // The connection binds the dates, so their text only tells them apart.
-                $dateFormat ??= $this->getBaseQuery()->getConnection()->getQueryGrammar()->getDateFormat();
-                $dates[$value->format($dateFormat)] = $value;
+                $value = $values[$index] = $this->getEagerDateKey($model, $this->foreignKey, $value);
+                $dates[$value] = $value;
             } else {
                 if ($integers || $strings) {
                     $keys = array_values($keys);
@@ -270,6 +274,24 @@ class BelongsTo extends Relation
         return $dates === [] ? $keys : [...$keys, ...array_values($dates)];
     }
 
+    protected function getEagerKeyFrom(Model $model, ?string $name): mixed
+    {
+        return $this->getForeignKeyFrom($model);
+    }
+
+    /**
+     * Prepare the foreign keys of the children for a query on the owners.
+     *
+     * @param array<array-key, mixed> $keys
+     * @return array<array-key, mixed>
+     */
+    private function prepareForeignKeysForQuery(array $keys): array
+    {
+        $keys = $this->related->prepareKeysForQuery($this->ownerKey, $keys);
+
+        return $this->bindDateKeys($keys, $this->child, $this->related->getDateKeyReader($this->ownerKey));
+    }
+
     public function initRelation(array $models, string $relation): array
     {
         return $this->initializeDefaultRelation($models, $relation);
@@ -278,13 +300,13 @@ class BelongsTo extends Relation
     public function match(array $models, EloquentCollection $results, string $relation): array
     {
         $dictionary = $this->ownerDictionary($results);
-        $foreignKeys = $this->takeEagerKeys($models, $this->foreignKey);
+        $foreignKeys = $this->takeDictionaryKeys($models, $this->foreignKey, $dictionary, $results->first()?->getDateKeyReader($this->ownerKey));
 
         // Once we have the dictionary constructed, we can loop through all the parents
         // and match back onto their children using these keys of the dictionary and
         // the primary key of the children to map them onto the correct instances.
         foreach ($models as $index => $model) {
-            $attribute = $this->getDictionaryKey($foreignKeys !== null ? $foreignKeys[$index] : $this->getForeignKeyFrom($model));
+            $attribute = $this->getDictionaryKey($foreignKeys[$index]);
 
             if ($attribute !== null && isset($dictionary[$attribute])) {
                 $model->setRelation($relation, $dictionary[$attribute]);
@@ -300,12 +322,13 @@ class BelongsTo extends Relation
      * @param EloquentCollection<int, TRelatedModel> $results
      * @return array<array-key, TRelatedModel>
      */
-    private function ownerDictionary(EloquentCollection $results): array
+    protected function ownerDictionary(EloquentCollection $results): array
     {
         $dictionary = [];
 
         foreach ($results as $result) {
-            $attribute = $this->getDictionaryKey($this->getRelatedKeyFrom($result));
+            $attribute = $this->getRelatedKeyFrom($result);
+            $attribute = $this->getDictionaryKey($attribute instanceof DateTimeInterface ? $result->getStoredDateKey($this->ownerKey, $attribute) : $attribute);
 
             if ($attribute !== null) {
                 $dictionary[$attribute] = $result;
@@ -323,7 +346,9 @@ class BelongsTo extends Relation
      */
     public function associate(Model|int|string|null $model): Model
     {
-        $ownerKey = $model instanceof Model ? $model->getAttribute($this->ownerKey) : $model;
+        $ownerKey = $model instanceof Model
+            ? $this->prepareForeignKey($this->child, $this->foreignKey, $model, $this->ownerKey, $model->getAttribute($this->ownerKey))
+            : $model;
 
         $this->child->setAttribute($this->foreignKey, $ownerKey);
 

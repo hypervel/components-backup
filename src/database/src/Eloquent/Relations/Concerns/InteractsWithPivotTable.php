@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent\Relations\Concerns;
 
+use DateTimeInterface;
 use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
+use InvalidArgumentException;
 use ReflectionMethod;
 use Throwable;
 
@@ -32,6 +34,7 @@ use function is_array;
 use function is_int;
 use function is_null;
 use function is_string;
+use function sprintf;
 use function strtolower;
 
 /**
@@ -59,7 +62,7 @@ trait InteractsWithPivotTable
             'attached' => [], 'detached' => [],
         ];
 
-        $records = $this->formatRecordsList($this->parseIds($ids));
+        $records = $this->formatRecordsList($this->parseRecordIds($ids));
 
         // Next, we will determine which IDs should get removed from the join table by
         // checking which of the given ID/records is in the list of current records
@@ -67,7 +70,7 @@ trait InteractsWithPivotTable
         $current = $this->newPivotQuery()->pluck($this->relatedPivotKey)->all();
         $type = $this->getRelatedKeyType($current);
         $current = Model::normalizeKeyValues($current, $type);
-        $records = $this->castRecordKeys($records, $type);
+        $records = $this->castRecordKeys($this->matchDateRecords($records, $current), $type);
         $detach = array_values(array_intersect($current, array_keys($records)));
 
         if ($detach !== []) {
@@ -133,7 +136,7 @@ trait InteractsWithPivotTable
             'attached' => [], 'detached' => [], 'updated' => [],
         ];
 
-        $records = $this->formatRecordsList($this->parseIds($ids));
+        $records = $this->formatRecordsList($this->parseRecordIds($ids));
 
         if (empty($records) && ! $detaching) {
             return $changes;
@@ -144,18 +147,15 @@ trait InteractsWithPivotTable
         // if they exist in the array of current ones, and if not we will insert.
         // Unlike Laravel, the keys of ordinary pivots are read without building pivot models.
         // A timestamp key and a custom pivot still go through the model's conversions.
-        $current = $this->createsDefaultPivots()
-            && ! in_array($this->relatedPivotKey, $this->pivotTimestamps ?? [
-                $this->parent->getCreatedAtColumn(), $this->parent->getUpdatedAtColumn(),
-            ], true)
+        $current = ! $this->castsPivotKey($this->relatedPivotKey)
             ? $this->newPivotQuery()->pluck($this->relatedPivotKey)->all()
             : $this->getCurrentlyAttachedPivots()
-                ->pluck(fn (Model $pivot) => $this->getDictionaryKey($pivot->getAttribute($this->relatedPivotKey)))
+                ->pluck(fn (Model $pivot) => $this->getDictionaryKey($this->getStoredKey($pivot, $this->relatedPivotKey)))
                 ->all();
 
         $type = $this->getRelatedKeyType($current);
         $current = Model::normalizeKeyValues($current, $type);
-        $records = $this->castRecordKeys($records, $type);
+        $records = $this->castRecordKeys($this->matchDateRecords($records, $current), $type);
 
         // Next, we will take the differences of the currents and given IDs and detach
         // all of the entities that exist in the "current" array but are not in the
@@ -225,8 +225,8 @@ trait InteractsWithPivotTable
      */
     public function syncWithPivotValues(BaseCollection|Model|array|int|string|null $ids, array $values, bool $detaching = true): array
     {
-        return $this->sync((new BaseCollection($this->parseIds($ids)))->mapWithKeys(function ($id) use ($values) {
-            return [$this->getDictionaryKey($id) => $values];
+        return $this->sync((new BaseCollection($this->parseRecordIds($ids)))->mapWithKeys(function ($id) use ($values) {
+            return [$this->getRecordKey($id) => $values];
         }), $detaching);
     }
 
@@ -257,8 +257,117 @@ trait InteractsWithPivotTable
                 [$id, $attributes] = [$attributes, []];
             }
 
-            return [$this->getDictionaryKey($id) => $attributes];
+            return [$this->getRecordKey($id) => $attributes];
         })->all();
+    }
+
+    /**
+     * Parse the IDs to sync or toggle, refusing models that hold a date nothing declares.
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function parseRecordIds(mixed $ids): array
+    {
+        // Parsing turns the date of a model that wasn't reloaded into text, so it is checked before that.
+        if ($this->related->getColumnKeyType($this->relatedKey) !== 'int' && $this->getRelatedDateReader() === null) {
+            foreach ($ids instanceof BaseCollection ? $ids : Arr::wrap($ids) as $id) {
+                $date = $id instanceof Model ? $id->getRawDateKey($this->relatedKey) : null;
+
+                // A string cast declares a text key, whose spelling must match the stored one.
+                if ($date !== null && $id->{$this->relatedKey} instanceof DateTimeInterface) {
+                    $this->getRecordKey($date);
+                }
+            }
+        }
+
+        return $this->parseIds($ids);
+    }
+
+    /**
+     * Get the key of a sync / toggle record for the given ID.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function getRecordKey(mixed $id): int|string|null
+    {
+        if (! $id instanceof DateTimeInterface) {
+            return $this->getDictionaryKey($id);
+        }
+
+        // Without a cast, the attached keys can hold the same date as other text.
+        $reader = $this->getRelatedDateReader() ?? throw new InvalidArgumentException(sprintf(
+            'Dates cannot be synced or toggled unless [%s] or its pivot model casts the key to a date. Add the cast, or pass a model loaded from the database or its stored key instead.',
+            $this->related::class,
+        ));
+
+        return $reader->formatDateKey($id);
+    }
+
+    /**
+     * Give the records of one date one key, which is the attached text of that date when there is a link.
+     *
+     * @param array<int|string, array<array-key, mixed>> $records
+     * @param array<int, mixed> $current
+     * @return array<int|string, array<array-key, mixed>>
+     */
+    private function matchDateRecords(array $records, array $current): array
+    {
+        if ($this->related->getDateKeyReader($this->relatedKey) === null && ! $this->castsPivotKey($this->relatedPivotKey)) {
+            return $records;
+        }
+
+        $unmatched = array_diff_key($records, array_flip($current));
+
+        if ($unmatched === [] || ($reader = $this->getRelatedDateReader()) === null) {
+            return $records;
+        }
+
+        $format = $reader->getDateKeyComparisonFormat();
+        $keys = $matched = [];
+
+        foreach ($current as $key) {
+            $keys[$reader->readDateKey($key)->format($format)] ??= $key;
+        }
+
+        foreach ($records as $id => $attributes) {
+            if (isset($unmatched[$id])) {
+                $id = $keys[$reader->readDateKey($id)->format($format)] ??= $id;
+            }
+
+            $matched[$id] = $attributes;
+        }
+
+        return $matched;
+    }
+
+    /**
+     * Get the model that declares the related key as a date, if there is one.
+     */
+    private function getRelatedDateReader(): ?Model
+    {
+        return $this->related->getDateKeyReader($this->relatedKey) ?? $this->getPivotDateReader($this->relatedPivotKey);
+    }
+
+    /**
+     * Get the pivot model when it declares the given pivot key as a date.
+     */
+    private function getPivotDateReader(string $pivotKey): ?Model
+    {
+        // A pivot declares its timestamps only when it has their attributes.
+        return $this->castsPivotKey($pivotKey) ? $this->newPivot([$pivotKey => null], true)->getDateKeyReader($pivotKey) : null;
+    }
+
+    /**
+     * Determine if a pivot key can go through the conversions of a pivot model.
+     */
+    private function castsPivotKey(string $pivotKey): bool
+    {
+        return ! $this->createsDefaultPivots()
+            || in_array($pivotKey, $this->pivotTimestamps ?? [
+                $this->parent->getCreatedAtColumn(), $this->parent->getUpdatedAtColumn(),
+            ], true);
     }
 
     /**
@@ -503,9 +612,15 @@ trait InteractsWithPivotTable
      */
     protected function baseAttachRecord(mixed $id, bool $timed): array
     {
-        $record[$this->relatedPivotKey] = $id;
+        $record[$this->relatedPivotKey] = $id instanceof DateTimeInterface
+            ? ($this->getRelatedDateReader() ?? $this->related)->formatDateKey($id)
+            : $id;
 
-        $record[$this->foreignPivotKey] = $this->parent->{$this->parentKey};
+        $parentKey = $this->parent->{$this->parentKey};
+
+        $record[$this->foreignPivotKey] = $parentKey instanceof DateTimeInterface
+            ? $this->prepareOwnerKey($this->parent, $this->parentKey, $parentKey)
+            : $parentKey;
 
         // If the record needs to have creation and update timestamps, we will make
         // them by calling the parent model's "freshTimestamp" method which will
@@ -570,7 +685,7 @@ trait InteractsWithPivotTable
             // associations, otherwise all of the association ties will be broken.
             // We'll return the numbers of affected rows when we do the deletes.
             if (! is_null($ids)) {
-                $ids = $this->related->prepareKeysForQuery($this->relatedKey, $this->parseIds($ids));
+                $ids = $this->getRelatedKeysForQuery($ids);
 
                 if (empty($ids)) {
                     return 0;
@@ -673,7 +788,7 @@ trait InteractsWithPivotTable
         return $this->newPivotQuery()
             ->when(! is_null($ids), fn ($query) => $query->whereIn(
                 $this->getQualifiedRelatedPivotKeyName(),
-                $this->related->prepareKeysForQuery($this->relatedKey, $this->parseIds($ids))
+                $this->getRelatedKeysForQuery($ids)
             ))
             ->get()
             ->map(fn ($record) => $this->newExistingPivot((array) $record));
@@ -743,8 +858,36 @@ trait InteractsWithPivotTable
     {
         return $this->newPivotQuery()->whereIn(
             $this->getQualifiedRelatedPivotKeyName(),
-            $this->related->prepareKeysForQuery($this->relatedKey, $this->parseIds($id))
+            $this->getRelatedKeysForQuery($id)
         );
+    }
+
+    /**
+     * Parse the given IDs for a query on the related pivot key.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function getRelatedKeysForQuery(mixed $ids): array
+    {
+        $keys = $this->parseIds($ids);
+
+        // A primary key of the string type can still hold dates.
+        if ($this->related->getColumnKeyType($this->relatedKey) === 'int') {
+            return $keys;
+        }
+
+        foreach ($keys as $index => $key) {
+            if ($key instanceof DateTimeInterface) {
+                $dateReader ??= $this->getRelatedDateReader() ?? $this->related;
+                $keys[$index] = $dateReader->formatDateKey($key);
+            }
+        }
+
+        $keys = $this->related->prepareKeysForQuery($this->relatedKey, $keys);
+        $reader = $this->related->getDateKeyReader($this->relatedKey)
+            ?? ($this->using === null ? null : $this->getPivotDateReader($this->relatedPivotKey));
+
+        return $reader === null ? $keys : $this->related->bindDateKeys($this->getBaseQuery()->getConnection(), $keys, $reader);
     }
 
     /**
@@ -804,17 +947,15 @@ trait InteractsWithPivotTable
     protected function parseIds(mixed $value): array
     {
         if ($value instanceof Model) {
-            return [$value->{$this->relatedKey}];
+            return [$this->parseId($value)];
         }
 
         if ($value instanceof EloquentCollection) {
-            return $value->pluck($this->relatedKey)->all();
+            return $value->map($this->parseId(...))->all();
         }
 
         if ($value instanceof BaseCollection || is_array($value)) {
-            return (new BaseCollection($value))
-                ->map(fn ($item) => $item instanceof Model ? $item->{$this->relatedKey} : $item)
-                ->all();
+            return (new BaseCollection($value))->map($this->parseId(...))->all();
         }
 
         // Unlike Laravel, a single enum or date stays one ID instead of becoming an array of its properties.
@@ -822,11 +963,21 @@ trait InteractsWithPivotTable
     }
 
     /**
+     * Read a key from a model, with a date as its stored value.
+     */
+    private function getStoredKey(Model $model, string $column): mixed
+    {
+        $key = $model->{$column};
+
+        return $key instanceof DateTimeInterface ? $model->getStoredDateKey($column, $key) : $key;
+    }
+
+    /**
      * Get the ID from the given mixed value.
      */
     protected function parseId(mixed $value): mixed
     {
-        return $value instanceof Model ? $value->{$this->relatedKey} : $value;
+        return $value instanceof Model ? $this->getStoredKey($value, $this->relatedKey) : $value;
     }
 
     /**

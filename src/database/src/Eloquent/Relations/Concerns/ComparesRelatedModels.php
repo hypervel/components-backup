@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent\Relations\Concerns;
 
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Eloquent\SupportsPartialRelations;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\Eloquent\Model;
@@ -21,7 +22,7 @@ trait ComparesRelatedModels
         $match = ! is_null($model)
             && $this->related->getTable() === $model->getTable()
             && ConnectionName::withoutWriteType($this->related->getConnectionName()) === ConnectionName::withoutWriteType($model->getConnectionName())
-            && $this->compareKeys($this->getParentKey(), $this->getRelatedKeyFrom($model));
+            && $this->compareKeys($this->getParentKey(), $this->getStoredRelatedKeyFrom($model));
 
         if ($match && $this instanceof SupportsPartialRelations && $this->isOneOfMany()) {
             return (clone $this->query)
@@ -51,6 +52,18 @@ trait ComparesRelatedModels
     abstract protected function getRelatedKeyFrom(Model $model): mixed;
 
     /**
+     * Get the value of the model's related key, with a date as its database holds it.
+     */
+    private function getStoredRelatedKeyFrom(Model $model): mixed
+    {
+        $key = $this->getRelatedKeyFrom($model);
+
+        return $key instanceof DateTimeInterface
+            ? $model->getDateKeyAsStored($this instanceof BelongsTo ? $this->ownerKey : $this->getForeignKeyName(), $key)
+            : $key;
+    }
+
+    /**
      * Compare the parent key with the related key.
      */
     protected function compareKeys(mixed $parentKey, mixed $relatedKey): bool
@@ -60,7 +73,7 @@ trait ComparesRelatedModels
         }
 
         return $this instanceof BelongsTo
-            ? $this->related->matchesForeignKey($this->ownerKey, $relatedKey, $parentKey)
-            : $this->parent->matchesForeignKey($this->localKey, $parentKey, $relatedKey);
+            ? $this->related->matchesForeignKey($this->ownerKey, $relatedKey, $this->child, $this->foreignKey, $parentKey)
+            : $this->parent->matchesForeignKey($this->localKey, $parentKey, $this->related, $this->getForeignKeyName(), $relatedKey);
     }
 }
