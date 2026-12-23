@@ -252,13 +252,18 @@ trait InteractsWithPivotTable
      */
     protected function formatRecordsList(array $records): array
     {
-        return (new BaseCollection($records))->mapWithKeys(function (mixed $attributes, int|string $id): array {
+        $list = [];
+
+        // Avoid a callback and a temporary array per ID.
+        foreach ($records as $id => $attributes) {
             if (! is_array($attributes)) {
                 [$id, $attributes] = [$attributes, []];
             }
 
-            return [$this->getRecordKey($id) => $attributes];
-        })->all();
+            $list[is_int($id) || is_string($id) ? $id : $this->getRecordKey($id)] = $attributes;
+        }
+
+        return $list;
     }
 
     /**

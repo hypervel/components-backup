@@ -112,7 +112,7 @@ abstract class HasOneOrMany extends Relation
         $this->whereInEager(
             $whereIn,
             $this->foreignKey,
-            $this->getKeysForQuery($models, $this->localKey, $this->related->getDateKeyReader($this->getForeignKeyName())),
+            $this->getKeysForQuery($models, $this->localKey, fn (): ?Model => $this->related->getDateKeyReader($this->getForeignKeyName())),
             $this->getRelationQuery()
         );
     }
@@ -159,7 +159,7 @@ abstract class HasOneOrMany extends Relation
     {
         $dictionary = $this->buildDictionary($results);
 
-        $localKeys = $this->takeDictionaryKeys($models, $this->localKey, $dictionary, $results->first()?->getDateKeyReader($this->getForeignKeyName()));
+        $localKeys = $this->takeDictionaryKeys($models, $this->localKey, $dictionary);
 
         $builtIn = in_array(static::class, [HasMany::class, MorphMany::class], true);
 
@@ -220,7 +220,7 @@ abstract class HasOneOrMany extends Relation
 
         foreach ($results as $key => $item) {
             $pairKey = $item->{$foreign};
-            $pairKey = $this->getDictionaryKey($pairKey instanceof DateTimeInterface ? $item->getStoredDateKey($foreign, $pairKey) : $pairKey);
+            $pairKey = $this->getDictionaryKey($pairKey instanceof DateTimeInterface ? $this->getResultDateKey($item, $foreign, $pairKey) : $pairKey);
 
             if ($pairKey === null) {
                 continue;

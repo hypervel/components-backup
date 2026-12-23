@@ -266,7 +266,7 @@ class BelongsToMany extends Relation
         $this->whereInEager(
             $whereIn,
             $this->getQualifiedForeignPivotKeyName(),
-            $this->getKeysForQuery($models, $this->parentKey, $this->using === null ? null : $this->getPivotDateReader($this->foreignPivotKey))
+            $this->getKeysForQuery($models, $this->parentKey, $this->using === null ? null : fn (): ?Model => $this->getPivotDateReader($this->foreignPivotKey))
         );
     }
 
@@ -283,8 +283,7 @@ class BelongsToMany extends Relation
     {
         $dictionary = $this->buildDictionary($results);
 
-        $pivot = $results->first()?->{$this->accessor};
-        $parentKeys = $this->takeDictionaryKeys($models, $this->parentKey, $dictionary, $pivot instanceof Model ? $pivot->getDateKeyReader($this->foreignPivotKey) : null);
+        $parentKeys = $this->takeDictionaryKeys($models, $this->parentKey, $dictionary);
 
         // Once we have an array dictionary of child objects we can easily match the
         // children back to their parent using the dictionary and the keys on the
@@ -333,7 +332,7 @@ class BelongsToMany extends Relation
         foreach ($results as $key => $result) {
             $pivot = $result->{$this->accessor};
             $value = $pivot->{$this->foreignPivotKey};
-            $value = $this->getDictionaryKey($value instanceof DateTimeInterface ? $pivot->getStoredDateKey($this->foreignPivotKey, $value) : $value);
+            $value = $this->getDictionaryKey($value instanceof DateTimeInterface ? $this->getResultDateKey($pivot, $this->foreignPivotKey, $value) : $value);
 
             if ($value === null) {
                 continue;

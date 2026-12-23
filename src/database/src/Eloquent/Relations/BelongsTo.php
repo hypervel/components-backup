@@ -194,7 +194,9 @@ class BelongsTo extends Relation
         }
 
         $dictionary = $this->ownerDictionary($this->getEager());
-        $keys = $this->findDateKeys($keys, $dictionary, null, $this->related->getDateKeyReader($this->ownerKey));
+        $reader = $this->resultDateKeyReader;
+        $this->resultDateKeyReader = null;
+        $keys = $this->findDateKeys($keys, $dictionary, null, $reader);
         $matches = [];
 
         foreach ($keys as $index => $key) {
@@ -289,7 +291,7 @@ class BelongsTo extends Relation
     {
         $keys = $this->related->prepareKeysForQuery($this->ownerKey, $keys);
 
-        return $this->bindDateKeys($keys, $this->child, $this->related->getDateKeyReader($this->ownerKey));
+        return $this->bindDateKeys($keys, $this->child, fn (): ?Model => $this->related->getDateKeyReader($this->ownerKey));
     }
 
     public function initRelation(array $models, string $relation): array
@@ -300,7 +302,7 @@ class BelongsTo extends Relation
     public function match(array $models, EloquentCollection $results, string $relation): array
     {
         $dictionary = $this->ownerDictionary($results);
-        $foreignKeys = $this->takeDictionaryKeys($models, $this->foreignKey, $dictionary, $results->first()?->getDateKeyReader($this->ownerKey));
+        $foreignKeys = $this->takeDictionaryKeys($models, $this->foreignKey, $dictionary);
 
         // Once we have the dictionary constructed, we can loop through all the parents
         // and match back onto their children using these keys of the dictionary and
@@ -328,7 +330,7 @@ class BelongsTo extends Relation
 
         foreach ($results as $result) {
             $attribute = $this->getRelatedKeyFrom($result);
-            $attribute = $this->getDictionaryKey($attribute instanceof DateTimeInterface ? $result->getStoredDateKey($this->ownerKey, $attribute) : $attribute);
+            $attribute = $this->getDictionaryKey($attribute instanceof DateTimeInterface ? $this->getResultDateKey($result, $this->ownerKey, $attribute) : $attribute);
 
             if ($attribute !== null) {
                 $dictionary[$attribute] = $result;

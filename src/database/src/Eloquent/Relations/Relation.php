@@ -109,6 +109,11 @@ abstract class Relation implements BuilderContract
     protected ?Model $dateKeyReader = null;
 
     /**
+     * A result that declares its key as a date, which can also read the stored dates of the others.
+     */
+    protected ?Model $resultDateKeyReader = null;
+
+    /**
      * The context key for storing whether constraints are enabled.
      */
     protected const string CONSTRAINTS_CONTEXT_KEY = '__database.relation.constraints';
@@ -568,13 +573,23 @@ abstract class Relation implements BuilderContract
     }
 
     /**
+     * Get the stored value of a result's date key, under which the dictionary has it.
+     */
+    protected function getResultDateKey(Model $result, string $name, DateTimeInterface $date): int|string
+    {
+        $this->resultDateKeyReader ??= $result->getDateKeyReader($name);
+
+        return $result->getStoredDateKey($name, $date);
+    }
+
+    /**
      * Get the keys of an array of models as they are bound in a query.
      *
      * @param array<array-key, Model> $models
-     * @param null|Model $reader the model that declares the other side of the relation as a date, if it does
+     * @param null|Closure(): ?Model $reader gets the model that declares the other side of the relation as a date, if it does
      * @return array<int, mixed>
      */
-    protected function getKeysForQuery(array $models, string $key, ?Model $reader = null): array
+    protected function getKeysForQuery(array $models, string $key, ?Closure $reader = null): array
     {
         $keys = $this->getKeys($models, $key);
 
@@ -591,12 +606,17 @@ abstract class Relation implements BuilderContract
      * Prepare the stored keys of the eager models for the query when either side of the relation uses dates.
      *
      * @param array<array-key, mixed> $keys
-     * @param null|Model $reader the model that declares the other side of the relation as a date, if it does
+     * @param null|Closure(): ?Model $reader gets the model that declares the other side of the relation as a date, if it does
      * @return array<array-key, mixed>
      */
-    protected function bindDateKeys(array $keys, Model $model, ?Model $reader): array
+    protected function bindDateKeys(array $keys, Model $model, ?Closure $reader): array
     {
-        $reader = $this->dateKeyReader ?? $reader;
+        // Only text can need another form, so integer keys don't have to ask the other model.
+        if ($keys === [] || is_int($keys[0] ?? null)) {
+            return $keys;
+        }
+
+        $reader = $this->dateKeyReader ?? $reader?->__invoke();
 
         return $reader === null ? $keys : $model->bindDateKeys($this->getBaseQuery()->getConnection(), $keys, $reader);
     }
@@ -629,11 +649,12 @@ abstract class Relation implements BuilderContract
         // A relation with its own eager constraints did not read these keys yet.
         if ($name !== $this->eagerKeyName || $models !== $this->eagerModels) {
             $this->dateKeyReader = null;
-            $keys = array_map(function (Model $model) use ($name): mixed {
-                $key = $this->getEagerKeyFrom($model, $name);
+            $keys = [];
 
-                return $key instanceof DateTimeInterface ? $this->getEagerDateKey($model, $name ?? $model->getKeyName(), $key) : $key;
-            }, $models);
+            foreach ($models as $index => $model) {
+                $key = $this->getEagerKeyFrom($model, $name);
+                $keys[$index] = $key instanceof DateTimeInterface ? $this->getEagerDateKey($model, $name ?? $model->getKeyName(), $key) : $key;
+            }
         }
 
         $this->eagerModels = $this->eagerKeyName = null;
@@ -658,11 +679,12 @@ abstract class Relation implements BuilderContract
      * @param null|Model $resultReader the model that declares the key of the results as a date, if it does
      * @return array<array-key, mixed>
      */
-    protected function takeDictionaryKeys(array $models, ?string $name, array $dictionary, ?Model $resultReader): array
+    protected function takeDictionaryKeys(array $models, ?string $name, array $dictionary, ?Model $resultReader = null): array
     {
         $keys = $this->takeEagerKeys($models, $name);
         $reader = $this->dateKeyReader;
-        $this->dateKeyReader = null;
+        $resultReader ??= $this->resultDateKeyReader;
+        $this->dateKeyReader = $this->resultDateKeyReader = null;
 
         return $this->findDateKeys($keys, $dictionary, $reader, $resultReader);
     }
