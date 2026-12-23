@@ -5058,7 +5058,7 @@ class DatabaseQueryBuilderTest extends TestCase
         $builder = $this->getBuilder();
         $builder->select('*')->from('users')->leftJoin('contacts', function ($j) {
             $j->on('users.id', 'contacts.id')->where(function ($j) {
-                $j->whereRole('admin')
+                $j->where('role', 'admin')
                     ->orWhereNull('contacts.disabled')
                     ->orWhereRaw('year(contacts.created_at) = 2016');
             });
@@ -7894,38 +7894,14 @@ SQL, ['"John"'])->returns(1);
         $this->assertSame('select * from "users" where "foo" is null', $builder->toSql());
     }
 
-    public function testDynamicWhere(): void
+    // REMOVED: testDynamicWhere and testDynamicWhereIsNotGreedy - dynamic where methods are not supported in Hypervel.
+
+    public function testCallRejectsDynamicWhere(): void
     {
-        $method = 'whereFooBarAndBazOrQux';
-        $parameters = ['corge', 'waldo', 'fred'];
-        $builder = Double::for(Builder::class)->passthru();
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('Dynamic where methods are not supported in Hypervel. Use where() with the column name instead.');
 
-        $builder->expects('where')->with('foo_bar', '=', $parameters[0], 'and')->returns($builder);
-        $builder->expects('where')->with('baz', '=', $parameters[1], 'and')->returns($builder);
-        $builder->expects('where')->with('qux', '=', $parameters[2], 'or')->returns($builder);
-
-        $this->assertEquals($builder, $builder->dynamicWhere($method, $parameters));
-    }
-
-    public function testDynamicWhereIsNotGreedy(): void
-    {
-        $method = 'whereIosVersionAndAndroidVersionOrOrientation';
-        $parameters = ['6.1', '4.2', 'Vertical'];
-        $builder = Double::for(Builder::class)->passthru();
-
-        $builder->expects('where')->with('ios_version', '=', '6.1', 'and')->returns($builder);
-        $builder->expects('where')->with('android_version', '=', '4.2', 'and')->returns($builder);
-        $builder->expects('where')->with('orientation', '=', 'Vertical', 'or')->returns($builder);
-
-        $builder->dynamicWhere($method, $parameters);
-    }
-
-    public function testCallTriggersDynamicWhere(): void
-    {
-        $builder = $this->getBuilder();
-
-        $this->assertEquals($builder, $builder->whereFooAndBar('baz', 'qux'));
-        $this->assertCount(2, $builder->wheres);
+        $this->getBuilder()->whereFooAndBar('baz', 'qux');
     }
 
     public function testBuilderThrowsExpectedExceptionWithUndefinedMethod(): void

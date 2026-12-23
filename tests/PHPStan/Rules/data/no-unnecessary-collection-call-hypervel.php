@@ -150,7 +150,7 @@ function collectionCalls(Member $member, Builder $query, string $column, int $li
     Member::query()->whereIn('id', [1])->orderBy('id')->get()->first();
     Member::query()->forPage(2)->skip(1)->limit(5)->get()->first();
     Member::query()->limit(0)->offset(3)->get()->isEmpty();
-    Member::with([])->whereEmail('a')->join('accounts', 'accounts.user_id', '=', 'users.id')->get()->isNotEmpty();
+    Member::with([])->where('email', 'a')->join('accounts', 'accounts.user_id', '=', 'users.id')->get()->isNotEmpty();
     Member::query()->latest()->get()->take(2);
     Member::query()->get()->pluck('id');
     Member::all()->pluck('email_verified_at');

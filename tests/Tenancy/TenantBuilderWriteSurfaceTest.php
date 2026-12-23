@@ -33,7 +33,7 @@ __call __callStatic __construct addBinding addCursorPaginationConditions addNest
 afterQuery aggregate applyAfterQueryCallbacks applyBeforeQueryCallbacks average avg beforeQuery canIterateById castBinding
 chunk chunkById chunkByIdDesc chunkMap cleanBindings clone cloneWithout cloneWithoutBindings copyFromClause
 count crossJoin crossJoinSub cursor cursorPaginate dd ddRawSql decrement
-decrementEach delete distinct doesntExist doesntExistOr dump dumpRawSql dynamicWhere
+decrementEach delete distinct doesntExist doesntExistOr dump dumpRawSql
 each eachById ensureLimitedIterationOrdersById exists existsOr explain fetchUsing find findOr
 first firstOrFail flushMacros flushState forNestedWhere forPage forPageAfterId forPageBeforeId
 forceIndex from fromRaw fromSub get getBindings getColumns getConnection

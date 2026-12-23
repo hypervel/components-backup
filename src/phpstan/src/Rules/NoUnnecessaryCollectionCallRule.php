@@ -46,7 +46,6 @@ use function in_array;
 use function is_int;
 use function is_string;
 use function sprintf;
-use function str_starts_with;
 use function strtolower;
 
 /**
@@ -59,9 +58,9 @@ use function strtolower;
  * User::count()
  *
  * In addition, this code:
- * User::whereStatus('active')->get()->pluck('id')
+ * User::where('status', 'active')->get()->pluck('id')
  * could be simplified to:
- * User::whereStatus('active')->pluck('id')
+ * User::where('status', 'active')->pluck('id')
  *
  * Unlike upstream, a call is reported only when the query method returns the same result, which needs the whole
  * query in view: a DB::table() query, or a model query whose global scopes, collection and attribute reads are
@@ -483,12 +482,9 @@ class NoUnnecessaryCollectionCallRule implements Rule
     {
         $query = $this->reflectionProvider->getClass(QueryBuilder::class);
 
-        if ($query->hasNativeMethod($name)) {
-            return $query->getNativeMethod($name)->isPublic() && $this->isListedLink($name);
-        }
-
-        // Any other where... name that no macro takes is a dynamic where.
-        return ! QueryBuilder::hasMacro($name) && str_starts_with($name, 'where');
+        return $query->hasNativeMethod($name)
+            && $query->getNativeMethod($name)->isPublic()
+            && $this->isListedLink($name);
     }
 
     /**

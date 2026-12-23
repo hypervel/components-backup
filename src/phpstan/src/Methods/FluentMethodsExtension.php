@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Methods;
 
+use Hypervel\PHPStan\Reflection\DynamicMethodParameterReflection;
 use Hypervel\PHPStan\Reflection\DynamicMethodReflection;
-use Hypervel\PHPStan\Reflection\DynamicWhereParameterReflection;
 use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\Support\Fluent;
 use PHPStan\DependencyInjection\AutowiredService;
@@ -49,7 +49,7 @@ class FluentMethodsExtension implements MethodsClassReflectionExtension
             new FunctionVariant(
                 TemplateTypeMap::createEmpty(),
                 null,
-                [new DynamicWhereParameterReflection('value', optional: true)],
+                [new DynamicMethodParameterReflection('value', optional: true)],
                 false,
                 new StaticType($classReflection),
             ),

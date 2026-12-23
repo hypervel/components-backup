@@ -197,8 +197,7 @@ function test(
 
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', (new Thread)->where(['name' => 'bar']));
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::where(['name' => 'bar']));
-    assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', (new Thread)->whereName(['bar']));
-    assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::whereName(['bar']));
+    // REMOVED: dynamic where assertions - dynamic where methods are not supported in Hypervel.
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', (new Thread)->whereIn('id', [1, 2, 3]));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', (new User)->withWhereHas('accounts', function ($query) {
         return $query->where('active', true);

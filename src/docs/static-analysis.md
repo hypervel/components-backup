@@ -855,7 +855,8 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Binding Cycles](#binding-cycles) | `hypervel.bindingCycle` |
 | [Conditional Bindings](#conditional-bindings) | `hypervel.requestDependentBinding` |
 | [Model Relations](#model-relations) | `hypervel.relationExistence` |
-| [Model Columns](#model-columns) | `argument.type` for column names, `method.notFound` and `staticMethod.notFound` for dynamic wheres |
+| [Model Columns](#model-columns) | `argument.type` for column names |
+| [Declared Columns](#declared-columns) | `hypervel.modelColumns` |
 | [Model Scopes and Accessors](#model-scopes-and-accessors) | `hypervel.legacyModelScope`, `hypervel.noPublicModelScopeMethod`, `hypervel.noPublicModelAccessorMethod` |
 | [Model Observers](#model-observers) | `hypervel.observerAttribute` |
 | [Appended Attributes](#appended-attributes) | `hypervel.modelAppends` |
@@ -1459,9 +1460,26 @@ User::create([
 ]);
 ```
 
-A name qualified by a table, such as `users.email`, is checked against that table, and only the column of a `column as alias` name is checked. A dynamic where that names an unknown column, such as `whereEmial`, is reported as an undefined method. A name whose value is not statically known, such as an arbitrary string, is not checked, and neither are columns the analysis cannot know about, as described in [Model Properties](#model-properties).
+A name qualified by a table, such as `users.email`, is checked against that table, and only the column of a `column as alias` name is checked. A name whose value is not statically known, such as an arbitrary string, is not checked, and neither are columns the analysis cannot know about, as described in [Model Properties](#model-properties).
 
 You may check the column arguments of your own code using the [`model-property`](#model-property) type. These checks may be disabled using the `checkModelProperties` parameter.
+
+<a name="declared-columns"></a>
+### Declared Columns
+
+A model that declares its columns with the `UseColumns` attribute is checked when it is first used, and a mistake in its columns class throws an exception then. The same mistakes are reported during analysis, on the columns class or the model, with the message the exception would carry:
+
+```php
+class FlightColumns extends Columns
+{
+    public int $id;
+
+    // The column [number] on [App\Models\FlightColumns] must be a public, non-static property without a default value...
+    protected string $number;
+}
+```
+
+Fix the declaration the message names. A model's own settings are checked too, such as a `$casts` property on a model whose columns class already declares each column's type.
 
 <a name="model-scopes-and-accessors"></a>
 ### Model Scopes and Accessors

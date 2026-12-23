@@ -192,7 +192,7 @@ abstract class NodeTestBase extends TestCase
         $category = new $this->category;
         $query = $withTrashed ? $category->withTrashed() : $category->newQuery();
 
-        return $query->whereName($name)->first();
+        return $query->where('name', $name)->first();
     }
 
     /**

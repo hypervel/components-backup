@@ -71,50 +71,11 @@ function test(User $user, AliasBuilder $aliases, Builder $unknown, Builder $mixe
 }
 
 /**
- * @template TModel of Model
- *
- * @extends Builder<TModel>
- */
-class WhereBuilder extends Builder
-{
-    /**
-     * Constrain a column of whichever model the builder queries.
-     */
-    public function active(): static
-    {
-        return $this->whereActive(true);
-    }
-
-    /**
-     * Declare a where method that the query does not.
-     */
-    public function whereAlias(string $alias): static
-    {
-        return $this->where('name', $alias);
-    }
-}
-
-/**
- * @param WhereBuilder<User> $custom
- * @param Builder<Model> $unknown
  * @param null|Builder<User> $optional
  */
-function dynamicWheres(User $user, WhereBuilder $custom, Builder $unknown, ?Builder $optional): void
+function nullsafe(?Builder $optional): void
 {
-    User::query()->whereNameAndEmail('Taylor', 'taylor@example.com');
-    User::query()->whereNameOrNonexistent('Taylor', 1);
-    User::whereNonexistent(1);
-    $user->whereNonexistent(1);
-    $user->accounts()->whereNonexistent(1);
-    $custom->whereNonexistent(1);
     $optional?->pluck('nonexistent');
-
-    $custom->whereAlias('Taylor');
-    User::query()->whereActive();
-    User::query()->whereGlobalMacro();
-    User::query()->whereQueryMacro();
-    $user->accounts()->whereIn('id', [1]);
-    $unknown->whereAnything(1);
 }
 
 function qualifiedColumns(): void

@@ -881,7 +881,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame('wavez', $tag->fresh()->name);
 
         $post->tags()->updateOrCreate(['id' => 666], ['name' => 'dives']);
-        $this->assertNotNull($post->tags()->whereName('dives')->first());
+        $this->assertNotNull($post->tags()->where('name', 'dives')->first());
     }
 
     public function testUpdateOrCreateUnrelatedExisting(): void
@@ -934,7 +934,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tags()->updateOrCreate(['name' => 'wavez'], ['type' => 'featured']);
 
-        $tag = $post->tags()->whereType('featured')->first();
+        $tag = $post->tags()->where('type', 'featured')->first();
 
         $this->assertNotNull($tag);
         $this->assertSame('wavez', $tag->name);

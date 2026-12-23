@@ -11,8 +11,6 @@ use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough;
 use Hypervel\PHPStan\Methods\BuilderHelper;
 use Hypervel\PHPStan\Properties\ModelPropertyHelper;
-use Hypervel\PHPStan\Reflection\EloquentBuilderMethodReflection;
-use Hypervel\PHPStan\Reflection\ForwardedMethodReflection;
 use Hypervel\PHPStan\Types\ModelProperty\GenericModelPropertyType;
 use PhpParser\Node;
 use PhpParser\Node\Expr\CallLike;
@@ -38,15 +36,13 @@ use PHPStan\Type\VerbosityLevel;
 use function count;
 use function in_array;
 use function sprintf;
-use function str_starts_with;
 
 /**
- * Check the column arguments of the pagination methods and pluck(), and the columns a dynamic where names,
- * against the model's properties.
+ * Check the column arguments of the pagination methods and pluck() against the model's properties.
  *
  * The other query methods take model-property parameters from the stubs. The pagination methods and pluck()
  * cannot be stubbed: their returns name the collections and paginators, whose declarations fail stub
- * validation. A dynamic where has no declaration at all.
+ * validation.
  *
  * @implements Rule<CallLike>
  */
@@ -94,11 +90,6 @@ class ModelPropertyColumnRule implements Rule
         // PHPStan also analyzes a nullsafe call as a method call on the non-null object, so it is checked there once.
         if (! ($node instanceof MethodCall || $node instanceof StaticCall) || ! $node->name instanceof Identifier) {
             return [];
-        }
-
-        // Query\Builder::__call() matches the prefix case-sensitively.
-        if (str_starts_with($node->name->toString(), 'where')) {
-            return $this->checkDynamicWhere($node, $scope, $node->name->toString());
         }
 
         $methodName = $node->name->toLowerString();
@@ -157,63 +148,6 @@ class ModelPropertyColumnRule implements Rule
                 $argumentType->describe($verbosity),
             ))->identifier('argument.type')->acceptsReasonsTip($accepts->reasons)->build(),
         ];
-    }
-
-    /**
-     * Report a dynamic where, such as whereEmail(), naming a column that is not a property of the queried model.
-     *
-     * The forwarding extensions resolve every dynamic where, as Query\Builder::__call() runs it, so the method's
-     * existence does not depend on the model.
-     *
-     * @return list<IdentifierRuleError>
-     */
-    private function checkDynamicWhere(MethodCall|StaticCall $node, Scope $scope, string $methodName): array
-    {
-        $callerType = $this->modelRuleHelper->callerType($node, $scope);
-        $callerClasses = $callerType->getObjectClassReflections();
-
-        // A native method, such as the builder's where(), is not a dynamic where.
-        if (count($callerClasses) !== 1 || $callerClasses[0]->hasNativeMethod($methodName)) {
-            return [];
-        }
-
-        $modelType = $this->modelRuleHelper->queriedModel($callerClasses[0], $callerType);
-
-        // An unknown model may have any column.
-        if ($modelType === null || $modelType->getObjectClassReflections() === []) {
-            return [];
-        }
-
-        $method = $scope->getMethodReflection($callerType, $methodName)?->getPrototype();
-
-        // Each forwarding hop, such as a relation's to its builder, wraps the synthesized method.
-        while ($method instanceof ForwardedMethodReflection) {
-            $method = $method->getForwardedMethod()->getPrototype();
-        }
-
-        if (! $method instanceof EloquentBuilderMethodReflection) {
-            return [];
-        }
-
-        foreach ($this->builderHelper->dynamicWhereColumns($methodName) as $column) {
-            if ($this->modelPropertyHelper->acceptsPropertyName($modelType, $column)->yes()) {
-                continue;
-            }
-
-            return [
-                RuleErrorBuilder::message(sprintf(
-                    'Call to an undefined %s %s::%s().',
-                    $node instanceof StaticCall ? 'static method' : 'method',
-                    $callerType->describe(VerbosityLevel::typeOnly()),
-                    $methodName,
-                ))
-                    ->identifier($node instanceof StaticCall ? 'staticMethod.notFound' : 'method.notFound')
-                    ->tip(sprintf('Column %s is not a property of %s.', $column, $modelType->describe(VerbosityLevel::typeOnly())))
-                    ->build(),
-            ];
-        }
-
-        return [];
     }
 
     /**

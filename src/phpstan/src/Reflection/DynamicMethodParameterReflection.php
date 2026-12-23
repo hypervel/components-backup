@@ -9,13 +9,13 @@ use PHPStan\Reflection\PassedByReference;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\Type;
 
-class DynamicWhereParameterReflection implements ParameterReflection
+class DynamicMethodParameterReflection implements ParameterReflection
 {
     /**
      * Create a new dynamic method parameter reflection.
      *
-     * Hypervel: upstream's value is always named and optional, but a dynamic where or with*() reads each value
-     * by its position, so its parameters are required and unnamed, as PHPStan names a callable type's parameters.
+     * Hypervel: upstream's value is always named and optional, but a dynamic with*() reads its value by
+     * position, so its parameter is required and unnamed, as PHPStan names a callable type's parameters.
      */
     public function __construct(private string $name = '', private bool $optional = false)
     {

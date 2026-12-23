@@ -73,7 +73,7 @@ function test(
     assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $appUser->roles()->firstOr(callback: fn () => 42));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->where('name', 'bar'));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->whereIn('id', [1, 2, 3]));
-    assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->whereActive(true));
+    // REMOVED: dynamic where assertion - dynamic where methods are not supported in Hypervel.
     assertType('App\Account', $appUser->accounts()->create());
     assertType('App\Account|null', (new User())->accounts()->where('name', 'bar')->first());
     assertType('App\User', User::with('accounts')->whereHas('accounts')->firstOrFail());

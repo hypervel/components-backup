@@ -35,7 +35,6 @@ use Hypervel\Support\Enumerable;
 use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Number;
 use Hypervel\Support\Str;
-use Hypervel\Support\StrCache;
 use Hypervel\Support\Stringable;
 use Hypervel\Support\Traits\ForwardsCalls;
 use Hypervel\Support\Traits\Macroable;
@@ -2668,65 +2667,8 @@ class Builder implements BuilderContract
         return $this->whereJsonLength($column, $operator, $value, 'or');
     }
 
-    /**
-     * Handles dynamic "where" clauses to the query.
-     *
-     * @param array<int, mixed> $parameters
-     * @return $this
-     */
-    public function dynamicWhere(string $method, array $parameters): static
-    {
-        $finder = substr($method, 5);
-
-        $segments = preg_split(
-            '/(And|Or)(?=[A-Z])/',
-            $finder,
-            -1,
-            PREG_SPLIT_DELIM_CAPTURE
-        );
-
-        // The connector variable will determine which connector will be used for the
-        // query condition. We will change it as we come across new boolean values
-        // in the dynamic method strings, which could contain a number of these.
-        $connector = 'and';
-
-        $index = 0;
-
-        foreach ($segments as $segment) {
-            // If the segment is not a boolean connector, we can assume it is a column's name
-            // and we will add it to the query as a new constraint as a where clause, then
-            // we can keep iterating through the dynamic method string's segments again.
-            if ($segment !== 'And' && $segment !== 'Or') {
-                $this->addDynamic($segment, $connector, $parameters, $index);
-
-                ++$index;
-            }
-
-            // Otherwise, we will store the connector so we know how the next where clause we
-            // find in the query should be connected to the previous ones, meaning we will
-            // have the proper boolean connector to connect the next where clause found.
-            else {
-                $connector = $segment;
-            }
-        }
-
-        return $this;
-    }
-
-    /**
-     * Add a single dynamic "where" clause statement to the query.
-     *
-     * @param array<int, mixed> $parameters
-     */
-    protected function addDynamic(string $segment, string $connector, array $parameters, int $index): void
-    {
-        // Once we have parsed out the columns and formatted the boolean operators we
-        // are ready to add it to this query as a where clause just like any other
-        // clause on the query. Then we'll increment the parameter index values.
-        $bool = strtolower($connector);
-
-        $this->where(StrCache::snake($segment), '=', $parameters[$index], $bool);
-    }
+    // Unlike Laravel, dynamic where methods such as whereNameAndEmail() are not supported: a where
+    // clause names its column as an argument, so a misspelled method is an unknown method. See __call().
 
     /**
      * Add a "where fulltext" clause to the query.
@@ -6457,7 +6399,11 @@ class Builder implements BuilderContract
         }
 
         if (str_starts_with($method, 'where')) {
-            return $this->dynamicWhere($method, $parameters);
+            throw new BadMethodCallException(sprintf(
+                'Method %s::%s() does not exist. Dynamic where methods are not supported in Hypervel. Use where() with the column name instead.',
+                static::class,
+                $method,
+            ));
         }
 
         static::throwBadMethodCallException($method);

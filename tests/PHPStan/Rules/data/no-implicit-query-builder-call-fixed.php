@@ -92,13 +92,13 @@ function forwarded(User $user, Post $post): void
     User::query()->whereIn('id', [1, 2]);
     User::query()->active();
     User::query()->recent();
-    User::query()->whereId(1);
+    User::query()->whereKey(1);
     Post::query()->published();
     $user->newQuery()->where('id', 1);
     $user->newQuery()->find(1);
     $user->newQuery()->active();
     $user->newQuery()->recent();
-    $user->newQuery()->whereId(1);
+    $user->newQuery()->whereKey(1);
     $post->newQuery()->published();
 }
 
@@ -148,10 +148,10 @@ function nullable(?User $user): void
     $user?->newQuery()->where('id', 1);
 }
 
-function undefinedDynamicWhere(User $user): void
+function unsupportedDynamicWhere(User $user): void
 {
-    User::query()->whereNonexistentColumn(1);
-    $user->newQuery()->whereNonexistentColumn(1);
+    User::whereNonexistentColumn(1);
+    $user->whereNonexistentColumn(1);
 }
 
 /** @param list<mixed> $arguments */

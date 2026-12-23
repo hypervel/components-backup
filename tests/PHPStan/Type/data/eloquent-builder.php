@@ -152,15 +152,14 @@ function test(
 
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::where('id', 1)->get());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', (new User)->where('id', 1)->get());
-    // Unlike upstream, which runs without model property checks, these dynamic wheres name a real column.
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::where('id', 1)
         ->whereNotNull('name')
         ->where('email', 'bar')
-        ->whereName(['bar'])
+        ->where('name', 'bar')
         ->get());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', (new User)->whereNotNull('name')
         ->where('email', 'bar')
-        ->whereName(['bar'])
+        ->where('name', 'bar')
         ->get());
     // Unlike upstream, User's public email() accessor applies, as it does in Eloquent, so email reads as mixed.
     assertType('Hypervel\Support\Collection<string, mixed>', User::whereIn('id', [1, 2, 3])->get()->mapWithKeys(function (User $user): array {
@@ -224,9 +223,7 @@ function test(
     assertType('Hypervel\Support\LazyCollection<int, App\Post>', $post->newQuery()->lazyByIdDesc());
 
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->groupBy('foo', 'bar'));
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->whereEmail('bar'));
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->whereIdAndEmail(1, 'foo@example.com'));
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->whereEmail(1));
+    // REMOVED: dynamic where assertions - dynamic where methods are not supported in Hypervel.
     assertType('Hypervel\Database\Query\Builder', User::query()
         ->whereNull('name')
         ->orderBy('email')

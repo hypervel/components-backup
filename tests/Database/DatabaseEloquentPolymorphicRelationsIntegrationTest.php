@@ -103,7 +103,7 @@ class DatabaseEloquentPolymorphicRelationsIntegrationTest extends TestCase
         $image->tags()->attach($secondTag->id);
 
         [$post, $secondPost] = Post::with('tags')->orderBy('id')->get();
-        $tag = Tag::with('posts')->whereId(1)->first();
+        $tag = Tag::with('posts')->where('id', 1)->first();
 
         $this->assertTrue($post->relationLoaded('tags'));
         $this->assertTrue($tag->relationLoaded('posts'));

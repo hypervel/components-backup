@@ -21,7 +21,6 @@ class ModelPropertyColumnRuleTest extends RuleTestCase
         $builderColumns = "'*'|array<int, '*'|Hypervel\\Contracts\\Database\\Query\\Expression|model property of App\\User>|model property of App\\User";
         $userTip = 'Type #2 from the union: The given string should be a property of App\User, nonexistent given.';
         $userArrayTip = 'Type #2 from the union: Type #3 from the union: The given string should be a property of App\User, nonexistent given.';
-        $userColumnTip = 'Column nonexistent is not a property of App\User.';
 
         $this->analyse([__DIR__ . '/data/model-property-columns.php'], [
             [
@@ -85,38 +84,13 @@ class ModelPropertyColumnRuleTest extends RuleTestCase
                 $userTip,
             ],
             [
-                'Call to an undefined method Hypervel\Database\Eloquent\Builder<App\User>::whereNameOrNonexistent().',
-                105,
-                $userColumnTip,
-            ],
-            [
-                'Call to an undefined static method App\User::whereNonexistent().',
-                106,
-                $userColumnTip,
-            ],
-            [
-                'Call to an undefined method App\User::whereNonexistent().',
-                107,
-                $userColumnTip,
-            ],
-            [
-                'Call to an undefined method Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>::whereNonexistent().',
-                108,
-                'Column nonexistent is not a property of App\Account.',
-            ],
-            [
-                'Call to an undefined method ModelPropertyColumns\WhereBuilder<App\User>::whereNonexistent().',
-                109,
-                $userColumnTip,
-            ],
-            [
                 'Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\User>::pluck() expects Hypervel\Contracts\Database\Query\Expression|model property of App\User, string given.',
-                110,
+                78,
                 $userTip,
             ],
             [
                 "Parameter #2 \$columns of method Hypervel\\Database\\Eloquent\\Builder<App\\User>::paginate() expects {$builderColumns}, array{'users.nonexistent'} given.",
-                123,
+                84,
                 'Type #2 from the union: Type #3 from the union: Database table "users" does not have column "nonexistent"',
             ],
         ]);

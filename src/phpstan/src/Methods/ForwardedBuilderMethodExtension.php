@@ -7,8 +7,6 @@ namespace Hypervel\PHPStan\Methods;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder as QueryBuilder;
-use Hypervel\PHPStan\Reflection\DynamicWhereParameterReflection;
-use Hypervel\PHPStan\Reflection\EloquentBuilderMethodReflection;
 use Hypervel\PHPStan\Reflection\ForwardedFluentMethodReflection;
 use Hypervel\PHPStan\Reflection\ForwardedMethodReflection;
 use Hypervel\PHPStan\Reflection\MacroRegistrationMethodReflection;
@@ -25,12 +23,10 @@ use PHPStan\Type\NeverType;
 use PHPStan\Type\StaticType;
 use PHPStan\Type\Type;
 
-use function array_fill;
 use function array_key_exists;
 use function count;
 use function in_array;
 use function sprintf;
-use function str_starts_with;
 use function strtolower;
 
 /**
@@ -176,17 +172,10 @@ class ForwardedBuilderMethodExtension implements MethodsClassReflectionExtension
 
         $queryClasses = $queryType->getObjectClassReflections();
 
-        // Query\Builder::__call() runs a macro, else handles a where clause the query does not declare.
-        // ModelPropertyColumnRule checks a dynamic where's columns: a model-dependent answer here would make
-        // PHPStan report a generic subclass's call as private.
+        // Query\Builder::__call() runs only a macro for a method the query does not declare.
         if (count($queryClasses) !== 1
             || ! ($queryClasses[0]->hasNativeMethod($methodName) || $this->macroMethods->hasMethod($queryClasses[0], $methodName))) {
-            return str_starts_with($methodName, 'where')
-                ? new ForwardedFluentMethodReflection(
-                    $classReflection,
-                    new EloquentBuilderMethodReflection($methodName, $classReflection, array_fill(0, count($this->builderHelper->dynamicWhereColumns($methodName)), new DynamicWhereParameterReflection)),
-                )
-                : null;
+            return null;
         }
 
         $method = $this->unresolvedMethod($queryType, $methodName);

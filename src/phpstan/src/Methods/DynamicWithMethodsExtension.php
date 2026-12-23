@@ -6,8 +6,8 @@ namespace Hypervel\PHPStan\Methods;
 
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Mail\Mailable;
+use Hypervel\PHPStan\Reflection\DynamicMethodParameterReflection;
 use Hypervel\PHPStan\Reflection\DynamicMethodReflection;
-use Hypervel\PHPStan\Reflection\DynamicWhereParameterReflection;
 use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\View\View;
 use PHPStan\DependencyInjection\AutowiredService;
@@ -66,7 +66,7 @@ class DynamicWithMethodsExtension implements MethodsClassReflectionExtension
             new FunctionVariant(
                 TemplateTypeMap::createEmpty(),
                 null,
-                [new DynamicWhereParameterReflection],
+                [new DynamicMethodParameterReflection],
                 false,
                 new StaticType($classReflection),
             ),

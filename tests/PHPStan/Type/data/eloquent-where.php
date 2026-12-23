@@ -7,7 +7,6 @@ namespace EloquentWhere;
 use App\Post;
 use App\User;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\Model;
 
 use function PHPStan\Testing\assertType;
 
@@ -130,15 +129,9 @@ function callbacks(User $user, string|null $operator, mixed $unknown): void
     }, '=', 2);
 }
 
-/**
- * @param Builder<Model> $unknown
- */
-function dynamicWheres(Builder $unknown, User $user): void
+function dynamicWheres(User $user): void
 {
-    // Any column may belong to a subclass of an abstract model.
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $unknown->whereNameAndEmail('Taylor', 'taylor@example.com'));
-
-    // Unlike upstream, a missing column does not remove the method: ModelPropertyColumnRule reports it.
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->whereMissingColumn(1));
-    assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $user->accounts()->whereMissingColumn(1));
+    // Hypervel: dynamic where methods are not supported, whether or not they name a real column.
+    assertType('*ERROR*', User::query()->whereNameAndEmail('Taylor', 'taylor@example.com'));
+    assertType('*ERROR*', $user->accounts()->whereName('Taylor'));
 }
