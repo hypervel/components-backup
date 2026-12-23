@@ -469,35 +469,6 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Load a relationship path for models of the given type if it is not already eager loaded.
-     *
-     * @param array<int, array{string, class-string}> $tuples
-     */
-    public function loadMissingRelationshipChain(array $tuples): void
-    {
-        [$relation, $class] = array_shift($tuples);
-
-        $this->filter(function (mixed $model) use ($relation, $class): bool {
-            // The collection may contain nulls at runtime.
-            return ! is_null($model)
-                && $model::class === $class
-                && ! $model->relationLoaded($relation);
-        })->load($relation);
-
-        if (empty($tuples)) {
-            return;
-        }
-
-        $models = $this->pluck($relation)->whereNotNull();
-
-        if ($models->first() instanceof BaseCollection) {
-            $models = $models->collapse();
-        }
-
-        (new static($models))->loadMissingRelationshipChain($tuples);
-    }
-
-    /**
      * Load a relationship path if it is not already eager loaded.
      *
      * @param Collection<int, TModel> $models
@@ -544,7 +515,8 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function loadMorph(string $relation, array $relations): static
     {
-        $this->pluck($relation)
+        $this->loadMissing($relation)
+            ->pluck($relation)
             ->filter()
             ->groupBy(fn ($model): string => $model::class)
             ->each(fn ($models, $className) => static::make($models)->load(
@@ -565,7 +537,8 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function loadMorphCount(string $relation, array $relations): static
     {
-        $this->pluck($relation)
+        $this->loadMissing($relation)
+            ->pluck($relation)
             ->filter()
             ->groupBy(fn ($model): string => $model::class)
             ->each(fn ($models, $className) => static::make($models)->loadCount(
@@ -844,77 +817,8 @@ class Collection extends BaseCollection implements QueueableCollection
         return $this->newInstance(array_values($dictionary));
     }
 
-    /**
-     * Make the given, typically visible, attributes hidden across the entire collection.
-     *
-     * @param array<array-key, string>|string $attributes
-     * @return $this
-     */
-    public function makeHidden(array|string $attributes): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->makeHidden($attributes);
-    }
-
-    /**
-     * Merge the given, typically visible, attributes hidden across the entire collection.
-     *
-     * @param array<array-key, string>|string $attributes
-     * @return $this
-     */
-    public function mergeHidden(array|string $attributes): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->mergeHidden((array) $attributes);
-    }
-
-    /**
-     * Set the hidden attributes across the entire collection.
-     *
-     * @param array<int, string> $hidden
-     * @return $this
-     */
-    public function setHidden(array $hidden): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->setHidden($hidden);
-    }
-
-    /**
-     * Make the given, typically hidden, attributes visible across the entire collection.
-     *
-     * @param array<array-key, string>|string $attributes
-     * @return $this
-     */
-    public function makeVisible(array|string $attributes): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->makeVisible($attributes);
-    }
-
-    /**
-     * Merge the given, typically hidden, attributes visible across the entire collection.
-     *
-     * @param array<array-key, string>|string $attributes
-     * @return $this
-     */
-    public function mergeVisible(array|string $attributes): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->mergeVisible((array) $attributes);
-    }
-
-    /**
-     * Set the visible attributes across the entire collection.
-     *
-     * @param array<int, string> $visible
-     * @return $this
-     */
-    public function setVisible(array $visible): static
-    {
-        // @phpstan-ignore return.type (HigherOrderProxy returns $this, not TModel)
-        return $this->each->setVisible($visible);
-    }
+    // Unlike Laravel, there are no makeHidden(), makeVisible(), setHidden(), setVisible(), mergeHidden() or
+    // mergeVisible() methods: a model cannot change what it hides. Use an API resource.
 
     /**
      * Append an attribute across the entire collection.
@@ -1181,24 +1085,6 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Enable relationship autoloading for all models in this collection.
-     *
-     * @return $this
-     */
-    public function withRelationshipAutoloading(): static
-    {
-        $callback = fn ($tuples) => $this->loadMissingRelationshipChain($tuples);
-
-        foreach ($this as $model) {
-            if (! $model->hasRelationAutoloadCallback()) {
-                $model->autoloadRelationsUsing($callback, $this);
-            }
-        }
-
-        return $this;
-    }
-
-    /**
      * Get the type of the entities being queued.
      *
      * @return null|class-string<Model>
@@ -1342,24 +1228,6 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         return $model->newModelQuery()->whereKey($modelKeys);
-    }
-
-    /**
-     * Prepare the object after unserialization.
-     */
-    public function __wakeup(): void
-    {
-        if (! Model::isAutomaticallyEagerLoadingRelationships()) {
-            return;
-        }
-
-        $callback = fn (array $tuples) => $this->loadMissingRelationshipChain($tuples);
-
-        foreach ($this->items as $model) {
-            if ($model instanceof Model) {
-                $model->autoloadRelationsUsing($callback, $this);
-            }
-        }
     }
 
     /**

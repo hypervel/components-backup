@@ -10,19 +10,13 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Database\Schema\Blueprint;
-use Hypervel\Support\Facades\Event;
 use Hypervel\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\TestWith;
-use RuntimeException;
 
 class EloquentStrictLoadingTest extends DatabaseTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Model::preventLazyLoading();
-    }
+    // REMOVED: EloquentModelRelationAutoloadTest - Hypervel has no relationship autoloading. A relation is loaded
+    // where the code says so, with with(), load() or loadMissing().
 
     protected function afterRefreshingDatabase(): void
     {
@@ -45,7 +39,7 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
     public function testStrictModeThrowsAnExceptionOnLazyLoading(): void
     {
         $this->expectException(LazyLoadingViolationException::class);
-        $this->expectExceptionMessageIsOrContains('Attempted to lazy load');
+        $this->expectExceptionMessageIsOrContains('is not loaded');
 
         EloquentStrictLoadingTestModel1::create();
         EloquentStrictLoadingTestModel1::create();
@@ -96,19 +90,51 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $this->assertInstanceOf(Collection::class, $models[0]->modelTwos);
     }
 
-    public function testStrictModeDoesntThrowAnExceptionOnSingleModelLoading(): void
+    // REMOVED: testStrictModeDoesntThrowAnExceptionOnSingleModelLoading - reading a relation never queries in
+    // Hypervel, for a single model as for a list.
+
+    public function testASingleModelThrowsOnARelationThatIsNotLoaded(): void
     {
-        $model = EloquentStrictLoadingTestModel1::create();
+        $model = EloquentStrictLoadingTestModel1::find(EloquentStrictLoadingTestModel1::create()->id);
 
-        $model = EloquentStrictLoadingTestModel1::find($model->id);
+        $this->assertFalse($model->relationLoaded('modelTwos'));
+        $this->expectExceptionObject(new LazyLoadingViolationException($model, 'modelTwos'));
 
-        $this->assertInstanceOf(Collection::class, $model->modelTwos);
+        $model->modelTwos;
+    }
+
+    public function testASingleModelReadsARelationAfterLoadingIt(): void
+    {
+        $model = EloquentStrictLoadingTestModel1::find(EloquentStrictLoadingTestModel1::create()->id);
+        EloquentStrictLoadingTestModel2::create(['model_1_id' => $model->id]);
+
+        $this->assertCount(1, $model->modelTwos()->get());
+        $this->assertFalse($model->relationLoaded('modelTwos'));
+
+        $this->assertCount(1, $model->load('modelTwos')->modelTwos);
+        $this->assertCount(1, EloquentStrictLoadingTestModel1::with('modelTwos')->find($model->id)->modelTwos);
+    }
+
+    #[TestWith(['isset'])]
+    #[TestWith(['offsetExists'])]
+    #[TestWith(['offsetGet'])]
+    public function testCheckingOrReadingARelationThatIsNotLoadedThroughArrayAccessThrows(string $read): void
+    {
+        $model = EloquentStrictLoadingTestModel1::find(EloquentStrictLoadingTestModel1::create()->id);
+
+        $this->expectExceptionObject(new LazyLoadingViolationException($model, 'modelTwos'));
+
+        match ($read) {
+            'isset' => isset($model->modelTwos),
+            'offsetExists' => isset($model['modelTwos']),
+            'offsetGet' => $model['modelTwos'],
+        };
     }
 
     public function testStrictModeThrowsAnExceptionOnLazyLoadingInRelations(): void
     {
         $this->expectException(LazyLoadingViolationException::class);
-        $this->expectExceptionMessageIsOrContains('Attempted to lazy load');
+        $this->expectExceptionMessageIsOrContains('is not loaded');
 
         $model1 = EloquentStrictLoadingTestModel1::create();
         EloquentStrictLoadingTestModel2::create(['model_1_id' => $model1->id]);
@@ -119,61 +145,44 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $models[0]->modelTwos[0]->modelThrees;
     }
 
-    public function testStrictModeWithCustomCallbackOnLazyLoading(): void
+    // REMOVED: testStrictModeWithCustomCallbackOnLazyLoading and testStrictModeWithOverriddenHandlerOnLazyLoading -
+    // a relation that is not loaded always throws in Hypervel, and nothing can take the exception's place.
+
+    // REMOVED: testStrictModeDoesntThrowAnExceptionOnManuallyMadeModel and
+    // testStrictModeDoesntThrowAnExceptionOnRecentlyCreatedModel - a model that is not stored, or was just
+    // created, does not query for a relation either.
+
+    public function testAModelThatIsNotStoredThrowsOnARelationThatIsNotLoaded(): void
     {
-        Event::fake();
+        $model = new EloquentStrictLoadingTestModel1;
 
-        $callbackException = null;
+        $this->expectExceptionObject(new LazyLoadingViolationException($model, 'modelTwos'));
 
-        Model::handleLazyLoadingViolationUsing(function (Model $model, string $key, LazyLoadingViolationException $exception) use (&$callbackException): void {
-            $callbackException = $exception;
-
-            event(new ViolatedLazyLoadingEvent($model, $key));
-        });
-
-        EloquentStrictLoadingTestModel1::create();
-        EloquentStrictLoadingTestModel1::create();
-
-        $models = EloquentStrictLoadingTestModel1::get();
-
-        $models[0]->modelTwos;
-
-        Event::assertDispatched(ViolatedLazyLoadingEvent::class);
-        $this->assertInstanceOf(LazyLoadingViolationException::class, $callbackException);
-        $this->assertSame(EloquentStrictLoadingTestModel1::class, $callbackException->model);
+        $model->modelTwos;
     }
 
-    public function testStrictModeWithOverriddenHandlerOnLazyLoading(): void
+    public function testAModelThatIsNotStoredReadsARelationSetOnIt(): void
     {
-        $this->expectExceptionObject(new RuntimeException('Violated'));
+        $model = (new EloquentStrictLoadingTestModel1)->setRelation('modelTwos', new Collection);
 
-        EloquentStrictLoadingTestModel1WithCustomHandler::create();
-        EloquentStrictLoadingTestModel1WithCustomHandler::create();
+        $model->modelTwos->push(new EloquentStrictLoadingTestModel2);
 
-        $models = EloquentStrictLoadingTestModel1WithCustomHandler::get();
-
-        $models[0]->modelTwos;
+        $this->assertCount(1, $model->modelTwos);
     }
 
-    public function testStrictModeDoesntThrowAnExceptionOnManuallyMadeModel(): void
+    public function testARecentlyCreatedModelThrowsOnARelationThatIsNotLoaded(): void
     {
-        $model1 = EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading::make();
-        $model2 = EloquentStrictLoadingTestModel2::make();
-        $model1->modelTwos->push($model2);
+        $model = EloquentStrictLoadingTestModel1::create();
 
-        $this->assertInstanceOf(Collection::class, $model1->modelTwos);
-    }
+        $this->expectExceptionObject(new LazyLoadingViolationException($model, 'modelTwos'));
 
-    public function testStrictModeDoesntThrowAnExceptionOnRecentlyCreatedModel(): void
-    {
-        $model1 = EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading::create();
-        $this->assertInstanceOf(Collection::class, $model1->modelTwos);
+        $model->modelTwos;
     }
 
     public function testStrictModeThrowsAnExceptionOnLazyLoadingWithCursor(): void
     {
         $this->expectException(LazyLoadingViolationException::class);
-        $this->expectExceptionMessageIsOrContains('Attempted to lazy load');
+        $this->expectExceptionMessageIsOrContains('is not loaded');
 
         EloquentStrictLoadingTestModel1::create();
 
@@ -182,21 +191,7 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         }
     }
 
-    #[TestWith(['get'])]
-    #[TestWith(['cursor'])]
-    public function testModelPreventsLazyLoadingWhenGlobalPreventionIsDisabled(string $method): void
-    {
-        Model::preventLazyLoading(false);
-
-        EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading::create();
-        EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading::create();
-
-        $this->expectException(LazyLoadingViolationException::class);
-
-        foreach (EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading::{$method}() as $model) {
-            $model->modelTwos;
-        }
-    }
+    // REMOVED: testModelPreventsLazyLoadingWhenGlobalPreventionIsDisabled - there is no switch to disable.
 }
 
 class EloquentStrictLoadingTestModel1 extends Model
@@ -204,41 +199,6 @@ class EloquentStrictLoadingTestModel1 extends Model
     protected ?string $table = 'test_model1';
 
     public bool $timestamps = false;
-
-    protected array $guarded = [];
-
-    public function modelTwos(): HasMany
-    {
-        return $this->hasMany(EloquentStrictLoadingTestModel2::class, 'model_1_id');
-    }
-}
-
-class EloquentStrictLoadingTestModel1WithCustomHandler extends Model
-{
-    protected ?string $table = 'test_model1';
-
-    public bool $timestamps = false;
-
-    protected array $guarded = [];
-
-    public function modelTwos(): HasMany
-    {
-        return $this->hasMany(EloquentStrictLoadingTestModel2::class, 'model_1_id');
-    }
-
-    protected function handleLazyLoadingViolation(string $key): mixed
-    {
-        throw new RuntimeException("Violated {$key}");
-    }
-}
-
-class EloquentStrictLoadingTestModel1WithLocalPreventsLazyLoading extends Model
-{
-    protected ?string $table = 'test_model1';
-
-    public bool $timestamps = false;
-
-    public bool $preventsLazyLoading = true;
 
     protected array $guarded = [];
 
@@ -269,13 +229,4 @@ class EloquentStrictLoadingTestModel3 extends Model
     public bool $timestamps = false;
 
     protected array $guarded = [];
-}
-
-class ViolatedLazyLoadingEvent
-{
-    public function __construct(
-        public Model $model,
-        public string $key,
-    ) {
-    }
 }

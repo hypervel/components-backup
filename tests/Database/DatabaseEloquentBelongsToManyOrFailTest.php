@@ -118,7 +118,7 @@ class DatabaseEloquentBelongsToManyOrFailTest extends TestCase
         $this->assertSame([1, 2], $result['attached']);
         $this->assertEmpty($result['detached']);
         $this->assertEmpty($result['updated']);
-        $this->assertCount(2, $user->roles);
+        $this->assertCount(2, $user->roles()->getResults());
     }
 
     public function testSyncWithoutDetachingOrFail(): void
@@ -143,7 +143,7 @@ class DatabaseEloquentBelongsToManyOrFailTest extends TestCase
 
         $user->roles()->attachOrFail(1);
 
-        $this->assertCount(1, $user->roles);
+        $this->assertCount(1, $user->roles()->getResults());
     }
 
     public function testAttachOrFailWithAttributes(): void

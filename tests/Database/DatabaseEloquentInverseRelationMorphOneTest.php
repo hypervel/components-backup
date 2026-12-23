@@ -68,7 +68,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('image'));
-            $image = $post->image;
+            $image = $post->image()->getResults();
             $this->assertTrue($image->relationLoaded('imageable'));
             $this->assertSame($post, $image->imageable);
         }
@@ -94,7 +94,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('guessedImage'));
-            $image = $post->guessedImage;
+            $image = $post->guessedImage()->getResults();
             $this->assertTrue($image->relationLoaded('imageable'));
             $this->assertSame($post, $image->imageable);
         }
@@ -182,7 +182,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         $post = MorphOneInversePostModel::create();
         $image = MorphOneInverseImageModel::factory()->create();
 
-        $this->assertTrue($post->isNot($image->imageable));
+        $this->assertTrue($post->isNot($image->imageable()->getResults()));
 
         $post->image()->save($image);
 

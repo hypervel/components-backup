@@ -60,14 +60,14 @@ class EloquentPivotTest extends DatabaseTestCase
         $project->contributors()->attach($user);
         $project->collaborators()->attach($user2);
 
-        tap($project->contributors->first()->pivot, function ($pivot) {
+        tap($project->contributors()->getResults()->first()->pivot, function ($pivot) {
             $this->assertEquals(1, $pivot->getKey());
             $this->assertEquals(1, $pivot->getQueueableId());
             $this->assertSame('user_id', $pivot->getRelatedKey());
             $this->assertSame('project_id', $pivot->getForeignKey());
         });
 
-        tap($project->collaborators->first()->pivot, function ($pivot) {
+        tap($project->collaborators()->getResults()->first()->pivot, function ($pivot) {
             $this->assertNull($pivot->getKey());
             $this->assertSame('project_id:1:user_id:2', $pivot->getQueueableId());
             $this->assertSame('user_id', $pivot->getRelatedKey());
@@ -87,8 +87,8 @@ class EloquentPivotTest extends DatabaseTestCase
         $user->activeSubscriptions()->attach($active);
         $user->inactiveSubscriptions()->attach($inactive);
 
-        $this->assertSame('active', $user->activeSubscriptions->first()->pivot->status);
-        $this->assertSame('inactive', $user->inactiveSubscriptions->first()->pivot->status);
+        $this->assertSame('active', $user->activeSubscriptions()->getResults()->first()->pivot->status);
+        $this->assertSame('inactive', $user->inactiveSubscriptions()->getResults()->first()->pivot->status);
     }
 
     public function testPivotValueExpressionsAllowHydratingMatchingRows(): void

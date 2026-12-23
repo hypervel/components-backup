@@ -96,7 +96,7 @@ class BelongsTo extends Relation
      */
     public function addConstraints(): void
     {
-        if (static::shouldAddConstraints()) {
+        if (static::shouldAddConstraints($this->child)) {
             // For belongs to relationships, which are essentially the inverse of has one
             // or has many relationships, we need to actually query on the primary key
             // of the related models matching on the foreign key that's on a parent.

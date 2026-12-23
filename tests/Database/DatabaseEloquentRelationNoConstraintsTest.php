@@ -97,23 +97,28 @@ class DatabaseEloquentRelationNoConstraintsTest extends TestCase
             'token' => 'secret-token',
         ]);
 
-        $resolvedUser = Relation::noConstraints(fn (): ?Model => $token->tokenable);
+        $resolvedUser = Relation::noConstraints(fn (): ?Model => $token->tokenable()->getResults());
 
         $this->assertTrue($admin->is($resolvedUser));
     }
 
+    // Unlike upstream, the two tests below ask whether a model's relations are constrained. Hypervel has no
+    // withConstraintsForNestedRelation(): a relation of another model keeps its constraints by itself.
+
     public function testConstraintScopesAreIsolatedBetweenCoroutines(): void
     {
+        $other = new NoConstraintsTestUser;
+
         $results = parallel([
-            fn (): bool => Relation::noConstraintsForRelation(function (): bool {
+            fn (): bool => Relation::noConstraintsForRelation(function () use ($other): bool {
                 usleep(5000);
 
-                return Relation::withConstraintsForNestedRelation(Relation::shouldAddConstraints(...));
-            }),
-            fn (): bool => Relation::noConstraints(function (): bool {
+                return Relation::shouldAddConstraints($other);
+            }, new NoConstraintsTestUser),
+            fn (): bool => Relation::noConstraints(function () use ($other): bool {
                 usleep(10000);
 
-                return Relation::withConstraintsForNestedRelation(Relation::shouldAddConstraints(...));
+                return Relation::shouldAddConstraints($other);
             }),
         ]);
 
@@ -125,13 +130,17 @@ class DatabaseEloquentRelationNoConstraintsTest extends TestCase
     {
         $exception = new RuntimeException('Nested relation failed.');
 
-        Relation::noConstraints(function () use ($exception): void {
+        $model = new NoConstraintsTestUser;
+        $other = new NoConstraintsTestUser;
+
+        Relation::noConstraints(function () use ($exception, $model, $other): void {
             try {
-                Relation::noConstraintsForRelation(fn (): never => Relation::withConstraintsForNestedRelation(function () use ($exception): never {
-                    $this->assertTrue(Relation::shouldAddConstraints());
+                Relation::noConstraintsForRelation(function () use ($exception, $model, $other): never {
+                    $this->assertFalse(Relation::shouldAddConstraints($model));
+                    $this->assertTrue(Relation::shouldAddConstraints($other));
 
                     throw $exception;
-                }));
+                }, $model);
 
                 $this->fail('Expected the nested relation to throw.');
             } catch (RuntimeException $caught) {
@@ -139,7 +148,7 @@ class DatabaseEloquentRelationNoConstraintsTest extends TestCase
             }
 
             $this->assertFalse(Relation::shouldAddConstraints());
-            $this->assertFalse(Relation::withConstraintsForNestedRelation(Relation::shouldAddConstraints(...)));
+            $this->assertFalse(Relation::shouldAddConstraints($other));
         });
 
         $this->assertTrue(Relation::shouldAddConstraints());
@@ -162,7 +171,7 @@ class NoConstraintsTestUser extends Model
     public function selectedUserTokens(): HasMany
     {
         return $this->hasMany(NoConstraintsTestToken::class, 'tokenable_id')
-            ->where('tokenable_id', static::$selectedToken->tokenable->getKey());
+            ->where('tokenable_id', static::$selectedToken->tokenable()->getResults()->getKey());
     }
 }
 

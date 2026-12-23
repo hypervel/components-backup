@@ -82,7 +82,7 @@ class DatabaseEloquentBelongsToManyPivotEnumKeyTest extends TestCase
         $this->assertSame([5, 6], $changes['attached']);
         $this->assertSame(
             ['editor', 'viewer'],
-            $user->roles->pluck('name')->all()
+            $user->roles()->getResults()->pluck('name')->all()
         );
     }
 
@@ -112,11 +112,11 @@ class DatabaseEloquentBelongsToManyPivotEnumKeyTest extends TestCase
 
         $user->roles()->toggle([Bar::Foo]);
 
-        $this->assertSame(['editor'], $user->fresh()->roles->pluck('name')->all());
+        $this->assertSame(['editor'], $user->fresh()->roles()->getResults()->pluck('name')->all());
 
         $user->roles()->toggle([Bar::Foo]);
 
-        $this->assertSame([], $user->fresh()->roles->pluck('name')->all());
+        $this->assertSame([], $user->fresh()->roles()->getResults()->pluck('name')->all());
     }
 
     /**

@@ -108,9 +108,9 @@ abstract class Relation implements BuilderContract
     protected const string CONSTRAINTS_CONTEXT_KEY = '__database.relation.constraints';
 
     /**
-     * The context key for enabling constraints on nested relation attributes.
+     * The context key for the model whose relation is being built without constraints.
      */
-    protected const string NESTED_CONSTRAINTS_CONTEXT_KEY = '__database.relation.nested_constraints';
+    protected const string UNCONSTRAINED_MODEL_CONTEXT_KEY = '__database.relation.unconstrained_model';
 
     /**
      * An array to map morph names to their class names in the database.
@@ -154,20 +154,23 @@ abstract class Relation implements BuilderContract
      */
     public static function noConstraints(Closure $callback): mixed
     {
-        return static::withoutConstraints($callback, false);
+        return static::withoutConstraints($callback, null);
     }
 
     /**
-     * Run a callback without constraints while preserving them for nested relation attributes.
+     * Run a callback that builds a relation of the given model without constraints.
+     *
+     * Relations of other models built inside the callback keep their constraints, so a relation
+     * definition that queries another model's relation reads that model's related rows.
      *
      * @template TReturn of mixed
      *
      * @param Closure(): TReturn $callback
      * @return TReturn
      */
-    public static function noConstraintsForRelation(Closure $callback): mixed
+    public static function noConstraintsForRelation(Closure $callback, Model $model): mixed
     {
-        return static::withoutConstraints($callback, true);
+        return static::withoutConstraints($callback, $model);
     }
 
     /**
@@ -178,13 +181,13 @@ abstract class Relation implements BuilderContract
      * @param Closure(): TReturn $callback
      * @return TReturn
      */
-    protected static function withoutConstraints(Closure $callback, bool $constraintsForNestedRelations): mixed
+    protected static function withoutConstraints(Closure $callback, ?Model $model): mixed
     {
         $previous = CoroutineContext::get(static::CONSTRAINTS_CONTEXT_KEY, true);
-        $previousConstraintsForNestedRelations = CoroutineContext::get(static::NESTED_CONSTRAINTS_CONTEXT_KEY, false);
+        $previousModel = CoroutineContext::get(static::UNCONSTRAINED_MODEL_CONTEXT_KEY);
 
         CoroutineContext::set(static::CONSTRAINTS_CONTEXT_KEY, false);
-        CoroutineContext::set(static::NESTED_CONSTRAINTS_CONTEXT_KEY, $constraintsForNestedRelations);
+        CoroutineContext::set(static::UNCONSTRAINED_MODEL_CONTEXT_KEY, $model);
 
         // When resetting the relation where clause, we want to shift the first element
         // off of the bindings, leaving only the constraints that the developers put
@@ -193,7 +196,7 @@ abstract class Relation implements BuilderContract
             return $callback();
         } finally {
             CoroutineContext::set(static::CONSTRAINTS_CONTEXT_KEY, $previous);
-            CoroutineContext::set(static::NESTED_CONSTRAINTS_CONTEXT_KEY, $previousConstraintsForNestedRelations);
+            CoroutineContext::set(static::UNCONSTRAINED_MODEL_CONTEXT_KEY, $previousModel);
         }
     }
 
@@ -218,27 +221,24 @@ abstract class Relation implements BuilderContract
         }
     }
 
-    /**
-     * Run a callback with constraints when resolving a nested relation attribute.
-     *
-     * @template TReturn of mixed
-     *
-     * @param Closure(): TReturn $callback
-     * @return TReturn
-     */
-    public static function withConstraintsForNestedRelation(Closure $callback): mixed
-    {
-        return CoroutineContext::get(static::NESTED_CONSTRAINTS_CONTEXT_KEY, false)
-            ? static::withConstraints($callback)
-            : $callback();
-    }
+    // Unlike Laravel, there is no withConstraintsForNestedRelation(): a relation of any model other than the
+    // one being built keeps its constraints without being wrapped, however it is queried.
 
     /**
      * Determine if constraints should be added to the relation query.
+     *
+     * Pass the model the relation is defined on. Unlike Laravel, while the framework builds one model's
+     * relation for an eager load or an existence query, a relation of any other model keeps its constraints.
      */
-    public static function shouldAddConstraints(): bool
+    public static function shouldAddConstraints(?Model $model = null): bool
     {
-        return CoroutineContext::get(static::CONSTRAINTS_CONTEXT_KEY, true);
+        if (CoroutineContext::get(static::CONSTRAINTS_CONTEXT_KEY, true)) {
+            return true;
+        }
+
+        $unconstrained = CoroutineContext::get(static::UNCONSTRAINED_MODEL_CONTEXT_KEY);
+
+        return $model !== null && $unconstrained !== null && $unconstrained !== $model;
     }
 
     /**

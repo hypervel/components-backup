@@ -128,12 +128,12 @@ class EloquentArrayReaderTest extends DatabaseTestCase
 
     public function testWarmBatchesFilterRelationsByTheirOriginalNames(): void
     {
-        $query = VisibleBook::with('primaryAuthor', 'editor')->orderBy('id');
+        $query = HiddenAuthorBook::with('primaryAuthor', 'editor')->orderBy('id');
         $reader = $query->asArray();
         $expected = $reader->get()->all();
 
         $this->assertInstanceOf(ArrayBatch::class, (clone $query)->getForArrayReader());
-        $this->assertSame(['title' => 'A', 'primaryAuthor' => ['id' => 1, 'name' => 'Ann']], $expected[0]);
+        $this->assertSame(['title' => 'A', 'editor' => ['id' => 1, 'name' => 'Ann']], $expected[0]);
         $this->assertSame($expected, $reader->get()->all());
     }
 
@@ -268,8 +268,8 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         $this->assertSame(['A!', 'B!'], $reader->get()->pluck('title')->all());
         $this->assertSame(['scope', 'scope', 1, 2], $events);
 
-        $records = Book::orderBy('id')->afterQuery(fn (Collection $books) => $books->take(2)->makeVisible('id'))->asArray()->get();
-        $this->assertSame([1, 2], $records->pluck('id')->all());
+        $records = Book::orderBy('id')->afterQuery(fn (Collection $books) => $books->take(2))->asArray()->get();
+        $this->assertSame(['A!', 'B!'], $records->pluck('title')->all());
     }
 
     public function testTheFirstReadDiscoversAccessorsOnAStoredModel(): void
@@ -397,13 +397,11 @@ class Review extends Model
     public bool $timestamps = false;
 }
 
-class VisibleBook extends Book
+class HiddenAuthorBook extends Book
 {
-    public static bool $snakeAttributes = false;
-
     protected ?string $table = 'books';
 
-    protected array $visible = ['title', 'primaryAuthor'];
+    protected array $hidden = ['id', 'author_id', 'created_at', 'updated_at', 'primaryAuthor'];
 }
 
 class LabeledBook extends Book

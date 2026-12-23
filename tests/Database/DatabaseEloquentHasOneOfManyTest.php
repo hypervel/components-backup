@@ -131,7 +131,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $first = $user->first_login_from_closure()->create();
         $user->first_login_from_closure()->create();
 
-        $this->assertTrue($first->is($user->first_login_from_closure));
+        $this->assertTrue($first->is($user->first_login_from_closure()->getResults()));
         $this->assertTrue($first->is(User::with('first_login_from_closure')->first()->first_login_from_closure));
         $this->assertCount(1, User::has('first_login_from_closure')->get());
         $this->assertSame('logins_of_many', $user->first_login_from_closure()->getRelationName());
@@ -300,7 +300,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $user = User::create();
         $user->logins()->create();
 
-        $this->assertNull($user->latest_login_with_foo_state);
+        $this->assertNull($user->latest_login_with_foo_state()->getResults());
 
         $user->unsetRelation('latest_login_with_foo_state');
         $user->states()->create([
@@ -308,7 +308,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
             'state' => 'draft',
         ]);
 
-        $this->assertNotNull($user->latest_login_with_foo_state);
+        $this->assertNotNull($user->latest_login_with_foo_state()->getResults());
     }
 
     public function testHasNested(): void
@@ -457,7 +457,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $user->logins()->create();
 
         $user = User::first();
-        $this->assertSame($firstLogin->id, $user->first_login->id);
+        $this->assertSame($firstLogin->id, $user->first_login()->getResults()->id);
     }
 
     public function testJoinConstraints(): void
@@ -477,7 +477,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         ]);
 
         $user = User::first();
-        $this->assertSame($currentForState->id, $user->foo_state->id);
+        $this->assertSame($currentForState->id, $user->foo_state()->getResults()->id);
     }
 
     public function testMultipleAggregates(): void
@@ -492,7 +492,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         ]);
 
         $user = User::first();
-        $this->assertSame($price->id, $user->price->id);
+        $this->assertSame($price->id, $user->price()->getResults()->id);
     }
 
     public function testEagerLoadingWithMultipleAggregates(): void
@@ -558,8 +558,8 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
     {
         $user = User::create();
         $user->logins()->create();
-        $user->latest_login_with_soft_deletes;
-        $this->assertNotNull($user->latest_login_with_soft_deletes);
+        $user->latest_login_with_soft_deletes()->getResults();
+        $this->assertNotNull($user->latest_login_with_soft_deletes()->getResults());
     }
 
     public function testWithConstraintNotInAggregate(): void
@@ -582,7 +582,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
             'updated_at' => '2021-01-01 12:00:00',
         ]);
 
-        $this->assertSame($newFoo->id, $user->last_updated_foo_state->id);
+        $this->assertSame($newFoo->id, $user->last_updated_foo_state()->getResults()->id);
     }
 
     public function testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId(): void
@@ -603,7 +603,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
             'updated_at' => '2023-01-02',
         ]);
 
-        $this->assertSame($user->latest_updated_latest_created_state->id, $expectedState->id);
+        $this->assertSame($user->latest_updated_latest_created_state()->getResults()->id, $expectedState->id);
     }
 
     /**
@@ -848,7 +848,7 @@ class State extends Eloquent
 
     public bool $timestamps = true;
 
-    protected array $fillable = ['type', 'state', 'updated_at'];
+    protected array $fillable = ['type', 'state', 'created_at', 'updated_at'];
 }
 
 class Price extends Eloquent

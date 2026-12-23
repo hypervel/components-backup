@@ -34,7 +34,7 @@ class AncestorsRelation extends BaseRelation
      */
     public function addConstraints(): void
     {
-        if (! static::shouldAddConstraints()) {
+        if (! static::shouldAddConstraints($this->parent)) {
             return;
         }
 

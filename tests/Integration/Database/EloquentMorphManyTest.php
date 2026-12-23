@@ -70,8 +70,8 @@ class EloquentMorphManyTest extends DatabaseTestCase
 
         $this->assertInstanceOf(MorphOne::class, $post->comments()->one());
 
-        $this->assertEquals($latestComment->id, $post->latestComment->id);
-        $this->assertEquals($oldestComment->id, $post->oldestComment->id);
+        $this->assertEquals($latestComment->id, $post->latestComment()->getResults()->id);
+        $this->assertEquals($oldestComment->id, $post->oldestComment()->getResults()->id);
     }
 }
 

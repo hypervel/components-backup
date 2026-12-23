@@ -79,7 +79,7 @@ class DatabaseEloquentHasOneThroughIntegrationTest extends TestCase
     public function testItLoadsAHasOneThroughRelationWithCustomKeys(): void
     {
         $this->seedData();
-        $contract = Position::first()->contract;
+        $contract = Position::first()->contract()->getResults();
 
         $this->assertSame('A title', $contract->title);
     }
@@ -104,7 +104,7 @@ class DatabaseEloquentHasOneThroughIntegrationTest extends TestCase
         $this->migrateDefault();
         $this->seedDefaultData();
 
-        $contract = DefaultPosition::first()->contract;
+        $contract = DefaultPosition::first()->contract()->getResults();
         $this->assertSame('A title', $contract->title);
         $this->assertArrayNotHasKey('email', $contract->getAttributes());
 
@@ -114,7 +114,7 @@ class DatabaseEloquentHasOneThroughIntegrationTest extends TestCase
     public function testItLoadsARelationWithCustomIntermediateAndLocalKey(): void
     {
         $this->seedData();
-        $contract = IntermediatePosition::first()->contract;
+        $contract = IntermediatePosition::first()->contract()->getResults();
 
         $this->assertSame('A title', $contract->title);
     }
@@ -290,7 +290,7 @@ class DatabaseEloquentHasOneThroughIntegrationTest extends TestCase
         $this->seedData();
         SoftDeletesUser::first()->delete();
 
-        $contract = SoftDeletesPosition::first()->contract;
+        $contract = SoftDeletesPosition::first()->contract()->getResults();
 
         $this->assertSame('A title', $contract->title);
     }

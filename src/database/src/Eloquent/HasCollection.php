@@ -30,14 +30,8 @@ trait HasCollection
         // @phpstan-ignore assign.propertyType (generic type narrowing loss with static property)
         static::$resolvedCollectionClasses[static::class] ??= $this->resolveCollectionFromAttribute() ?? Collection::class;
 
-        /** @var TCollection $collection */
-        $collection = new static::$resolvedCollectionClasses[static::class]($models);
-
-        if (Model::isAutomaticallyEagerLoadingRelationships()) {
-            $collection->withRelationshipAutoloading();
-        }
-
-        return $collection;
+        /** @var TCollection */
+        return new static::$resolvedCollectionClasses[static::class]($models);
     }
 
     /**

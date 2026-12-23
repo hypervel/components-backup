@@ -58,7 +58,7 @@ class EloquentBelongsToTest extends DatabaseTestCase
         $parent->parent()->associate($child->id);
 
         $this->assertEquals($child->id, $parent->parent_id);
-        $this->assertEquals($child->id, $parent->parent->id);
+        $this->assertEquals($child->id, $parent->parent()->getResults()->id);
     }
 
     public function testAssociateWithIdUnsetsLoadedRelation(): void

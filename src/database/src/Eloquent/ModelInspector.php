@@ -415,16 +415,12 @@ class ModelInspector
      */
     protected function attributeIsHidden(string $attribute, Model $model): bool
     {
-        $visible = $model->getVisible();
-
         // Match the array keys used by getArrayableItems() for numeric column names.
         if (is_numeric($attribute)) {
-            return isset(array_flip($model->getHidden())[$attribute])
-                || ($visible !== [] && ! isset(array_flip($visible)[$attribute]));
+            return isset(array_flip($model->getHidden())[$attribute]);
         }
 
-        return in_array($attribute, $model->getHidden(), true)
-            || ($visible !== [] && ! in_array($attribute, $visible, true));
+        return in_array($attribute, $model->getHidden(), true);
     }
 
     /**

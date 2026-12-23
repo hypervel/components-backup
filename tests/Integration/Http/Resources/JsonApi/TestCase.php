@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Http\Resources\JsonApi;
 
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Testing\LazilyRefreshDatabase;
 use Hypervel\Routing\Router;
 use Hypervel\Testbench\Attributes\WithConfig;
@@ -22,14 +21,6 @@ use Override;
 abstract class TestCase extends BaseTestCase
 {
     use LazilyRefreshDatabase;
-
-    #[Override]
-    protected function setUp(): void
-    {
-        Model::shouldBeStrict(true);
-
-        parent::setUp();
-    }
 
     #[Override]
     protected function defineRoutes(Router $router): void

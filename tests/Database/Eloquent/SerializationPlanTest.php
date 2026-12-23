@@ -87,7 +87,7 @@ class SerializationPlanTest extends TestCase
         return [
             'keys converted in place' => [Comment::class, GeneralComment::class],
             'general keys and appends' => [Post::class, GeneralPost::class],
-            'visible keys' => [VisiblePost::class, GeneralVisiblePost::class],
+            'hidden keys with casts' => [HiddenCastsPost::class, GeneralHiddenCastsPost::class],
             'casts on the timestamp columns' => [DatedPost::class, GeneralDatedPost::class],
             'one timestamp column' => [CreatedOnlyPost::class, GeneralCreatedOnlyPost::class],
             'no timestamps' => [UndatedPost::class, GeneralUndatedPost::class],
@@ -168,16 +168,6 @@ class SerializationPlanTest extends TestCase
                     ++$this->calls;
 
                     return parent::getHidden();
-                }
-            },
-            'getVisible' => new class extends Comment {
-                public int $calls = 0;
-
-                public function getVisible(): array
-                {
-                    ++$this->calls;
-
-                    return parent::getVisible();
                 }
             },
             'getDates' => new class extends Comment {
@@ -347,12 +337,7 @@ class SerializationPlanTest extends TestCase
     public function testAModelWhoseSettingsChangedSerializesLikeTheGeneralMethods(): void
     {
         $changes = [
-            'hidden' => [Comment::class, GeneralComment::class, fn (Model $model) => $model->makeHidden('votes')],
-            'a hidden key with a cast made visible' => [Post::class, GeneralPost::class, fn (Model $model) => $model->makeVisible('secret')],
-            'visible' => [Comment::class, GeneralComment::class, fn (Model $model) => $model->setVisible(['votes'])],
             'appends' => [Comment::class, GeneralComment::class, fn (Model $model) => $model->append('initials')],
-            'a hidden append' => [Post::class, GeneralPost::class, fn (Model $model) => $model->makeHidden('summary')],
-            'an append that is not visible' => [Post::class, GeneralPost::class, fn (Model $model) => $model->setVisible(['title'])],
             'date format' => [Comment::class, GeneralComment::class, fn (Model $model) => $model->setDateFormat('Y-d-m H:i:s')],
             'timestamps turned off' => [Comment::class, GeneralComment::class, fn (Model $model) => $model->timestamps = false],
             'timestamps turned on' => [UndatedPost::class, GeneralUndatedPost::class, fn (Model $model) => $model->timestamps = true],
@@ -514,34 +499,23 @@ class SerializationPlanTest extends TestCase
         $this->assertSame(['votes' => true], $second->toArray());
     }
 
-    public function testTheClassPlanKeepsItsOriginalCastsAndVisibilityWhenReferencesChange(): void
+    public function testTheClassPlanKeepsItsOriginalCastsWhenReferencesChange(): void
     {
         $model = new class extends Model {
             public static string $cast = 'int';
-
-            public static string $excluded = 'email';
-
-            public static string $included = 'title';
 
             public function __construct(array $attributes = [])
             {
                 parent::__construct($attributes);
                 $this->mergeCasts(['votes' => &self::$cast]);
-                $this->setHidden([&self::$excluded]);
-                $this->setVisible(['votes', 'email', 'phone', &self::$included]);
             }
         };
-        $row = ['votes' => '12', 'title' => 'Post', 'email' => 'a@example.com', 'phone' => '123', 'name' => 'Alex'];
-        $this->assertSame(['votes' => 12, 'title' => 'Post', 'phone' => '123'], $model->setRawAttributes($row)->toArray());
+        $row = ['votes' => '12', 'title' => 'Post'];
+        $this->assertSame(['votes' => 12, 'title' => 'Post'], $model->setRawAttributes($row)->toArray());
 
         $model::$cast = 'bool';
-        $model::$excluded = 'phone';
-        $model::$included = 'name';
 
-        $this->assertSame(
-            ['votes' => true, 'email' => 'a@example.com', 'name' => 'Alex'],
-            (new $model)->setRawAttributes($row)->toArray(),
-        );
+        $this->assertSame(['votes' => true, 'title' => 'Post'], (new $model)->setRawAttributes($row)->toArray());
     }
 
     public function testAPlanForChangedCastsIsReleasedWhenAnotherReplacesIt(): void
@@ -877,9 +851,9 @@ class GeneralPost extends Post
     use ConvertsThroughTheGeneralMethods;
 }
 
-class VisiblePost extends Model
+class HiddenCastsPost extends Model
 {
-    protected array $visible = ['id', 'title', 'votes', 'published_at', 'created_at', 'options'];
+    protected array $hidden = ['archived_at', 'price', 'updated_at'];
 
     protected array $casts = [
         'votes' => 'int',
@@ -890,7 +864,7 @@ class VisiblePost extends Model
     ];
 }
 
-class GeneralVisiblePost extends VisiblePost
+class GeneralHiddenCastsPost extends HiddenCastsPost
 {
     use ConvertsThroughTheGeneralMethods;
 }

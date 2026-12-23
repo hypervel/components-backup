@@ -912,71 +912,15 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame([1], $plucked->all());
     }
 
-    public function testMakeHiddenAddsHiddenOnEntireCollection(): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->makeHidden(['visible']);
-
-        $this->assertEquals(['hidden', 'visible'], $c[0]->getHidden());
-    }
-
-    public function testMakeVisibleRemovesHiddenFromEntireCollection(): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->makeVisible(['hidden']);
-
-        $this->assertSame([], $c[0]->getHidden());
-    }
-
-    #[DataProvider('mergeAttributesProvider')]
-    public function testMergeHiddenAddsHiddenOnEntireCollection(array|string $attributes): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->mergeHidden($attributes);
-
-        $this->assertEquals(['hidden', 'merged'], $c[0]->getHidden());
-    }
-
-    #[DataProvider('mergeAttributesProvider')]
-    public function testMergeVisibleRemovesHiddenFromEntireCollection(array|string $attributes): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->mergeVisible($attributes);
-
-        $this->assertEquals(['visible', 'merged'], $c[0]->getVisible());
-    }
-
-    /**
-     * Provide attributes to merge across the collection.
-     */
-    public static function mergeAttributesProvider(): array
-    {
-        return [
-            'array' => [['merged']],
-            'string' => ['merged'],
-        ];
-    }
-
-    public function testSetVisibleReplacesVisibleOnEntireCollection(): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->setVisible(['hidden']);
-
-        $this->assertEquals(['hidden'], $c[0]->getVisible());
-    }
-
-    public function testSetHiddenReplacesHiddenOnEntireCollection(): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->setHidden(['visible']);
-
-        $this->assertEquals(['visible'], $c[0]->getHidden());
-    }
+    // REMOVED: testMakeHiddenAddsHiddenOnEntireCollection, testMakeVisibleRemovesHiddenFromEntireCollection,
+    // testMergeHiddenAddsHiddenOnEntireCollection, testMergeVisibleRemovesHiddenFromEntireCollection,
+    // testSetVisibleReplacesVisibleOnEntireCollection, testSetHiddenReplacesHiddenOnEntireCollection and
+    // testMakeVisibleRemovesHiddenAndIncludesVisible - a model cannot change what it hides in Hypervel,
+    // and there is no $visible list.
 
     public function testAppendsAddsTestOnEntireCollection(): void
     {
         $c = new Collection([new CollectionModel]);
-        $c = $c->makeVisible('test');
         $c = $c->append('test');
 
         $this->assertEquals(['test' => 'test'], $c[0]->toArray());
@@ -1039,15 +983,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame(BaseCollection::class, get_class($groups));
         $this->assertSame(Collection::class, get_class($groups->get('a')->get('bar')));
         $this->assertSame(['bar'], $groups->get('a')->get('bar')->pluck('name')->all());
-    }
-
-    public function testMakeVisibleRemovesHiddenAndIncludesVisible(): void
-    {
-        $c = new Collection([new CollectionModel]);
-        $c = $c->makeVisible('hidden');
-
-        $this->assertSame([], $c[0]->getHidden());
-        $this->assertEquals(['visible', 'hidden'], $c[0]->getVisible());
     }
 
     public function testMultiply(): void
@@ -1262,8 +1197,6 @@ class DatabaseEloquentCollectionTest extends TestCase
 
 class CollectionModel extends Model
 {
-    protected array $visible = ['visible'];
-
     protected array $hidden = ['hidden'];
 
     public function getTestAttribute(): string

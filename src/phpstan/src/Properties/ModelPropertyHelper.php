@@ -149,7 +149,7 @@ class ModelPropertyHelper
         if (($columns = $this->declaredColumns($classReflection)) !== null) {
             $map = $this->declaredColumnMap($columns);
 
-            // A columns class Eloquent rejects declares nothing certain. ModelColumnsRule reports it.
+            // A columns class Eloquent rejects declares nothing certain. ModelDeclarationRule reports it.
             return $map === null ? TrinaryLogic::createMaybe() : TrinaryLogic::createFromBoolean(isset($map->kinds[$propertyName]));
         }
 
@@ -341,7 +341,7 @@ class ModelPropertyHelper
             try {
                 $this->columnMaps[$name] = ColumnMap::fromClass($name);
             } catch (LogicException) {
-                // ModelColumnsRule reports why Eloquent rejects the columns class.
+                // ModelDeclarationRule reports why Eloquent rejects the columns class.
                 $this->columnMaps[$name] = null;
             }
         }

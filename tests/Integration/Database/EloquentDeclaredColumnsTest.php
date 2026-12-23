@@ -465,7 +465,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
 
         $this->assertSame(1, $airline->flights_count);
         $this->assertSame($flight->id, $airline->flights->first()->id);
-        $this->assertSame('Hypervel Air', $flight->airline->name);
+        $this->assertSame('Hypervel Air', $flight->airline()->getResults()->name);
 
         $created = $airline->flights()->create(['number' => 'HV300', 'price' => '10', 'status' => FlightStatus::Scheduled]);
         $this->assertSame($airline->id, $created->airline_id);
@@ -484,7 +484,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $note = $airline->notes()->create(['body' => 'On time']);
 
         $this->assertSame($airline->id, $note->notable_id);
-        $this->assertTrue($note->notable->is($airline));
+        $this->assertTrue($note->notable()->getResults()->is($airline));
         $this->assertSame('On time', Airline::query()->with('notes')->first()->notes->first()->body);
 
         $note->notable_id = 'a-string-id';
@@ -543,13 +543,13 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertNull($airline->getKey());
         $this->assertFalse($airline->is(new Airline));
         $this->assertSame(0, $airline->flights()->count());
-        $this->assertCount(0, $airline->flights);
+        $this->assertCount(0, $airline->flights()->getResults());
 
         // Relations of a model without keys find nothing, as they do for a model that declares no columns.
-        $this->assertNull((new Flight)->airline);
+        $this->assertNull((new Flight)->airline()->getResults());
         $this->assertFalse((new Flight)->airline()->is($airline));
         $this->assertSame(0, (new Passenger)->flights()->count());
-        $this->assertCount(0, (new Passenger)->flights);
+        $this->assertCount(0, (new Passenger)->flights()->getResults());
 
         $first = Airline::query()->firstOrNew(['name' => 'Unsaved']);
         $this->assertFalse($first->exists);
@@ -572,7 +572,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $withoutForeignKey = Flight::query()->select('id')->first();
 
         try {
-            $withoutForeignKey->airline;
+            $withoutForeignKey->airline()->getResults();
             $this->fail('A relation read a foreign key that was not selected as null.');
         } catch (MissingAttributeException $exception) {
             $this->assertTrue($exception->isFor($withoutForeignKey, 'airline_id'));
@@ -588,7 +588,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $flight = new Flight;
 
         try {
-            $flight->carrier;
+            $flight->carrier()->getResults();
             $this->fail('A relation read a foreign key that is not a column.');
         } catch (LogicException $exception) {
             $this->assertSame('The key [carrier_id] is not a column of [' . Flight::class . '].', $exception->getMessage());

@@ -95,7 +95,7 @@ abstract class HasOneOrMany extends Relation
      */
     public function addConstraints(): void
     {
-        if (static::shouldAddConstraints()) {
+        if (static::shouldAddConstraints($this->parent)) {
             $query = $this->getRelationQuery();
 
             $query->where($this->foreignKey, '=', $this->prepareOwnerKey($this->parent, $this->localKey, $this->getParentKey()));

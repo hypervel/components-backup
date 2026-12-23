@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Integration\Database\EloquentBelongsToManyTest;
 
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection;
+use Hypervel\Database\Eloquent\MassAssignmentException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\RelationNotFoundException;
@@ -98,23 +99,23 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         ]);
 
         // Tags with flag = exclude should be excluded
-        $this->assertCount(2, $post->tags);
-        $this->assertInstanceOf(Collection::class, $post->tags);
-        $this->assertEquals($tag->name, $post->tags[0]->name);
-        $this->assertEquals($tag2->name, $post->tags[1]->name);
+        $this->assertCount(2, $post->tags()->getResults());
+        $this->assertInstanceOf(Collection::class, $post->tags()->getResults());
+        $this->assertEquals($tag->name, $post->tags()->getResults()[0]->name);
+        $this->assertEquals($tag2->name, $post->tags()->getResults()[1]->name);
 
         // Testing on the pivot model
-        $this->assertInstanceOf(Pivot::class, $post->tags[0]->pivot);
-        $this->assertEquals($post->id, $post->tags[0]->pivot->post_id);
-        $this->assertSame('post_id', $post->tags[0]->pivot->getForeignKey());
-        $this->assertSame('tag_id', $post->tags[0]->pivot->getOtherKey());
-        $this->assertSame('posts_tags', $post->tags[0]->pivot->getTable());
+        $this->assertInstanceOf(Pivot::class, $post->tags()->getResults()[0]->pivot);
+        $this->assertEquals($post->id, $post->tags()->getResults()[0]->pivot->post_id);
+        $this->assertSame('post_id', $post->tags()->getResults()[0]->pivot->getForeignKey());
+        $this->assertSame('tag_id', $post->tags()->getResults()[0]->pivot->getOtherKey());
+        $this->assertSame('posts_tags', $post->tags()->getResults()[0]->pivot->getTable());
         $this->assertEquals(
             [
                 'post_id' => '1', 'tag_id' => '1', 'flag' => 'taylor',
                 'created_at' => '2017-10-10T10:10:10.000000Z', 'updated_at' => '2017-10-10T10:10:10.000000Z',
             ],
-            $post->tags[0]->pivot->toArray()
+            $post->tags()->getResults()[0]->pivot->toArray()
         );
     }
 
@@ -156,18 +157,18 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tagsWithCustomPivot()->attach($tag->id);
 
-        $this->assertInstanceOf(PostTagPivot::class, $post->tagsWithCustomPivot[0]->pivot);
-        $this->assertSame('1507630210', $post->tagsWithCustomPivot[0]->pivot->created_at);
+        $this->assertInstanceOf(PostTagPivot::class, $post->tagsWithCustomPivot()->getResults()[0]->pivot);
+        $this->assertSame('1507630210', $post->tagsWithCustomPivot()->getResults()[0]->pivot->created_at);
 
-        $this->assertInstanceOf(PostTagPivot::class, $post->tagsWithCustomPivotClass[0]->pivot);
+        $this->assertInstanceOf(PostTagPivot::class, $post->tagsWithCustomPivotClass()->getResults()[0]->pivot);
         $this->assertSame('posts_tags', $post->tagsWithCustomPivotClass()->getTable());
 
         $this->assertEquals([
             'post_id' => '1',
             'tag_id' => '1',
-        ], $post->tagsWithCustomAccessor[0]->tag->toArray());
+        ], $post->tagsWithCustomAccessor()->getResults()[0]->tag->toArray());
 
-        $pivot = $post->tagsWithCustomPivot[0]->pivot;
+        $pivot = $post->tagsWithCustomPivot()->getResults()[0]->pivot;
         $pivot->tag_id = 2;
         $pivot->save();
 
@@ -217,7 +218,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             1,
             $post->tagsWithCustomExtraPivot()->updateExistingPivot($tag->id, ['flag' => 'exclude'])
         );
-        foreach ($post->tagsWithCustomExtraPivot as $tag) {
+        foreach ($post->tagsWithCustomExtraPivot()->getResults() as $tag) {
             $this->assertSame('exclude', $tag->pivot->flag);
         }
 
@@ -249,7 +250,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             1,
             $post->tagsWithCustomExtraPivot()->updateExistingPivot($tag->id, ['flag' => 'exclude'])
         );
-        foreach ($post->tagsWithCustomExtraPivot as $tag) {
+        foreach ($post->tagsWithCustomExtraPivot()->getResults() as $tag) {
             $this->assertSame('exclude', $tag->pivot->flag);
 
             $this->assertSame('2017-10-10 10:10:10', $tag->pivot->getAttributes()['created_at']);
@@ -271,8 +272,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $tag8 = Tag::create(['name' => Str::random()]);
 
         $post->tags()->attach($tag->id);
-        $this->assertEquals($tag->name, $post->tags[0]->name);
-        $this->assertNotNull($post->tags[0]->pivot->created_at);
+        $this->assertEquals($tag->name, $post->tags()->getResults()[0]->name);
+        $this->assertNotNull($post->tags()->getResults()[0]->pivot->created_at);
 
         $post->tags()->attach($tag2->id, ['flag' => 'taylor']);
         $post->load('tags');
@@ -324,7 +325,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tags()->attach(Tag::all());
 
-        $this->assertEquals(Tag::pluck('name'), $post->tags->pluck('name'));
+        $this->assertEquals(Tag::pluck('name'), $post->tags()->getResults()->pluck('name'));
 
         $post->tags()->detach($tag->id);
         $post->load('tags');
@@ -367,7 +368,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tagsWithCustomPivot()->attach(Tag::all());
 
-        $this->assertEquals(Tag::pluck('name'), $post->tags->pluck('name'));
+        $this->assertEquals(Tag::pluck('name'), $post->tags()->getResults()->pluck('name'));
 
         $post->tagsWithCustomPivot()->detach($tag->id);
         $post->load('tagsWithCustomPivot');
@@ -671,8 +672,10 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $this->assertEquals($tag->id, $post->tags()->firstOrNew(['id' => $tag->id])->id);
 
-        $this->assertNull($post->tags()->firstOrNew(['id' => 666])->id);
-        $this->assertInstanceOf(Tag::class, $post->tags()->firstOrNew(['id' => 666]));
+        // Unlike Laravel, a lookup attribute that is not fillable is not dropped when no row matches.
+        $this->expectException(MassAssignmentException::class);
+
+        $post->tags()->firstOrNew(['id' => 666]);
     }
 
     // public function testFirstOrNewUnrelatedExisting()
@@ -880,8 +883,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tags()->updateOrCreate(['id' => $tag->id], ['name' => 'wavez']);
         $this->assertSame('wavez', $tag->fresh()->name);
 
-        $post->tags()->updateOrCreate(['id' => 666], ['name' => 'dives']);
-        $this->assertNotNull($post->tags()->where('name', 'dives')->first());
+        // REMOVED: upstream also creates a tag from ['id' => 666] and relies on the id being dropped.
+        // testUpdateOrCreateMethodCreate covers creating, and testFirstOrNewMethod the rejected lookup.
     }
 
     public function testUpdateOrCreateUnrelatedExisting(): void
@@ -1115,6 +1118,23 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $tag->update(['name' => Str::random()]);
         $this->assertSame('2017-10-10 10:10:10', $post->fresh()->updated_at->toDateTimeString());
+    }
+
+    public function testModelsThatTouchEachOtherAreEachTouchedOnce(): void
+    {
+        CarbonImmutable::setTestNow('2017-10-10 08:10:10');
+
+        $post = Post::create(['title' => Str::random()]);
+        $tag = TouchingTag::create(['name' => Str::random()]);
+        $post->touchingTags()->attach([$tag->id]);
+
+        CarbonImmutable::setTestNow('2017-10-10 10:10:10');
+
+        // A freshly retrieved model reads its owners from the database at every level of the pass.
+        TouchingTag::query()->findOrFail($tag->id)->update(['name' => Str::random()]);
+
+        $this->assertSame('2017-10-10 10:10:10', $post->fresh()->updated_at->toDateTimeString());
+        $this->assertSame('2017-10-10 10:10:10', $tag->fresh()->updated_at->toDateTimeString());
     }
 
     public function testTouchingRelatedModelsOnSync(): void
@@ -1564,7 +1584,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tagsWithExtraPivot()->updateExistingPivot($tag->id, ['flag' => 'exclude']);
 
-        foreach ($post->tagsWithExtraPivot as $tag) {
+        foreach ($post->tagsWithExtraPivot()->getResults() as $tag) {
             $this->assertSame('exclude', $tag->pivot->flag);
         }
     }
@@ -1584,7 +1604,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tagsWithExtraPivot()->updateExistingPivot($tags, ['flag' => 'exclude']);
 
-        foreach ($post->tagsWithExtraPivot as $tag) {
+        foreach ($post->tagsWithExtraPivot()->getResults() as $tag) {
             $this->assertSame('exclude', $tag->pivot->flag);
         }
     }
@@ -1600,7 +1620,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tagsWithExtraPivot()->updateExistingPivot($tag, ['flag' => 'exclude']);
 
-        foreach ($post->tagsWithExtraPivot as $tag) {
+        foreach ($post->tagsWithExtraPivot()->getResults() as $tag) {
             $this->assertSame('exclude', $tag->pivot->flag);
         }
     }
@@ -1656,7 +1676,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             ['post_id' => $post->id, 'tag_id' => $tag->id, 'flag' => 'empty'],
         ]);
 
-        $tags = $post->tagsWithGlobalScope;
+        $tags = $post->tagsWithGlobalScope()->getResults();
 
         $this->assertEquals(['id' => 1], $tags[0]->getAttributes());
     }
@@ -1774,7 +1794,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tagsWithChaperoneCustomPivot()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperoneCustomPivot;
+        $tags = $post->tagsWithChaperoneCustomPivot()->getResults();
 
         $this->assertCount(1, $tags);
         $pivot = $tags[0]->pivot;
@@ -1793,7 +1813,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tagsWithChaperoneExplicit()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperoneExplicit;
+        $tags = $post->tagsWithChaperoneExplicit()->getResults();
 
         $pivot = $tags[0]->pivot;
         $this->assertTrue($pivot->relationLoaded('post'));
@@ -1810,7 +1830,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tagsWithChaperonePartialPivot()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperonePartialPivot;
+        $tags = $post->tagsWithChaperonePartialPivot()->getResults();
 
         $pivot = $tags[0]->pivot;
         $this->assertInstanceOf(ChaperonePartialPivot::class, $pivot);
@@ -1946,7 +1966,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $tag->postsWithChaperone()->attach($post);
 
         $tag = Tag::first();
-        $posts = $tag->postsWithChaperone;
+        $posts = $tag->postsWithChaperone()->getResults();
 
         $this->assertCount(1, $posts);
         $pivot = $posts[0]->pivot;

@@ -79,10 +79,10 @@ class EloquentThroughTest extends DatabaseTestCase
         /** @var Post $post */
         $post = Post::first();
         tap((new Comment)->commentable()->associate($post))->save();
-        $post->comments->each(fn ($comment) => $comment->profile()->create());
+        $post->comments()->getResults()->each(fn ($comment) => $comment->profile()->create());
 
         $this->assertInstanceOf(HasManyThrough::class, $post->commentProfiles());
-        $this->assertCount(2, $post->commentProfiles);
+        $this->assertCount(2, $post->commentProfiles()->getResults());
     }
 
     public function testRepliesUseTheMorphTypeOfEachSideOfTheJoin(): void

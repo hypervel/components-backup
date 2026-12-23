@@ -83,12 +83,12 @@ class DatabaseEloquentPolymorphicRelationsIntegrationTest extends TestCase
         $post->tags()->attach($tag2->id);
         $image->tags()->attach($tag->id);
 
-        $this->assertCount(2, $post->tags);
-        $this->assertCount(1, $image->tags);
-        $this->assertCount(1, $tag->posts);
-        $this->assertCount(1, $tag->images);
-        $this->assertCount(1, $tag2->posts);
-        $this->assertCount(0, $tag2->images);
+        $this->assertCount(2, $post->tags()->getResults());
+        $this->assertCount(1, $image->tags()->getResults());
+        $this->assertCount(1, $tag->posts()->getResults());
+        $this->assertCount(1, $tag->images()->getResults());
+        $this->assertCount(1, $tag2->posts()->getResults());
+        $this->assertCount(0, $tag2->images()->getResults());
     }
 
     public function testEagerLoading(): void

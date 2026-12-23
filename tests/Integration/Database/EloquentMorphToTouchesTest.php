@@ -61,7 +61,7 @@ class EloquentMorphToTouchesTest extends DatabaseTestCase
 
         DB::enableQueryLog();
         foreach ([
-            fn () => $partial->commentable,
+            fn () => $partial->commentable()->getResults(),
             fn () => $partial->commentable()->withDefault(['label' => 'unknown'])->getResults(),
         ] as $read) {
             try {

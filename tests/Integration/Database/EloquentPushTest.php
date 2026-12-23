@@ -41,7 +41,7 @@ class EloquentPushTest extends DatabaseTestCase
         $post = PostX::firstOrFail();
         $post->comments()->create(['comment' => 'Test comment']);
 
-        $user = $user->fresh();
+        $user = $user->fresh()->load('posts.comments');
         $user->name = 'Test 1';
         $user->posts[0]->title = 'Test title 1';
         $user->posts[0]->comments[0]->comment = 'Test comment 1';

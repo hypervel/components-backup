@@ -60,8 +60,8 @@ class EloquentHasManyTest extends DatabaseTestCase
             'login_time' => '2010-01-01',
         ]);
 
-        $this->assertEquals($oldestLogin->id, $user->oldestLogin->id);
-        $this->assertEquals($latestLogin->id, $user->latestLogin->id);
+        $this->assertEquals($oldestLogin->id, $user->oldestLogin()->getResults()->id);
+        $this->assertEquals($latestLogin->id, $user->latestLogin()->getResults()->id);
     }
 
     public function testFirstOrCreate(): void

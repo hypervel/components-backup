@@ -115,7 +115,6 @@ use function get_debug_type;
 use function Hypervel\Coroutine\parallel;
 use function in_array;
 use function intdiv;
-use function is_null;
 use function is_string;
 use function iterator_to_array;
 use function json_decode;
@@ -1323,11 +1322,12 @@ class DatabaseEloquentModelTest extends TestCase
 
     public function testToArray(): void
     {
-        $model = new ModelStub;
+        $model = new class extends ModelStub {
+            protected array $hidden = ['password'];
+        };
         $model->name = 'foo';
         $model->age = null;
         $model->password = 'password1';
-        $model->setHidden(['password']);
         $model->setRelation('names', new BaseCollection([
             new ModelStub(['bar' => 'baz']), new ModelStub(['bam' => 'boom']),
         ]));
@@ -1425,23 +1425,15 @@ class DatabaseEloquentModelTest extends TestCase
         }
     }
 
-    public function testVisibleCreatesArrayWhitelist(): void
-    {
-        $model = new ModelStub;
-        $model->setVisible(['name']);
-        $model->name = 'Taylor';
-        $model->age = 26;
-        $array = $model->toArray();
-
-        $this->assertEquals(['name' => 'Taylor'], $array);
-    }
+    // REMOVED: testVisibleCreatesArrayWhitelist - there is no $visible list in Hypervel.
 
     public function testHiddenCanAlsoExcludeRelationships(): void
     {
-        $model = new ModelStub;
+        $model = new class extends ModelStub {
+            protected array $hidden = ['foo', 'list_items', 'password'];
+        };
         $model->name = 'Taylor';
         $model->setRelation('foo', ['bar']);
-        $model->setHidden(['foo', 'list_items', 'password']);
         $array = $model->toArray();
 
         $this->assertEquals(['name' => 'Taylor'], $array);
@@ -1449,14 +1441,15 @@ class DatabaseEloquentModelTest extends TestCase
 
     public function testGetArrayableRelationsFunctionExcludeHiddenRelationships(): void
     {
-        $model = new ModelStub;
+        $model = new class extends ModelStub {
+            protected array $hidden = ['foo'];
+        };
 
         $class = new ReflectionClass($model);
         $method = $class->getMethod('getArrayableRelations');
 
         $model->setRelation('foo', ['bar']);
         $model->setRelation('bam', ['boom']);
-        $model->setHidden(['foo']);
 
         $array = $method->invokeArgs($model, []);
 
@@ -1495,45 +1488,16 @@ class DatabaseEloquentModelTest extends TestCase
 
     public function testHidden(): void
     {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
-        $model->setHidden(['age', 'id']);
+        $model = new class(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']) extends ModelStub {
+            protected array $hidden = ['age', 'id'];
+        };
         $array = $model->toArray();
         $this->assertArrayHasKey('name', $array);
         $this->assertArrayNotHasKey('age', $array);
     }
 
-    public function testMergeHiddenMergesHidden(): void
-    {
-        $model = new HiddenStub;
-
-        $hiddenCount = count($model->getHidden());
-        $this->assertContains('foo', $model->getHidden());
-
-        $model->mergeHidden(['bar']);
-        $this->assertCount($hiddenCount + 1, $model->getHidden());
-        $this->assertContains('bar', $model->getHidden());
-    }
-
-    public function testVisible(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
-        $model->setVisible(['name', 'id']);
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayNotHasKey('age', $array);
-    }
-
-    public function testMergeVisibleMergesVisible(): void
-    {
-        $model = new VisibleStub;
-
-        $visibleCount = count($model->getVisible());
-        $this->assertContains('foo', $model->getVisible());
-
-        $model->mergeVisible(['bar']);
-        $this->assertCount($visibleCount + 1, $model->getVisible());
-        $this->assertContains('bar', $model->getVisible());
-    }
+    // REMOVED: testMergeHiddenMergesHidden, testVisible and testMergeVisibleMergesVisible - a model cannot
+    // change what it hides in Hypervel, and there is no $visible list.
 
     public function testDynamicHidden(): void
     {
@@ -1543,119 +1507,8 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayNotHasKey('age', $array);
     }
 
-    public function testWithHidden(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
-        $model->setHidden(['age', 'id']);
-        $model->makeVisible('age');
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayNotHasKey('id', $array);
-    }
-
-    public function testMakeHidden(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'address' => 'foobar', 'id' => 'baz']);
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayHasKey('address', $array);
-        $this->assertArrayHasKey('id', $array);
-
-        $array = $model->makeHidden('address')->toArray();
-        $this->assertArrayNotHasKey('address', $array);
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayHasKey('id', $array);
-
-        $array = $model->makeHidden(['name', 'age'])->toArray();
-        $this->assertArrayNotHasKey('name', $array);
-        $this->assertArrayNotHasKey('age', $array);
-        $this->assertArrayNotHasKey('address', $array);
-        $this->assertArrayHasKey('id', $array);
-    }
-
-    public function testMakingNoAttributesHiddenOrVisibleKeepsTheListsOfNames(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar']);
-        $model->setHidden(['age']);
-        $model->setVisible(['name', 'age']);
-
-        $model->makeHidden(null);
-        $this->assertSame(['age'], $model->getHidden());
-
-        $model->makeVisible(null);
-        $this->assertSame(['name', 'age'], $model->getVisible());
-        $this->assertSame(['name' => 'foo'], $model->toArray());
-    }
-
-    public function testDynamicVisible(): void
-    {
-        $model = new DynamicVisibleStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayNotHasKey('age', $array);
-    }
-
-    public function testMakeVisibleIf(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
-        $model->setHidden(['age', 'id']);
-        $model->makeVisibleIf(true, 'age');
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayNotHasKey('id', $array);
-
-        $model->setHidden(['age', 'id']);
-        $model->makeVisibleIf(false, 'age');
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayNotHasKey('age', $array);
-        $this->assertArrayNotHasKey('id', $array);
-
-        $model->setHidden(['age', 'id']);
-        $model->makeVisibleIf(function ($model) {
-            return ! is_null($model->name);
-        }, 'age');
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayNotHasKey('id', $array);
-    }
-
-    public function testMakeHiddenIf(): void
-    {
-        $model = new ModelStub(['name' => 'foo', 'age' => 'bar', 'address' => 'foobar', 'id' => 'baz']);
-        $array = $model->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayHasKey('address', $array);
-        $this->assertArrayHasKey('id', $array);
-
-        $array = $model->makeHiddenIf(true, 'address')->toArray();
-        $this->assertArrayNotHasKey('address', $array);
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayHasKey('id', $array);
-
-        $model->makeVisible('address');
-
-        $array = $model->makeHiddenIf(false, ['name', 'age'])->toArray();
-        $this->assertArrayHasKey('name', $array);
-        $this->assertArrayHasKey('age', $array);
-        $this->assertArrayHasKey('address', $array);
-        $this->assertArrayHasKey('id', $array);
-
-        $array = $model->makeHiddenIf(function ($model) {
-            return ! is_null($model->id);
-        }, ['name', 'age'])->toArray();
-        $this->assertArrayHasKey('address', $array);
-        $this->assertArrayNotHasKey('name', $array);
-        $this->assertArrayNotHasKey('age', $array);
-        $this->assertArrayHasKey('id', $array);
-    }
+    // REMOVED: testWithHidden, testMakeHidden, testDynamicVisible, testMakeVisibleIf and testMakeHiddenIf - a
+    // model cannot change what it hides in Hypervel, and there is no $visible list.
 
     public function testFillable(): void
     {
@@ -2291,7 +2144,7 @@ class DatabaseEloquentModelTest extends TestCase
     public function testUnderscorePropertiesAreNotFilled(): void
     {
         $model = new ModelStub;
-        $model->fill(['_method' => 'PUT']);
+        $this->assertRejectsFill($model, ['_method' => 'PUT']);
         $this->assertSame([], $model->getAttributes());
     }
 
@@ -2308,22 +2161,17 @@ class DatabaseEloquentModelTest extends TestCase
         $connection->expects('getSchemaBuilder')->returns($schema);
 
         $model->guard(['name', 'age']);
-        $model->fill(['name' => 'foo', 'age' => 'bar', 'foo' => 'bar']);
+        $model->fill(['foo' => 'bar']);
+        $this->assertRejectsFill($model, ['name' => 'foo']);
+        $this->assertRejectsFill($model, ['age' => 'bar']);
         $this->assertFalse(isset($model->name));
         $this->assertFalse(isset($model->age));
         $this->assertSame('bar', $model->foo);
 
         $model = new ModelStub;
         $model->guard(['name', 'age']);
-        $model->fill(['Foo' => 'bar']);
+        $this->assertRejectsFill($model, ['Foo' => 'bar']);
         $this->assertFalse(isset($model->Foo));
-
-        Model::preventSilentlyDiscardingAttributes();
-
-        $this->expectException(MassAssignmentException::class);
-        $model = new ModelStub;
-        $model->guard(['name', 'age']);
-        $model->fill(['Foo' => 'bar']);
     }
 
     public function testGuardedWithFillableConfig(): void
@@ -2343,54 +2191,39 @@ class DatabaseEloquentModelTest extends TestCase
         $model::reguard();
     }
 
-    public function testUsesOverriddenHandlerWhenDiscardingAttributes(): void
-    {
-        $resolver = Double::for(Resolver::class)->strict();
-        ModelStub::setConnectionResolver($resolver);
-        $connection = Double::for(Connection::class)->strict();
-        $resolver->allows('connection')->returns($connection);
-        $schema = Double::for(SchemaBuilder::class)->strict();
-        $schema->expects('getColumnListing')->returns(['name', 'age', 'foo']);
-        $connection->expects('getSchemaBuilder')->returns($schema);
-
-        Model::preventSilentlyDiscardingAttributes();
-
-        $callbackModel = null;
-        $callbackKeys = null;
-        $callbackException = null;
-        Model::handleDiscardedAttributeViolationUsing(function (Model $model, array $keys, MassAssignmentException $exception) use (&$callbackModel, &$callbackKeys, &$callbackException): void {
-            $callbackModel = $model;
-            $callbackKeys = $keys;
-            $callbackException = $exception;
-        });
-
-        $model = new ModelStub;
-        $model->guard(['name', 'age']);
-        $model->fill(['Foo' => 'bar']);
-
-        $this->assertInstanceOf(ModelStub::class, $callbackModel);
-        $this->assertEquals(['Foo'], $callbackKeys);
-        $this->assertInstanceOf(MassAssignmentException::class, $callbackException);
-        $this->assertSame('Add [Foo] to fillable property to allow mass assignment on [' . ModelStub::class . '].', $callbackException->getMessage());
-
-        $model->fillable(['name'])->fill(['name' => 'Taylor', '2024' => 1]);
-        $this->assertSame([1 => '2024'], $callbackKeys);
-
-        Model::preventSilentlyDiscardingAttributes(false);
-        Model::handleDiscardedAttributeViolationUsing(null);
-    }
+    // REMOVED: testUsesOverriddenHandlerWhenDiscardingAttributes - filling an attribute that is not fillable always
+    // throws in Hypervel, and nothing can take the exception's place.
 
     public function testFillableOverridesGuarded(): void
     {
-        Model::preventSilentlyDiscardingAttributes(false);
-
         $model = new ModelStub;
         $model->guard([]);
         $model->fillable(['age', 'foo']);
-        $model->fill(['name' => 'foo', 'age' => 'bar', 'foo' => 'bar']);
+        $model->fill(['age' => 'bar', 'foo' => 'bar']);
+        $this->assertRejectsFill($model, ['name' => 'foo']);
         $this->assertFalse(isset($model->name));
         $this->assertSame('bar', $model->age);
         $this->assertSame('bar', $model->foo);
+    }
+
+    public function testFillNamesEveryRejectedAttributeAndWritesNone(): void
+    {
+        $model = new ModelStub;
+        $model->fillable(['age']);
+        $attributes = $model->getAttributes();
+
+        try {
+            $model->fill(['age' => 'bar', 'name' => 'foo', 'votes' => 1]);
+
+            $this->fail('The fill was not rejected.');
+        } catch (MassAssignmentException $exception) {
+            $this->assertSame(
+                'Add fillable property [name, votes] to allow mass assignment on [' . ModelStub::class . '].',
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertSame($attributes, $model->getAttributes());
     }
 
     public function testGlobalGuarded(): void
@@ -3023,13 +2856,8 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertNotContains('bar', $class->getObservableEvents());
     }
 
-    public function testGetModelAttributeMethodThrowsExceptionIfNotRelation(): void
-    {
-        $this->expectExceptionObject(new LogicException('Hypervel\Tests\Database\DatabaseEloquentModelTest\ModelStub::incorrectRelationStub must return a relationship instance.'));
-
-        $model = new ModelStub;
-        $model->incorrectRelationStub;
-    }
+    // REMOVED: testGetModelAttributeMethodThrowsExceptionIfNotRelation - reading a property never calls a
+    // relation method in Hypervel, so a method that returns no relation is not found out by reading it.
 
     public function testModelIsBootedOnUnserialize(): void
     {
@@ -3137,11 +2965,10 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertTrue($model->hasAppended('StudlyCased'));
         $this->assertFalse($model->hasAppended('not_appended'));
 
-        $model->setHidden(['is_admin', 'camelCased', 'StudlyCased']);
-        $this->assertSame([], $model->toArray());
-
-        $model->setVisible([]);
-        $this->assertSame([], $model->toArray());
+        $hidden = new class extends AppendsStub {
+            protected array $hidden = ['is_admin', 'camelCased', 'StudlyCased'];
+        };
+        $this->assertSame([], $hidden->toArray());
     }
 
     public function testToArrayPassesRealValueToAppendedAccessor(): void
@@ -4266,13 +4093,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         Model::setConnectionResolver(Double::for(Resolver::class)->strict());
         Model::setEventDispatcher(Double::for(Dispatcher::class)->strict());
-        Model::preventLazyLoading();
-        Model::automaticallyEagerLoadRelationships();
-        Model::handleLazyLoadingViolationUsing(static function () {
-        });
-        Model::preventSilentlyDiscardingAttributes();
-        Model::handleDiscardedAttributeViolationUsing(static function () {
-        });
         Model::$snakeAttributes = false;
         Model::encryptUsing(Double::for(Encrypter::class)->strict());
 
@@ -4310,11 +4130,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame([], $reflection->getStaticPropertyValue('bootedCallbacks'));
         $this->assertSame([], $reflection->getStaticPropertyValue('traitInitializers'));
         $this->assertSame([], $reflection->getStaticPropertyValue('globalScopes'));
-        $this->assertFalse(Model::preventsLazyLoading());
-        $this->assertFalse(Model::isAutomaticallyEagerLoadingRelationships());
-        $this->assertNull($reflection->getStaticPropertyValue('lazyLoadingViolationCallback'));
-        $this->assertFalse(Model::preventsSilentlyDiscardingAttributes());
-        $this->assertNull($reflection->getStaticPropertyValue('discardedAttributeViolationCallback'));
         $this->assertSame([], $reflection->getStaticPropertyValue('resolvedBuilderClasses'));
         $this->assertSame([], $reflection->getStaticPropertyValue('isSoftDeletable'));
         $this->assertSame([], $reflection->getStaticPropertyValue('isPrunable'));
@@ -4907,7 +4722,8 @@ class DatabaseEloquentModelTest extends TestCase
     {
         $model = new ModelWithMutators;
         $model->fillable(['full_name', 'full_address']);
-        $model->fill(['id' => 1, 'full_name' => 'John Doe', 'full_address' => '123 Main Street, Anytown']);
+        $model->fill(['full_name' => 'John Doe', 'full_address' => '123 Main Street, Anytown']);
+        $this->assertRejectsFill($model, ['id' => 1]);
 
         $this->assertNull($model->id);
         $this->assertSame('John', $model->first_name);
@@ -4920,7 +4736,8 @@ class DatabaseEloquentModelTest extends TestCase
     {
         $model = new ModelWithMutators;
         $model->guard(['id']);
-        $model->fill(['id' => 1, 'full_name' => 'John Doe', 'full_address' => '123 Main Street, Anytown']);
+        $model->fill(['full_name' => 'John Doe', 'full_address' => '123 Main Street, Anytown']);
+        $this->assertRejectsFill($model, ['id' => 1]);
 
         $this->assertNull($model->id);
         $this->assertSame('John', $model->first_name);
@@ -4946,19 +4763,23 @@ class DatabaseEloquentModelTest extends TestCase
         $connection->allows('getSchemaBuilder')->returns($schemaBuilder);
 
         // Test: attempt to bypass guard using hyphenated spelling of 'is_admin' (classic mutator)
-        $model->fill(['is-admin' => true, 'name' => 'Test User']);
+        $model->fill(['name' => 'Test User']);
+        $this->assertRejectsFill($model, ['is-admin' => true]);
         $this->assertFalse($model->is_admin, 'Guarded attribute (classic mutator) with hyphen spelling should not be fillable');
         $this->assertSame('Test User', $model->name, 'Non-guarded attributes should still be fillable');
 
         // Test: attempt to bypass guard using hyphenated spelling of 'role' (Attribute mutator)
         $model = new GuardedAttributeTestModel;
-        $model->fill(['ro-le' => 'admin', 'name' => 'Test User']);
+        $model->fill(['name' => 'Test User']);
+        $this->assertRejectsFill($model, ['ro-le' => 'admin']);
         $this->assertNull($model->role, 'Guarded attribute (Attribute mutator) with hyphen spelling should not be fillable');
         $this->assertSame('Test User', $model->name, 'Non-guarded attributes should work');
 
         // Test: control - exact guarded keys should also be blocked
         $model = new GuardedAttributeTestModel;
-        $model->fill(['is_admin' => true, 'role' => 'admin', 'name' => 'Test User']);
+        $model->fill(['name' => 'Test User']);
+        $this->assertRejectsFill($model, ['is_admin' => true]);
+        $this->assertRejectsFill($model, ['role' => 'admin']);
         $this->assertFalse($model->is_admin, 'Exact guarded key (classic mutator) should be protected');
         $this->assertNull($model->role, 'Exact guarded key (Attribute mutator) should be protected');
         $this->assertSame('Test User', $model->name, 'Non-guarded attributes should work');
@@ -4974,7 +4795,8 @@ class DatabaseEloquentModelTest extends TestCase
         $schemaBuilder->allows('getColumnListing')->returns(['id', 'user_name', 'username']);
         $connection->allows('getSchemaBuilder')->returns($schemaBuilder);
 
-        $model = (new GuardedDistinctColumnTestModel)->fill(['user_name' => 'guarded', 'username' => 'taylor']);
+        $model = (new GuardedDistinctColumnTestModel)->fill(['username' => 'taylor']);
+        $this->assertRejectsFill($model, ['user_name' => 'guarded']);
 
         $this->assertArrayNotHasKey('user_name', $model->getAttributes());
         $this->assertSame('taylor', $model->username);
@@ -4996,9 +4818,9 @@ class DatabaseEloquentModelTest extends TestCase
             'displayName' => 'Taylor Otwell',
             'display__name' => 'Otwell',
             'nick_name' => 'tay',
-            'unknown' => 'value',
-            "bad\xFF" => 'value',
         ]);
+        $this->assertRejectsFill($model, ['unknown' => 'value']);
+        $this->assertRejectsFill($model, ["bad\xFF" => 'value']);
 
         $this->assertSame(['email' => 'taylor@example.com', 'display_name' => 'Otwell', 'nickname' => 'tay'], $model->getAttributes());
         $this->assertSame('taylor@example.com', $model->email);
@@ -5011,8 +4833,6 @@ class DatabaseEloquentModelTest extends TestCase
         );
         $this->assertArrayNotHasKey('display__name', (new ReflectionProperty(StrCache::class, 'studlyCache'))->getValue());
         $this->assertArrayNotHasKey('unknown', (new ReflectionProperty(StrCache::class, 'studlyCache'))->getValue());
-
-        Model::preventSilentlyDiscardingAttributes();
 
         foreach (['unknown' => 'unknown', 'malformed' => "bad\xFF", 'too long for a regex' => str_repeat('a', 70000)] as $label => $key) {
             try {
@@ -5325,6 +5145,22 @@ class DatabaseEloquentModelTest extends TestCase
     protected function attributeMethodNames(string $class): array
     {
         return (new ReflectionProperty(Model::class, 'attributeMethodNames'))->getValue()[$class] ?? [];
+    }
+
+    /**
+     * Assert that the model refuses to fill the given attributes.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function assertRejectsFill(Model $model, array $attributes): void
+    {
+        try {
+            $model->fill($attributes);
+        } catch (MassAssignmentException) {
+            return;
+        }
+
+        $this->fail('The fill was not rejected.');
     }
 }
 
@@ -5981,32 +5817,6 @@ class DynamicHiddenStub extends Model
     public function getHidden(): array
     {
         return ['age', 'id'];
-    }
-}
-
-class VisibleStub extends Model
-{
-    protected ?string $table = 'stub';
-
-    protected array $visible = ['foo'];
-}
-
-class HiddenStub extends Model
-{
-    protected ?string $table = 'stub';
-
-    protected array $hidden = ['foo'];
-}
-
-class DynamicVisibleStub extends Model
-{
-    protected ?string $table = 'stub';
-
-    protected array $guarded = [];
-
-    public function getVisible(): array
-    {
-        return ['name', 'id'];
     }
 }
 

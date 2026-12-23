@@ -13,7 +13,7 @@ trait ChecksJobState
     public function handle(): void
     {
         $GLOBALS['jobRuns'] = 1;
-        Model::preventLazyLoading();
+        Model::encryptUsing(null);
         __('lang.missing_from_job_trait');
 
         try {

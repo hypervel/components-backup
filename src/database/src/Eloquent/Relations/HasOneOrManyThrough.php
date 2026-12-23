@@ -129,7 +129,7 @@ abstract class HasOneOrManyThrough extends Relation
 
         $this->performJoin($query);
 
-        if (static::shouldAddConstraints()) {
+        if (static::shouldAddConstraints($this->farParent)) {
             $this->addKeyConstraint(
                 $query,
                 $this->getQualifiedFirstKeyName(),

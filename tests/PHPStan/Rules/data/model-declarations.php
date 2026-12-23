@@ -47,3 +47,8 @@ class CodedTicket extends Model
 class PlainModel extends Model
 {
 }
+
+class ListedTicket extends Model
+{
+    protected array $visible = ['subject'];
+}

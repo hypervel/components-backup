@@ -80,8 +80,8 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         User::create(['name' => Str::random()]);
 
-        $this->assertEquals([$mate1->id, $mate2->id], $user->teamMates->pluck('id')->toArray());
-        $this->assertEquals([$mate1->id, $mate2->id], $user->teamMatesWithPendingRelation->pluck('id')->toArray());
+        $this->assertEquals([$mate1->id, $mate2->id], $user->teamMates()->getResults()->pluck('id')->toArray());
+        $this->assertEquals([$mate1->id, $mate2->id], $user->teamMatesWithPendingRelation()->getResults()->pluck('id')->toArray());
         $this->assertEquals([$user->id], User::has('teamMates')->pluck('id')->toArray());
         $this->assertEquals([$user->id], User::has('teamMatesWithPendingRelation')->pluck('id')->toArray());
 
@@ -138,10 +138,10 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         User::create(['name' => Str::random(), 'team_id' => $team1->id]);
 
-        $teamMates = $user->teamMatesWithGlobalScope;
+        $teamMates = $user->teamMatesWithGlobalScope()->getResults();
         $this->assertEquals(['id' => 2, 'hypervel_through_key' => 1], $teamMates[0]->getAttributes());
 
-        $teamMates = $user->teamMatesWithGlobalScopeWithPendingRelation;
+        $teamMates = $user->teamMatesWithGlobalScopeWithPendingRelation()->getResults();
         $this->assertEquals(['id' => 2, 'hypervel_through_key' => 1], $teamMates[0]->getAttributes());
     }
 
@@ -373,7 +373,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $this->assertFalse($mate->wasRecentlyCreated);
         $this->assertNotNull($mate->team_id);
-        $this->assertTrue($team->is($mate->team));
+        $this->assertTrue($team->is($mate->team()->getResults()));
         $this->assertSame('Adam Wathan', $mate->name);
         $this->assertSame('adam', $mate->slug);
     }
@@ -437,7 +437,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $this->assertTrue($article->wasRecentlyCreated);
         $this->assertSame('Laravel Forever', $article->title);
-        $this->assertTrue($tony->is($article->user));
+        $this->assertTrue($tony->is($article->user()->getResults()));
     }
 
     public function testCreateOrFirstWhenRecordExists(): void
@@ -457,7 +457,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $this->assertFalse($newArticle->wasRecentlyCreated);
         $this->assertSame('Laravel Forever', $newArticle->title);
-        $this->assertTrue($taylor->is($newArticle->user));
+        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
         $this->assertTrue($existingArticle->is($newArticle));
     }
 
@@ -478,7 +478,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $this->assertFalse($newArticle->wasRecentlyCreated);
         $this->assertSame('Laravel Forever', $newArticle->title);
-        $this->assertTrue($taylor->is($newArticle->user));
+        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
         $this->assertTrue($existingArticle->is($newArticle));
     }
 
@@ -500,11 +500,11 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $this->assertFalse($newArticle->wasRecentlyCreated);
         $this->assertTrue($existingTaylorArticle->is($newArticle));
         $this->assertSame('Laravel Forever', $newArticle->refresh()->title);
-        $this->assertTrue($taylor->is($newArticle->user));
+        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
 
         $this->assertSame('Laravel Forever', $existingTaylorArticle->refresh()->title);
         $this->assertSame('The New createOrFirst Method', $existingTonyArticle->refresh()->title);
-        $this->assertTrue($tony->is($existingTonyArticle->user));
+        $this->assertTrue($tony->is($existingTonyArticle->user()->getResults()));
     }
 
     public function testUpdateOrCreateAffectingWrongModelsRegression(): void
@@ -607,7 +607,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         Article::create(['user_id' => $user->id, 'title' => Str::random(), 'created_at' => now()->subDay()]);
         $latestArticle = Article::create(['user_id' => $user->id, 'title' => Str::random(), 'created_at' => now()]);
 
-        $this->assertEquals($latestArticle->id, $team->latestArticle->id);
+        $this->assertEquals($latestArticle->id, $team->latestArticle()->getResults()->id);
     }
 }
 

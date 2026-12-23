@@ -68,7 +68,7 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
 
         foreach ($models as $parent) {
             $this->assertFalse($parent->relationLoaded('child'));
-            $child = $parent->child;
+            $child = $parent->child()->getResults();
             $this->assertTrue($child->relationLoaded('parent'));
             $this->assertSame($parent, $child->parent);
         }
@@ -157,7 +157,7 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
         $parent = HasOneInverseParentModel::create();
         $child = HasOneRelationInverseChildModel::factory()->create();
 
-        $this->assertTrue($parent->isNot($child->parent));
+        $this->assertTrue($parent->isNot($child->parent()->getResults()));
 
         $parent->child()->save($child);
 

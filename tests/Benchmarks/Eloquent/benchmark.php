@@ -34,6 +34,7 @@ use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\GeneralAccount;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantChirp;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\InstantConnection;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\ObservedChirp;
+use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\PivotHidingAuthor;
 use Hypervel\Tests\Benchmarks\Eloquent\Fixtures\UuidInstantChirp;
 use Hypervel\Tests\Benchmarks\MicroBenchmark;
 use Swoole\Runtime;
@@ -103,12 +104,11 @@ try {
 
     // Authors as a belongsToMany relation returns them: each holds a pivot model of its own.
     $pivots = static fn (bool $hidden): Closure => static function (int $operations) use (&$fixtures, $hidden): void {
-        $collection = $fixtures['pivots' . ($hidden ? '-hidden' : '')] ??= Author::hydrate(array_map(
+        $collection = $fixtures['pivots' . ($hidden ? '-hidden' : '')] ??= ($hidden ? PivotHidingAuthor::class : Author::class)::hydrate(array_map(
             static fn (int $id): array => ['id' => $id, 'username' => "author{$id}", 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00'],
             range(1, 100),
-        ))->each(static function (Author $author) use ($hidden): void {
+        ))->each(static function (Author $author): void {
             $author->setRelation('pivot', Pivot::fromRawAttributes(new Chirp, ['chirp_id' => 1, 'author_id' => $author->id], 'author_chirp', true));
-            $author->setHidden($hidden ? ['pivot'] : []);
         });
 
         for ($index = 0; $index < $operations; ++$index) {
@@ -548,7 +548,6 @@ try {
         'collection-to-array-general-100' => $accounts('general', withSettings: true),
         // Every account has a cast its class does not, as withCasts() and withExists() give each model of a query.
         'collection-to-array-merged-casts-100' => $accounts('merged-casts', change: static fn (Collection $accounts) => $accounts->each->mergeCasts(['name' => 'string'])),
-        'collection-to-array-made-hidden-100' => $accounts('made-hidden', change: static fn (Collection $accounts) => $accounts->makeHidden('email')),
         // In a zone other than UTC every stored date is converted to UTC.
         'collection-to-array-zone-100' => static function (int $operations) use ($accounts): void {
             $timezone = date_default_timezone_get();

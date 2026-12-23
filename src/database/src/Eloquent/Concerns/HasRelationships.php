@@ -27,20 +27,18 @@ use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\StrCache;
 
 use function array_key_exists;
-use function array_merge;
 use function array_pop;
 use function array_replace_recursive;
 use function array_search;
-use function call_user_func;
 use function debug_backtrace;
 use function explode;
 use function get_parent_class;
 use function implode;
 use function in_array;
-use function is_iterable;
 use function is_null;
 use function is_string;
 use function sort;
+use function spl_object_id;
 use function strtolower;
 
 trait HasRelationships
@@ -58,16 +56,6 @@ trait HasRelationships
      * @var array<string>
      */
     protected array $touches = [];
-
-    /**
-     * The relationship autoloader callback.
-     */
-    protected ?Closure $relationAutoloadCallback = null;
-
-    /**
-     * The relationship autoloader callback context.
-     */
-    protected mixed $relationAutoloadContext = null;
 
     /**
      * The many to many relationship methods.
@@ -138,85 +126,8 @@ trait HasRelationships
         );
     }
 
-    /**
-     * Determine if a relationship autoloader callback has been defined.
-     */
-    public function hasRelationAutoloadCallback(): bool
-    {
-        return ! is_null($this->relationAutoloadCallback);
-    }
-
-    /**
-     * Define an automatic relationship autoloader callback for this model and its relations.
-     *
-     * @return $this
-     */
-    public function autoloadRelationsUsing(Closure $callback, mixed $context = null): static
-    {
-        // Prevent circular relation autoloading...
-        if ($context && $this->relationAutoloadContext === $context) {
-            return $this;
-        }
-
-        $this->relationAutoloadCallback = $callback;
-        $this->relationAutoloadContext = $context;
-
-        foreach ($this->relations as $key => $value) {
-            $this->propagateRelationAutoloadCallbackToRelation((string) $key, $value);
-        }
-
-        return $this;
-    }
-
-    /**
-     * Attempt to autoload the given relationship using the autoload callback.
-     */
-    protected function attemptToAutoloadRelation(string $key): bool
-    {
-        if (! $this->hasRelationAutoloadCallback()) {
-            return false;
-        }
-
-        $this->invokeRelationAutoloadCallbackFor($key, []);
-
-        return $this->relationLoaded($key);
-    }
-
-    /**
-     * Invoke the relationship autoloader callback for the given relationships.
-     *
-     * @param array<int, array{string, class-string}> $tuples
-     */
-    protected function invokeRelationAutoloadCallbackFor(string $key, array $tuples): void
-    {
-        $tuples = array_merge([[$key, $this::class]], $tuples);
-
-        call_user_func($this->relationAutoloadCallback, $tuples);
-    }
-
-    /**
-     * Propagate the relationship autoloader callback to the given related models.
-     */
-    protected function propagateRelationAutoloadCallbackToRelation(string $key, mixed $models): void
-    {
-        if (! $this->hasRelationAutoloadCallback() || ! $models) {
-            return;
-        }
-
-        if ($models instanceof Model) {
-            $models = [$models];
-        }
-
-        if (! is_iterable($models)) {
-            return;
-        }
-
-        $callback = fn (array $tuples) => $this->invokeRelationAutoloadCallbackFor($key, $tuples);
-
-        foreach ($models as $model) {
-            $model->autoloadRelationsUsing($callback, $this->relationAutoloadContext);
-        }
-    }
+    // Unlike Laravel, there is no relationship autoloading (withRelationshipAutoloading(), autoloadRelationsUsing()):
+    // a relation is loaded where the code says so, with with(), load() or loadMissing().
 
     /**
      * Define a one-to-one relationship.
@@ -444,10 +355,10 @@ trait HasRelationships
         $query = $this->newQuery()->setEagerLoads([]);
         $make = fn () => $this->newMorphTo($query, $this, $id, $ownerKey, $type, $name);
 
-        if (Relation::shouldAddConstraints()) {
+        if (Relation::shouldAddConstraints($this)) {
             // The query is on this model's table until eager loading supplies a target type.
             $query->whereRaw('0 = 1');
-            $relation = Relation::noConstraintsForRelation($make);
+            $relation = Relation::noConstraintsForRelation($make, $this);
         } else {
             $relation = $make();
         }
@@ -968,19 +879,45 @@ trait HasRelationships
             return;
         }
 
-        $this->withoutRecursion(function () use ($relations): void {
+        // Unlike Laravel, the pass remembers rows instead of objects. Every level reads its owners from the
+        // database, so two models that touch each other would never meet the same object twice.
+        $state = static::getRecursionState();
+        $keyName = $this->getKeyName();
+        $row = implode('|', [
+            static::class,
+            $this->getConnection()->getName(),
+            $this->getTable(),
+            ($keyName === null ? null : $this->attributes[$keyName] ?? null) ?? '#' . spl_object_id($this),
+        ]);
+
+        if (isset($state->touchedOwnerRows[$row])) {
+            return;
+        }
+
+        $outermost = $state->touchedOwnerRows === [];
+        $state->touchedOwnerRows[$row] = true;
+
+        try {
             foreach ($relations as $relation) {
                 $this->{$relation}()->touch();
 
-                if ($this->{$relation} instanceof self) {
-                    $this->{$relation}->fireModelEvent('saved', false);
+                // A relation that is not loaded is read for this pass only, so saving a model does not load it.
+                // The read uses its own relation instance because touch() removes the global scopes from its query.
+                $related = $this->relationLoaded($relation) ? $this->relations[$relation] : $this->{$relation}()->getResults();
 
-                    $this->{$relation}->touchOwners();
-                } elseif ($this->{$relation} instanceof EloquentCollection) {
-                    $this->{$relation}->each->touchOwners();
+                if ($related instanceof self) {
+                    $related->fireModelEvent('saved', false);
+
+                    $related->touchOwners();
+                } elseif ($related instanceof EloquentCollection) {
+                    $related->each->touchOwners();
                 }
             }
-        });
+        } finally {
+            if ($outermost) {
+                $state->touchedOwnerRows = [];
+            }
+        }
     }
 
     /**
@@ -1085,10 +1022,6 @@ trait HasRelationships
     {
         $this->relations[$relation] = $value;
 
-        if ($this->relationAutoloadCallback !== null) {
-            $this->propagateRelationAutoloadCallbackToRelation($relation, $value);
-        }
-
         return $this;
     }
 
@@ -1113,18 +1046,6 @@ trait HasRelationships
     public function setRelations(array $relations): static
     {
         $this->relations = $relations;
-
-        return $this;
-    }
-
-    /**
-     * Enable relationship autoloading for this model.
-     *
-     * @return $this
-     */
-    public function withRelationshipAutoloading(): static
-    {
-        $this->newCollection([$this])->withRelationshipAutoloading();
 
         return $this;
     }

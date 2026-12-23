@@ -209,11 +209,7 @@ assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->only
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->except(null));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->except(['string']));
 
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->makeHidden('string'));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->makeHidden(['string']));
-
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->makeVisible('string'));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->makeVisible(['string']));
+// REMOVED: makeHidden() and makeVisible() - a model cannot change what it hides in Hypervel.
 
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->append('string'));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->append(['string']));

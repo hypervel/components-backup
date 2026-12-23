@@ -181,8 +181,8 @@ function test(
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findMany([1, 2, 3]));
     assertType('App\User', User::findOrFail(1));
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrFail([1, 2, 3]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrFail([1, 2, 3])->makeHidden('foo'));
-    assertType('App\User|null', User::findOrFail([1, 2, 3])->makeHidden('foo')->first());
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrFail([1, 2, 3])->fresh());
+    assertType('App\User|null', User::findOrFail([1, 2, 3])->fresh()->first());
 
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::find((array) $requestData['user_ids']));
     assertType('App\User|null', User::find((int) '1'));

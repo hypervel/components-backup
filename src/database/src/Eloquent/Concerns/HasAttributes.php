@@ -880,7 +880,7 @@ trait HasAttributes
         // The plan does without every method named here.
         if (! static::inheritsModelMethods([
             'getArrayableAttributes', 'getArrayableItems', 'getAttributes', 'mergeAttributesFromCachedCasts', 'mergeAttributesFromClassCasts',
-            'mergeAttributesFromAttributeCasts', 'getHidden', 'getVisible',
+            'mergeAttributesFromAttributeCasts', 'getHidden',
             'getMutatedAttributes', 'addDateAttributesToArray', 'addMutatedAttributesToArray', 'addCastAttributesToArray', 'getArrayableAppends',
         ])) {
             return static::$serializationPlans[static::class] = false;
@@ -938,7 +938,6 @@ trait HasAttributes
             keyType: $model->keyType,
             usesUniqueIds: $model->usesUniqueIds,
             hidden: $model->hidden,
-            visible: $model->visible,
             timestamps: $timestamps,
             // The accessors are found on the model being converted, as the general methods find them: finding
             // them calls each method that builds one, and such a method can read its model.
@@ -954,7 +953,7 @@ trait HasAttributes
     }
 
     /**
-     * Serialize rows that share one plan, visibility list and set of timestamp columns.
+     * Serialize rows that share one plan and set of timestamp columns.
      *
      * @internal
      *
@@ -964,8 +963,7 @@ trait HasAttributes
      */
     public function serializeAttributeRows(array $rows, SerializationPlan $plan, array $relations, ?SerializationPass $pass): array
     {
-        $visible = $this->visible === $plan->visible ? $plan->visibleKeys : array_flip($this->visible);
-        $hidden = $this->hidden === $plan->hidden ? $plan->hiddenKeys : array_flip($this->hidden);
+        $hidden = $plan->hiddenKeys;
         $dates = $plan->dates;
 
         if ($dates !== [] && (! $this->timestamps || static::isIgnoringTimestamps(static::class))) {
@@ -976,10 +974,6 @@ trait HasAttributes
         $converted = [];
 
         foreach ($rows as $index => $row) {
-            if ($visible !== []) {
-                $row = array_intersect_key($row, $visible);
-            }
-
             if ($hidden !== []) {
                 $row = array_diff_key($row, $hidden);
             }
@@ -1056,21 +1050,12 @@ trait HasAttributes
             $this->mergeAttributesFromCachedCasts();
         }
 
-        // The model's own hidden and visible names apply, as in getArrayableItems().
-        // Known difference: these and the casts above are read once, before any attribute code runs. An accessor
-        // that changes them on its own model while it is converted is not followed, here or for the appends below.
-        $visible = $this->visible;
-        $hidden = $this->hidden;
-
+        // Known difference: the casts above are read once, before any attribute code runs. An accessor that
+        // changes them on its own model while it is converted is not followed.
         $attributes = $this->attributes;
-
-        if ($visible !== []) {
-            $visible = $visible === $plan->visible ? $plan->visibleKeys : array_flip($visible);
-            $attributes = array_intersect_key($attributes, $visible);
-        }
+        $hidden = $plan->hiddenKeys;
 
         if ($hidden !== []) {
-            $hidden = $hidden === $plan->hidden ? $plan->hiddenKeys : array_flip($hidden);
             $attributes = array_diff_key($attributes, $hidden);
         }
 
@@ -1157,7 +1142,7 @@ trait HasAttributes
         // The appended accessors that are not left out, as getArrayableAppends() gives them.
         // Known difference: a name listed twice runs its accessor twice, where that method lists it once.
         foreach ($this->appends as $key) {
-            if (! isset($hidden[$key]) && ($visible === [] || isset($visible[$key]))) {
+            if (! isset($hidden[$key])) {
                 $attributes[$key] = $this->mutateAttributeForArray($key, $this->getAttributeFromArray($key));
             }
         }
@@ -1609,7 +1594,7 @@ trait HasAttributes
         $attributes = [];
 
         // Batch serializers supply a pass after checking for custom relation and visibility methods.
-        $relations = $pass !== null && $this->visible === [] && $this->hidden === []
+        $relations = $pass !== null && $this->hidden === []
             ? $this->relations
             : $this->getArrayableRelations();
 
@@ -1691,15 +1676,11 @@ trait HasAttributes
      */
     protected function getArrayableItems(array $values): array
     {
-        if (count($this->getVisible()) > 0) {
-            $values = array_intersect_key($values, array_flip($this->getVisible()));
-        }
-
         if (count($this->getHidden()) > 0) {
             $values = array_diff_key($values, array_flip($this->getHidden()));
         }
 
-        // @phpstan-ignore return.type (Visibility filters only remove keys from the input.)
+        // @phpstan-ignore return.type (Hiding only removes keys from the input.)
         return $values;
     }
 
@@ -2023,9 +2004,6 @@ trait HasAttributes
      */
     public function getRelationValue(string $key): mixed
     {
-        // If the key already exists in the relationships array, it just means the
-        // relationship has already been loaded, so we'll just return it out of
-        // here because there is no need to query within the relations twice.
         if ($this->relationLoaded($key)) {
             return $this->relations[$key];
         }
@@ -2034,18 +2012,9 @@ trait HasAttributes
             return null;
         }
 
-        if ($this->attemptToAutoloadRelation($key)) {
-            return $this->relations[$key];
-        }
-
-        if ($this->preventsLazyLoading) {
-            $this->handleLazyLoadingViolation($key);
-        }
-
-        // If the "attribute" exists as a method on the model, we will just assume
-        // it is a relationship and will load and return results from the query
-        // and hydrate the relationship's value on the "relationships" array.
-        return $this->getRelationshipFromMethod($key);
+        // Unlike Laravel, reading a relation never queries: a property read that runs a query hides its cost
+        // and is a hidden point where the coroutine yields.
+        throw new LazyLoadingViolationException($this, $key);
     }
 
     /**
@@ -2059,61 +2028,6 @@ trait HasAttributes
 
         return method_exists($this, $key)
                || $this->relationResolver(static::class, $key);
-    }
-
-    /**
-     * Handle a lazy loading violation.
-     *
-     * @throws LazyLoadingViolationException
-     */
-    protected function handleLazyLoadingViolation(string $key): mixed
-    {
-        $exception = new LazyLoadingViolationException($this, $key);
-
-        if (isset(static::$lazyLoadingViolationCallback)) {
-            return call_user_func(
-                static::$lazyLoadingViolationCallback,
-                $this,
-                $key,
-                $exception
-            );
-        }
-
-        if (! $this->exists || $this->wasRecentlyCreated) {
-            return null;
-        }
-
-        throw $exception;
-    }
-
-    /**
-     * Get a relationship value from a method.
-     *
-     * @throws LogicException
-     */
-    protected function getRelationshipFromMethod(string $method): mixed
-    {
-        $relation = Relation::withConstraintsForNestedRelation(fn (): mixed => $this->{$method}());
-
-        if (! $relation instanceof Relation) {
-            if (is_null($relation)) {
-                throw new LogicException(sprintf(
-                    '%s::%s must return a relationship instance, but "null" was returned. Was the "return" keyword used?',
-                    static::class,
-                    $method
-                ));
-            }
-
-            throw new LogicException(sprintf(
-                '%s::%s must return a relationship instance.',
-                static::class,
-                $method
-            ));
-        }
-
-        return tap($relation->getResults(), function ($results) use ($method) {
-            $this->setRelation($method, $results);
-        });
     }
 
     /**

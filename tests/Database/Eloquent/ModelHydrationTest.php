@@ -303,47 +303,6 @@ class ModelHydrationTest extends TestCase
         $this->assertSame('label of second', $second->label);
     }
 
-    public function testLazyLoadingIsPreventedOnEveryRowWhenNothingReceivesRetrieved(): void
-    {
-        Model::setEventDispatcher(new Dispatcher);
-        Model::preventLazyLoading();
-
-        [$first, $second] = Post::hydrate($this->rows(2))->all();
-
-        $this->assertTrue($first->preventsLazyLoading);
-        $this->assertTrue($second->preventsLazyLoading);
-    }
-
-    public function testLazyLoadingIsPreventedOnEachRowAfterItsRetrievedEvent(): void
-    {
-        Model::setEventDispatcher(new Dispatcher);
-        Model::preventLazyLoading();
-
-        $flags = [];
-        $previous = null;
-        Post::retrieved(function (Post $post) use (&$flags, &$previous) {
-            $flags[] = [$post->preventsLazyLoading, $previous?->preventsLazyLoading];
-            $previous = $post;
-        });
-
-        $posts = Post::hydrate($this->rows(2));
-
-        $this->assertSame([[false, null], [false, true]], $flags);
-        $this->assertTrue($posts[1]->preventsLazyLoading);
-    }
-
-    public function testLazyLoadingIsPreventedOnEachRowAfterTheModelsOwnHydrationSteps(): void
-    {
-        Model::preventLazyLoading();
-        FlagObservingPost::$flags = [];
-
-        [$first, $second] = FlagObservingPost::hydrate($this->rows(2))->all();
-
-        $this->assertSame([false, false], FlagObservingPost::$flags);
-        $this->assertTrue($first->preventsLazyLoading);
-        $this->assertTrue($second->preventsLazyLoading);
-    }
-
     /**
      * @param class-string<Model> $model
      */
@@ -520,11 +479,11 @@ class ModelHydrationTest extends TestCase
             /**
              * Update the first row before creating the models.
              */
-            public function newManyFromBuilder(array $records, bool $preventsLazyLoading = false, UnitEnum|string|null $connection = null): ?array
+            public function newManyFromBuilder(array $records, UnitEnum|string|null $connection = null): ?array
             {
                 $records[0]->title = 'many';
 
-                return parent::newManyFromBuilder($records, $preventsLazyLoading, $connection);
+                return parent::newManyFromBuilder($records, $connection);
             }
         };
         $this->assertSame('many', $model->setTable('posts')->newQuery()->get()->first()->title);
@@ -695,22 +654,6 @@ class LabelledPost extends Post
     protected function label(): Attribute
     {
         return Attribute::make(get: fn (): string => 'label of ' . $this->attributes['title'])->shouldCache();
-    }
-}
-
-class FlagObservingPost extends Post
-{
-    /** @var list<bool> */
-    public static array $flags = [];
-
-    /**
-     * Set the array of model attributes. No checking is done.
-     */
-    public function setRawAttributes(array $attributes, bool $sync = false): static
-    {
-        static::$flags[] = $this->preventsLazyLoading;
-
-        return parent::setRawAttributes($attributes, $sync);
     }
 }
 

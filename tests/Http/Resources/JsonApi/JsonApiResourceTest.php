@@ -187,19 +187,21 @@ class JsonApiResourceTest extends TestCase
             }
         };
 
-        $model = (new JsonApiResourceTestModel)->forceFill([
+        $model = (new class extends JsonApiResourceTestModel {
+            protected array $hidden = ['secret'];
+        })->forceFill([
             'id' => 1,
             'type' => 'record',
             'name' => 'Example',
             'secret' => 'Hidden',
-        ])->makeHidden('secret')->setRelation('childRecords', $child);
+        ])->setRelation('childRecords', $child);
 
         $resource = new class($model) extends JsonApiResource {
             protected array $relationships = ['childRecords'];
         };
 
         $this->assertSame(['name' => 'Example'], $resource->toAttributes(new JsonApiRequest));
-        $this->assertSame(['secret'], $model->getHidden());
+        $this->assertSame($child, $model->getRelation('childRecords'));
 
         $authored = new class([]) extends JsonApiResource {
             /**

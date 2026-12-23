@@ -40,8 +40,8 @@ function test(User $user, Post $post, Comment $comment, Article $article, Databa
         $builder->where('created_at', '<', now()->subYears(2000));
     });
 
-    User::handleLazyLoadingViolationUsing(fn (Model $model, string $key) => 'handled');
-    User::handleDiscardedAttributeViolationUsing(fn (Model $model, array $keys) => 'handled');
+    // REMOVED: handleLazyLoadingViolationUsing() and handleDiscardedAttributeViolationUsing() - both
+    // violations always throw in Hypervel.
 
     assertType('Hypervel\Database\Eloquent\Builder<User>', User::query());
     assertType('Hypervel\Database\Eloquent\Builder<User>', $user->newQuery());

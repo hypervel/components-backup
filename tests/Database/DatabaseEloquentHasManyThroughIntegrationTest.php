@@ -87,7 +87,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
     public function testItLoadsAHasManyThroughRelationWithCustomKeys(): void
     {
         $this->seedData();
-        $posts = Country::first()->posts;
+        $posts = Country::first()->posts()->getResults();
 
         $this->assertSame('A title', $posts[0]->title);
         $this->assertCount(2, $posts);
@@ -98,7 +98,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $this->migrateDefault();
         $this->seedDefaultData();
 
-        $posts = DefaultCountry::first()->posts;
+        $posts = DefaultCountry::first()->posts()->getResults();
         $this->assertSame('A title', $posts[0]->title);
         $this->assertCount(2, $posts);
 
@@ -108,7 +108,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
     public function testItLoadsARelationWithCustomIntermediateAndLocalKey(): void
     {
         $this->seedData();
-        $posts = IntermediateCountry::first()->posts;
+        $posts = IntermediateCountry::first()->posts()->getResults();
 
         $this->assertSame('A title', $posts[0]->title);
         $this->assertCount(2, $posts);
@@ -599,7 +599,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $this->seedData();
         SoftDeletesUser::first()->delete();
 
-        $posts = SoftDeletesCountry::first()->posts;
+        $posts = SoftDeletesCountry::first()->posts()->getResults();
 
         $this->assertSame('A title', $posts[0]->title);
         $this->assertCount(2, $posts);

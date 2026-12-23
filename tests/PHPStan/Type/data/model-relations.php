@@ -208,9 +208,9 @@ function test(
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->cursor());
     // Unlike upstream, through() with a relation name also names the local relationship.
     assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, App\User, Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, App\User, *>>', $user->through('mechanic'));
-    // Hypervel: __call() turns through{Relation}() into through('relation'), and has{Relation}() into has('relation').
-    assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, App\User, Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, App\User, *>>', $user->throughMechanic());
-    assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, App\User>|Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, App\User>', $user->throughMechanic()->hasParts());
+    // Hypervel: through{Relation}() and has{Relation}() are not supported, so only the named forms exist.
+    assertType('*ERROR*', $user->throughMechanic());
+    assertType('*ERROR*', $user->through('mechanic')->hasParts());
 
     // Hypervel: a relation resolveRelationUsing() registers is typed by its resolver's declared return.
     assertType('Hypervel\Database\Eloquent\Relations\HasMany', $user->dynamicAccounts());
@@ -290,11 +290,11 @@ class RelationCreateExample extends Model
         return $this->relation()->create([]);
     }
 
-    public function dynamicThroughForms(): void
+    public function throughForms(): void
     {
-        // Hypervel: inside the model, the dynamic forms keep $this as the string forms do.
-        assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), *>>', $this->throughRelation());
-        assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>|Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>', $this->throughRelation()->hasPosts());
+        // Hypervel: inside the model, the named forms keep $this.
+        assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), *>>', $this->through('relation'));
+        assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>|Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>', $this->through('relation')->has('posts'));
     }
 }
 

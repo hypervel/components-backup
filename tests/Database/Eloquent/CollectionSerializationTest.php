@@ -60,9 +60,9 @@ class CollectionSerializationTest extends TestCase
         return [
             'no relations' => [static fn () => [$post(1), $post(2), $post(3)]],
             'numeric column names' => [static fn () => [(new Post)->setRawAttributes([42 => 'answer']), (new Post)->setRawAttributes([42 => 'answer'])]],
-            'a visible numeric relation leading back to a later model' => [static function () {
-                $post = (new Post)->setVisible([0]);
-                $author = (new Author)->setVisible([0])->setRelation('0', $post);
+            'a numeric relation leading back to a later model' => [static function () {
+                $post = new Post;
+                $author = (new Author)->setRelation('0', $post);
 
                 return [new Post, $post->setRelation('0', $author)];
             }],
@@ -121,20 +121,8 @@ class CollectionSerializationTest extends TestCase
             'no related model on any' => [static fn () => [$post(1)->setRelation('author', null), $post(2)->setRelation('author', null)]],
             'a relation only later models hold' => [static fn () => [$post(1), $post(2)->setRelation('author', $author(2))]],
             'a hidden relation' => [static fn () => [
-                $post(1)->setRelation('author', $author(1))->makeHidden('author'),
-                $post(2)->setRelation('author', $author(2))->makeHidden('author'),
-            ]],
-            'a relation one model hides' => [static fn () => [
-                $post(1)->setRelation('author', $author(1))->makeHidden('author'),
-                $post(2)->setRelation('author', $author(2)),
-            ]],
-            'a relation that is not visible' => [static fn () => [
-                $post(1)->setRelation('author', $author(1))->setVisible(['id']),
-                $post(2)->setRelation('author', $author(2))->setVisible(['id']),
-            ]],
-            'a visible relation' => [static fn () => [
-                $post(1)->setRelation('author', $author(1))->setVisible(['id', 'author']),
-                $post(2)->setRelation('author', $author(2))->setVisible(['id', 'author']),
+                $post(1, HiddenAuthorPost::class)->setRelation('author', $author(1)),
+                $post(2, HiddenAuthorPost::class)->setRelation('author', $author(2)),
             ]],
             'a related model with relations of its own on a later model' => [static fn () => [
                 $post(1)->setRelation('author', $author(1)),
@@ -282,13 +270,11 @@ class CollectionSerializationTest extends TestCase
         }
     }
 
-    public function testNumericLoadedRelationNamesSurviveSerializationAndAutoloading(): void
+    public function testNumericLoadedRelationNamesSurviveSerialization(): void
     {
         $author = (new Author)->setRawAttributes(['id' => 42]);
         $post = (new Post)->setRelation('2024', $author);
-        $post->withRelationshipAutoloading();
 
-        $this->assertTrue($author->hasRelationAutoloadCallback());
         $this->assertSame([], $post->getQueueableRelations());
         $this->assertSame([2024 => ['id' => 42]], $post->relationsToArray());
         $expected = [['id' => 42]];
@@ -310,13 +296,11 @@ class CollectionSerializationTest extends TestCase
         $post = fn (string $class = Post::class, string $relation = 'author'): Model => (new $class)->setRawAttributes(['id' => 1])->setRelation($relation, $author());
 
         $collections = [
-            'hidden' => [$post()->makeHidden('author'), $post()->makeHidden('author')],
+            'hidden' => [$post(HiddenAuthorPost::class), $post(HiddenAuthorPost::class)],
             // PHP keeps a numeric relation name as an integer key.
-            'hidden under a numeric name' => [$post(relation: '0')->makeHidden('0'), $post(relation: '0')->makeHidden('0')],
-            'hidden by an integer key' => [$post(relation: '0')->setHidden([0]), $post(relation: '0')->setHidden([0])],
-            'not visible' => [$post()->setVisible(['id']), $post()->setVisible(['id'])],
-            'hidden by the class' => [$post(HidesAuthorPost::class), $post(HidesAuthorPost::class)],
-            'not visible by the class' => [$post(ShowsIdPost::class), $post(ShowsIdPost::class)],
+            'hidden under a numeric name' => [$post(HiddenNumericNamePost::class, '0'), $post(HiddenNumericNamePost::class, '0')],
+            'hidden by an integer key' => [$post(HiddenIntegerKeyPost::class, '0'), $post(HiddenIntegerKeyPost::class, '0')],
+            'hidden by an overridden getter' => [$post(HidesAuthorPost::class), $post(HidesAuthorPost::class)],
         ];
 
         foreach ($collections as $name => $models) {
@@ -498,15 +482,19 @@ class HidesAuthorPost extends Post
     }
 }
 
-class ShowsIdPost extends Post
+class HiddenAuthorPost extends Post
 {
-    /**
-     * Get the visible attributes for the model.
-     */
-    public function getVisible(): array
-    {
-        return ['id'];
-    }
+    protected array $hidden = ['author'];
+}
+
+class HiddenNumericNamePost extends Post
+{
+    protected array $hidden = ['0'];
+}
+
+class HiddenIntegerKeyPost extends Post
+{
+    protected array $hidden = [0];
 }
 
 class Author extends Model

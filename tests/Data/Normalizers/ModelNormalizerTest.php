@@ -232,8 +232,6 @@ class ModelNormalizerTest extends TestCase
 
         $freshModel = FakeModel::query()->first();
 
-        $freshModel->preventsLazyLoading = true;
-
         try {
             $freshModel->append('accessorUsingRelation');
             $dataClass::from($freshModel);

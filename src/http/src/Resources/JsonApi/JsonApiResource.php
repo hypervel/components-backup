@@ -18,7 +18,9 @@ use Hypervel\Support\Collection;
 use JsonSerializable;
 use Override;
 
+use function array_diff_key;
 use function array_filter;
+use function array_flip;
 use function is_int;
 use function is_string;
 use function property_exists;
@@ -129,8 +131,8 @@ class JsonApiResource extends JsonResource
         }
 
         if ($this->resource instanceof Model) {
-            // Filter before traversing relations without changing the shared model's visibility.
-            return (clone $this->resource)->makeHidden($excluded)->toArray();
+            // Drop the excluded relations from a copy first, so converting the model does not traverse them.
+            return array_diff_key($this->resource->withoutRelation($excluded)->toArray(), array_flip($excluded));
         }
 
         return (new Collection(parent::toArray($request)))

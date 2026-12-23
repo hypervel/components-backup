@@ -411,63 +411,6 @@ class ModelCoroutineSafetyTest extends DatabaseTestCase
         $this->assertFalse($results[2], 'Coroutine 2 should NOT be ignoring timestamps (isolated context)');
     }
 
-    public function testWithoutAutomaticallyEagerLoadingRelationshipsRestoresNestedStateAfterException(): void
-    {
-        Model::automaticallyEagerLoadRelationships();
-        $expectedException = new RuntimeException('Test exception');
-        $caughtException = null;
-
-        try {
-            $result = Model::withoutAutomaticallyEagerLoadingRelationships(function () use ($expectedException, &$caughtException) {
-                try {
-                    Model::withoutAutomaticallyEagerLoadingRelationships(function () use ($expectedException): never {
-                        $this->assertFalse(Model::isAutomaticallyEagerLoadingRelationships());
-
-                        throw $expectedException;
-                    });
-                } catch (RuntimeException $exception) {
-                    $caughtException = $exception;
-                }
-
-                $this->assertFalse(Model::isAutomaticallyEagerLoadingRelationships());
-
-                return 'result';
-            });
-
-            $this->assertSame('result', $result);
-            $this->assertSame($expectedException, $caughtException);
-            $this->assertTrue(Model::isAutomaticallyEagerLoadingRelationships());
-        } finally {
-            Model::automaticallyEagerLoadRelationships(false);
-        }
-    }
-
-    public function testWithoutAutomaticallyEagerLoadingRelationshipsIsCoroutineIsolated(): void
-    {
-        Model::automaticallyEagerLoadRelationships();
-
-        try {
-            [$suppressed, $isolated] = parallel([
-                fn () => Model::withoutAutomaticallyEagerLoadingRelationships(function () {
-                    usleep(50000);
-
-                    return Model::isAutomaticallyEagerLoadingRelationships();
-                }),
-                function () {
-                    usleep(10000);
-
-                    return Model::isAutomaticallyEagerLoadingRelationships();
-                },
-            ]);
-
-            $this->assertFalse($suppressed, 'Coroutine 1 should not automatically eager load relationships');
-            $this->assertTrue($isolated, 'Coroutine 2 should keep the boot setting (isolated context)');
-            $this->assertTrue(Model::isAutomaticallyEagerLoadingRelationships());
-        } finally {
-            Model::automaticallyEagerLoadRelationships(false);
-        }
-    }
-
     #[TestWith([false])]
     #[TestWith([true])]
     public function testSerializingTheSameModelInOverlappingCoroutinesKeepsBothRelationTrees(bool $copyContext): void

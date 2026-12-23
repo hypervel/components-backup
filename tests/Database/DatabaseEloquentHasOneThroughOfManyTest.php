@@ -175,8 +175,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItGetsCorrectResults(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->last()->logins()->create();
-        $latestLogin = $user->intermediates->first()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
         $result = $user->latest_login()->getResults();
         $this->assertNotNull($result);
@@ -186,7 +186,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testResultDoesNotHaveAggregateColumn(): void
     {
         $user = User::factory()->hasIntermediates(1)->create();
-        $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
 
         $result = $user->latest_login()->getResults();
         $this->assertNotNull($result);
@@ -196,8 +196,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItGetsCorrectResultsUsingShortcutMethod(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->last()->logins()->create();
-        $latestLogin = $user->intermediates->first()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
         $result = $user->latest_login_with_shortcut()->getResults();
         $this->assertNotNull($result);
@@ -207,10 +207,10 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItGetsCorrectResultsUsingShortcutReceivingMultipleColumnsMethod(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->prices()->create([
+        $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $price = $user->intermediates->first()->prices()->create([
+        $price = $user->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
 
@@ -222,10 +222,10 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testKeyIsAddedToAggregatesWhenMissing(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->prices()->create([
+        $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $price = $user->intermediates->first()->prices()->create([
+        $price = $user->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
 
@@ -237,8 +237,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItGetsWithConstraintsCorrectResults(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->last()->logins()->create();
-        $user->intermediates->first()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
 
         $result = $user->latest_login()->whereKey($previousLogin->getKey())->getResults();
         $this->assertNull($result);
@@ -247,8 +247,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItEagerLoadsCorrectModels(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->logins()->create();
-        $latestLogin = $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->last()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
         $user = User::with('latest_login')->first();
 
@@ -259,24 +259,24 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testItJoinsOtherTableInSubQuery(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
 
-        $this->assertNull($user->latest_login_with_foo_state);
+        $this->assertNull($user->latest_login_with_foo_state()->getResults());
 
         $user->unsetRelation('latest_login_with_foo_state');
-        $user->intermediates->first()->states()->create([
+        $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'foo',
             'state' => 'draft',
         ]);
 
-        $this->assertNotNull($user->latest_login_with_foo_state);
+        $this->assertNotNull($user->latest_login_with_foo_state()->getResults());
     }
 
     public function testHasNested(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->first()->logins()->create();
-        $latestLogin = $user->intermediates->last()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->first()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->last()->logins()->create();
 
         $found = User::whereHas('latest_login', function ($query) use ($latestLogin) {
             $query->where('logins.id', $latestLogin->id);
@@ -292,8 +292,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testWithHasNested(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->first()->logins()->create();
-        $latestLogin = $user->intermediates->last()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->first()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->last()->logins()->create();
 
         $found = User::withWhereHas('latest_login', function ($query) use ($latestLogin) {
             $query->where('logins.id', $latestLogin->id);
@@ -313,8 +313,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testHasCount(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->logins()->create();
-        $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->last()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
 
         $user = User::withCount('latest_login')->first();
         $this->assertEquals(1, $user->latest_login_count);
@@ -323,8 +323,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testExists(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->last()->logins()->create();
-        $latestLogin = $user->intermediates->first()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
         $this->assertFalse($user->latest_login()->whereKey($previousLogin->getKey())->exists());
         $this->assertTrue($user->latest_login()->whereKey($latestLogin->getKey())->exists());
@@ -333,8 +333,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testIsMethod(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $login1 = $user->intermediates->last()->logins()->create();
-        $login2 = $user->intermediates->first()->logins()->create();
+        $login1 = $user->intermediates()->getResults()->last()->logins()->create();
+        $login2 = $user->intermediates()->getResults()->first()->logins()->create();
 
         $this->assertFalse($user->latest_login()->is($login1));
         $this->assertTrue($user->latest_login()->is($login2));
@@ -356,8 +356,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testIsNotMethod(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $login1 = $user->intermediates->last()->logins()->create();
-        $login2 = $user->intermediates->first()->logins()->create();
+        $login1 = $user->intermediates()->getResults()->last()->logins()->create();
+        $login2 = $user->intermediates()->getResults()->first()->logins()->create();
 
         $this->assertTrue($user->latest_login()->isNot($login1));
         $this->assertFalse($user->latest_login()->isNot($login2));
@@ -366,8 +366,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testGet(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $previousLogin = $user->intermediates->last()->logins()->create();
-        $latestLogin = $user->intermediates->first()->logins()->create();
+        $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
+        $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
         $latestLogins = $user->latest_login()->get();
         $this->assertCount(1, $latestLogins);
@@ -380,8 +380,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testCount(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->logins()->create();
-        $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->last()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
 
         $this->assertSame(1, $user->latest_login()->count());
     }
@@ -389,45 +389,45 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testAggregate(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $firstLogin = $user->intermediates->first()->logins()->create();
-        $user->intermediates->last()->logins()->create();
+        $firstLogin = $user->intermediates()->getResults()->first()->logins()->create();
+        $user->intermediates()->getResults()->last()->logins()->create();
 
         $user = User::first();
-        $this->assertSame($firstLogin->id, $user->first_login->id);
+        $this->assertSame($firstLogin->id, $user->first_login()->getResults()->id);
     }
 
     public function testJoinConstraints(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->states()->create([
+        $user->intermediates()->getResults()->last()->states()->create([
             'type' => 'foo',
             'state' => 'draft',
         ]);
-        $currentForState = $user->intermediates->first()->states()->create([
+        $currentForState = $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'foo',
             'state' => 'active',
         ]);
-        $user->intermediates->first()->states()->create([
+        $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'bar',
             'state' => 'baz',
         ]);
 
         $user = User::first();
-        $this->assertSame($currentForState->id, $user->foo_state->id);
+        $this->assertSame($currentForState->id, $user->foo_state()->getResults()->id);
     }
 
     public function testMultipleAggregates(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
-        $user->intermediates->last()->prices()->create([
+        $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $price = $user->intermediates->first()->prices()->create([
+        $price = $user->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
 
         $user = User::first();
-        $this->assertSame($price->id, $user->price->id);
+        $this->assertSame($price->id, $user->price()->getResults()->id);
     }
 
     public function testEagerLoadingWithMultipleAggregates(): void
@@ -435,20 +435,20 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
         $user1 = User::factory()->hasIntermediates(2)->create();
         $user2 = User::factory()->hasIntermediates(2)->create();
 
-        $user1->intermediates->last()->prices()->create([
+        $user1->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $user1Price = $user1->intermediates->first()->prices()->create([
+        $user1Price = $user1->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $user1->intermediates->first()->prices()->create([
+        $user1->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-04-01 00:00:00',
         ]);
 
-        $user2Price = $user2->intermediates->last()->prices()->create([
+        $user2Price = $user2->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
-        $user2->intermediates->first()->prices()->create([
+        $user2->intermediates()->getResults()->first()->prices()->create([
             'published_at' => '2021-04-01 00:00:00',
         ]);
 
@@ -468,7 +468,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
         $user = User::withExists('latest_login')->first();
         $this->assertFalse($user->latest_login_exists);
 
-        $user->intermediates->first()->logins()->create();
+        $user->intermediates()->getResults()->first()->logins()->create();
         $user = User::withExists('latest_login')->first();
         $this->assertTrue($user->latest_login_exists);
     }
@@ -480,7 +480,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
         $this->assertFalse($user->foo_state_exists);
 
-        $user->intermediates->first()->states()->create([
+        $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'foo',
             'state' => 'bar',
         ]);
@@ -491,53 +491,53 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
     public function testWithSoftDeletes(): void
     {
         $user = User::factory()->hasIntermediates(1)->create();
-        $user->intermediates->first()->logins()->create();
-        $user->latest_login_with_soft_deletes;
-        $this->assertNotNull($user->latest_login_with_soft_deletes);
+        $user->intermediates()->getResults()->first()->logins()->create();
+        $user->latest_login_with_soft_deletes()->getResults();
+        $this->assertNotNull($user->latest_login_with_soft_deletes()->getResults());
     }
 
     public function testWithConstraintNotInAggregate(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
 
-        $previousFoo = $user->intermediates->last()->states()->create([
+        $previousFoo = $user->intermediates()->getResults()->last()->states()->create([
             'type' => 'foo',
             'state' => 'bar',
             'updated_at' => '2020-01-01 00:00:00',
         ]);
-        $newFoo = $user->intermediates->first()->states()->create([
+        $newFoo = $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'foo',
             'state' => 'active',
             'updated_at' => '2021-01-01 12:00:00',
         ]);
-        $newBar = $user->intermediates->first()->states()->create([
+        $newBar = $user->intermediates()->getResults()->first()->states()->create([
             'type' => 'bar',
             'state' => 'active',
             'updated_at' => '2021-01-01 12:00:00',
         ]);
 
-        $this->assertSame($newFoo->id, $user->last_updated_foo_state->id);
+        $this->assertSame($newFoo->id, $user->last_updated_foo_state()->getResults()->id);
     }
 
     public function testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId(): void
     {
         $user = User::factory()->hasIntermediates(2)->create();
 
-        $expectedState = $user->intermediates->last()->states()->create([
+        $expectedState = $user->intermediates()->getResults()->last()->states()->create([
             'state' => 'state',
             'type' => 'type',
             'created_at' => '2023-01-01',
             'updated_at' => '2023-01-03',
         ]);
 
-        $user->intermediates->first()->states()->create([
+        $user->intermediates()->getResults()->first()->states()->create([
             'state' => 'state',
             'type' => 'type',
             'created_at' => '2023-01-01',
             'updated_at' => '2023-01-02',
         ]);
 
-        $this->assertSame($user->latest_updated_latest_created_state->id, $expectedState->id);
+        $this->assertSame($user->latest_updated_latest_created_state()->getResults()->id, $expectedState->id);
     }
 
     protected function connection(): Connection
@@ -651,7 +651,7 @@ class User extends Eloquent
 
     public function prices(): HasManyThrough
     {
-        return $this->throughIntermediates()->hasPrices();
+        return $this->through('intermediates')->has('prices');
     }
 
     public function price(): HasOneThrough
@@ -761,7 +761,7 @@ class State extends Eloquent
 
     public bool $timestamps = true;
 
-    protected array $fillable = ['type', 'state', 'updated_at'];
+    protected array $fillable = ['type', 'state', 'created_at', 'updated_at'];
 }
 
 class Price extends Eloquent

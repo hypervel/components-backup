@@ -284,7 +284,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $model = User::where('email', 'taylorotwell@gmail.com')->first();
         $this->assertSame('taylorotwell@gmail.com', $model->email);
         $this->assertTrue(isset($model->email));
-        $this->assertTrue(isset($model->friends));
+        $this->assertTrue(isset($model->load('friends')->friends));
 
         $model = User::find(1);
         $this->assertInstanceOf(User::class, $model);
@@ -778,7 +778,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $photo = $user->photos()->create(['name' => 'created']);
 
         $this->assertSame('user', $photo->imageable_type);
-        $this->assertTrue($photo->imageable->is($user));
+        $this->assertTrue($photo->imageable()->getResults()->is($user));
     }
 
     public function testMorphManyFindingOrCreatingMethodsFillTheMorphColumns(): void
@@ -2386,23 +2386,18 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['email' => 'taylorotwell@gmail.com']);
         $user->post()->create(['name' => 'First Post']);
 
-        $post = $user->post;
-        $user = $post->user;
+        $post = $user->post()->getResults();
+        $user = $post->user()->getResults();
 
-        $this->assertTrue(isset($user->post->name));
+        $this->assertTrue(isset($user->load('post')->post->name));
         $this->assertInstanceOf(User::class, $user);
         $this->assertInstanceOf(Post::class, $post);
         $this->assertSame('taylorotwell@gmail.com', $user->email);
         $this->assertSame('First Post', $post->name);
     }
 
-    public function testIssetLoadsInRelationshipIfItIsntLoadedAlready(): void
-    {
-        $user = User::create(['email' => 'taylorotwell@gmail.com']);
-        $user->post()->create(['name' => 'First Post']);
-
-        $this->assertTrue(isset($user->post->name));
-    }
+    // REMOVED: testIssetLoadsInRelationshipIfItIsntLoadedAlready - checking a relation never queries in Hypervel.
+    // EloquentStrictLoadingTest covers isset() on a relation that is not loaded.
 
     public function testOneToManyRelationship(): void
     {
@@ -2410,7 +2405,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user->posts()->create(['name' => 'First Post']);
         $user->posts()->create(['name' => 'Second Post']);
 
-        $posts = $user->posts;
+        $posts = $user->posts()->getResults();
         $post2 = $user->posts()->where('name', 'Second Post')->first();
 
         $this->assertInstanceOf(Collection::class, $posts);
@@ -2419,8 +2414,8 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertInstanceOf(Post::class, $posts[1]);
         $this->assertInstanceOf(Post::class, $post2);
         $this->assertSame('Second Post', $post2->name);
-        $this->assertInstanceOf(User::class, $post2->user);
-        $this->assertSame('taylorotwell@gmail.com', $post2->user->email);
+        $this->assertInstanceOf(User::class, $post2->user()->getResults());
+        $this->assertSame('taylorotwell@gmail.com', $post2->user()->getResults()->email);
     }
 
     public function testBasicModelHydration(): void
@@ -2477,7 +2472,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['email' => 'taylorotwell@gmail.com']);
         $user->friends()->create(['email' => 'abigailotwell@gmail.com']);
 
-        $this->assertTrue(isset($user->friends[0]->id));
+        $this->assertTrue(isset($user->load('friends')->friends[0]->id));
 
         $results = User::has('friends')->get();
 
@@ -2897,33 +2892,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame([0 => 'a@example.com', 2 => 'c@example.com'], $emails);
     }
 
-    public function testCursorChecksAutomaticEagerLoadingAsEachRowIsRead(): void
-    {
-        User::insert([['email' => 'a@example.com'], ['email' => 'b@example.com']]);
-        Model::automaticallyEagerLoadRelationships();
-        $cursor = User::query()->cursor()->getIterator();
-
-        $first = Model::withoutAutomaticallyEagerLoadingRelationships(fn () => $cursor->current());
-        $this->assertFalse($first->hasRelationAutoloadCallback());
-        $cursor->next();
-        $this->assertTrue($cursor->current()->hasRelationAutoloadCallback());
-    }
-
-    public function testCursorPreservesCustomCollectionSetupOnEveryRow(): void
-    {
-        User::insert([['email' => 'a@example.com'], ['email' => 'b@example.com']]);
-        $model = new class extends User {
-            public function newCollection(array $models = []): Collection
-            {
-                return parent::newCollection($models)->withRelationshipAutoloading();
-            }
-        };
-
-        $users = $model->newQuery()->cursor()->all();
-
-        $this->assertTrue($users[1]->hasRelationAutoloadCallback());
-    }
-
     public function testBelongsToManyRelationshipModelsAreProperlyHydratedOverCursorRequest(): void
     {
         $user = User::create(['email' => 'taylorotwell@gmail.com']);
@@ -3009,25 +2977,25 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $post->photos()->create(['name' => 'Hero 1']);
         $post->photos()->create(['name' => 'Hero 2']);
 
-        $this->assertInstanceOf(Collection::class, $user->photos);
-        $this->assertInstanceOf(Photo::class, $user->photos[0]);
-        $this->assertInstanceOf(Collection::class, $post->photos);
-        $this->assertInstanceOf(Photo::class, $post->photos[0]);
-        $this->assertCount(2, $user->photos);
-        $this->assertCount(2, $post->photos);
-        $this->assertSame('Avatar 1', $user->photos[0]->name);
-        $this->assertSame('Avatar 2', $user->photos[1]->name);
-        $this->assertSame('Hero 1', $post->photos[0]->name);
-        $this->assertSame('Hero 2', $post->photos[1]->name);
+        $this->assertInstanceOf(Collection::class, $user->photos()->getResults());
+        $this->assertInstanceOf(Photo::class, $user->photos()->getResults()[0]);
+        $this->assertInstanceOf(Collection::class, $post->photos()->getResults());
+        $this->assertInstanceOf(Photo::class, $post->photos()->getResults()[0]);
+        $this->assertCount(2, $user->photos()->getResults());
+        $this->assertCount(2, $post->photos()->getResults());
+        $this->assertSame('Avatar 1', $user->photos()->getResults()[0]->name);
+        $this->assertSame('Avatar 2', $user->photos()->getResults()[1]->name);
+        $this->assertSame('Hero 1', $post->photos()->getResults()[0]->name);
+        $this->assertSame('Hero 2', $post->photos()->getResults()[1]->name);
 
         $photos = Photo::orderBy('name')->get();
 
         $this->assertInstanceOf(Collection::class, $photos);
         $this->assertCount(4, $photos);
-        $this->assertInstanceOf(User::class, $photos[0]->imageable);
-        $this->assertInstanceOf(Post::class, $photos[2]->imageable);
-        $this->assertSame('taylorotwell@gmail.com', $photos[1]->imageable->email);
-        $this->assertSame('First Post', $photos[3]->imageable->name);
+        $this->assertInstanceOf(User::class, $photos[0]->imageable()->getResults());
+        $this->assertInstanceOf(Post::class, $photos[2]->imageable()->getResults());
+        $this->assertSame('taylorotwell@gmail.com', $photos[1]->imageable()->getResults()->email);
+        $this->assertSame('First Post', $photos[3]->imageable()->getResults()->name);
     }
 
     public function testMorphMapIsUsedForCreatingAndFetchingThroughRelation(): void
@@ -3044,21 +3012,21 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $post->photos()->create(['name' => 'Hero 1']);
         $post->photos()->create(['name' => 'Hero 2']);
 
-        $this->assertInstanceOf(Collection::class, $user->photos);
-        $this->assertInstanceOf(Photo::class, $user->photos[0]);
-        $this->assertInstanceOf(Collection::class, $post->photos);
-        $this->assertInstanceOf(Photo::class, $post->photos[0]);
-        $this->assertCount(2, $user->photos);
-        $this->assertCount(2, $post->photos);
-        $this->assertSame('Avatar 1', $user->photos[0]->name);
-        $this->assertSame('Avatar 2', $user->photos[1]->name);
-        $this->assertSame('Hero 1', $post->photos[0]->name);
-        $this->assertSame('Hero 2', $post->photos[1]->name);
+        $this->assertInstanceOf(Collection::class, $user->photos()->getResults());
+        $this->assertInstanceOf(Photo::class, $user->photos()->getResults()[0]);
+        $this->assertInstanceOf(Collection::class, $post->photos()->getResults());
+        $this->assertInstanceOf(Photo::class, $post->photos()->getResults()[0]);
+        $this->assertCount(2, $user->photos()->getResults());
+        $this->assertCount(2, $post->photos()->getResults());
+        $this->assertSame('Avatar 1', $user->photos()->getResults()[0]->name);
+        $this->assertSame('Avatar 2', $user->photos()->getResults()[1]->name);
+        $this->assertSame('Hero 1', $post->photos()->getResults()[0]->name);
+        $this->assertSame('Hero 2', $post->photos()->getResults()[1]->name);
 
-        $this->assertSame('user', $user->photos[0]->imageable_type);
-        $this->assertSame('user', $user->photos[1]->imageable_type);
-        $this->assertSame('post', $post->photos[0]->imageable_type);
-        $this->assertSame('post', $post->photos[1]->imageable_type);
+        $this->assertSame('user', $user->photos()->getResults()[0]->imageable_type);
+        $this->assertSame('user', $user->photos()->getResults()[1]->imageable_type);
+        $this->assertSame('post', $post->photos()->getResults()[0]->imageable_type);
+        $this->assertSame('post', $post->photos()->getResults()[1]->imageable_type);
     }
 
     public function testMorphMapIsUsedWhenFetchingParent(): void
@@ -3073,7 +3041,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $photo = Photo::first();
         $this->assertSame('user', $photo->imageable_type);
-        $this->assertInstanceOf(User::class, $photo->imageable);
+        $this->assertInstanceOf(User::class, $photo->imageable()->getResults());
     }
 
     public function testMorphMapIsMergedByDefault(): void
@@ -3110,7 +3078,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
     {
         $photo = new Photo;
 
-        $this->assertNull($photo->imageable);
+        $this->assertNull($photo->imageable()->getResults());
     }
 
     public function testSaveOrFail(): void
@@ -3389,8 +3357,8 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $johnWithFriends = UserWithCustomFriendPivot::with('friends')->find(1);
 
         $this->assertCount(3, $johnWithFriends->friends);
-        $this->assertSame('friend', $johnWithFriends->friends->find(3)->pivot->level->level);
-        $this->assertSame('Jule Doe', $johnWithFriends->friends->find(4)->pivot->friend->name);
+        $this->assertSame('friend', $johnWithFriends->friends->find(3)->pivot->level()->getResults()->level);
+        $this->assertSame('Jule Doe', $johnWithFriends->friends->find(4)->pivot->friend()->getResults()->name);
     }
 
     public function testIsAfterRetrievingTheSameModel(): void
@@ -3896,7 +3864,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
         $user->friends()->create(['id' => 2, 'email' => 'abigailotwell@gmail.com'], ['friend_level_id' => 1]);
 
-        $pivot = $user->friends[0]->pivot;
+        $pivot = $user->friends()->getResults()[0]->pivot;
 
         // Simulate a change that happened externally
         DB::table('friends')->where('user_id', 1)->where('friend_id', 2)->update([
@@ -3915,7 +3883,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $post = Post::create(['name' => 'MorphToMany Post', 'user_id' => 1]);
         $post->tags()->create(['id' => 1, 'name' => 'News']);
 
-        $pivot = $post->tags[0]->pivot;
+        $pivot = $post->tags()->getResults()[0]->pivot;
 
         // Simulate a change that happened externally
         DB::table('taggables')
@@ -3965,8 +3933,8 @@ class DatabaseEloquentIntegrationTest extends TestCase
         ]);
 
         $one = TouchingCategory::find(1);
-        [$two, $three] = $one->children;
-        [$four] = $two->children;
+        [$two, $three] = $one->children()->getResults();
+        [$four] = $two->children()->getResults();
 
         $this->assertTrue($before->isSameDay($one->updated_at));
         $this->assertTrue($before->isSameDay($two->updated_at));

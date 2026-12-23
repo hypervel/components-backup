@@ -140,9 +140,8 @@ class ThrottleRequestsTest extends TestCase
 
         Route::get('/', fn (): string => 'ok')->middleware(['auth', ThrottleRequests::using('rateLimiting')]);
 
-        // Strict mode on a hydrated model ensures this reports the missing limiter
-        // without trying to read a model attribute that does not exist.
-        Model::shouldBeStrict();
+        // A hydrated model throws on an attribute it does not have, so this reports the
+        // missing limiter without trying to read one.
         $user = (new User)->newFromBuilder([
             'id' => 1,
             'name' => 'Mateus',

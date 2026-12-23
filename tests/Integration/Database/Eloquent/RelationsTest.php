@@ -74,8 +74,8 @@ class RelationsTest extends DatabaseTestCase
         $this->assertSame($user->id, $profile->user_id);
 
         $retrieved = RelUser::find($user->id);
-        $this->assertInstanceOf(RelProfile::class, $retrieved->profile);
-        $this->assertSame('Hello world', $retrieved->profile->bio);
+        $this->assertInstanceOf(RelProfile::class, $retrieved->profile()->getResults());
+        $this->assertSame('Hello world', $retrieved->profile()->getResults()->bio);
     }
 
     public function testBelongsToRelation(): void
@@ -84,8 +84,8 @@ class RelationsTest extends DatabaseTestCase
         $profile = $user->profile()->create(['bio' => 'Jane bio']);
 
         $retrieved = RelProfile::find($profile->id);
-        $this->assertInstanceOf(RelUser::class, $retrieved->user);
-        $this->assertSame('Jane', $retrieved->user->name);
+        $this->assertInstanceOf(RelUser::class, $retrieved->user()->getResults());
+        $this->assertSame('Jane', $retrieved->user()->getResults()->name);
     }
 
     public function testHasManyRelation(): void
@@ -97,9 +97,9 @@ class RelationsTest extends DatabaseTestCase
         $user->posts()->create(['title' => 'Post 3', 'body' => 'Body 3']);
 
         $retrieved = RelUser::find($user->id);
-        $this->assertCount(3, $retrieved->posts);
-        $this->assertInstanceOf(Collection::class, $retrieved->posts);
-        $this->assertInstanceOf(RelPost::class, $retrieved->posts->first());
+        $this->assertCount(3, $retrieved->posts()->getResults());
+        $this->assertInstanceOf(Collection::class, $retrieved->posts()->getResults());
+        $this->assertInstanceOf(RelPost::class, $retrieved->posts()->getResults()->first());
     }
 
     public function testBelongsToManyRelation(): void
@@ -114,8 +114,8 @@ class RelationsTest extends DatabaseTestCase
         $post->tags()->attach([$tag1->id, $tag2->id, $tag3->id]);
 
         $retrieved = RelPost::find($post->id);
-        $this->assertCount(3, $retrieved->tags);
-        $this->assertContains('PHP', $retrieved->tags->pluck('name')->toArray());
+        $this->assertCount(3, $retrieved->tags()->getResults());
+        $this->assertContains('PHP', $retrieved->tags()->getResults()->pluck('name')->toArray());
     }
 
     public function testBelongsToManyWithPivot(): void
@@ -127,9 +127,9 @@ class RelationsTest extends DatabaseTestCase
         $post->tags()->attach($tag->id);
 
         $retrieved = RelPost::find($post->id);
-        $this->assertNotNull($retrieved->tags->first()->pivot);
-        $this->assertSame($post->id, $retrieved->tags->first()->pivot->post_id);
-        $this->assertSame($tag->id, $retrieved->tags->first()->pivot->tag_id);
+        $this->assertNotNull($retrieved->tags()->getResults()->first()->pivot);
+        $this->assertSame($post->id, $retrieved->tags()->getResults()->first()->pivot->post_id);
+        $this->assertSame($tag->id, $retrieved->tags()->getResults()->first()->pivot->tag_id);
     }
 
     public function testSyncRelation(): void
@@ -142,15 +142,15 @@ class RelationsTest extends DatabaseTestCase
         $tag3 = RelTag::create(['name' => 'Tag3']);
 
         $post->tags()->attach([$tag1->id, $tag2->id]);
-        $this->assertCount(2, $post->fresh()->tags);
+        $this->assertCount(2, $post->fresh()->tags()->getResults());
 
         $post->tags()->sync([$tag2->id, $tag3->id]);
 
         $retrieved = $post->fresh();
-        $this->assertCount(2, $retrieved->tags);
-        $this->assertContains('Tag2', $retrieved->tags->pluck('name')->toArray());
-        $this->assertContains('Tag3', $retrieved->tags->pluck('name')->toArray());
-        $this->assertNotContains('Tag1', $retrieved->tags->pluck('name')->toArray());
+        $this->assertCount(2, $retrieved->tags()->getResults());
+        $this->assertContains('Tag2', $retrieved->tags()->getResults()->pluck('name')->toArray());
+        $this->assertContains('Tag3', $retrieved->tags()->getResults()->pluck('name')->toArray());
+        $this->assertNotContains('Tag1', $retrieved->tags()->getResults()->pluck('name')->toArray());
     }
 
     public function testDetachRelation(): void
@@ -162,13 +162,13 @@ class RelationsTest extends DatabaseTestCase
         $tag2 = RelTag::create(['name' => 'DetachTag2']);
 
         $post->tags()->attach([$tag1->id, $tag2->id]);
-        $this->assertCount(2, $post->fresh()->tags);
+        $this->assertCount(2, $post->fresh()->tags()->getResults());
 
         $post->tags()->detach($tag1->id);
-        $this->assertCount(1, $post->fresh()->tags);
+        $this->assertCount(1, $post->fresh()->tags()->getResults());
 
         $post->tags()->detach();
-        $this->assertCount(0, $post->fresh()->tags);
+        $this->assertCount(0, $post->fresh()->tags()->getResults());
     }
 
     public function testMorphManyRelation(): void
@@ -180,8 +180,8 @@ class RelationsTest extends DatabaseTestCase
         $post->comments()->create(['user_id' => $user->id, 'body' => 'Comment 2']);
 
         $retrieved = RelPost::find($post->id);
-        $this->assertCount(2, $retrieved->comments);
-        $this->assertInstanceOf(RelComment::class, $retrieved->comments->first());
+        $this->assertCount(2, $retrieved->comments()->getResults());
+        $this->assertInstanceOf(RelComment::class, $retrieved->comments()->getResults()->first());
     }
 
     public function testMorphToRelation(): void
@@ -191,8 +191,8 @@ class RelationsTest extends DatabaseTestCase
         $comment = $post->comments()->create(['user_id' => $user->id, 'body' => 'A comment']);
 
         $retrieved = RelComment::find($comment->id);
-        $this->assertInstanceOf(RelPost::class, $retrieved->commentable);
-        $this->assertSame($post->id, $retrieved->commentable->id);
+        $this->assertInstanceOf(RelPost::class, $retrieved->commentable()->getResults());
+        $this->assertSame($post->id, $retrieved->commentable()->getResults()->id);
     }
 
     public function testEagerLoadingWith(): void
@@ -301,7 +301,7 @@ class RelationsTest extends DatabaseTestCase
 
         $user->posts()->saveMany($posts);
 
-        $this->assertCount(2, $user->fresh()->posts);
+        $this->assertCount(2, $user->fresh()->posts()->getResults());
     }
 
     public function testCreateManyRelatedModels(): void
@@ -313,7 +313,7 @@ class RelationsTest extends DatabaseTestCase
             ['title' => 'Created 2', 'body' => 'Body 2'],
         ]);
 
-        $this->assertCount(2, $user->fresh()->posts);
+        $this->assertCount(2, $user->fresh()->posts()->getResults());
     }
 
     public function testAssociateBelongsTo(): void

@@ -315,9 +315,7 @@ class InspectedMetric extends Model
 
     protected array $casts = ['8' => 'int'];
 
-    protected array $visible = ['0', '00', '7', 8];
-
-    protected array $hidden = [0];
+    protected array $hidden = [0, '07'];
 
     protected array $appends = ['7'];
 

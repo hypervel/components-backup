@@ -13,7 +13,7 @@ use function array_flip;
  *
  * Converting a model works out the same facts for every instance: which keys are dates and which
  * have casts or accessors. A plan holds those answers for a class and one set of casts, worked out
- * once. What a model can change on its own without changing them, such as its hidden attributes,
+ * once. What a model can change on its own without changing them, such as its appended accessors,
  * is still read from each model.
  *
  * Accessors run before the remaining casts so custom conversions observe the same order as
@@ -77,25 +77,12 @@ class SerializationPlan
     /** @var array<array-key, string> */
     public readonly array $declaredCasts;
 
-    /** @var array<int, string> */
-    public readonly array $hidden;
-
-    /** @var array<int, string> */
-    public readonly array $visible;
-
     /**
      * The class's hidden attribute names, as keys.
      *
      * @var array<array-key, int>
      */
     public readonly array $hiddenKeys;
-
-    /**
-     * The class's visible attribute names, as keys.
-     *
-     * @var array<array-key, int>
-     */
-    public readonly array $visibleKeys;
 
     /**
      * The plan last used for a model of the class whose casts were changed.
@@ -109,7 +96,6 @@ class SerializationPlan
      * @param bool $comparesCastProperties whether a model has the class's casts while the next five properties are the class's own
      * @param array<array-key, string> $declaredCasts the model's $casts property
      * @param array<int, string> $hidden
-     * @param array<int, string> $visible
      * @param null|array<array-key, null> $timestamps the date map before casts are applied, or null for instance-specific dates
      * @param list<string> $mutated the attributes that have an accessor
      * @param bool $defaultCastSerialization whether the class inherits the methods that convert primitive casts
@@ -127,7 +113,6 @@ class SerializationPlan
         public readonly string $keyType,
         public readonly bool $usesUniqueIds,
         array $hidden,
-        array $visible,
         public readonly ?array $timestamps,
         public readonly array $mutated,
         public readonly bool $defaultCastSerialization,
@@ -137,10 +122,7 @@ class SerializationPlan
         public readonly bool $inheritsAttributesToArray,
     ) {
         $this->declaredCasts = self::snapshot($declaredCasts);
-        $this->hidden = self::snapshot($hidden);
-        $this->visible = self::snapshot($visible);
-        $this->hiddenKeys = array_flip($this->hidden);
-        $this->visibleKeys = array_flip($this->visible);
+        $this->hiddenKeys = array_flip($hidden);
         $this->classify($casts);
     }
 

@@ -631,7 +631,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertNull($abigail->address);
+        $this->assertNull($abigail->address()->getResults());
         $this->assertSame('Laravel avenue 43', $abigail->address()->withTrashed()->first()->address);
 
         // restore
@@ -639,14 +639,14 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertSame('Laravel avenue 43', $abigail->address->address);
+        $this->assertSame('Laravel avenue 43', $abigail->address()->getResults()->address);
 
         // delete on model
-        $abigail->address->delete();
+        $abigail->address()->getResults()->delete();
 
         $abigail = $abigail->fresh();
 
-        $this->assertNull($abigail->address);
+        $this->assertNull($abigail->address()->getResults());
         $this->assertSame('Laravel avenue 43', $abigail->address()->withTrashed()->first()->address);
 
         // force delete
@@ -654,7 +654,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertNull($abigail->address);
+        $this->assertNull($abigail->address()->getResults());
     }
 
     public function testBelongsToRelationshipCanBeSoftDeleted(): void
@@ -671,7 +671,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertNull($abigail->group);
+        $this->assertNull($abigail->group()->getResults());
         $this->assertSame('admin', $abigail->group()->withTrashed()->first()->name);
 
         // restore
@@ -679,14 +679,14 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertSame('admin', $abigail->group->name);
+        $this->assertSame('admin', $abigail->group()->getResults()->name);
 
         // delete on model
-        $abigail->group->delete();
+        $abigail->group()->getResults()->delete();
 
         $abigail = $abigail->fresh();
 
-        $this->assertNull($abigail->group);
+        $this->assertNull($abigail->group()->getResults());
         $this->assertSame('admin', $abigail->group()->withTrashed()->first()->name);
 
         // force delete
@@ -710,8 +710,8 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertCount(1, $abigail->posts);
-        $this->assertSame('First Title', $abigail->posts->first()->title);
+        $this->assertCount(1, $abigail->posts()->getResults());
+        $this->assertSame('First Title', $abigail->posts()->getResults()->first()->title);
         $this->assertCount(2, $abigail->posts()->withTrashed()->get());
 
         // restore
@@ -719,14 +719,14 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertCount(2, $abigail->posts);
+        $this->assertCount(2, $abigail->posts()->getResults());
 
         // force delete
         $abigail->posts()->where('title', 'Second Title')->forceDelete();
 
         $abigail = $abigail->fresh();
 
-        $this->assertCount(1, $abigail->posts);
+        $this->assertCount(1, $abigail->posts()->getResults());
         $this->assertCount(1, $abigail->posts()->withTrashed()->get());
     }
 
@@ -845,7 +845,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
         $abigail = $abigail->fresh();
 
-        $this->assertCount(0, $abigail->posts()->first()->comments);
+        $this->assertCount(0, $abigail->posts()->first()->comments()->getResults());
         $this->assertCount(1, $abigail->posts()->first()->comments()->withTrashed()->get());
     }
 
@@ -1106,10 +1106,10 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         // https://github.com/laravel/framework/issues/42075
         [$taylor, $abigail] = $this->createUsers();
 
-        $this->assertCount(1, $abigail->self_referencing);
-        $this->assertTrue($abigail->self_referencing->first()->is($taylor));
+        $this->assertCount(1, $abigail->self_referencing()->getResults());
+        $this->assertTrue($abigail->self_referencing()->getResults()->first()->is($taylor));
 
-        $this->assertCount(0, $taylor->self_referencing);
+        $this->assertCount(0, $taylor->self_referencing()->getResults());
         $this->assertEquals(1, User::whereHas('self_referencing')->count());
     }
 

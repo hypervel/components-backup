@@ -103,7 +103,7 @@ class DatabaseEloquentBelongsToManySyncReturnValueTypeTest extends TestCase
             $this->assertSame(gettype($id), (new Article)->getKeyType());
         });
 
-        $user->articles->each(function (Article $article) {
+        $user->articles()->getResults()->each(function (Article $article) {
             $this->assertSame('0', (string) $article->pivot->visible);
         });
     }
@@ -260,7 +260,7 @@ class DatabaseEloquentBelongsToManySyncReturnValueTypeTest extends TestCase
             $this->assertSame(gettype($id), (new Article)->getKeyType());
         });
 
-        $user->articles->each(function (Article $article) {
+        $user->articles()->getResults()->each(function (Article $article) {
             $this->assertSame('1', (string) $article->pivot->visible);
         });
     }

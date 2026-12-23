@@ -140,17 +140,17 @@ class EloquentKeyTypeTest extends DatabaseTestCase
     {
         $store = (new Store)->forceFill(['code' => 12]);
 
-        $this->assertSame(['12'], $store->orders->pluck('store_code')->all());
-        $this->assertSame(['12'], $store->notes->pluck('notable_id')->all());
-        $this->assertCount(1, $store->lines);
-        $this->assertCount(1, $store->posts);
+        $this->assertSame(['12'], $store->orders()->getResults()->pluck('store_code')->all());
+        $this->assertSame(['12'], $store->notes()->getResults()->pluck('notable_id')->all());
+        $this->assertCount(1, $store->lines()->getResults());
+        $this->assertCount(1, $store->posts()->getResults());
 
         $order = Order::create(['store_code' => 12]);
 
-        $this->assertSame('12', $order->store->code);
+        $this->assertSame('12', $order->store()->getResults()->code);
         $this->assertTrue($order->store()->is(Store::find('12')));
         $this->assertFalse($order->store()->is(Store::find('0012')));
-        $this->assertSame('12', (new Note(['notable_type' => Store::class, 'notable_id' => 12]))->notable->code);
+        $this->assertSame('12', (new Note(['notable_type' => Store::class, 'notable_id' => 12]))->notable()->getResults()->code);
 
         $this->assertSame(['12'], Order::whereBelongsTo($store)->distinct()->pluck('store_code')->all());
         $this->assertSame(['12'], Note::whereMorphedTo('notable', $store)->pluck('notable_id')->all());
@@ -166,8 +166,8 @@ class EloquentKeyTypeTest extends DatabaseTestCase
 
         $this->assertSame(12, $store->getKey());
         $this->assertTrue($store->is($store->fresh()));
-        $this->assertFalse($store->order()->is($other->order));
-        $this->assertFalse($other->order->store()->is($store));
+        $this->assertFalse($store->order()->is($other->order()->getResults()));
+        $this->assertFalse($other->order()->getResults()->store()->is($store));
         $this->assertTrue((new Collection([$store]))->contains('12'));
         $this->assertFalse((new Collection([$store]))->contains('0012'));
         $this->assertCount(0, (new Collection([$store]))->find(['0012']));
@@ -222,13 +222,13 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $second = Branch::create(['code' => 12]);
         $order = Order::create(['store_code' => 12]);
 
-        $this->assertTrue($order->branch->is($second));
+        $this->assertTrue($order->branch()->getResults()->is($second));
         $this->assertTrue($order->load('branch')->branch->is($second));
         $this->assertFalse($order->branch()->is($first));
         $this->assertFalse($first->orders()->one()->is($order));
-        $this->assertFalse($second->orders()->one()->is($first->orders->first()));
+        $this->assertFalse($second->orders()->one()->is($first->orders()->getResults()->first()));
 
-        $this->assertSame(['12', '12'], $second->orders->pluck('store_code')->all());
+        $this->assertSame(['12', '12'], $second->orders()->getResults()->pluck('store_code')->all());
         $this->assertSame(['12', '12'], $second->load('orders')->orders->pluck('store_code')->all());
         $this->assertSame(['12', '12'], Order::whereBelongsTo($second, 'branch')->pluck('store_code')->all());
 
@@ -266,7 +266,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $reply = Reply::create(['topic_id' => 1, 'pinned' => 0]);
 
         $this->assertTrue($topic->replyWithSamePin()->is($reply));
-        $this->assertTrue($topic->replyWithSamePin->is($reply));
+        $this->assertTrue($topic->replyWithSamePin()->getResults()->is($reply));
         $this->assertTrue($topic->load('replyWithSamePin')->replyWithSamePin->is($reply));
     }
 

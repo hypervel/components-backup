@@ -65,7 +65,7 @@ class ChangeDetector
 
             if (! $relatedModel->relationLoaded($relationName)) {
                 try {
-                    $relation = Relation::withConstraintsForNestedRelation(fn () => $relatedModel->{$relationName}());
+                    $relation = $relatedModel->{$relationName}();
                     $missingMorphType = $relation instanceof MorphTo
                         && $relation->eagerLoadingPlaceholder
                         && $relation->getParentKey() !== null;

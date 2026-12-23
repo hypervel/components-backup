@@ -314,10 +314,8 @@ abstract class Factory
         });
 
         // Unlike Laravel, use the model's own collection rather than a plain Eloquent collection, as make() does
-        // for a count. Like make(), build it without automatic eager loading.
-        return Model::withoutAutomaticallyEagerLoadingRelationships(
-            fn () => $this->newModel()->newCollection($models->all()),
-        );
+        // for a count.
+        return $this->newModel()->newCollection($models->all());
     }
 
     /**
@@ -446,30 +444,27 @@ abstract class Factory
      */
     public function make(callable|array $attributes = [], ?Model $parent = null): EloquentCollection|Model
     {
-        // Unlike Laravel, which toggles the worker-wide setting, suppress it only for this coroutine.
-        return Model::withoutAutomaticallyEagerLoadingRelationships(function () use ($attributes, $parent) {
-            if (! empty($attributes)) {
-                return $this->state($attributes)->make([], $parent);
-            }
+        if (! empty($attributes)) {
+            return $this->state($attributes)->make([], $parent);
+        }
 
-            if ($this->count === null) {
-                return tap($this->makeInstance($parent), function ($instance) {
-                    $this->callAfterMaking(new Collection([$instance]));
-                });
-            }
+        if ($this->count === null) {
+            return tap($this->makeInstance($parent), function ($instance) {
+                $this->callAfterMaking(new Collection([$instance]));
+            });
+        }
 
-            if ($this->count < 1) {
-                return $this->newModel()->newCollection();
-            }
+        if ($this->count < 1) {
+            return $this->newModel()->newCollection();
+        }
 
-            $instances = $this->newModel()->newCollection(array_map(function () use ($parent) {
-                return $this->makeInstance($parent);
-            }, range(1, $this->count)));
+        $instances = $this->newModel()->newCollection(array_map(function () use ($parent) {
+            return $this->makeInstance($parent);
+        }, range(1, $this->count)));
 
-            $this->callAfterMaking($instances);
+        $this->callAfterMaking($instances);
 
-            return $instances;
-        });
+        return $instances;
     }
 
     /**
@@ -496,10 +491,8 @@ abstract class Factory
         });
 
         // Unlike Laravel, use the model's own collection rather than a plain Eloquent collection, as make() does
-        // for a count. Like make(), build it without automatic eager loading.
-        return Model::withoutAutomaticallyEagerLoadingRelationships(
-            fn () => $this->newModel()->newCollection($models->all()),
-        );
+        // for a count.
+        return $this->newModel()->newCollection($models->all());
     }
 
     /**

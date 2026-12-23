@@ -83,8 +83,8 @@ class DatabaseEloquentMorphOneOfManyTest extends TestCase
             'state' => 'active',
         ]);
 
-        $this->assertNotNull($product->current_state);
-        $this->assertSame('active', $product->current_state->state);
+        $this->assertNotNull($product->current_state()->getResults());
+        $this->assertSame('active', $product->current_state()->getResults()->state);
     }
 
     public function testMorphType(): void
@@ -102,8 +102,8 @@ class DatabaseEloquentMorphOneOfManyTest extends TestCase
         $state->stateful_type = 'bar';
         $state->save();
 
-        $this->assertNotNull($product->current_state);
-        $this->assertSame('active', $product->current_state->state);
+        $this->assertNotNull($product->current_state()->getResults());
+        $this->assertSame('active', $product->current_state()->getResults()->state);
     }
 
     public function testForceCreateMorphType(): void
@@ -114,7 +114,7 @@ class DatabaseEloquentMorphOneOfManyTest extends TestCase
         ]);
 
         $this->assertNotNull($state);
-        $this->assertSame(Product::class, $product->current_state->stateful_type);
+        $this->assertSame(Product::class, $product->current_state()->getResults()->stateful_type);
     }
 
     public function testExists(): void

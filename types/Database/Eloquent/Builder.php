@@ -315,13 +315,13 @@ function testAfterQuery(Builder $query, Builder $collectedQuery, Closure $pluckC
     assertType(
         'Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>',
         $query->afterQuery(function (EloquentCollection $users): void {
-            $users->makeHidden('password');
+            $users->modelKeys();
         })
     );
     assertType(
         'Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\CollectedUser>',
         $collectedQuery->afterQuery(function (CollectedUsers $users): void {
-            $users->makeHidden('password');
+            $users->modelKeys();
         })
     );
     assertType(

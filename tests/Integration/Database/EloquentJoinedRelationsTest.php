@@ -111,13 +111,13 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
         Book::withJoined('author:id,name')->findOrFail(1, ['id']);
     }
 
-    public function testCheckingARelationRequiresItsForeignKey(): void
+    public function testQueryingARelationRequiresItsForeignKey(): void
     {
         $book = Book::findOrFail(1, ['id']);
 
         $this->assertSame(['id' => 1], $book->getAttributes());
         try {
-            isset($book->author);
+            $book->author()->getResults();
             $this->fail('The missing foreign key was ignored.');
         } catch (MissingAttributeException $exception) {
             $this->assertStringContainsString('[author_id]', $exception->getMessage());

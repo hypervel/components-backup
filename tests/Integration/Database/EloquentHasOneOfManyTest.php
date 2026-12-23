@@ -87,8 +87,8 @@ class EloquentHasOneOfManyTest extends DatabaseTestCase
             'updated_at' => '2023-01-02',
         ]);
 
-        $this->assertSame($user->oldest_updated_state->id, $oldestState->id);
-        $this->assertSame($user->oldest_updated_oldest_created_state->id, $oldestState->id);
+        $this->assertSame($user->oldest_updated_state()->getResults()->id, $oldestState->id);
+        $this->assertSame($user->oldest_updated_oldest_created_state()->getResults()->id, $oldestState->id);
 
         $users = User::with('latest_updated_state', 'latest_updated_latest_created_state')->get();
 

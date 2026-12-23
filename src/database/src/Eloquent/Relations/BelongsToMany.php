@@ -214,7 +214,7 @@ class BelongsToMany extends Relation
     {
         $this->performJoin();
 
-        if (static::shouldAddConstraints()) {
+        if (static::shouldAddConstraints($this->parent)) {
             $this->addWhereConstraints();
         }
     }

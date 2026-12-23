@@ -75,16 +75,7 @@ class Builder extends BaseBuilder
         $builder = $this->applyScopes();
         $source = $builder->getQuery()->stream($columns);
         $instance = $builder->newModelInstance();
-        $preventsLazyLoading = BaseModel::preventsLazyLoading();
-        $stream = $source->mapRows(static function (stdClass $row) use ($instance, $preventsLazyLoading) {
-            $model = $instance->newFromBuilder($row);
-
-            if ($preventsLazyLoading) {
-                $model->preventsLazyLoading = true;
-            }
-
-            return $model;
-        });
+        $stream = $source->mapRows(static fn (stdClass $row) => $instance->newFromBuilder($row));
 
         if ($this->afterQueryCallbacks === []) {
             return $stream;

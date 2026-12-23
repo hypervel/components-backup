@@ -52,7 +52,6 @@ use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Number;
 use Hypervel\Support\Str;
 use Hypervel\Support\StrCache;
-use Hypervel\Support\Stringable as SupportStringable;
 use Hypervel\Support\Traits\ForwardsCalls;
 use InvalidArgumentException;
 use JsonException;
@@ -82,7 +81,6 @@ use function array_replace;
 use function array_unique;
 use function array_values;
 use function assert;
-use function call_user_func;
 use function count;
 use function ctype_lower;
 use function filter_var;
@@ -144,11 +142,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     protected const string IGNORE_ON_TOUCH_CONTEXT_KEY = '__database.model.ignore_on_touch';
 
     /**
-     * Context key for suppressing automatic eager loading of relationships.
-     */
-    protected const string AUTOMATIC_EAGER_LOADING_SUPPRESSED_CONTEXT_KEY = '__database.model.automatic_eager_loading_suppressed';
-
-    /**
      * Context key for storing whether broadcasting is enabled.
      */
     protected const string BROADCASTING_CONTEXT_KEY = '__database.model.broadcasting';
@@ -182,7 +175,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * The methods a class must inherit unchanged for toArray() to guard recursion without calling them.
      */
     protected const array RECURSION_GUARD_METHODS = [
-        'withoutRecursion', 'getRecursionCache', 'getRecursiveCallStack', 'setRecursiveCallValue', 'clearRecursiveCallValue',
+        'withoutRecursion', 'getRecursionCache', 'getRecursionState', 'getRecursiveCallStack', 'setRecursiveCallValue',
+        'clearRecursiveCallValue',
     ];
 
     /**
@@ -190,32 +184,44 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      *
      * These are the methods the constructor's steps and the framework's own initializers call for every
      * model given no attributes. casts() is left out on purpose: its definitions may be reused across instances.
+     * isUnguarded() is listed because getGuarded() skips it for a class whose state is recorded.
      */
     protected const array CONSTRUCTION_METHODS = [
         '__construct', 'bootIfNotBooted', 'initializeTraits', 'initializeModelAttributes',
         'mergeDefaultAttributes', 'defaults', 'syncOriginal', 'getAttributes',
         'mergeAttributesFromCachedCasts', 'mergeAttributesFromClassCasts', 'mergeAttributesFromAttributeCasts',
-        'fill', 'totallyGuarded', 'getFillable', 'getGuarded', 'isUnguarded', 'fillableFromArray',
-        'ensureCastsAreStringValues', 'flushCastCaches',
+        'fill', 'fillableFromArray', 'isUnguarded', 'ensureCastsAreStringValues', 'flushCastCaches',
     ];
 
     /**
-     * The model properties that replace Laravel's configuration attributes.
+     * Laravel's configuration attributes Hypervel does not read, and what replaces each.
+     *
+     * @var array<string, string>
      */
     protected const array UNSUPPORTED_ATTRIBUTES = [
-        'Hypervel\Database\Eloquent\Attributes\Table' => '$table, $primaryKey, $keyType, $incrementing, $timestamps and $dateFormat properties',
-        'Hypervel\Database\Eloquent\Attributes\Connection' => '$connection property',
-        'Hypervel\Database\Eloquent\Attributes\DateFormat' => '$dateFormat property',
-        'Hypervel\Database\Eloquent\Attributes\WithoutIncrementing' => '$incrementing property as false',
-        'Hypervel\Database\Eloquent\Attributes\WithoutTimestamps' => '$timestamps property as false',
-        'Hypervel\Database\Eloquent\Attributes\Fillable' => '$fillable property',
-        'Hypervel\Database\Eloquent\Attributes\Guarded' => '$guarded property',
-        'Hypervel\Database\Eloquent\Attributes\Unguarded' => '$guarded property as []',
-        'Hypervel\Database\Eloquent\Attributes\Hidden' => '$hidden property',
-        'Hypervel\Database\Eloquent\Attributes\Visible' => '$visible property',
-        'Hypervel\Database\Eloquent\Attributes\Appends' => '$appends property',
-        'Hypervel\Database\Eloquent\Attributes\Touches' => '$touches property',
-        'Hypervel\Database\Eloquent\Attributes\Refreshes' => '$refreshes property',
+        'Hypervel\Database\Eloquent\Attributes\Table' => 'Declare the model\'s $table, $primaryKey, $keyType, $incrementing, $timestamps and $dateFormat properties instead.',
+        'Hypervel\Database\Eloquent\Attributes\Connection' => 'Declare the model\'s $connection property instead.',
+        'Hypervel\Database\Eloquent\Attributes\DateFormat' => 'Declare the model\'s $dateFormat property instead.',
+        'Hypervel\Database\Eloquent\Attributes\WithoutIncrementing' => 'Declare the model\'s $incrementing property as false instead.',
+        'Hypervel\Database\Eloquent\Attributes\WithoutTimestamps' => 'Declare the model\'s $timestamps property as false instead.',
+        'Hypervel\Database\Eloquent\Attributes\Fillable' => 'Declare the model\'s $fillable property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Guarded' => 'Declare the model\'s $guarded property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Unguarded' => 'Declare the model\'s $guarded property as [] instead.',
+        'Hypervel\Database\Eloquent\Attributes\Hidden' => 'Declare the model\'s $hidden property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Visible' => 'List the attributes to leave out in the $hidden property, or return the model through an API resource.',
+        'Hypervel\Database\Eloquent\Attributes\Appends' => 'Declare the model\'s $appends property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Touches' => 'Declare the model\'s $touches property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Refreshes' => 'Declare the model\'s $refreshes property instead.',
+    ];
+
+    /**
+     * Laravel model properties Hypervel does not read, and what replaces each.
+     *
+     * @var array<string, string>
+     */
+    protected const array UNSUPPORTED_PROPERTIES = [
+        'visible' => 'List the attributes to leave out in the $hidden property, or return the model through an API resource.',
+        'preventsLazyLoading' => 'Reading a relation that is not loaded always throws. Load it with with(), load() or loadMissing().',
     ];
 
     /**
@@ -263,11 +269,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * @var list<string>
      */
     protected array $refreshes = [];
-
-    /**
-     * Indicates whether lazy loading will be prevented on this model.
-     */
-    public bool $preventsLazyLoading = false;
 
     /**
      * The number of models to return for pagination.
@@ -349,35 +350,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * @var array<class-string<self>, array<int|string, Closure|Scope<*>>>
      */
     protected static array $globalScopes = [];
-
-    /**
-     * Indicates whether lazy loading should be restricted on all models.
-     */
-    protected static bool $modelsShouldPreventLazyLoading = false;
-
-    /**
-     * Indicates whether relations should be automatically loaded on all models when they are accessed.
-     */
-    protected static bool $modelsShouldAutomaticallyEagerLoadRelationships = false;
-
-    /**
-     * The callback that is responsible for handling lazy loading violations.
-     *
-     * @var null|(callable(self, string, LazyLoadingViolationException): mixed)
-     */
-    protected static mixed $lazyLoadingViolationCallback = null;
-
-    /**
-     * Indicates if an exception should be thrown instead of silently discarding non-fillable attributes.
-     */
-    protected static bool $modelsShouldPreventSilentlyDiscardingAttributes = false;
-
-    /**
-     * The callback that is responsible for handling discarded attribute violations.
-     *
-     * @var null|(callable(self, array<int, string>, MassAssignmentException): mixed)
-     */
-    protected static mixed $discardedAttributeViolationCallback = null;
 
     // UseEloquentBuilder and CollectedBy replace Laravel's static $builder and $collectionClass.
 
@@ -779,6 +751,22 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
+     * Reject what the model class declares that Eloquent does not support.
+     *
+     * A model runs these checks when it boots and first builds its column map. The analyzer runs them
+     * for every model, so each rejected declaration is also reported during analysis.
+     *
+     * @internal
+     *
+     * @throws LogicException
+     */
+    public static function ensureValidDeclaration(): void
+    {
+        static::resolveTraitMethods();
+        static::columnMap();
+    }
+
+    /**
      * Reject settings PHP would otherwise silently ignore, including those inherited from traits.
      *
      * @param ReflectionClass<static> $model
@@ -802,7 +790,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
                 if (isset(self::UNSUPPORTED_ATTRIBUTES[$name])) {
                     throw new LogicException(sprintf(
-                        "The #[%s] attribute on [%s] is not supported in Hypervel. Declare the model's %s instead.",
+                        'The #[%s] attribute on [%s] is not supported in Hypervel. %s',
                         class_basename($name),
                         $declaration->name,
                         self::UNSUPPORTED_ATTRIBUTES[$name],
@@ -819,6 +807,17 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         foreach ($replacements as $name => $replacement) {
             if ($model->hasProperty($name) && ($property = $model->getProperty($name))->isStatic()) {
                 throw new LogicException("The \${$name} property on [{$property->class}] is not supported in Hypervel. Use {$replacement} instead.");
+            }
+        }
+
+        foreach (self::UNSUPPORTED_PROPERTIES as $name => $replacement) {
+            if ($model->hasProperty($name)) {
+                throw new LogicException(sprintf(
+                    'The $%s property on [%s] is not supported in Hypervel. %s',
+                    $name,
+                    $model->getProperty($name)->class,
+                    $replacement,
+                ));
             }
         }
     }
@@ -936,106 +935,13 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         return false;
     }
 
-    /**
-     * Indicate that models should prevent lazy loading and silently discarding attributes.
-     *
-     * Toggles worker-wide strict-mode flags that apply to every model
-     * operation across all coroutines.
-     */
-    #[BootOnly]
-    public static function shouldBeStrict(bool $shouldBeStrict = true): void
-    {
-        static::preventLazyLoading($shouldBeStrict);
-        static::preventSilentlyDiscardingAttributes($shouldBeStrict);
-    }
+    // Unlike Laravel, there is no shouldBeStrict(), preventLazyLoading(), automaticallyEagerLoadRelationships() or
+    // handleLazyLoadingViolationUsing(). Reading a relation that is not loaded always throws a
+    // LazyLoadingViolationException: load it with with(), load() or loadMissing().
 
-    /**
-     * Prevent model relationships from being lazy loaded.
-     *
-     * The flag persists in a static property for the worker lifetime and
-     * applies to every relationship access across all coroutines.
-     */
-    #[BootOnly]
-    public static function preventLazyLoading(bool $value = true): void
-    {
-        static::$modelsShouldPreventLazyLoading = $value;
-    }
-
-    /**
-     * Determine if model relationships should be automatically eager loaded when accessed.
-     *
-     * The flag persists in a static property for the worker lifetime and
-     * applies to every relationship access across all coroutines.
-     */
-    #[BootOnly]
-    public static function automaticallyEagerLoadRelationships(bool $value = true): void
-    {
-        static::$modelsShouldAutomaticallyEagerLoadRelationships = $value;
-    }
-
-    /**
-     * Execute a callback without automatically eager loading relationships for the models it retrieves or makes.
-     *
-     * Uses Context, so concurrent coroutines keep the boot setting.
-     *
-     * @template TReturn
-     *
-     * @param callable(): TReturn $callback
-     * @return TReturn
-     */
-    public static function withoutAutomaticallyEagerLoadingRelationships(callable $callback): mixed
-    {
-        $wasSuppressed = CoroutineContext::get(self::AUTOMATIC_EAGER_LOADING_SUPPRESSED_CONTEXT_KEY, false);
-
-        CoroutineContext::set(self::AUTOMATIC_EAGER_LOADING_SUPPRESSED_CONTEXT_KEY, true);
-
-        try {
-            return $callback();
-        } finally {
-            CoroutineContext::set(self::AUTOMATIC_EAGER_LOADING_SUPPRESSED_CONTEXT_KEY, $wasSuppressed);
-        }
-    }
-
-    /**
-     * Register a callback that is responsible for handling lazy loading violations.
-     *
-     * The callback persists in a static property for the worker lifetime and
-     * runs on every lazy-loading violation across all coroutines.
-     *
-     * @param null|(callable(self, string, LazyLoadingViolationException): mixed) $callback
-     */
-    #[BootOnly]
-    public static function handleLazyLoadingViolationUsing(?callable $callback): void
-    {
-        static::$lazyLoadingViolationCallback = $callback;
-    }
-
-    /**
-     * Prevent non-fillable attributes from being silently discarded.
-     *
-     * The flag persists in a static property for the worker lifetime and
-     * applies to every mass assignment across all coroutines.
-     */
-    #[BootOnly]
-    public static function preventSilentlyDiscardingAttributes(bool $value = true): void
-    {
-        static::$modelsShouldPreventSilentlyDiscardingAttributes = $value;
-    }
-
-    /**
-     * Register a callback that is responsible for handling discarded attribute violations.
-     *
-     * The callback persists in a static property for the worker lifetime
-     * and runs on every discarded-attribute violation across all
-     * coroutines.
-     *
-     * @param null|(callable(self, array<int, string>, MassAssignmentException): mixed) $callback
-     */
-    #[BootOnly]
-    public static function handleDiscardedAttributeViolationUsing(?callable $callback): void
-    {
-        static::$discardedAttributeViolationCallback = $callback;
-    }
+    // Unlike Laravel, there is no preventSilentlyDiscardingAttributes() or handleDiscardedAttributeViolationUsing().
+    // Filling an attribute that is not fillable always throws a MassAssignmentException: pass validated input,
+    // or use forceFill().
 
     /**
      * Prevent accessing missing attributes on retrieved models.
@@ -1105,48 +1011,29 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      */
     public function fill(array $attributes): static
     {
-        $totallyGuarded = $this->totallyGuarded();
-
         $fillable = $this->fillableFromArray($attributes);
+
+        // Unlike Laravel, an attribute that is not fillable is never left out without a word.
+        if (count($attributes) !== count($fillable) && ($discarded = array_diff_key($attributes, $fillable)) !== []) {
+            throw new MassAssignmentException(sprintf(
+                'Add fillable property [%s] to allow mass assignment on [%s].',
+                implode(', ', array_keys($discarded)),
+                $this::class
+            ));
+        }
 
         foreach ($fillable as $key => $value) {
             $key = (string) $key;
 
-            // The developers may choose to place some attributes in the "fillable" array
-            // which means only those attributes may be set through mass assignment to
-            // the model, and all others will just get ignored for security reasons.
-            if ($this->isFillable($key)) {
-                $this->setAttribute($key, $value);
-            } elseif ($totallyGuarded || static::preventsSilentlyDiscardingAttributes()) {
-                $exception = new MassAssignmentException(sprintf(
+            if (! $this->isFillable($key)) {
+                throw new MassAssignmentException(sprintf(
                     'Add [%s] to fillable property to allow mass assignment on [%s].',
                     $key,
                     $this::class
                 ));
-
-                if (isset(static::$discardedAttributeViolationCallback)) {
-                    call_user_func(static::$discardedAttributeViolationCallback, $this, [$key], $exception);
-                } else {
-                    throw $exception;
-                }
             }
-        }
 
-        if (count($attributes) !== count($fillable)
-            && static::preventsSilentlyDiscardingAttributes()) {
-            $keys = array_map(strval(...), array_diff(array_keys($attributes), array_keys($fillable)));
-
-            $exception = new MassAssignmentException(sprintf(
-                'Add fillable property [%s] to allow mass assignment on [%s].',
-                implode(', ', $keys),
-                $this::class
-            ));
-
-            if (isset(static::$discardedAttributeViolationCallback)) {
-                call_user_func(static::$discardedAttributeViolationCallback, $this, $keys, $exception);
-            } else {
-                throw $exception;
-            }
+            $this->setAttribute($key, $value);
         }
 
         return $this;
@@ -1211,8 +1098,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         // Unlike Laravel, casts the new model already has are not merged into it and an empty array is not
         // filled, for a class that inherits the methods those calls run: neither would change the model.
         $defaultSetup = static::$defaultInstanceSetup[static::class] ??= static::inheritsModelMethods([
-            'mergeCasts', 'ensureCastsAreStringValues', 'flushCastCaches', 'fill', 'totallyGuarded',
-            'getFillable', 'getGuarded', 'isUnguarded', 'fillableFromArray',
+            'mergeCasts', 'ensureCastsAreStringValues', 'flushCastCaches', 'fill', 'fillableFromArray',
         ]);
 
         if (! $defaultSetup || $this->casts !== $model->casts) {
@@ -1250,8 +1136,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
                 ...self::RECURSION_GUARD_METHODS, 'newCollection', 'resolveCollectionFromAttribute', 'setRawAttributes',
                 'setConnection', 'setTable', 'getTable', 'mergeCasts', 'ignoresModelEvent', 'toArray', 'relationsToArray',
                 'getArrayableRelations', 'setRelation', '__get', 'getAttribute', 'readsAttributeDirectly', 'serializeStoredDate',
-            ])) || (static::$resolvedCollectionClasses[$class] ?? null) !== Collection::class
-            || Model::isAutomaticallyEagerLoadingRelationships()) {
+            ])) || (static::$resolvedCollectionClasses[$class] ?? null) !== Collection::class) {
             return null;
         }
 
@@ -1369,11 +1254,11 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      */
     public function loadMorph(string $relation, array $relations): static
     {
-        if (! $this->{$relation}) {
+        $model = $this->loadMissing($relation)->getRelation($relation);
+
+        if (! $model) {
             return $this;
         }
-
-        $model = $this->{$relation};
 
         $model->load($relations[$model::class] ?? $relations[$model->getMorphClass()] ?? []);
 
@@ -1480,11 +1365,11 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      */
     public function loadMorphAggregate(string $relation, array $relations, Expression|string $column, ?string $function = null): static
     {
-        if (! $this->{$relation}) {
+        $model = $this->loadMissing($relation)->getRelation($relation);
+
+        if (! $model) {
             return $this;
         }
-
-        $model = $this->{$relation};
 
         $model->loadAggregate($relations[$model::class] ?? $relations[$model->getMorphClass()] ?? [], $column, $function);
 
@@ -2794,7 +2679,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         // that customizes a method this does without keeps converting each model on its own.
         if (! (static::$defaultCollectionSerialization[$class] ??= $first::inheritsModelMethods([
             ...self::RECURSION_GUARD_METHODS, 'toArray', 'jsonSerialize', 'relationsToArray', 'getArrayableRelations',
-            'getArrayableItems', 'getHidden', 'getVisible',
+            'getArrayableItems', 'getHidden',
         ]))) {
             return null;
         }
@@ -2830,7 +2715,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
                 // A relation the model leaves out of its array is not converted. Most models hide nothing,
                 // which is checked here to save them the call.
-                if (($model->hidden !== [] || $model->visible !== []) && $model->hidesRelation($name)) {
+                if ($model->hidden !== [] && $model->hidesRelation($name)) {
                     continue;
                 }
 
@@ -2876,7 +2761,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
             foreach ($model->relations as $name => $related) {
                 if ($related !== null
                     && ! ($related instanceof self && $related->relations === [] && isset($pass->related[$related]))
-                    && (($model->hidden === [] && $model->visible === []) || ! $model->hidesRelation($name))) {
+                    && ($model->hidden === [] || ! $model->hidesRelation($name))) {
                     $converted[$key] = $model->toArrayWithoutRecursion(null, $pass, $plan);
 
                     continue 2;
@@ -2901,13 +2786,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     private function hidesRelation(int|string $name): bool
     {
         // Like array_flip() in getArrayableItems(), match 0 with '0' but not '00'.
-        if (in_array((string) $name, $this->hidden, true) || (is_int($name) && in_array($name, $this->hidden, true))) {
-            return true;
-        }
-
-        return $this->visible !== []
-            && ! in_array((string) $name, $this->visible, true)
-            && (! is_int($name) || ! in_array($name, $this->visible, true));
+        return in_array((string) $name, $this->hidden, true) || (is_int($name) && in_array($name, $this->hidden, true));
     }
 
     /**
@@ -3133,7 +3012,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * @param array<int, array<array-key, mixed>|object> $records
      * @return null|array<int, static>
      */
-    public function newManyFromBuilder(array $records, bool $preventsLazyLoading = false, UnitEnum|string|null $connection = null): ?array
+    public function newManyFromBuilder(array $records, UnitEnum|string|null $connection = null): ?array
     {
         // Custom constructors and initializers run on each instance. For models we can copy,
         // construction-time calls such as setTable() and fill() run once per result.
@@ -3181,11 +3060,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
             // setConnection() is the framework's own here, so once on the copy source is once for every row.
             $prototype->setConnection($connection);
-
-            // Nothing of the class's own runs for a row that is assigned and fires no event, so the flag is set once.
-            if ($preventsLazyLoading && ! $firesRetrieved) {
-                $prototype->preventsLazyLoading = true;
-            }
         }
 
         $models = [];
@@ -3202,20 +3076,10 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
                 $model->setRawAttributes((array) $record, true);
 
                 $model->setConnection($connection);
-
-                // The class's own steps above may lazy load, so the flag follows them.
-                if ($preventsLazyLoading && ! $firesRetrieved) {
-                    $model->preventsLazyLoading = true;
-                }
             }
 
             if ($firesRetrieved) {
                 $model->fireModelEvent('retrieved', false);
-
-                // A retrieved listener may lazy load, so the flag follows the event.
-                if ($preventsLazyLoading) {
-                    $model->preventsLazyLoading = true;
-                }
             }
 
             $models[$key] = $model;
@@ -3952,31 +3816,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
-     * Determine if lazy loading is disabled.
-     */
-    public static function preventsLazyLoading(): bool
-    {
-        return static::$modelsShouldPreventLazyLoading;
-    }
-
-    /**
-     * Determine if relationships are being automatically eager loaded when accessed.
-     */
-    public static function isAutomaticallyEagerLoadingRelationships(): bool
-    {
-        return static::$modelsShouldAutomaticallyEagerLoadRelationships
-            && ! CoroutineContext::get(self::AUTOMATIC_EAGER_LOADING_SUPPRESSED_CONTEXT_KEY, false);
-    }
-
-    /**
-     * Determine if discarding guarded attribute fills is disabled.
-     */
-    public static function preventsSilentlyDiscardingAttributes(): bool
-    {
-        return static::$modelsShouldPreventSilentlyDiscardingAttributes;
-    }
-
-    /**
      * Determine if accessing missing attributes is disabled.
      *
      * @throws RuntimeException Always - reading a missing attribute on a retrieved model always throws in Hypervel
@@ -4055,11 +3894,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$guessedResources = [];
         static::$resourceAttributes = [];
         self::flushScopeCaches();
-        static::$modelsShouldPreventLazyLoading = false;
-        static::$modelsShouldAutomaticallyEagerLoadRelationships = false;
-        static::$lazyLoadingViolationCallback = null;
-        static::$modelsShouldPreventSilentlyDiscardingAttributes = false;
-        static::$discardedAttributeViolationCallback = null;
         static::$resolvedBuilderClasses = [];
         static::$isSoftDeletable = [];
         static::$isPrunable = [];
@@ -4238,10 +4072,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
             return $resolver($this);
         }
 
-        if (str_starts_with($method, 'through')
-            && method_exists($this, $relationMethod = (new SupportStringable($method))->after('through')->lcfirst()->toString())) {
-            return $this->through($relationMethod);
-        }
+        // Unlike Laravel, throughFoo() is not read as through('foo'): a method's name carries no meaning.
 
         return $this->forwardCallTo($this->newQuery(), $method, $parameters);
     }
@@ -4296,8 +4127,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->attributeCastCache = [];
         $this->attributeCastStoredValues = [];
         $this->flushCastCaches();
-        $this->relationAutoloadCallback = null;
-        $this->relationAutoloadContext = null;
 
         // Unlike Laravel, this names every stored property, including a subclass's private ones under
         // PHP's own keys, without running property hooks. Virtual properties store nothing, so the
@@ -4321,9 +4150,5 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->initializeModelAttributes();
 
         $this->modelInitialized = true;
-
-        if (static::isAutomaticallyEagerLoadingRelationships()) {
-            $this->withRelationshipAutoloading();
-        }
     }
 }

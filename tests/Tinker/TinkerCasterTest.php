@@ -41,12 +41,13 @@ class TinkerCasterTest extends TestCase
 
     public function testCanCastModelWithoutAppendedAttributes(): void
     {
-        $model = new TinkerCasterModel;
+        $model = new class extends TinkerCasterModel {
+            protected array $hidden = ['secret'];
+        };
         $model->setRawAttributes([
             'name' => 'Taylor',
             'secret' => 'hidden',
         ]);
-        $model->setHidden(['secret']);
         $model->setRelation('roles', $roles = new Collection(['admin']));
 
         $result = TinkerCaster::castModel($model);
@@ -59,20 +60,20 @@ class TinkerCasterTest extends TestCase
 
     public function testCanCastMultipleAppendedAccessorsWithVisibility(): void
     {
-        $model = new TinkerCasterModel;
+        $model = new class extends TinkerCasterModel {
+            protected array $hidden = ['last_name', 'initials'];
+        };
         $model->setRawAttributes([
             'first_name' => 'Taylor',
             'last_name' => 'Otwell',
         ]);
         $model->setAppends(['full_name', 'initials']);
-        $model->setVisible(['first_name', 'full_name']);
-        $model->setHidden(['last_name', 'initials']);
 
         $result = TinkerCaster::castModel($model);
 
         $this->assertSame('Taylor', $result[Caster::PREFIX_VIRTUAL . 'first_name']);
         $this->assertSame('Otwell', $result[Caster::PREFIX_PROTECTED . 'last_name']);
-        $this->assertSame('Taylor Otwell', $result[Caster::PREFIX_VIRTUAL . 'full_name']);
+        $this->assertSame('Taylor Otwell', $result['full_name']);
         $this->assertSame('TO', $result[Caster::PREFIX_PROTECTED . 'initials']);
         $this->assertSame(1, $model->fullNameAccesses);
         $this->assertSame(1, $model->initialsAccesses);

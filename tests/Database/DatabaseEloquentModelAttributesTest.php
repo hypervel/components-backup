@@ -83,7 +83,13 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'Hidden' => [static fn () => new class extends Model {
                 use HidesPassword;
             }, '$hidden'],
-            'Visible' => [static fn () => new #[Visible] class extends Model {}, '$visible'],
+            'Visible' => [static fn () => new #[Visible] class extends Model {}, 'List the attributes to leave out in the $hidden property'],
+            'visible' => [static fn () => new class extends Model {
+                protected array $visible = ['name'];
+            }, 'The $visible property'],
+            'preventsLazyLoading' => [static fn () => new class extends Model {
+                public bool $preventsLazyLoading = false;
+            }, 'The $preventsLazyLoading property'],
             'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'],
             'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'],
             'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'],
@@ -359,16 +365,10 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame(['name', 'email', 'phone'], $model->getFillable());
     }
 
-    public function testMergeHiddenWorksWithProperty(): void
-    {
-        $model = new ModelWithHiddenProperty;
-
-        $this->assertSame(['password', 'secret'], $model->getHidden());
-
-        $model->mergeHidden(['api_key']);
-
-        $this->assertSame(['password', 'secret', 'api_key'], $model->getHidden());
-    }
+    // REMOVED: testMergeHiddenWorksWithProperty, testMergeHiddenWithEmptyArrayIsNoop,
+    // testMergeVisibleWithEmptyArrayIsNoop, testSetHiddenOverridesProperty and
+    // testTraitInitializerMergesVisibleWithProperty - a model cannot change what it hides in Hypervel,
+    // and there is no $visible list.
 
     public function testMergeFillableWithEmptyArrayIsNoop(): void
     {
@@ -379,28 +379,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
         $this->assertSame($model, $result);
         $this->assertSame($original, $model->getFillable());
-    }
-
-    public function testMergeHiddenWithEmptyArrayIsNoop(): void
-    {
-        $model = new ModelWithHiddenProperty;
-        $original = $model->getHidden();
-
-        $result = $model->mergeHidden([]);
-
-        $this->assertSame($model, $result);
-        $this->assertSame($original, $model->getHidden());
-    }
-
-    public function testMergeVisibleWithEmptyArrayIsNoop(): void
-    {
-        $model = new ModelWithVisibleProperty;
-        $original = $model->getVisible();
-
-        $result = $model->mergeVisible([]);
-
-        $this->assertSame($model, $result);
-        $this->assertSame($original, $model->getVisible());
     }
 
     public function testMergeAppendsWithEmptyArrayIsNoop(): void
@@ -423,17 +401,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model->fillable(['only_this']);
 
         $this->assertSame(['only_this'], $model->getFillable());
-    }
-
-    public function testSetHiddenOverridesProperty(): void
-    {
-        $model = new ModelWithHiddenProperty;
-
-        $this->assertSame(['password', 'secret'], $model->getHidden());
-
-        $model->setHidden(['only_this']);
-
-        $this->assertSame(['only_this'], $model->getHidden());
     }
 
     // REMOVED: Timestamp attribute lookup when deciding whether to touch a model.
@@ -472,8 +439,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model = new SerializableConfiguredModel;
         $model->guard(['*']);
         $model->fillable(['runtime_fillable']);
-        $model->setHidden(['runtime_hidden']);
-        $model->setVisible(['runtime_visible']);
         $model->setAppends(['runtime_append']);
         $model->mergeCasts(['payload' => 'integer']);
         $model->setRawAttributes(['payload' => '42']);
@@ -491,8 +456,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertInstanceOf(SerializableConfiguredModel::class, $unserialized);
         $this->assertSame(['*'], $unserialized->getGuarded());
         $this->assertSame(['runtime_fillable'], $unserialized->getFillable());
-        $this->assertSame(['runtime_hidden'], $unserialized->getHidden());
-        $this->assertSame(['runtime_visible'], $unserialized->getVisible());
         $this->assertSame(['runtime_append'], $unserialized->getAppends());
         $this->assertSame('integer', $unserialized->getCasts()['payload']);
         $this->assertSame(42, $unserialized->getAttribute('payload'));
@@ -519,13 +482,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model = new ModelWithHiddenPropertyAndTrait;
 
         $this->assertEqualsCanonicalizing(['password', 'secret', 'api_token'], $model->getHidden());
-    }
-
-    public function testTraitInitializerMergesVisibleWithProperty(): void
-    {
-        $model = new ModelWithVisiblePropertyAndTrait;
-
-        $this->assertEqualsCanonicalizing(['id', 'name', 'email'], $model->getVisible());
     }
 
     public function testTraitInitializerMergesFillableWithProperty(): void
@@ -649,11 +605,6 @@ class ModelWithHiddenProperty extends Model
     protected array $hidden = ['password', 'secret'];
 }
 
-class ModelWithVisibleProperty extends Model
-{
-    protected array $visible = ['id', 'name'];
-}
-
 class ModelWithAppendsProperty extends Model
 {
     protected array $appends = ['full_name', 'is_admin'];
@@ -731,18 +682,7 @@ trait AddsApiTokenHidden
      */
     protected function initializeAddsApiTokenHidden(): void
     {
-        $this->mergeHidden(['api_token']);
-    }
-}
-
-trait AddsEmailVisible
-{
-    /**
-     * Make the email attribute visible.
-     */
-    protected function initializeAddsEmailVisible(): void
-    {
-        $this->mergeVisible(['email']);
+        $this->hidden[] = 'api_token';
     }
 }
 
@@ -765,11 +705,6 @@ class ModelWithAppendsPropertyAndTrait extends ModelWithAppendsProperty
 class ModelWithHiddenPropertyAndTrait extends ModelWithHiddenProperty
 {
     use AddsApiTokenHidden;
-}
-
-class ModelWithVisiblePropertyAndTrait extends ModelWithVisibleProperty
-{
-    use AddsEmailVisible;
 }
 
 class ModelWithFillablePropertyAndTrait extends ModelWithFillableProperty
@@ -810,8 +745,6 @@ class SerializableConfiguredModel extends Model
     protected array $guarded = [];
 
     protected array $hidden = ['class_hidden'];
-
-    protected array $visible = ['class_visible'];
 
     protected array $appends = ['class_append'];
 

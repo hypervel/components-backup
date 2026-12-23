@@ -1316,9 +1316,9 @@ trait QueriesRelationships
      */
     protected function getRelationWithoutConstraints(string $relation): Relation
     {
-        return Relation::noConstraintsForRelation(function () use ($relation): Relation {
-            return $this->getModel()->{$relation}();
-        });
+        $model = $this->getModel();
+
+        return Relation::noConstraintsForRelation(fn (): Relation => $model->{$relation}(), $model);
     }
 
     /**

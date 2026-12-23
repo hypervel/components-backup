@@ -19,8 +19,8 @@ class DatabaseEloquentDynamicRelationsTest extends TestCase
     {
         DynamicRelationModel::resolveRelationUsing('dynamicRel_2', fn () => new FakeHasManyRel);
         $model = new DynamicRelationModel;
-        $this->assertEquals(['many' => 'related'], $model->dynamicRel_2);
-        $this->assertEquals(['many' => 'related'], $model->getRelationValue('dynamicRel_2'));
+        $this->assertEquals(['many' => 'related'], $model->dynamicRel_2()->getResults());
+        $this->assertTrue($model->isRelation('dynamicRel_2'));
     }
 
     public function testBasicDynamicRelationsOverride(): void
@@ -31,8 +31,7 @@ class DatabaseEloquentDynamicRelationsTest extends TestCase
 
         $model = new DynamicRelationModel;
         $this->assertInstanceOf(HasMany::class, $model->dynamicRelConflict());
-        $this->assertEquals(['many' => 'related'], $model->dynamicRelConflict);
-        $this->assertEquals(['many' => 'related'], $model->getRelationValue('dynamicRelConflict'));
+        $this->assertEquals(['many' => 'related'], $model->dynamicRelConflict()->getResults());
         $this->assertTrue($model->isRelation('dynamicRelConflict'));
     }
 
@@ -46,7 +45,7 @@ class DatabaseEloquentDynamicRelationsTest extends TestCase
         $this->assertTrue($model4->isRelation('inheritedDynamicRel'));
         $this->assertFalse($model2->isRelation('inheritedDynamicRel'));
         $this->assertEquals($model->inheritedDynamicRel(), $model4->inheritedDynamicRel());
-        $this->assertEquals($model->inheritedDynamicRel, $model4->inheritedDynamicRel);
+        $this->assertEquals($model->inheritedDynamicRel()->getResults(), $model4->inheritedDynamicRel()->getResults());
     }
 
     public function testCustomResolverCanSupplyAnInheritedRelationWithoutRegistrations(): void
@@ -61,7 +60,7 @@ class DatabaseEloquentDynamicRelationsTest extends TestCase
         };
 
         $this->assertTrue($model->isRelation('owner'));
-        $this->assertSame(['many' => 'related'], $model->owner);
+        $this->assertSame(['many' => 'related'], $model->owner()->getResults());
     }
 
     public function testInheritedDynamicRelationsOverride(): void
@@ -84,8 +83,7 @@ class DatabaseEloquentDynamicRelationsTest extends TestCase
         // Dynamic relations can not override hard-coded methods.
         DynamicRelationModel::resolveRelationUsing('hardCodedRelation', fn ($m) => $m->hasOne(Related::class));
         $this->assertInstanceOf(HasMany::class, $model->hardCodedRelation());
-        $this->assertEquals(['many' => 'related'], $model->hardCodedRelation);
-        $this->assertEquals(['many' => 'related'], $model->getRelationValue('hardCodedRelation'));
+        $this->assertEquals(['many' => 'related'], $model->hardCodedRelation()->getResults());
         $this->assertTrue($model->isRelation('hardCodedRelation'));
     }
 

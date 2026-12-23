@@ -25,7 +25,7 @@ class LazyLoadingViolationException extends RuntimeException
     {
         $class = $model::class;
 
-        parent::__construct("Attempted to lazy load [{$relation}] on model [{$class}] but lazy loading is disabled.");
+        parent::__construct("The [{$relation}] relation on [{$class}] is not loaded. Load it with with() on the query, or load() on the model or collection, before reading it.");
 
         $this->model = $class;
         $this->relation = $relation;

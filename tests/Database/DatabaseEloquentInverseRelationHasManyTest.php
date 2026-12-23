@@ -73,7 +73,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
         foreach ($users as $user) {
             $this->assertFalse($user->relationLoaded('posts'));
-            foreach ($user->posts as $post) {
+            foreach ($user->posts()->getResults() as $post) {
                 $this->assertTrue($post->relationLoaded('user'));
                 $this->assertSame($user, $post->user);
             }
@@ -102,7 +102,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
         foreach ($users as $user) {
             $this->assertFalse($user->relationLoaded('lastPost'));
-            $post = $user->lastPost;
+            $post = $user->lastPost()->getResults();
 
             $this->assertTrue($post->relationLoaded('user'));
             $this->assertSame($user, $post->user);
@@ -129,7 +129,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
         foreach ($users as $user) {
             $this->assertFalse($user->relationLoaded('firstPost'));
-            $post = $user->firstPost;
+            $post = $user->firstPost()->getResults();
 
             $this->assertTrue($post->relationLoaded('user'));
             $this->assertSame($user, $post->user);
@@ -214,7 +214,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
         $posts = HasManyInversePostModel::factory()->count(3)->create();
 
         foreach ($posts as $post) {
-            $this->assertTrue($user->isNot($post->user));
+            $this->assertTrue($user->isNot($post->user()->getResults()));
         }
 
         $user->posts()->saveMany($posts);

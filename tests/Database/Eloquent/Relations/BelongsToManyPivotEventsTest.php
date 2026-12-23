@@ -273,8 +273,6 @@ class BelongsToManyPivotEventsTest extends TestCase
 
     public function testCustomPivotWritesBypassMassAssignmentFilteringInStrictMode(): void
     {
-        Model::shouldBeStrict();
-
         $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
         $role = PivotEventsTestRole::forceCreate(['name' => 'Admin']);
 

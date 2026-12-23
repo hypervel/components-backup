@@ -192,8 +192,8 @@ class EloquentPivotEventsTest extends DatabaseTestCase
         ]);
 
         PivotEventsTestModelEquipment::deleting(function ($model) use ($project) {
-            $this->assertInstanceOf(PivotEventsTestProject::class, $model->equipmentable);
-            $this->assertEquals($project->id, $model->equipmentable->id);
+            $this->assertInstanceOf(PivotEventsTestProject::class, $model->equipmentable()->getResults());
+            $this->assertEquals($project->id, $model->equipmentable()->getResults()->id);
         });
 
         $equipment = PivotEventsTestEquipment::forceCreate([

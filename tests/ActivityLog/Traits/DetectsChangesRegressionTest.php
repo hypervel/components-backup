@@ -1302,9 +1302,8 @@ class DetectsChangesRegressionTest extends TestCase
         ]);
 
         $article = $article->fresh();
-        $article->preventsLazyLoading = true;
         $article->setAttribute('user_id', null);
-        Relation::noConstraintsForRelation(fn () => $article->save());
+        Relation::noConstraintsForRelation(fn () => $article->save(), new Article);
 
         $this->assertSame([
             'attributes' => [

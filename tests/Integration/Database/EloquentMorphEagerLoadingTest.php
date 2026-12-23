@@ -155,7 +155,7 @@ class EloquentMorphEagerLoadingTest extends DatabaseTestCase
 
         $action->unsetRelation('target');
 
-        $this->assertInstanceOf(User::class, $action->target);
+        $this->assertInstanceOf(User::class, $action->target()->getResults());
     }
 }
 

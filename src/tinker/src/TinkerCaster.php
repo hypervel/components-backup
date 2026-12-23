@@ -131,9 +131,7 @@ class TinkerCaster
             $model->getRelations()
         );
 
-        $visible = array_flip(
-            $model->getVisible() ?: array_diff(array_keys($attributes), $model->getHidden())
-        );
+        $visible = array_flip(array_diff(array_keys($attributes), $model->getHidden()));
 
         $hidden = array_flip($model->getHidden());
 

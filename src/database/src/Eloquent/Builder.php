@@ -595,25 +595,16 @@ class Builder implements BuilderContract
             $connection = null;
         }
 
-        $preventsLazyLoading = count($items) > 1 && Model::preventsLazyLoading();
-
         // Unlike Laravel, we copy ordinary models from one prototype. Models with custom per-instance setup
         // go through newFromBuilder() for every row.
-        if (count($items) > 1 && ($models = $instance->newManyFromBuilder($items, $preventsLazyLoading, $connection)) !== null) {
+        if (count($items) > 1 && ($models = $instance->newManyFromBuilder($items, $connection)) !== null) {
             return $instance->newCollection($models);
         }
 
         $models = [];
 
         foreach ($items as $key => $item) {
-            $model = $instance->newFromBuilder($item, $connection);
-
-            // Preserve a model's own lazy-loading opt-in when the global default is off.
-            if ($preventsLazyLoading) {
-                $model->preventsLazyLoading = true;
-            }
-
-            $models[$key] = $model;
+            $models[$key] = $instance->newFromBuilder($item, $connection);
         }
 
         return $instance->newCollection($models);
@@ -1399,13 +1390,15 @@ class Builder implements BuilderContract
         // We want to do a relationship query without any constraints so that we will
         // not have to remove these where clauses manually which gets really hacky
         // and error prone. We don't want constraints because we add eager ones.
-        $relation = Relation::noConstraintsForRelation(function () use ($name): Relation {
+        $model = $this->getModel()->newInstance();
+
+        $relation = Relation::noConstraintsForRelation(function () use ($model, $name): Relation {
             try {
-                return $this->getModel()->newInstance()->{$name}();
+                return $model->{$name}();
             } catch (BadMethodCallException) {
                 throw RelationNotFoundException::make($this->getModel(), $name);
             }
-        });
+        }, $model);
 
         $nested = $this->relationsNestedUnder($name);
 
@@ -1491,19 +1484,13 @@ class Builder implements BuilderContract
         $builder = $this->applyScopes();
         // Scopes can replace the model when adding query-time casts.
         $instance = $builder->newModelInstance();
-        $preventsLazyLoading = Model::preventsLazyLoading();
         $direct = null;
 
-        return $builder->query->cursor()->map(function ($record) use ($instance, $preventsLazyLoading, &$direct) {
+        return $builder->query->cursor()->map(function ($record) use ($instance, &$direct) {
             $model = $instance->newFromBuilder($record);
 
-            // Preserve a model's own lazy-loading opt-in when the global default is off.
-            if ($preventsLazyLoading) {
-                $model->preventsLazyLoading = true;
-            }
-
-            // Both callbacks and automatic eager loading can change between rows.
-            if ($direct && $this->afterQueryCallbacks === [] && ! Model::isAutomaticallyEagerLoadingRelationships()) {
+            // Callbacks can change between rows.
+            if ($direct && $this->afterQueryCallbacks === []) {
                 return $model;
             }
 

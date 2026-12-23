@@ -13,7 +13,6 @@ use function array_intersect_key;
 use function array_merge;
 use function array_unique;
 use function array_values;
-use function count;
 use function in_array;
 use function is_array;
 use function mb_check_encoding;
@@ -292,13 +291,8 @@ trait GuardsAttributes
         return in_array($key, static::$guardableColumns[$this::class], true);
     }
 
-    /**
-     * Determine if the model is totally guarded.
-     */
-    public function totallyGuarded(): bool
-    {
-        return count($this->getFillable()) === 0 && $this->getGuarded() === ['*'];
-    }
+    // Unlike Laravel, there is no totallyGuarded(): fill() rejects every attribute that is not fillable,
+    // so it no longer needs to know whether the model guards everything.
 
     /**
      * Get the fillable attributes of a given array.

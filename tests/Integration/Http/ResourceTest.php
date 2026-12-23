@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\Http;
 
 use Closure;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Auth\User;
 use Hypervel\Http\Exceptions\PostTooLargeException;
 use Hypervel\Http\Middleware\ValidatePostSize;
@@ -715,8 +714,6 @@ class ResourceTest extends TestCase
 
     public function testResourceDoesNotThrowErrorWhenUsingEloquentStrictModeAndCheckingOptionalPivotRelationship(): void
     {
-        Model::shouldBeStrict(true);
-
         Route::get('/', function () {
             $post = new Post(['id' => 5]);
             (function () {
@@ -2038,8 +2035,6 @@ class ResourceTest extends TestCase
 
     public function testItThrowsNoErrorInStrictModeWhenResourceIsPaginated(): void
     {
-        Model::shouldBeStrict();
-
         Route::get('/', function (): ResourceCollection {
             $paginator = new LengthAwarePaginator(
                 collect([(new Post)->newFromBuilder(['id' => 5, 'title' => 'Test Title', 'reading_time' => 3.0])]),

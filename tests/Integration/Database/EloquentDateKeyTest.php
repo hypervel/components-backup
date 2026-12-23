@@ -36,7 +36,7 @@ class EloquentDateKeyTest extends DatabaseTestCase
 
         $this->assertTrue($bookings[1]->shift()->is($shifts[1]));
         $this->assertFalse($bookings[1]->shift()->is($shifts[0]));
-        $this->assertSame(2, $bookings[1]->shift?->id);
+        $this->assertSame(2, $bookings[1]->shift()->getResults()?->id);
         $this->assertSame([1, 2], $this->ownerIds(Booking::class, 'shift'));
         $this->assertSame([[1], [2]], $this->relatedIds(Shift::class, 'bookings'));
 
@@ -139,10 +139,10 @@ class EloquentDateKeyTest extends DatabaseTestCase
         $shift = Shift::find(2);
 
         $this->assertRejected('cannot be used as a relationship key', [
-            fn () => $shift->bookings,
+            fn () => $shift->bookings()->getResults(),
             fn () => Shift::with('bookings')->get(),
             fn () => $shift->bookings()->delete(),
-            fn () => Booking::find(2)->shift,
+            fn () => Booking::find(2)->shift()->getResults(),
             fn () => Booking::with('shift')->get(),
             fn () => Booking::whereBelongsTo($shift)->get(),
             fn () => (new Booking)->shift()->associate($shift),

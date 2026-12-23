@@ -25,6 +25,13 @@ class RecursionState implements NonCopyableContext
     public WeakMap $cache;
 
     /**
+     * The rows visited by the pass that is touching owners.
+     *
+     * @var array<string, true>
+     */
+    public array $touchedOwnerRows = [];
+
+    /**
      * Create the recursion state of one coroutine.
      */
     public function __construct()

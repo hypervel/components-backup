@@ -470,25 +470,6 @@ class EloquentBuilderTest extends TestCase
         $this->assertSame(['one', 'a', 'b', 'open', 'pending', 'primary', 10, 20, 1, 2], $builder->toBase()->getBindings());
     }
 
-    public function testStreamAppliesGlobalPreventLazyLoadingWithoutClearingModelOptIn(): void
-    {
-        $connection = $this->connection();
-        $connection->expects('selectStream')->returns(new ResultStream(
-            new StreamContext(new Response('lazy')),
-            static function (): Generator {
-                yield (object) ['id' => 'event'];
-            },
-        ));
-        Model::preventLazyLoading();
-
-        try {
-            $models = iterator_to_array((new ClickHouseBuilderEvent)->newQuery()->stream());
-            $this->assertTrue($models[0]->preventsLazyLoading);
-        } finally {
-            Model::preventLazyLoading(false);
-        }
-    }
-
     public function testUpdateMutationAppliesGlobalScopesOnce(): void
     {
         $connection = $this->connection();

@@ -126,8 +126,7 @@ class ModelConstructionTest extends TestCase
     public function testAClassThatCustomizesAStepOfANewInstanceHasItCalled(): void
     {
         $models = array_intersect_key($this->customizedModels(), array_flip([
-            'ensureCastsAreStringValues', 'flushCastCaches', 'fill', 'totallyGuarded', 'getFillable', 'getGuarded',
-            'isUnguarded', 'fillableFromArray',
+            'ensureCastsAreStringValues', 'flushCastCaches', 'fill', 'fillableFromArray',
         ])) + ['mergeCasts' => new class extends Post {
             public static int $calls = 0;
 
@@ -293,46 +292,6 @@ class ModelConstructionTest extends TestCase
                     return parent::fill($attributes);
                 }
             },
-            'totallyGuarded' => new class extends Post {
-                public static int $calls = 0;
-
-                public function totallyGuarded(): bool
-                {
-                    ++self::$calls;
-
-                    return parent::totallyGuarded();
-                }
-            },
-            'getFillable' => new class extends Post {
-                public static int $calls = 0;
-
-                public function getFillable(): array
-                {
-                    ++self::$calls;
-
-                    return parent::getFillable();
-                }
-            },
-            'getGuarded' => new class extends Post {
-                public static int $calls = 0;
-
-                public function getGuarded(): array
-                {
-                    ++self::$calls;
-
-                    return parent::getGuarded();
-                }
-            },
-            'isUnguarded' => new class extends Post {
-                public static int $calls = 0;
-
-                public static function isUnguarded(): bool
-                {
-                    ++self::$calls;
-
-                    return parent::isUnguarded();
-                }
-            },
             'fillableFromArray' => new class extends Post {
                 public static int $calls = 0;
 
@@ -455,8 +414,6 @@ class ConfiguredPost extends Model
     protected array $fillable = ['title'];
 
     protected array $hidden = ['secret'];
-
-    protected array $visible = ['title', 'secret'];
 
     protected array $appends = ['label'];
 

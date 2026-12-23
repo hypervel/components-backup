@@ -95,7 +95,7 @@ class ModelSerializationDynamicMethodReturnTypeExtension implements DynamicMetho
             }
 
             // Defer to serializer and configuration overrides without executing application methods.
-            foreach (array_unique([$methodReflection->getName(), 'attributesToArray', 'getAppends', 'getHidden', 'getVisible']) as $method) {
+            foreach (array_unique([$methodReflection->getName(), 'attributesToArray', 'getAppends', 'getHidden']) as $method) {
                 if ($class->getNativeMethod($method)->getDeclaringClass()->getName() !== Model::class) {
                     return null;
                 }
@@ -109,7 +109,6 @@ class ModelSerializationDynamicMethodReturnTypeExtension implements DynamicMetho
 
             $appends = $this->configuredNames($class, 'appends');
             $hidden = $this->configuredNames($class, 'hidden');
-            $visible = $this->configuredNames($class, 'visible');
             $names = array_unique(array_merge($databaseNames, $appends));
 
             if ($names === []) {
@@ -120,7 +119,7 @@ class ModelSerializationDynamicMethodReturnTypeExtension implements DynamicMetho
             $renumbersKeys = $methodReflection->getName() === 'toArray';
 
             foreach ($names as $name) {
-                if (in_array($name, $hidden, true) || ($visible !== [] && ! in_array($name, $visible, true))) {
+                if (in_array($name, $hidden, true)) {
                     continue;
                 }
 

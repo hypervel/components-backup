@@ -94,7 +94,7 @@ class ModelHelper
         }
 
         // A model that declares its columns takes its casts and key settings from them, and one that declares
-        // them wrongly cannot be constructed. ModelColumnsRule reports why.
+        // them wrongly cannot be constructed. ModelDeclarationRule reports why.
         try {
             $model->initializeDeclaredColumns();
         } catch (LogicException $exception) {

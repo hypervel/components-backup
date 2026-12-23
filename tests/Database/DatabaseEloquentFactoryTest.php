@@ -225,7 +225,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ]),
         ]);
 
-        $this->assertSame('post-options', $post->user->options);
+        $this->assertSame('post-options', $post->user()->getResults()->options);
     }
 
     public function testMakeCreatesUnpersistedModelInstance(): void
@@ -302,25 +302,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertInstanceOf(CollectedUserCollection::class, $users);
         $this->assertCount(2, $users);
         $this->assertSame(0, $created);
-    }
-
-    public function testCreateManyAndMakeManyDoNotAutomaticallyEagerLoadRelationships(): void
-    {
-        Eloquent::automaticallyEagerLoadRelationships();
-
-        try {
-            foreach ([CollectedUserFactory::new()->createMany(2), CollectedUserFactory::new()->makeMany(2)] as $users) {
-                $this->assertInstanceOf(CollectedUserCollection::class, $users);
-
-                foreach ($users as $user) {
-                    $this->assertFalse($user->hasRelationAutoloadCallback());
-                }
-            }
-
-            $this->assertTrue(Eloquent::isAutomaticallyEagerLoadingRelationships());
-        } finally {
-            Eloquent::automaticallyEagerLoadRelationships(false);
-        }
     }
 
     public function testBasicModelAttributesCanBeCreated(): void
@@ -552,7 +533,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertFalse($posts->sole()->relationLoaded('user'));
-        $this->assertTrue($posts->sole()->user->is($other));
+        $this->assertTrue($posts->sole()->user()->getResults()->is($other));
     }
 
     public function testHasManyRelationshipWithInverseSetsTheParentBeforeConfiguredAfterMakingCallbacks(): void
@@ -619,7 +600,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $this->assertEquals($post->id, $comments->sole()->commentable_id);
         $this->assertFalse($comments->sole()->relationLoaded('commentable'));
-        $this->assertInstanceOf(User::class, $comments->sole()->commentable);
+        $this->assertInstanceOf(User::class, $comments->sole()->commentable()->getResults());
     }
 
     #[TestWith(['0012', '12'])]
@@ -643,7 +624,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertFalse($children->sole()->relationLoaded('parent'));
-        $this->assertNull($children->sole()->parent);
+        $this->assertNull($children->sole()->parent()->getResults());
     }
 
     #[TestWith([[], ['options' => Name::class]])]
@@ -713,7 +694,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertCount(3, $posts->filter(function ($post) use ($user) {
-            return $post->factoryTestUser->is($user);
+            return $post->factoryTestUser()->getResults()->is($user);
         }));
 
         $this->assertCount(1, User::all());
@@ -727,7 +708,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertSame('Test Title', Post::first()->title);
-        $this->assertCount(3, Post::first()->comments);
+        $this->assertCount(3, Post::first()->comments()->getResults());
 
         $this->assertCount(1, Post::all());
         $this->assertCount(3, Comment::all());
@@ -741,7 +722,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertSame('Test Title', Post::first()->title);
-        $this->assertCount(3, Post::first()->comments);
+        $this->assertCount(3, Post::first()->comments()->getResults());
 
         $this->assertCount(1, Post::all());
         $this->assertCount(3, Comment::all());
@@ -819,7 +800,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $post = PostFactory::new()->for($user, 'user')->state(['user_id' => $other->id])->create();
 
         $this->assertFalse($post->relationLoaded('user'));
-        $this->assertTrue($post->user->is($other));
+        $this->assertTrue($post->user()->getResults()->is($other));
     }
 
     public function testBelongsToRelationshipIsNotSetWhenAnAfterMakingCallbackChangesTheForeignKey(): void
@@ -831,7 +812,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertFalse($post->relationLoaded('user'));
-        $this->assertTrue($post->user->is($other));
+        $this->assertTrue($post->user()->getResults()->is($other));
     }
 
     #[TestWith(['0012', '12'])]
@@ -958,7 +939,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $this->assertSame($post, $comment->commentable);
         $this->assertFalse($comment->relationLoaded('user'));
-        $this->assertTrue($comment->user->is($other));
+        $this->assertTrue($comment->user()->getResults()->is($other));
     }
 
     public function testMorphToRelationshipIsNotSetWhenAnAfterMakingCallbackChangesTheMorphType(): void
@@ -973,7 +954,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->create();
 
         $this->assertFalse($comment->relationLoaded('commentable'));
-        $this->assertTrue($comment->commentable->is($user));
+        $this->assertTrue($comment->commentable()->getResults()->is($user));
     }
 
     public function testBelongsToRelationshipDoesNotAffectRawAttributes(): void
@@ -1002,8 +983,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = User::latest()->first();
 
-        $this->assertCount(3, $user->roles);
-        $this->assertSame('Y', $user->roles->first()->pivot->admin);
+        $this->assertCount(3, $user->roles()->getResults());
+        $this->assertSame('Y', $user->roles()->getResults()->first()->pivot->admin);
 
         $this->assertInstanceOf(Role::class, $_SERVER['__test.role.creating-role']);
         $this->assertInstanceOf(User::class, $_SERVER['__test.role.creating-user']);
@@ -1016,7 +997,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $user = UserFactory::new()->create();
         $role = RoleFactory::new()->hasAttached($user, [], 'users')->create();
 
-        $this->assertCount(1, $role->users);
+        $this->assertCount(1, $role->users()->getResults());
     }
 
     public function testRelationCanBeLoadedBeforeModelIsCreated(): void
@@ -1061,8 +1042,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = User::latest()->first();
 
-        $this->assertCount(3, $user->roles);
-        $this->assertSame('Y', $user->roles->first()->pivot->admin);
+        $this->assertCount(3, $user->roles()->getResults());
+        $this->assertSame('Y', $user->roles()->getResults()->first()->pivot->admin);
 
         $this->assertInstanceOf(Role::class, $_SERVER['__test.role.creating-role']);
 
@@ -1084,8 +1065,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = User::latest()->first();
 
-        $this->assertCount(3, $user->roles);
-        $this->assertSame('Y', $user->roles->first()->pivot->admin);
+        $this->assertCount(3, $user->roles()->getResults());
+        $this->assertSame('Y', $user->roles()->getResults()->first()->pivot->admin);
 
         $this->assertInstanceOf(Role::class, $_SERVER['__test.role.creating-role']);
 
@@ -1109,8 +1090,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = User::latest()->first();
 
-        $this->assertCount(3, $user->roles);
-        $this->assertSame('Y', $user->roles->first()->pivot->admin);
+        $this->assertCount(3, $user->roles()->getResults());
+        $this->assertSame('Y', $user->roles()->getResults()->first()->pivot->admin);
 
         $this->assertInstanceOf(Role::class, $scope['__test.role.creating-role']);
     }
@@ -1130,8 +1111,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = User::latest()->first();
 
-        $this->assertCount(3, $user->factoryTestRoles);
-        $this->assertSame('Y', $user->factoryTestRoles->first()->pivot->admin);
+        $this->assertCount(3, $user->factoryTestRoles()->getResults());
+        $this->assertSame('Y', $user->factoryTestRoles()->getResults()->first()->pivot->admin);
 
         $this->assertInstanceOf(Role::class, $_SERVER['__test.role.creating-role']);
 
@@ -1144,8 +1125,8 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->hasAttached(RoleFactory::new(), ['meta' => ['foo' => 'bar']], 'factoryTestRoles')
             ->create();
 
-        $this->assertCount(1, $user->factoryTestRoles);
-        $this->assertSame(['foo' => 'bar'], $user->factoryTestRoles[0]->pivot->meta);
+        $this->assertCount(1, $user->factoryTestRoles()->getResults());
+        $this->assertSame(['foo' => 'bar'], $user->factoryTestRoles()->getResults()[0]->pivot->meta);
     }
 
     public function testBelongsToManyRelationshipWithPivotArrays(): void
@@ -1154,10 +1135,10 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->hasAttached(RoleFactory::new(), [['admin' => 'Y'], ['admin' => 'N', 'meta' => ['foo' => 'bar']]], 'factoryTestRoles')
             ->create();
 
-        $this->assertCount(2, $user->factoryTestRoles);
-        $this->assertSame('Y', $user->factoryTestRoles[0]->pivot->admin);
-        $this->assertSame('N', $user->factoryTestRoles[1]->pivot->admin);
-        $this->assertSame(['foo' => 'bar'], $user->factoryTestRoles[1]->pivot->meta);
+        $this->assertCount(2, $user->factoryTestRoles()->getResults());
+        $this->assertSame('Y', $user->factoryTestRoles()->getResults()[0]->pivot->admin);
+        $this->assertSame('N', $user->factoryTestRoles()->getResults()[1]->pivot->admin);
+        $this->assertSame(['foo' => 'bar'], $user->factoryTestRoles()->getResults()[1]->pivot->meta);
     }
 
     public function testSequences(): void
@@ -1178,13 +1159,13 @@ class DatabaseEloquentFactoryTest extends TestCase
             )
             ->create();
 
-        $this->assertCount(4, $user->roles);
+        $this->assertCount(4, $user->roles()->getResults());
 
-        $this->assertCount(2, $user->roles->filter(function ($role) {
+        $this->assertCount(2, $user->roles()->getResults()->filter(function ($role) {
             return $role->pivot->admin === 'Y';
         }));
 
-        $this->assertCount(2, $user->roles->filter(function ($role) {
+        $this->assertCount(2, $user->roles()->getResults()->filter(function ($role) {
             return $role->pivot->admin === 'N';
         }));
 
@@ -1390,8 +1371,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $user = UserFactory::new()->hasPosts(3)->create();
 
-        $this->assertCount(3, $user->posts);
-        $this->assertCount(2, UserFactory::new()->hasPosts('2')->create()->posts);
+        $this->assertCount(3, $user->posts()->getResults());
+        $this->assertCount(2, UserFactory::new()->hasPosts('2')->create()->posts()->getResults());
 
         $post = PostFactory::new()
             ->forAuthor(['name' => 'Taylor Otwell'])
@@ -1400,7 +1381,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $this->assertInstanceOf(User::class, $post->author);
         $this->assertSame('Taylor Otwell', $post->author->name);
-        $this->assertCount(2, $post->comments);
+        $this->assertCount(2, $post->comments()->getResults());
     }
 
     public function testDynamicHasMethodsWithMultipleArrays(): void
@@ -1413,10 +1394,10 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->hasPosts(['title' => 'First Post'], ['title' => 'Second Post'], ['title' => 'Third Post'])
             ->create();
 
-        $this->assertCount(3, $user->posts);
-        $this->assertSame('First Post', $user->posts[0]->title);
-        $this->assertSame('Second Post', $user->posts[1]->title);
-        $this->assertSame('Third Post', $user->posts[2]->title);
+        $this->assertCount(3, $user->posts()->getResults());
+        $this->assertSame('First Post', $user->posts()->getResults()[0]->title);
+        $this->assertSame('Second Post', $user->posts()->getResults()[1]->title);
+        $this->assertSame('Third Post', $user->posts()->getResults()[2]->title);
     }
 
     public function testCanBeMacroable(): void
@@ -1483,8 +1464,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $this->assertSame(1, User::count());
         $this->assertEquals($user->id, $post->user_id);
-        $this->assertEquals($user->id, $post->comments[0]->user_id);
-        $this->assertEquals($user->id, $post->comments[1]->user_id);
+        $this->assertEquals($user->id, $post->comments()->getResults()[0]->user_id);
+        $this->assertEquals($user->id, $post->comments()->getResults()[1]->user_id);
     }
 
     public function testForMethodRecyclesModels(): void
@@ -1583,8 +1564,8 @@ class DatabaseEloquentFactoryTest extends TestCase
         $factory->recycle($user)->create();
         $post = $factory->create();
 
-        $this->assertCount(2, $post->comments);
-        $this->assertNotContains($user->id, $post->comments->pluck('user_id'));
+        $this->assertCount(2, $post->comments()->getResults());
+        $this->assertNotContains($user->id, $post->comments()->getResults()->pluck('user_id'));
     }
 
     public function testRecyclingKeepsParentAndChildDefinitionsOnTheDerivedFactory(): void
@@ -1601,13 +1582,13 @@ class DatabaseEloquentFactoryTest extends TestCase
 
             $this->assertSame([$user->id, $user->id], $posts->pluck('user_id')->all());
             foreach ($posts as $post) {
-                $this->assertSame([$user->id, $user->id], $post->comments->pluck('user_id')->all());
+                $this->assertSame([$user->id, $user->id], $post->comments()->getResults()->pluck('user_id')->all());
             }
         }
 
         $posts = $factory->create();
         $userIds = $posts->pluck('user_id')
-            ->merge($posts->flatMap(fn (Post $post): Collection => $post->comments)->pluck('user_id'));
+            ->merge($posts->flatMap(fn (Post $post): Collection => $post->comments()->getResults())->pluck('user_id'));
 
         $this->assertNotContains($first->id, $userIds);
         $this->assertNotContains($second->id, $userIds);
@@ -1627,7 +1608,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         }
 
         $posts = $factory->create();
-        $comments = $posts->flatMap(fn (Post $post): Collection => $post->comments);
+        $comments = $posts->flatMap(fn (Post $post): Collection => $post->comments()->getResults());
 
         $this->assertCount(6, $comments);
         $this->assertCount(1, $comments->pluck('user_id')->unique());
@@ -1664,7 +1645,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->make();
 
         $this->assertNull($comment->user_id);
-        $this->assertNotNull($comment->commentable->id);
+        $this->assertNotNull($comment->commentable()->getResults()->id);
     }
 
     public function testCanDisableRelationshipsExplicitlyByAttributeName(): void
@@ -1674,7 +1655,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->make();
 
         $this->assertNull($comment->user_id);
-        $this->assertNotNull($comment->commentable->id);
+        $this->assertNotNull($comment->commentable()->getResults()->id);
     }
 
     public function testCanDisableRelationshipsExplicitlyByBothAttributeNameAndModelName(): void
@@ -1685,8 +1666,8 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $this->assertNull($comment->user_id);
         $this->assertNull($comment->commentable_id);
-        $this->assertNull($comment->commentable);
-        $this->assertNull($comment->commentable?->id);
+        $this->assertNull($comment->commentable()->getResults());
+        $this->assertNull($comment->commentable()->getResults()?->id);
     }
 
     public function testCanDefaultToWithoutParents(): void
@@ -1876,7 +1857,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->state(['title' => 'hello'])
             ->insert();
         $this->assertCount(5, $posts = Post::query()->where('title', 'hello')->get());
-        $this->assertEquals(strtoupper($posts[0]->user->name), $posts[0]->upper_case_name);
+        $this->assertEquals(strtoupper($posts[0]->user()->getResults()->name), $posts[0]->upper_case_name);
         $this->assertCount(
             2,
             $users = User::query()->get()
@@ -1926,9 +1907,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testFactoryInsertPreservesAttributesExcludedFromSerialization(): void
     {
-        (new UserFactory)
-            ->afterMaking(fn (User $user) => $user->setVisible(['options']))
-            ->insert(['name' => 'Taylor', 'options' => 'abc']);
+        (new UserFactory)->insert(['name' => 'Taylor', 'options' => 'abc']);
 
         $user = DB::table('users')->sole();
 
@@ -2105,7 +2084,7 @@ class Post extends Eloquent
 
     public function upperCaseName(): Attribute
     {
-        return Attribute::get(fn ($attr) => Str::upper($this->user->name));
+        return Attribute::get(fn ($attr) => Str::upper($this->user()->getResults()->name));
     }
 
     public function user()

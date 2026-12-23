@@ -71,7 +71,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('comments'));
-            $comments = $post->comments;
+            $comments = $post->comments()->getResults();
             foreach ($comments as $comment) {
                 $this->assertTrue($comment->relationLoaded('commentable'));
                 $this->assertSame($post, $comment->commentable);
@@ -101,7 +101,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('guessedComments'));
-            $comments = $post->guessedComments;
+            $comments = $post->guessedComments()->getResults();
             foreach ($comments as $comment) {
                 $this->assertTrue($comment->relationLoaded('commentable'));
                 $this->assertSame($post, $comment->commentable);
@@ -131,7 +131,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('lastComment'));
-            $comment = $post->lastComment;
+            $comment = $post->lastComment()->getResults();
 
             $this->assertTrue($comment->relationLoaded('commentable'));
             $this->assertSame($post, $comment->commentable);
@@ -158,7 +158,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('guessedLastComment'));
-            $comment = $post->guessedLastComment;
+            $comment = $post->guessedLastComment()->getResults();
 
             $this->assertTrue($comment->relationLoaded('commentable'));
             $this->assertSame($post, $comment->commentable);
@@ -185,7 +185,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $this->assertFalse($post->relationLoaded('firstComment'));
-            $comment = $post->firstComment;
+            $comment = $post->firstComment()->getResults();
 
             $this->assertTrue($comment->relationLoaded('commentable'));
             $this->assertSame($post, $comment->commentable);
@@ -260,7 +260,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
         $comments = MorphManyInverseCommentModel::factory()->count(3)->create();
 
         foreach ($comments as $comment) {
-            $this->assertTrue($post->isNot($comment->commentable));
+            $this->assertTrue($post->isNot($comment->commentable()->getResults()));
         }
 
         $post->comments()->saveMany($comments);

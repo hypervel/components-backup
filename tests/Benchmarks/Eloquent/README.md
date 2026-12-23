@@ -44,7 +44,6 @@ The script creates a temporary SQLite database with 10 authors and 200 chirps, t
 | `collection-to-array-casts-100` | 100 accounts with a hidden attribute, a `bool` and a `datetime` cast, and an accessor for a value that is not stored |
 | `collection-to-array-general-100` | The same accounts with a column that has an `array` cast |
 | `collection-to-array-merged-casts-100` | The same accounts, each with one cast its class does not have, as `withCasts()` and `withExists()` give every model of a query |
-| `collection-to-array-made-hidden-100` | The same accounts after `makeHidden()` on the collection |
 | `collection-to-array-zone-100` | The same accounts in a zone other than UTC, where every date takes the date parser |
 | `collection-to-array-refused-100` | The same accounts of a class that overrides a method the serialization shortcuts skip |
 | `collection-to-array-unshared-100` | Every chirp holds its own author instance, so nothing can be reused |

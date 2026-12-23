@@ -43,7 +43,7 @@ class EloquentCustomPivotCastTest extends DatabaseTestCase
         $project->collaborators()->attach($user, ['permissions' => ['foo' => 'bar']]);
         $project = $project->fresh();
 
-        $this->assertEquals(['foo' => 'bar'], $project->collaborators[0]->pivot->permissions);
+        $this->assertEquals(['foo' => 'bar'], $project->collaborators()->getResults()[0]->pivot->permissions);
     }
 
     public function testCastsAreRespectedOnAttachArray(): void
@@ -66,8 +66,8 @@ class EloquentCustomPivotCastTest extends DatabaseTestCase
         ]);
         $project = $project->fresh();
 
-        $this->assertEquals(['foo' => 'bar'], $project->collaborators[0]->pivot->permissions);
-        $this->assertEquals(['baz' => 'bar'], $project->collaborators[1]->pivot->permissions);
+        $this->assertEquals(['foo' => 'bar'], $project->collaborators()->getResults()[0]->pivot->permissions);
+        $this->assertEquals(['baz' => 'bar'], $project->collaborators()->getResults()[1]->pivot->permissions);
     }
 
     public function testCastsAreRespectedOnSync(): void
@@ -83,7 +83,7 @@ class EloquentCustomPivotCastTest extends DatabaseTestCase
         $project->collaborators()->sync([$user->id => ['permissions' => ['foo' => 'bar']]]);
         $project = $project->fresh();
 
-        $this->assertEquals(['foo' => 'bar'], $project->collaborators[0]->pivot->permissions);
+        $this->assertEquals(['foo' => 'bar'], $project->collaborators()->getResults()[0]->pivot->permissions);
     }
 
     public function testCastsAreRespectedOnSyncArray(): void
@@ -106,8 +106,8 @@ class EloquentCustomPivotCastTest extends DatabaseTestCase
         ]);
         $project = $project->fresh();
 
-        $this->assertEquals(['foo' => 'bar'], $project->collaborators[0]->pivot->permissions);
-        $this->assertEquals(['baz' => 'bar'], $project->collaborators[1]->pivot->permissions);
+        $this->assertEquals(['foo' => 'bar'], $project->collaborators()->getResults()[0]->pivot->permissions);
+        $this->assertEquals(['baz' => 'bar'], $project->collaborators()->getResults()[1]->pivot->permissions);
     }
 
     public function testCastsAreRespectedOnSyncArrayWhileUpdatingExisting(): void
@@ -136,8 +136,8 @@ class EloquentCustomPivotCastTest extends DatabaseTestCase
 
         $project = $project->fresh();
 
-        $this->assertEquals(['foo1' => 'bar1'], $project->collaborators[0]->pivot->permissions);
-        $this->assertEquals(['baz2' => 'bar2'], $project->collaborators[1]->pivot->permissions);
+        $this->assertEquals(['foo1' => 'bar1'], $project->collaborators()->getResults()[0]->pivot->permissions);
+        $this->assertEquals(['baz2' => 'bar2'], $project->collaborators()->getResults()[1]->pivot->permissions);
     }
 
     public function testDefaultAttributesAreRespectedAndCastsAreRespected(): void

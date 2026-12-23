@@ -228,8 +228,6 @@ class EloquentModelCustomCastingTest extends TestCase
 
     public function testModelWithCustomCastsUnguardedCanBeMassAssigned(): void
     {
-        Person::preventSilentlyDiscardingAttributes();
-
         $model = Person::create(['address' => new AddressDto('123 Main St.', 'Anytown, USA')]);
         $this->assertSame('123 Main St.', $model->address->lineOne);
         $this->assertSame('Anytown, USA', $model->address->lineTwo);
@@ -237,7 +235,6 @@ class EloquentModelCustomCastingTest extends TestCase
 
     public function testModelWithCustomCastsCanBeGuardedAgainstMassAssigned(): void
     {
-        Person::preventSilentlyDiscardingAttributes();
         $this->expectException(MassAssignmentException::class);
 
         $model = new Person;

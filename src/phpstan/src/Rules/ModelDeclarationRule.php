@@ -20,14 +20,14 @@ use PHPStan\Rules\RuleErrorBuilder;
 use function class_exists;
 
 /**
- * Report a columns class, or a model declaring its columns, that Eloquent rejects when the model is first used.
+ * Report a model or columns class that Eloquent rejects when the model is first used.
  *
- * The declarations are read as Eloquent reads them, so the message is the one the model would throw.
+ * The declarations are checked by Eloquent's own code, so the message is the one the model would throw.
  *
  * @implements Rule<InClassNode>
  */
 #[RegisteredRule(level: 0)]
-class ModelColumnsRule implements Rule
+class ModelDeclarationRule implements Rule
 {
     /**
      * Get the node type the rule checks.
@@ -38,7 +38,7 @@ class ModelColumnsRule implements Rule
     }
 
     /**
-     * Report why Eloquent rejects the class's column declarations.
+     * Report why Eloquent rejects the class's declarations.
      *
      * @param InClassNode $node
      *
@@ -60,11 +60,11 @@ class ModelColumnsRule implements Rule
                 return [];
             }
 
-            $isColumnsClass ? ColumnMap::fromClass($class) : $class::columnMap();
+            $isColumnsClass ? ColumnMap::fromClass($class) : $class::ensureValidDeclaration();
         } catch (LogicException $exception) {
             return [
                 RuleErrorBuilder::message($exception->getMessage())
-                    ->identifier('hypervel.modelColumns')
+                    ->identifier('hypervel.modelDeclaration')
                     ->build(),
             ];
         } catch (Error) {

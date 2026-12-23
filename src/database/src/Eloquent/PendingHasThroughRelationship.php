@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent;
 
-use BadMethodCallException;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\Relations\HasOne;
@@ -12,11 +11,8 @@ use Hypervel\Database\Eloquent\Relations\HasOneOrMany;
 use Hypervel\Database\Eloquent\Relations\HasOneThrough;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Database\Eloquent\Relations\MorphOneOrMany;
-use Hypervel\Support\Str;
-use Hypervel\Support\Stringable;
 
 use function is_string;
-use function sprintf;
 
 /**
  * @template TIntermediateModel of Model
@@ -100,23 +96,5 @@ class PendingHasThroughRelationship
         return $returnedRelation;
     }
 
-    /**
-     * Handle dynamic method calls into the model.
-     *
-     * @param array<array-key, mixed> $parameters
-     *
-     * @throws BadMethodCallException
-     */
-    public function __call(string $method, array $parameters): mixed
-    {
-        if (Str::startsWith($method, 'has')) {
-            return $this->has((new Stringable($method))->after('has')->lcfirst()->toString());
-        }
-
-        throw new BadMethodCallException(sprintf(
-            'Call to undefined method %s::%s()',
-            static::class,
-            $method
-        ));
-    }
+    // Unlike Laravel, hasFoo() is not read as has('foo'): a method's name carries no meaning.
 }
