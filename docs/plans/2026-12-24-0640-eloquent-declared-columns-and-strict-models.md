@@ -120,7 +120,7 @@ The rules, all enforced in `ColumnMap::fromClass()` and `HasAttributes::ensureMo
 - The model has no `$casts`, `casts()`, `$keyType` or `$refreshes`, and does not override the conversion methods in `DECLARED_COLUMN_METHODS`.
 - A database-side value that the application also writes (a trigger rewriting a saved value) is not supported. Either the application normalizes the value or the database owns the column.
 
-Supporting pieces: `model:verify-schema` compares declared columns with the live table and is run from a test with `artisan()`. The analyzer types reads and writes from the columns class, and `hypervel.modelColumns` reports a rejected declaration with the message the model would throw.
+Supporting pieces: `model:verify-schema` compares declared columns with the live table and is run from a test with `artisan()`. The analyzer types reads and writes from the columns class, and `hypervel.modelDeclaration` reports a rejected declaration with the message the model would throw.
 
 ## How a removal is done
 
@@ -129,7 +129,7 @@ Every removal is finished only when all of these are done:
 1. **Find every consumer.** Search `src/`, `tests/`, the PHPStan extension, `src/docs/`, the skeletons, and the monorepo's `apps/`, `packages/hypervel/` and `packages/hypervel-dev/`. Search for wrappers and string references, not only direct calls.
 2. **Confirm the replacement covers each supported use.** If one has no replacement, the removal loses a capability and goes to the owner with the use, the alternatives and a recommendation.
 3. **Remove the machinery, keep a rejection.** PHP ignores an unread property or attribute without a word, so the old form must throw and name its replacement. Use the place that already sees it:
-   - a property, class attribute or method name on a model: one class-level check that boot runs once per class and the analyzer rule also calls. Today the checks are split between `Model::ensureSupportedModelConfiguration()`, the method loop in `Model::resolveTraitMethods()` and `HasAttributes::ensureModelSuitsDeclaredColumns()`, and the rule reaches only the last. Give them one entry point, so every rejected form is also an analysis error with the same message;
+   - a property, class attribute or method name on a model: a class-level check that boot runs once per class. `Model::ensureValidDeclaration()` runs all of them (`ensureSupportedModelConfiguration()`, the method loop in `resolveTraitMethods()` and `ensureModelSuitsDeclaredColumns()`), and the analyzer's `ModelDeclarationRule` calls it, so every rejected form is also an analysis error with the same message. Rejected properties go in `Model::UNSUPPORTED_PROPERTIES`;
    - a method family reached through `__call()`: throw there, as `Query\Builder::__call()` does for dynamic wheres;
    - a public method kept only to reject calls: `#[Unsupported]` with the replacement as its message.
 4. **Fix the analyzer.** Delete the support that pretended the magic exists. Where the runtime rejection would come late, add a rule that reports the old form during analysis.
@@ -146,23 +146,24 @@ Monorepo consumers are changed on the monorepo's `main` once the framework chang
 
 ### Done
 
-| Pattern | Replacement |
-| --- | --- |
-| A retrieved model reading a missing attribute as null | `MissingAttributeException`, always |
-| Attribute and property forms of one setting | One form per setting |
-| Dynamic `whereFoo()` and `whereFooAndBar()` | `where('foo', ...)` |
+| Pattern | Why it went | Replacement |
+| --- | --- | --- |
+| A retrieved model reading a missing attribute as null | A misspelled or unselected column read as null | `MissingAttributeException`, always |
+| Attribute and property forms of one setting | Two forms can disagree, and PHP ignores an attribute nothing reads | One form per setting |
+| Dynamic `whereFoo()` and `whereFooAndBar()` | A typo becomes a different query | `where('foo', ...)` |
+| Dynamic `withFoo()` on `View`, `RedirectResponse` and `Mailable` | A typo creates a new key | `with('foo', $value)` |
+| `$visible`, and per-instance `makeHidden()`, `makeVisible()`, `setHidden()`, `setVisible()` and their merge and `If` forms, on models and collections | A second setting for the job `$hidden` does, and a per-instance change to a class fact that cost an `array_flip()` and a diff for every serialized model | `$hidden`, or an API resource when the output depends on the request |
+| Dynamic `throughFoo()` and `hasFoo()` | Meaning from a name | `through('foo')->has('bar')` |
+| Lazy loading, automatic eager loading and relationship autoloading, with their switches and handlers | A property read that runs a query hides its cost and is a hidden point where the coroutine yields. Allowing it for some models makes a method's behavior depend on how its caller fetched the model. Automatic loading cannot select columns or constrain the load | Reading `$model->relation` never queries. An unloaded relation throws `LazyLoadingViolationException` for every model, also through `isset()` and array access. Load with `with()`, `load()` or `loadMissing()`, or call the relation method |
+| Silently discarded attributes in `fill()`, with `preventSilentlyDiscardingAttributes()` and its handler | Input dropped without a word, including the lookup attributes of `firstOrNew()`, `firstOrCreate()` and `updateOrCreate()`, which then created a row that did not match the lookup | Filling an attribute that is not fillable always throws `MassAssignmentException` |
+
+Found while doing these: two models that touch each other (`$touches` on both sides) recursed forever when a freshly retrieved one was saved, on `0.4` too. `touchOwners()` now remembers the rows a pass has visited, and no longer leaves the owner relation loaded on the saved model. And a relation queried inside another relation's definition ran without its constraints during eager loads and existence queries (upstream fixed only the property form): constraints are now left off only for the model whose relation the framework is building.
 
 ### Now
 
 | Pattern | Why it goes | Replacement | Notes |
 | --- | --- | --- | --- |
-| Dynamic `withFoo()` on `View`, `RedirectResponse` and `Mailable` | A typo creates a new key | `with('foo', $value)` | Handled in each class's `__call()`. Removes `DynamicWithMethodsExtension`. `DynamicMethodParameterReflection` stays, because `FluentMethodsExtension` uses it |
-| `$visible`, `setVisible()`, `mergeVisible()` | Second setting for the job `$hidden` does; nothing in the framework or the monorepo sets it | An API resource or data object | |
-| `makeHidden()`, `makeVisible()`, their `If` forms, `setHidden()`, `mergeHidden()`, and the `Eloquent\Collection` proxies | Per-instance change to a class fact; forces `array_flip()` and a diff for every serialized model | Read the value explicitly, or use a resource | `JsonApiResource` hides excluded keys on a clone so excluded relations are not walked; unset those relations on the clone and remove excluded attribute keys from the result. The monorepo's `ArchiveWorkflowHistory` reads its known keys with `getAttribute()` |
 | `$snakeAttributes` | Process-wide switch that renames serialized relation keys and the attribute names of accessors | Always snake case, the current default | Also read by `hypervel/data` in `DataProperty` and `NormalizedModel` |
-| `shouldBeStrict()`, `preventLazyLoading()`, `automaticallyEagerLoadRelationships()`, `withoutAutomaticallyEagerLoadingRelationships()`, `handleLazyLoadingViolationUsing()` | Process-wide switches; the default hides N+1 queries | Lazy loading a relation on a model that was loaded with others always throws `LazyLoadingViolationException`. Eager load with `with()` or `load()` | Keep the existing multi-row scope of the check. Do not widen it |
-| `preventSilentlyDiscardingAttributes()`, `handleDiscardedAttributeViolationUsing()` | Input dropped without a word | Filling an attribute that is not fillable always throws `MassAssignmentException`. Pass validated input, or use `forceFill()` | |
-| Dynamic `throughFoo()` in `Model::__call()` | Meaning from a name | `through('foo')` | |
 | Unchecked `$attributes` keys on a declared model | A misspelled default is inserted as a column | Each key must be a declared column the database does not generate; checked in `ensureModelSuitsDeclaredColumns()` | |
 
 ### With conversion
@@ -224,11 +225,25 @@ These match "What to look for" and have not been ruled on. Check each the same w
 6. **Reject each "With conversion" pattern** as soon as its last use is gone.
 7. **The "After conversion" work**: make `#[UseColumns]` mandatory, delete the legacy paths, make the conversion methods final, apply the date rules, trim the analyzer.
 8. **Skeletons and documentation**: convert the skeleton models and every model example in `src/docs/`, and write the declared columns documentation in `src/docs/eloquent.md` and its sibling pages.
-9. **Monorepo consumers**, after the branch merges.
+9. **Monorepo consumers**, after the branch merges. Known so far: `preventSilentlyDiscardingAttributes()` in `packages/hypervel/tests/Workflow/CreateWorkflowTest.php`, and `setVisible()` and `setHidden()` in `packages/hypervel/src/workflow/src/Runtime/ArchiveWorkflowHistory.php`. Unloaded relation reads and attributes that were silently discarded only show up when the monorepo's tests run against the branch.
 10. **Benchmarks** of the final code against `0.4`: hydration, reads, writes, saves, relation key reads and serialization, for the report to the owner.
+
+## Workflow for each slice
+
+A slice is a significant piece of work: a big or risky change on its own, or several small removals together. Not a handful of files.
+
+1. Implement the slice and verify it (step 7 of "How a removal is done"). Record every new idea for the ORM in `/tmp/claude-columns-bench/ideas.md` as it comes up, and look for them actively.
+2. Request a code review from the peer and loop until signoff.
+3. Commit in several commits with bodies, whole files only.
+4. Send the peer the full ideas file for a second opinion. Ask it to do its own source dive for ideas first and include them in its reply. Loop until consensus.
+5. Show the owner the agreed ideas in chat as short, simple bullet points, notify them, and wait for their decision.
+6. Add the approved ideas to this plan, get a plan review until signoff, and commit the plan.
+7. Empty the ideas file: everything in it is now in the plan or dropped.
+8. Start the next slice.
 
 ## Status
 
-- Committed on the branch: declared columns, the Sanctum token models, `model:verify-schema`, analyzer types and the `hypervel.modelColumns` rule, and the dynamic where removal.
-- Owed for what is committed: user documentation, porting guide entries, and a `DIFFERENCES.md` entry for declared columns.
-- Next step: the sweep in step 1 of "Order of work".
+- Done: declared columns, the Sanctum token models, `model:verify-schema`, analyzer types and the `hypervel.modelDeclaration` rule, and every row of the "Done" table.
+- Owed for declared columns: user documentation, porting guide entries, and a `DIFFERENCES.md` entry.
+- Step 1 (the sweep) is done; its findings are in the ideas file until the owner rules on them.
+- Next step: the two remaining "Now" rows, then step 3.
