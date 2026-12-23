@@ -321,7 +321,7 @@ class BelongsTo extends Relation
      */
     public function associate(Model|int|string|null $model): Model
     {
-        $ownerKey = $model instanceof Model ? $model->getAttribute($this->ownerKey) : $model;
+        $ownerKey = $model instanceof Model ? $model->getIdentifier($this->ownerKey) : $model;
 
         if ($ownerKey instanceof DateTimeInterface) {
             $this->related->ensureDateKeyIsExact($ownerKey);
@@ -473,7 +473,7 @@ class BelongsTo extends Relation
      */
     protected function getRelatedKeyFrom(Model $model): mixed
     {
-        return $model->{$this->ownerKey};
+        return $model->getIdentifier($this->ownerKey);
     }
 
     /**
@@ -483,7 +483,7 @@ class BelongsTo extends Relation
      */
     protected function getForeignKeyFrom(Model $model): mixed
     {
-        $foreignKey = $model->{$this->foreignKey};
+        $foreignKey = $model->getIdentifier($this->foreignKey);
 
         return $foreignKey instanceof UnitEnum ? enum_value($foreignKey) : $foreignKey;
     }

@@ -2205,7 +2205,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->wasRecentlyCreated = true;
 
         if (! $refreshed) {
-            $this->refreshSavedAttributes($this->attributes);
+            $this->refreshSavedAttributes($this->attributes, $this->refreshesAfterInsert($attributes));
         }
 
         $this->fireModelEvent('created', false);
@@ -2262,7 +2262,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->exists = true;
         $this->wasRecentlyCreated = true;
 
-        $this->refreshSavedAttributes($this->attributes);
+        $this->refreshSavedAttributes($this->attributes, $this->refreshesAfterInsert($attributes));
 
         $this->fireModelEvent('created', false);
 
@@ -2284,7 +2284,9 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         assert($keyName !== null);
 
         // Only insertGetId() inserts a row of column defaults when there are no attributes.
-        if ($this->refreshes === [] || $attributes === [] || ! $query->getQuery()->getGrammar()->supportsInsertReturning()) {
+        $refreshes = $this->refreshesAfterInsert($attributes);
+
+        if ($refreshes === [] || $attributes === [] || ! $query->getQuery()->getGrammar()->supportsInsertReturning()) {
             $this->setAttribute($keyName, $query->insertGetId($attributes, $keyName));
 
             return false;
@@ -2292,7 +2294,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
 
         // Keep array-valued attributes inside the model's single row. Unlike Laravel, call the
         // Eloquent builder so custom builders that guard inserts, such as tenant builders, apply.
-        $row = (array) $query->insertReturning([$attributes], [$keyName, ...$this->refreshes])->first();
+        $row = (array) $query->insertReturning([$attributes], [$keyName, ...$refreshes])->first();
 
         $this->setAttribute($keyName, $query->getQuery()->getProcessor()->normalizeInsertId($row[$keyName]));
 
@@ -2304,13 +2306,32 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
+     * Get the columns to read back after inserting the given attributes.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @return list<string>
+     */
+    protected function refreshesAfterInsert(array $attributes): array
+    {
+        $defaults = static::columnMap()->databaseDefaults ?? [];
+
+        // A database default applies only when the insert leaves its column out.
+        return $defaults === []
+            ? $this->refreshes
+            : [...$this->refreshes, ...array_values(array_diff($defaults, array_keys($attributes)))];
+    }
+
+    /**
      * Refresh the configured attributes after the model is saved.
      *
      * @param array<array-key, mixed> $attributes the raw attribute values the write stored
+     * @param null|list<string> $columns the columns to read back, when they are not the ones every write refreshes
      */
-    protected function refreshSavedAttributes(array $attributes): void
+    protected function refreshSavedAttributes(array $attributes, ?array $columns = null): void
     {
-        if ($this->refreshes === []) {
+        $columns ??= $this->refreshes;
+
+        if ($columns === []) {
             return;
         }
 
@@ -2323,7 +2344,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $row = $model->setKeysForSelectQuery($model->newModelQuery())
             ->useWritePdo()
             ->toBase()
-            ->first($this->refreshes)
+            ->first($columns)
             ?? throw (new ModelNotFoundException)->setModel(static::class);
 
         // Cached casts are already merged, so replacing the raw values drops any cache
@@ -3128,7 +3149,10 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         // Copies must not share mutable objects, resources or references. With the default setup,
         // only casts supplied by the query can introduce these after the first full check.
         if ($fromSnapshot && (self::$verifiedPrototypes[$class] ?? false)) {
-            if ($prototype->casts !== [] && ! static::holdsOnlyValues($prototype->casts)) {
+            // Declared columns are the class's own strings, so only casts a query added need the check.
+            if ($prototype->casts !== []
+                && $prototype->casts !== ((static::$columnMaps[$class] ?? false) ?: null)?->casts
+                && ! static::holdsOnlyValues($prototype->casts)) {
                 return null;
             }
         } elseif (! static::holdsOnlyValues((array) $prototype)) {
@@ -3467,7 +3491,18 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      */
     public function getKey(): mixed
     {
-        return ($key = $this->getKeyName()) !== null ? $this->getAttribute($key) : null;
+        $key = $this->getKeyName();
+
+        if ($key === null) {
+            return null;
+        }
+
+        // An unsaved model has no key yet, even when its key column is declared as not nullable.
+        if (! array_key_exists($key, $this->attributes) && (static::$columnMaps[static::class] ?? false)) {
+            return $this->throwMissingAttributeExceptionIfApplicable($key);
+        }
+
+        return $this->getAttribute($key);
     }
 
     /**
@@ -4056,6 +4091,9 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$defaultChangeSync = [];
         static::$serializationPlans = [];
         static::$declaredCasts = [];
+        static::$columnMaps = [];
+        static::$columnReads = [];
+        static::$columnWrites = [];
         static::$casterCache = [];
         static::$castTypeCache = [];
         static::$encrypter = null;
@@ -4087,6 +4125,16 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         // getAttribute() takes a string. An integer offset names the attribute its string form does, as an array key would.
         if (is_int($offset)) {
             $offset = (string) $offset;
+        }
+
+        // A declared column that has not been set or loaded has no value, and is not a missing attribute.
+        // An accessor still decides its own value.
+        if (($columns = static::$columnMaps[static::class] ?? false)
+            && isset($columns->kinds[$offset])
+            && ! array_key_exists($offset, $this->attributes)
+            && (! $this->exists || $this->wasRecentlyCreated)
+            && ! $this->hasAnyGetMutator($offset)) {
+            return false;
         }
 
         // Stored attributes and direct relation reads cannot report this name as missing.

@@ -368,17 +368,17 @@ class EloquentBelongsToRelatedStub extends Model
 
 class ModelStub extends Model
 {
-    public mixed $foreign_key = 'foreign.value';
+    protected array $attributes = ['foreign_key' => 'foreign.value'];
 }
 
 class ModelStubWithZeroId extends Model
 {
-    public int $foreign_key = 0;
+    protected array $attributes = ['foreign_key' => 0];
 }
 
 class MissingModelStub extends Model
 {
-    public mixed $foreign_key = null;
+    protected array $attributes = ['foreign_key' => null];
 }
 
 class ModelStubWithBackedEnumCast extends Model

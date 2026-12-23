@@ -430,7 +430,7 @@ class DatabaseEloquentMorphToTest extends TestCase
 
 class ModelStub extends Model
 {
-    public string $foreign_key = 'foreign.value';
+    protected array $attributes = ['foreign_key' => 'foreign.value'];
 
     protected ?string $table = 'model_stubs';
 

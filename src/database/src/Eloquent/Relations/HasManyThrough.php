@@ -81,7 +81,7 @@ class HasManyThrough extends HasOneOrManyThrough
         // link them up with their children using the keyed dictionary to make the
         // matching very convenient and easy work. Then we'll just return them.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getAttribute($this->localKey));
+            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getIdentifier($this->localKey));
 
             if ($key !== null && isset($dictionary[$key])) {
                 $model->setRelation(
@@ -96,7 +96,7 @@ class HasManyThrough extends HasOneOrManyThrough
 
     public function getResults()
     {
-        return ! is_null($this->farParent->{$this->localKey})
+        return ! is_null($this->farParent->getIdentifier($this->localKey))
             ? $this->get()
             : $this->related->newCollection();
     }

@@ -75,7 +75,7 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
         // link them up with their children using the keyed dictionary to make the
         // matching very convenient and easy work. Then we'll just return them.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getAttribute($this->localKey));
+            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getIdentifier($this->localKey));
 
             if ($key !== null && isset($dictionary[$key])) {
                 $value = $dictionary[$key];
@@ -186,11 +186,11 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
 
     protected function getRelatedKeyFrom(Model $model): mixed
     {
-        return $model->getAttribute($this->getForeignKeyName());
+        return $model->getIdentifier($this->getForeignKeyName());
     }
 
     public function getParentKey(): mixed
     {
-        return $this->farParent->getAttribute($this->localKey);
+        return $this->farParent->getIdentifier($this->localKey);
     }
 }

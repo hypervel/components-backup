@@ -1910,8 +1910,9 @@ class Builder implements BuilderContract
                     || $this->model->hasAttributeSetMutator($column)
                     || $this->model->hasCast($column)
                 ) {
+                    // Unlike Laravel, the mutator or cast is given the date itself, as it is when the model saves.
                     $timestamp = $this->model->newInstance()
-                        ->forceFill([$column => $timestamp])
+                        ->forceFill([$column => $this->model->freshTimestamp()])
                         ->getAttributes()[$column] ?? $timestamp;
                 }
             }

@@ -45,6 +45,11 @@ trait SoftDeletes
      */
     public function initializeSoftDeletes(): void
     {
+        // A model that declares its columns declares this one too.
+        if (static::columnMap() !== null) {
+            return;
+        }
+
         if (! isset($this->casts[$this->getDeletedAtColumn()])) {
             $this->casts[$this->getDeletedAtColumn()] = 'datetime';
         }

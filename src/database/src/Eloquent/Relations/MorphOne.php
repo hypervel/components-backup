@@ -110,8 +110,8 @@ class MorphOne extends MorphOneOrMany implements SupportsPartialRelations
      */
     protected function getRelatedKeyFrom(Model $model): mixed
     {
-        return $model->getAttribute($this->getMorphType()) === $this->morphClass
-            ? $model->getAttribute($this->getForeignKeyName())
+        return $model->getIdentifier($this->getMorphType()) === $this->morphClass
+            ? $model->getIdentifier($this->getForeignKeyName())
             : null;
     }
 }

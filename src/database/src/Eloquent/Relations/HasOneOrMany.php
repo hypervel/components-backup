@@ -166,7 +166,7 @@ abstract class HasOneOrMany extends Relation
         // link them up with their children using the keyed dictionary to make the
         // matching very convenient and easy work. Then we'll just return them.
         foreach ($models as $index => $model) {
-            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getAttribute($this->localKey));
+            $key = $this->getDictionaryKey($localKeys !== null ? $localKeys[$index] : $model->getIdentifier($this->localKey));
 
             if ($key !== null && isset($dictionary[$key])) {
                 // Set the relation, applying the inverse relation if we have one...
@@ -651,7 +651,7 @@ abstract class HasOneOrMany extends Relation
      */
     public function getParentKey(): mixed
     {
-        return $this->parent->getAttribute($this->localKey);
+        return $this->parent->getIdentifier($this->localKey);
     }
 
     /**

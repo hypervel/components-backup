@@ -106,6 +106,6 @@ class HasOne extends HasOneOrMany implements SupportsPartialRelations
      */
     protected function getRelatedKeyFrom(Model $model): mixed
     {
-        return $model->getAttribute($this->getForeignKeyName());
+        return $model->getIdentifier($this->getForeignKeyName());
     }
 }

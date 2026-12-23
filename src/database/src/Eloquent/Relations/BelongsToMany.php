@@ -252,7 +252,7 @@ class BelongsToMany extends Relation
         $this->addKeyConstraint(
             $this->query,
             $this->getQualifiedForeignPivotKeyName(),
-            $this->prepareOwnerKey($this->parent, $this->parentKey, $this->parent->{$this->parentKey})
+            $this->prepareOwnerKey($this->parent, $this->parentKey, $this->parent->getIdentifier($this->parentKey))
         );
 
         return $this;
@@ -1056,7 +1056,7 @@ class BelongsToMany extends Relation
      */
     public function getResults(): BaseCollection
     {
-        return ! is_null($this->parent->{$this->parentKey})
+        return ! is_null($this->parent->getIdentifier($this->parentKey))
             ? $this->get()
             : $this->related->newCollection();
     }

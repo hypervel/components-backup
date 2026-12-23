@@ -535,7 +535,7 @@ trait InteractsWithPivotTable
     {
         $record[$this->relatedPivotKey] = $id instanceof DateTimeInterface ? $this->related->ensureDateKeyIsExact($id) : $id;
 
-        $record[$this->foreignPivotKey] = $this->parent->{$this->parentKey};
+        $record[$this->foreignPivotKey] = $this->parent->getIdentifier($this->parentKey);
 
         // If the record needs to have creation and update timestamps, we will make
         // them by calling the parent model's "freshTimestamp" method which will
@@ -561,7 +561,8 @@ trait InteractsWithPivotTable
     {
         $fresh = $this->parent->freshTimestamp();
 
-        if ($this->using) {
+        // A pivot class that declares its columns takes the date itself and stores it in its own format.
+        if ($this->using && ! $this->using::declaresColumns()) {
             $pivotModel = new $this->using;
 
             $fresh = $pivotModel->fromDateTime($fresh);
@@ -795,7 +796,7 @@ trait InteractsWithPivotTable
         $this->addKeyConstraint(
             $query,
             $this->getQualifiedForeignPivotKeyName(),
-            $this->prepareOwnerKey($this->parent, $this->parentKey, $this->parent->{$this->parentKey})
+            $this->prepareOwnerKey($this->parent, $this->parentKey, $this->parent->getIdentifier($this->parentKey))
         );
 
         return $query;
@@ -834,7 +835,7 @@ trait InteractsWithPivotTable
     protected function parseIds(mixed $value): array
     {
         if ($value instanceof Model) {
-            return [$value->{$this->relatedKey}];
+            return [$value->getIdentifier($this->relatedKey)];
         }
 
         if ($value instanceof EloquentCollection) {
@@ -843,7 +844,7 @@ trait InteractsWithPivotTable
 
         if ($value instanceof BaseCollection || is_array($value)) {
             return (new BaseCollection($value))
-                ->map(fn ($item) => $item instanceof Model ? $item->{$this->relatedKey} : $item)
+                ->map(fn ($item) => $item instanceof Model ? $item->getIdentifier($this->relatedKey) : $item)
                 ->all();
         }
 
@@ -856,7 +857,7 @@ trait InteractsWithPivotTable
      */
     protected function parseId(mixed $value): mixed
     {
-        return $value instanceof Model ? $value->{$this->relatedKey} : $value;
+        return $value instanceof Model ? $value->getIdentifier($this->relatedKey) : $value;
     }
 
     /**

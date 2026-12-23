@@ -358,7 +358,7 @@ class RefreshingPost extends Post
 
 class RevisedPost extends Post
 {
-    protected function refreshSavedAttributes(array $attributes): void
+    protected function refreshSavedAttributes(array $attributes, ?array $columns = null): void
     {
         $this->attributes['revision'] = $this->original['revision'] + 1;
     }

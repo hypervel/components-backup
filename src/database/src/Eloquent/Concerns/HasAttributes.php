@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use Carbon\Exceptions\InvalidFormatException;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
@@ -20,6 +21,7 @@ use Hypervel\Contracts\Encryption\Encrypter as EncrypterContract;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
@@ -29,13 +31,18 @@ use Hypervel\Database\Eloquent\Casts\AsEnumArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEnumCollection;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Casts\Json;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
+use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
+use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\InvalidCastException;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Eloquent\SerializationPass;
 use Hypervel\Database\Eloquent\SerializationPlan;
+use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Engine\Coroutine;
 use Hypervel\Support\Arr;
@@ -87,12 +94,14 @@ use function constant;
 use function count;
 use function ctype_lower;
 use function date_default_timezone_get;
+use function defined;
 use function enum_exists;
 use function explode;
 use function filter_var;
 use function func_get_args;
 use function func_num_args;
 use function get_class_methods;
+use function get_debug_type;
 use function gmdate;
 use function Hypervel\Support\enum_from;
 use function Hypervel\Support\enum_value;
@@ -341,6 +350,18 @@ trait HasAttributes
     ];
 
     /**
+     * The methods a class with declared columns must inherit unchanged, since its reads and writes do without them.
+     *
+     * A cast class or an accessor customizes a declared column instead.
+     */
+    protected const array DECLARED_COLUMN_METHODS = [
+        'getAttributeValue', 'getAttributeFromArray', 'transformModelValue', 'castAttribute', 'hasAttribute',
+        'hasGetMutator', 'hasAttributeMutator', 'hasAttributeGetMutator', 'hasAnyGetMutator', 'hasSetMutator', 'hasAttributeSetMutator',
+        'isDateAttribute', 'isDateCastable', 'hasCast', 'getCasts', 'getCastType', 'isEnumCastable', 'isClassCastable',
+        'isEncryptedCastable', 'isJsonCastable', 'parseCasterClass', 'mergeCasts',
+    ];
+
+    /**
      * The methods a class must inherit unchanged for its changed attributes to be compared without the date and cast checks.
      */
     protected const array ATTRIBUTE_COMPARISON_METHODS = [
@@ -380,6 +401,27 @@ trait HasAttributes
      * @var array<string, string>
      */
     private static array $snakeRelationNames = [];
+
+    /**
+     * The columns each model class declares, or false for a class that declares none.
+     *
+     * @var array<class-string, ColumnMap|false>
+     */
+    protected static array $columnMaps = [];
+
+    /**
+     * The built-in conversion of each declared column a model class reads without an accessor.
+     *
+     * @var array<class-string, array<string, int>>
+     */
+    protected static array $columnReads = [];
+
+    /**
+     * The built-in conversion of each declared column a model class writes without a mutator.
+     *
+     * @var array<class-string, array<string, int>>
+     */
+    protected static array $columnWrites = [];
 
     /**
      * The normalized casts declared by each model class.
@@ -524,6 +566,10 @@ trait HasAttributes
             return;
         }
 
+        if ($this->initializeDeclaredColumns()) {
+            return;
+        }
+
         $propertyCasts = $this->casts;
         $methodCasts = $this->casts();
         $casts = self::mergeAttributeMaps($propertyCasts, $methodCasts);
@@ -533,6 +579,195 @@ trait HasAttributes
         static::$declaredCasts[static::class] ??= self::declaredCastTypes($casts, $methodCasts, $normalized);
 
         $this->flushCastCaches();
+    }
+
+    /**
+     * Take the model's casts and key settings from the columns it declares, if it declares any.
+     *
+     * @internal
+     *
+     * @throws LogicException
+     */
+    public function initializeDeclaredColumns(): bool
+    {
+        if (($columns = static::columnMap()) === null) {
+            return false;
+        }
+
+        $this->casts = $columns->casts;
+        $this->refreshes = $columns->databaseGenerated;
+
+        // The key column's declared type is the key type, and only an integer key can be incrementing.
+        if (($kind = $columns->kinds[$this->primaryKey ?? ''] ?? null) !== null) {
+            $this->keyType = $kind === ColumnMap::INT ? 'int' : 'string';
+            $this->incrementing = $this->incrementing && $kind === ColumnMap::INT;
+        }
+
+        static::$declaredCasts[static::class] ??= $columns->casts;
+
+        $this->flushCastCaches();
+
+        return true;
+    }
+
+    /**
+     * Get the columns the model declares, or null for a model that declares none.
+     *
+     * @internal
+     *
+     * @throws LogicException
+     */
+    public static function columnMap(): ?ColumnMap
+    {
+        $map = static::$columnMaps[static::class] ?? null;
+
+        if ($map === null) {
+            $columns = static::resolveClassAttribute(UseColumns::class, 'class');
+            $map = $columns === null ? false : ColumnMap::fromClass($columns);
+
+            if ($map !== false) {
+                self::ensureModelSuitsDeclaredColumns($map, $columns);
+            }
+
+            static::$columnMaps[static::class] = $map;
+        }
+
+        return $map ?: null;
+    }
+
+    /**
+     * Determine if the model declares its columns.
+     *
+     * @internal
+     */
+    public static function declaresColumns(): bool
+    {
+        return static::columnMap() !== null;
+    }
+
+    /**
+     * Ensure the model class leaves to its columns class everything that class declares.
+     *
+     * @param class-string $columns
+     *
+     * @throws LogicException
+     */
+    private static function ensureModelSuitsDeclaredColumns(ColumnMap $map, string $columns): void
+    {
+        $class = static::class;
+
+        foreach ([
+            'casts' => "Declare each column's type on [{$columns}] instead.",
+            'keyType' => 'The declared type of the key column is the key type.',
+            'refreshes' => 'Mark each column with #[DatabaseGenerated] instead.',
+        ] as $property => $replacement) {
+            if ((new ReflectionProperty($class, $property))->getDeclaringClass()->getName() !== self::class) {
+                throw new LogicException("The \${$property} property is not supported on [{$class}], which declares its columns. {$replacement}");
+            }
+        }
+
+        if (! static::inheritsModelMethods(['casts'])) {
+            throw new LogicException("The casts() method is not supported on [{$class}], which declares its columns. Declare each column's type on [{$columns}] instead.");
+        }
+
+        foreach (self::DECLARED_COLUMN_METHODS as $method) {
+            if (! static::inheritsModelMethods([$method])) {
+                throw new LogicException("Overriding {$method}() is not supported on [{$class}], which declares its columns. Use a cast class or an accessor instead.");
+            }
+        }
+
+        $defaults = (new ReflectionClass($class))->getDefaultProperties();
+        $traits = class_uses_recursive($class);
+        $key = $defaults['primaryKey'];
+
+        if ($key !== null) {
+            if (! isset($map->kinds[$key])) {
+                // A pivot is found by its foreign keys, so a key column of its own is optional.
+                if (! isset($traits[AsPivot::class])) {
+                    throw new LogicException("The model [{$class}] has the key [{$key}], so [{$columns}] must declare it. Set \$primaryKey to null on a model without a key.");
+                }
+            } elseif ($map->nullable[$key] || ! in_array($map->kinds[$key], [ColumnMap::INT, ColumnMap::STRING], true)) {
+                throw new LogicException("The key column [{$key}] on [{$columns}] must be declared as an int or a string that is not nullable.");
+            }
+        }
+
+        // A pivot, like any class with timestamp getters of its own, settles its timestamp columns on each instance.
+        if ($defaults['timestamps'] && static::inheritsModelMethods(['usesTimestamps', 'getCreatedAtColumn', 'getUpdatedAtColumn'])) {
+            foreach ([static::CREATED_AT, static::UPDATED_AT] as $column) {
+                if ($column !== null && ! in_array($map->kinds[$column] ?? null, [ColumnMap::DATETIME, ColumnMap::CAST], true)) {
+                    throw new LogicException(sprintf(
+                        'The model [%s] uses timestamps, so [%s] must declare [%s] as a date. Use the [%s] trait there, or set $timestamps to false on the model.',
+                        $class,
+                        $columns,
+                        $column,
+                        TimestampColumns::class,
+                    ));
+                }
+            }
+        }
+
+        if (isset($traits[SoftDeletes::class])) {
+            $column = defined('static::DELETED_AT') ? static::DELETED_AT : 'deleted_at';
+
+            if (! ($map->nullable[$column] ?? false) || ! in_array($map->kinds[$column], [ColumnMap::DATETIME, ColumnMap::CAST], true)) {
+                throw new LogicException(sprintf(
+                    'The model [%s] uses soft deletes, so [%s] must declare [%s] as a nullable date. Use the [%s] trait there.',
+                    $class,
+                    $columns,
+                    $column,
+                    SoftDeleteColumns::class,
+                ));
+            }
+        }
+    }
+
+    /**
+     * Ensure a name the declared columns do not convert themselves can be written, or reject it.
+     *
+     * @throws InvalidArgumentException
+     * @throws LogicException
+     */
+    private function ensureDeclaredColumnIsWritable(ColumnMap $columns, string $key, mixed $value): void
+    {
+        // A JSON path is written into the column that holds the document.
+        $column = explode('->', $key, 2)[0];
+
+        if (in_array($column, $columns->databaseGenerated, true)) {
+            throw new LogicException(sprintf('The column [%s] on [%s] is generated by the database and cannot be written.', $column, static::class));
+        }
+
+        // A mutator may write a name that is not a column, and it decides what its own column accepts.
+        if ($this->hasSetMutator($key) || $this->hasAttributeSetMutator($key)) {
+            return;
+        }
+
+        if (isset($columns->kinds[$key])) {
+            if ($value === null && ! $columns->nullable[$key]) {
+                throw new InvalidArgumentException(sprintf('The column [%s] on [%s] is not nullable.', $key, static::class));
+            }
+
+            return;
+        }
+
+        if ($column !== $key && in_array($columns->kinds[$column] ?? null, [ColumnMap::JSON, ColumnMap::CAST], true)) {
+            return;
+        }
+
+        throw new LogicException(sprintf('The attribute [%s] is not a column of [%s].', $key, static::class));
+    }
+
+    /**
+     * Create the exception for a value a declared column does not accept.
+     */
+    private function declaredColumnTypeError(ColumnMap $columns, string $key, mixed $value): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf(
+            'The column [%s] on [%s] accepts [%s], but [%s] was given.',
+            $key,
+            static::class,
+            $columns->acceptedType($key),
+            get_debug_type($value),
+        ));
     }
 
     /**
@@ -1244,6 +1479,29 @@ trait HasAttributes
     private function castAttributeForArray(string $key, string $cast, mixed $value, bool $shortcuts): mixed
     {
         if ($shortcuts) {
+            if ($value !== null && ($columns = static::$columnMaps[static::class] ?? false) && isset($columns->kinds[$key])) {
+                switch ($columns->kinds[$key]) {
+                    case ColumnMap::FLOAT:
+                        return $this->fromFloat($value);
+                    case ColumnMap::JSON:
+                        return $this->fromJson($value);
+                    case ColumnMap::DECIMAL:
+                        return $this->asDecimal($value, $columns->scales[$key]);
+                    case ColumnMap::STRING_ENUM:
+                        if (is_string($value)) {
+                            return $columns->enums[$key]::from($value)->value;
+                        }
+
+                        break;
+                    case ColumnMap::INT_ENUM:
+                        if (is_int($value)) {
+                            return $columns->enums[$key]::from($value)->value;
+                        }
+
+                        break;
+                }
+            }
+
             switch ($cast) {
                 case 'float':
                 case 'real':
@@ -1466,6 +1724,43 @@ trait HasAttributes
      */
     public function getAttribute(string $key): mixed
     {
+        // A declared column converts by its type, which the class settled once for every instance.
+        if (($kind = (static::$columnReads[static::class] ?? $this->columnReads())[$key] ?? null) !== null
+            && (($value = $this->attributes[$key] ?? null) !== null || array_key_exists($key, $this->attributes))) {
+            if ($value === null) {
+                return null;
+            }
+
+            switch ($kind) {
+                case ColumnMap::INT:
+                    return (int) $value;
+                case ColumnMap::STRING:
+                    return (string) $value;
+                case ColumnMap::ID:
+                    return $value;
+                case ColumnMap::BOOL:
+                    return (bool) $value;
+                case ColumnMap::FLOAT:
+                    return $this->fromFloat($value);
+                case ColumnMap::JSON:
+                    return $this->fromJson($value);
+                case ColumnMap::DATETIME:
+                    return $this->asDateTime($value);
+                case ColumnMap::DATE:
+                    return $this->asDate($value);
+                case ColumnMap::DECIMAL:
+                    return $this->asDecimal($value, static::$columnMaps[static::class]->scales[$key]);
+                case ColumnMap::STRING_ENUM:
+                    return is_string($value)
+                        ? static::$columnMaps[static::class]->enums[$key]::from($value)
+                        : $this->getEnumCastableAttributeValue($key, $value);
+                case ColumnMap::INT_ENUM:
+                    return is_int($value)
+                        ? static::$columnMaps[static::class]->enums[$key]::from($value)
+                        : $this->getEnumCastableAttributeValue($key, $value);
+            }
+        }
+
         if (array_key_exists($key, $this->attributes)) {
             // Most reads are of a stored value that has no accessor, so those go to the conversion
             // their cast names without walking the accessor, cast and date checks below.
@@ -1551,6 +1846,15 @@ trait HasAttributes
             return null;
         }
 
+        // A declared column that is not nullable has no value to read until it is set or loaded.
+        if (($columns = static::$columnMaps[static::class] ?? false)
+            && isset($columns->kinds[$key])
+            && ! $columns->nullable[$key]
+            && ! array_key_exists($key, $this->attributes)
+            && ! $this->hasAnyGetMutator($key)) {
+            throw new MissingAttributeException($this, $key);
+        }
+
         // If the attribute exists in the attribute array or has a "get" mutator we will
         // get the attribute's value. Otherwise, we will proceed as if the developers
         // are asking for a relationship's value. This covers both types of values.
@@ -1568,6 +1872,24 @@ trait HasAttributes
         return $this->isRelation($key) || $this->relationLoaded($key)
             ? $this->getRelationValue($key)
             : $this->throwMissingAttributeExceptionIfApplicable($key);
+    }
+
+    /**
+     * Compile the declared columns the class converts by their kind on a read: those without a cast or an accessor.
+     *
+     * @return array<string, int>
+     */
+    private function columnReads(): array
+    {
+        $reads = [];
+
+        foreach (static::columnMap()->kinds ?? [] as $key => $kind) {
+            if ($kind !== ColumnMap::CAST && ! $this->hasAnyGetMutator($key)) {
+                $reads[$key] = $kind;
+            }
+        }
+
+        return static::$columnReads[static::class] = $reads;
     }
 
     /**
@@ -1635,6 +1957,47 @@ trait HasAttributes
         }
 
         return null;
+    }
+
+    /**
+     * Get a key the framework matches or queries by, or null when the model does not have it yet.
+     *
+     * @internal
+     *
+     * @throws LogicException
+     * @throws MissingAttributeException
+     */
+    public function getIdentifier(string $key): mixed
+    {
+        // An integer or text key is its stored value, which no accessor or date rule can change.
+        if (($value = $this->attributes[$key] ?? null) !== null
+            && ($kind = (static::$columnReads[static::class] ?? $this->columnReads())[$key] ?? null) !== null) {
+            if ($kind === ColumnMap::INT) {
+                return (int) $value;
+            }
+
+            if ($kind === ColumnMap::STRING) {
+                return (string) $value;
+            }
+
+            if ($kind === ColumnMap::ID) {
+                return $value;
+            }
+        }
+
+        if (array_key_exists($key, $this->attributes)
+            || ! ($columns = static::$columnMaps[static::class] ?? false)
+            || $this->hasAnyGetMutator($key)) {
+            return $this->getAttribute($key);
+        }
+
+        // A name that is neither a column nor selected under that name can never hold a key.
+        if (! isset($columns->kinds[$key])) {
+            throw new LogicException(sprintf('The key [%s] is not a column of [%s].', $key, static::class));
+        }
+
+        // A model that is not stored yet has no key. A retrieved model that did not select it cannot say.
+        return $this->throwMissingAttributeExceptionIfApplicable($key);
     }
 
     /**
@@ -2220,6 +2583,114 @@ trait HasAttributes
     {
         $key = (string) $key;
 
+        // A declared column takes a value of its declared type and stores the form that type names.
+        if (($kind = (static::$columnWrites[static::class] ?? $this->columnWrites())[$key] ?? null) !== null) {
+            $columns = static::$columnMaps[static::class];
+
+            if ($value === null) {
+                if (! $columns->nullable[$key]) {
+                    throw new InvalidArgumentException(sprintf('The column [%s] on [%s] is not nullable.', $key, static::class));
+                }
+            } else {
+                switch ($kind) {
+                    case ColumnMap::INT:
+                        if (! is_int($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        break;
+                    case ColumnMap::STRING:
+                        if (! is_string($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        break;
+                    case ColumnMap::BOOL:
+                        if (! is_bool($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        break;
+                    case ColumnMap::FLOAT:
+                        if (is_int($value)) {
+                            $value = (float) $value;
+                        } elseif (! is_float($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        break;
+                    case ColumnMap::ID:
+                        if (! is_int($value) && ! is_string($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        break;
+                    case ColumnMap::JSON:
+                        if (! is_array($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        $value = $this->castAttributeAsJson($key, $value);
+
+                        break;
+                    case ColumnMap::DATETIME:
+                        if (! $value instanceof DateTimeInterface) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        // A stored date is read back in the default timezone, so it is stored as that timezone's time.
+                        // A Carbon date keeps its class, which fromDateTime() formats without parsing it again.
+                        if ($value->getTimezone()->getName() !== ($timezone = date_default_timezone_get())) {
+                            $value = $value instanceof CarbonImmutable
+                                ? $value->setTimezone($timezone)
+                                : DateTimeImmutable::createFromInterface($value)->setTimezone(new DateTimeZone($timezone));
+                        }
+
+                        $value = $this->fromDateTime($value);
+
+                        break;
+                    case ColumnMap::DATE:
+                        if (! $value instanceof DateTimeInterface) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        // The day is the one the caller's date names, whatever its timezone.
+                        $value = $value->format('Y-m-d');
+
+                        break;
+                    case ColumnMap::DECIMAL:
+                        if (! is_string($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        $value = $this->asDecimal($value, $columns->scales[$key]);
+
+                        break;
+                    case ColumnMap::STRING_ENUM:
+                    case ColumnMap::INT_ENUM:
+                        if (! $value instanceof $columns->enums[$key]) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        $value = $value->value;
+
+                        break;
+                }
+            }
+
+            $this->attributes[$key] = $value;
+
+            if ($this->attributeCastCache !== []) {
+                unset($this->attributeCastCache[$key], $this->attributeCastStoredValues[$key]);
+            }
+
+            return $this;
+        }
+
+        if ($columns = static::$columnMaps[static::class] ?? false) {
+            $this->ensureDeclaredColumnIsWritable($columns, $key, $value);
+        }
+
         // Most writes are of a name that has no mutator, and no cast or a common one, so those
         // are stored without walking the mutator, date and cast checks below.
         if (static::$directWrites[static::class][$key] ?? $this->writesAttributeDirectly($key)) {
@@ -2312,6 +2783,29 @@ trait HasAttributes
         }
 
         return $this;
+    }
+
+    /**
+     * Compile the declared columns the class converts by their kind on a write: those without a cast or a mutator.
+     *
+     * @return array<string, int>
+     */
+    private function columnWrites(): array
+    {
+        $writes = [];
+        $columns = static::columnMap();
+
+        foreach ($columns->kinds ?? [] as $key => $kind) {
+            // A cast, a mutator and the check that rejects a column the database generates run in the general write.
+            if ($kind !== ColumnMap::CAST
+                && ! in_array($key, $columns->databaseGenerated, true)
+                && ! $this->hasSetMutator($key)
+                && ! $this->hasAttributeSetMutator($key)) {
+                $writes[$key] = $kind;
+            }
+        }
+
+        return static::$columnWrites[static::class] = $writes;
     }
 
     /**
@@ -2703,6 +3197,16 @@ trait HasAttributes
      */
     protected function asDecimal(float|int|string $value, int $decimals): string
     {
+        // A decimal column returns its values in this form already, which converts to itself.
+        if (is_string($value) && preg_match(
+            $decimals === 0
+                ? '/^(?:-(?=.*[1-9]))?(?:0|[1-9]\d*)$/D'
+                : '/^(?:-(?=.*[1-9]))?(?:0|[1-9]\d*)\.\d{' . $decimals . '}$/D',
+            $value
+        ) === 1) {
+            return $value;
+        }
+
         $value = is_float($value) ? Number::toString($value) : (string) $value;
 
         // Bound scientific-notation expansion without restricting explicit decimal precision.
@@ -2768,9 +3272,14 @@ trait HasAttributes
         // the database connection and use that format to create the Carbon object
         // that is returned back out to the developers after we convert it here.
         try {
-            $date = self::usesDefaultDateFactory()
-                ? CarbonImmutable::createFromFormat($format, $value)
-                : Date::createFromFormat($format, $value);
+            if (! self::usesDefaultDateFactory()) {
+                $date = Date::createFromFormat($format, $value);
+            } elseif ($format === 'Y-m-d H:i:s' && ($native = DateTimeImmutable::createFromFormat($format, $value)) !== false) {
+                // The format names every part of the date, so PHP's own parser reads what Carbon's would without its setup.
+                $date = CarbonImmutable::instance($native);
+            } else {
+                $date = CarbonImmutable::createFromFormat($format, $value);
+            }
         } catch (InvalidFormatException) {
             $date = null;
         }
