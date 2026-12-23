@@ -545,7 +545,7 @@ abstract class NodeTestBase extends TestCase
         $node->afterNode($target)->save();
 
         $this->assertTrue($node->hasMoved());
-        $this->assertEquals([$target->_rgt + 1, $target->_rgt + 2, $target->parent->id, $target->depth], $this->nodeValues($node));
+        $this->assertEquals([$target->_rgt + 1, $target->_rgt + 2, $target->parent()->getResults()->id, $target->depth], $this->nodeValues($node));
         $this->assertTreeNotBroken();
         $this->assertFalse($node->isDirty());
         $this->assertTrue($node->isSiblingOf($target));
@@ -575,7 +575,7 @@ abstract class NodeTestBase extends TestCase
         $node->beforeNode($target)->save();
 
         $this->assertTrue($node->hasMoved());
-        $this->assertEquals([$target->_lft, $target->_lft + 1, $target->parent->id, $target->depth], $this->nodeValues($node));
+        $this->assertEquals([$target->_lft, $target->_lft + 1, $target->parent()->getResults()->id, $target->depth], $this->nodeValues($node));
         $this->assertTreeNotBroken();
     }
 
@@ -1407,7 +1407,7 @@ abstract class NodeTestBase extends TestCase
         $node = $this->category::with('parent')->findOrFail($this->key(3));
         $node->parent_id = $this->key(5);
 
-        $this->assertSame($this->key(5), $node->parent->getKey());
+        $this->assertSame($this->key(5), $node->parent()->getResults()->getKey());
     }
 
     public function testFailsToSaveNodeUntilNotInserted(): void
@@ -1644,7 +1644,7 @@ abstract class NodeTestBase extends TestCase
         $parent = $this->category::findOrFail($this->key(2));
         $child = $this->category::findOrFail($this->key(3));
         $sibling = $this->category::findOrFail($this->key(4));
-        $unsaved = new $this->category([
+        $unsaved = (new $this->category)->forceFill([
             'parent_id' => $parent->getKey(),
             '_lft' => $child->getLft(),
             '_rgt' => $child->getRgt(),
@@ -1943,7 +1943,7 @@ abstract class NodeTestBase extends TestCase
         $node = new $this->category;
         DB::flushQueryLog();
 
-        $this->assertTrue($node->getRelationValue($relation)->isEmpty());
+        $this->assertTrue($node->{$relation}()->getResults()->isEmpty());
         $this->assertSame([], DB::getQueryLog());
     }
 
@@ -3453,7 +3453,7 @@ abstract class NodeTestBase extends TestCase
     public function testDescendantsRelation(): void
     {
         $node = $this->findCategory('notebooks');
-        $result = $node->descendants;
+        $result = $node->descendants()->getResults();
 
         $this->assertEqualsCanonicalizing(['apple', 'lenovo'], $result->pluck('name')->all());
     }
@@ -3677,21 +3677,19 @@ abstract class NodeTestBase extends TestCase
     public function testSiblingsRelation(): void
     {
         $node = $this->findCategory('samsung');
-        $result = $node->siblings;
+        $result = $node->siblings()->getResults();
 
         $this->assertEquals(3, $result->count());
         $this->assertEqualsCanonicalizing($this->keys(6, 9, 10), $result->pluck('id')->all());
-        $this->assertTrue($node->relationLoaded('siblings'));
     }
 
     public function testSiblingsAndSelfRelation(): void
     {
         $node = $this->findCategory('samsung');
-        $result = $node->siblingsAndSelf;
+        $result = $node->siblingsAndSelf()->getResults();
 
         $this->assertEquals(4, $result->count());
         $this->assertEqualsCanonicalizing($this->keys(6, 7, 9, 10), $result->pluck('id')->all());
-        $this->assertTrue($node->relationLoaded('siblingsAndSelf'));
     }
 
     public function testSiblingsEagerlyLoaded(): void
@@ -3808,7 +3806,7 @@ abstract class NodeTestBase extends TestCase
     public function testSiblingsOfRootNode(): void
     {
         $node = $this->findCategory('store');
-        $result = $node->siblings;
+        $result = $node->siblings()->getResults();
 
         $this->assertEquals(1, $result->count());
         $this->assertEquals($this->key(11), $result->first()->getKey());
@@ -4189,8 +4187,10 @@ abstract class NodeTestBase extends TestCase
         $output = [];
 
         foreach ($categories as $category) {
-            $output["{$category->name} ({$category->id})}"] = $category->ancestors->count()
-                ? implode(' > ', $category->ancestors->map(function (Category $ancestor): string {
+            $ancestors = $category->ancestors()->getResults();
+
+            $output["{$category->name} ({$category->id})}"] = $ancestors->count()
+                ? implode(' > ', $ancestors->map(function (Category $ancestor): string {
                     return "{$ancestor->name} ({$ancestor->id})";
                 })->toArray())
                 : '';

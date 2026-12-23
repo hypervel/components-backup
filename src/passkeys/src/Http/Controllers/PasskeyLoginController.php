@@ -46,7 +46,7 @@ class PasskeyLoginController extends Controller
             $request->verificationOptions()
         );
 
-        $user = $passkey->user;
+        $user = $passkey->loadMissing('user')->user;
 
         if (! $user instanceof PasskeyUser || ! Passkeys::allowsLogin($request, $passkey)) {
             throw InvalidPasskeyException::make(__('Unable to sign in with this account.'));

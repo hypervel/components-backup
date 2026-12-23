@@ -102,7 +102,7 @@ class CauserResolverTest extends TestCase
         $outer = activity()->log('outer');
 
         $this->assertTrue($outer->causer->is($user));
-        $this->assertTrue(Activity::query()->where('description', 'inner')->sole()->causer->is($article));
+        $this->assertTrue(Activity::query()->where('description', 'inner')->sole()->causer()->getResults()->is($article));
     }
 
     public function testWillResolveAnyModel(): void
@@ -188,8 +188,8 @@ class CauserResolverTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testCanScopeADefaultCauserViaTheFacadeWithACallback(): void
@@ -202,8 +202,8 @@ class CauserResolverTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testRestoresThePreviousCauserAfterTheFacadeCallback(): void
@@ -221,8 +221,8 @@ class CauserResolverTest extends TestCase
 
         $activities = Activity::query()->orderBy('id')->get();
 
-        $this->assertSame($second->getKey(), $activities[0]->causer?->getKey());
-        $this->assertSame($first->getKey(), $activities[1]->causer?->getKey());
+        $this->assertSame($second->getKey(), $activities[0]->causer()->getResults()?->getKey());
+        $this->assertSame($first->getKey(), $activities[1]->causer()->getResults()?->getKey());
     }
 
     /**

@@ -32,6 +32,6 @@ class Article extends Model
      */
     public function getOwnerNameAttribute(): ?string
     {
-        return $this->user?->name;
+        return $this->user()->getResults()?->name;
     }
 }

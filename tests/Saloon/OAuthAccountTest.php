@@ -177,7 +177,7 @@ class OAuthAccountTest extends TestCase
         $this->assertStringNotContainsString('secret-access', $serialized);
         $this->assertStringNotContainsString('secret-refresh', $serialized);
         $this->assertSame('2026-01-01 00:00:05', $account->refresh_at->format('Y-m-d H:i:s'));
-        $this->assertTrue($account->owner->is($owner));
+        $this->assertTrue($account->owner()->getResults()->is($owner));
 
         $revision = $account->credential_revision;
         Date::setTestNow('2026-01-01 00:00:04');

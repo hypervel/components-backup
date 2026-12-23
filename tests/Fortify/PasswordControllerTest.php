@@ -88,6 +88,6 @@ class PasswordControllerTest extends TestCase
 
     private function createUser(): User
     {
-        return User::create(UserFactory::new()->raw());
+        return User::forceCreate(UserFactory::new()->raw());
     }
 }

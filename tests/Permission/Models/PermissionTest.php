@@ -146,9 +146,9 @@ class PermissionTest extends TestCase
         $this->testAdmin->givePermissionTo($this->testAdminPermission);
         $this->testUser->givePermissionTo($this->testUserPermission);
 
-        $this->assertCount(1, $this->testUserPermission->users);
-        $this->assertTrue($this->testUserPermission->users->first()->is($this->testUser));
-        $this->assertInstanceOf(User::class, $this->testUserPermission->users->first());
+        $this->assertCount(1, $this->testUserPermission->users()->getResults());
+        $this->assertTrue($this->testUserPermission->users()->getResults()->first()->is($this->testUser));
+        $this->assertInstanceOf(User::class, $this->testUserPermission->users()->getResults()->first());
     }
 
     public function testItIsRetrievableById(): void

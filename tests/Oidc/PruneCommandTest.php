@@ -18,7 +18,7 @@ class PruneCommandTest extends FeatureTestCase
     public function testPrunesAcrossBatchesWithoutDeletingLiveParticipation(): void
     {
         $live = ClientSession::factory()->create();
-        $live->client->forceFill(['backchannel_logout_uri' => 'https://app.example/logout'])->save();
+        $live->client()->getResults()->forceFill(['backchannel_logout_uri' => 'https://app.example/logout'])->save();
         ClientSession::factory()->count(101)->create([
             'client_id' => $live->client_id,
             'expires_at' => Date::now()->subMinute(),

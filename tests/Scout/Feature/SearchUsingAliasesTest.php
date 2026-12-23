@@ -35,8 +35,8 @@ class SearchUsingAliasesTest extends TestCase
         $bookmark = BookmarkWithSearchUsing::create(['chirp_id' => $chirp->id, 'label' => 'news']);
         BookmarkWithSearchUsing::create(['chirp_id' => $chirp->id, 'label' => 'saved']);
 
-        $this->assertSame(['label' => 'news', 'chirp' => 'Hypervel 0.4 is out'], BookmarkWithAliases::find($bookmark->id)->toSearchableArray());
-        $this->assertSame(['content' => 'Hypervel 0.4 is out', 'labels' => ['news', 'saved']], ChirpWithAliases::find($chirp->id)->toSearchableArray());
+        $this->assertSame(['label' => 'news', 'chirp' => 'Hypervel 0.4 is out'], BookmarkWithAliases::with('chirp')->find($bookmark->id)->toSearchableArray());
+        $this->assertSame(['content' => 'Hypervel 0.4 is out', 'labels' => ['news', 'saved']], ChirpWithAliases::with('bookmarks')->find($chirp->id)->toSearchableArray());
         $this->assertSame(['chirp'], (new BookmarkWithAliases)->searchableRelations());
         $this->assertSame(['label', 'chirp.content'], (new BookmarkWithAliases)->searchableFields());
     }
@@ -131,7 +131,7 @@ class SearchUsingAliasesTest extends TestCase
                 'chirp' => ['content' => 'Hypervel 0.4'],
                 'summary' => 'Hypervel 0.4',
             ],
-            BookmarkWithDuplicateSourceAliases::find($bookmark->id)->toSearchableArray(),
+            BookmarkWithDuplicateSourceAliases::with('chirp')->find($bookmark->id)->toSearchableArray(),
         );
 
         $sql = (fn () => $this->buildSearchQuery(new Builder(new BookmarkWithDuplicateSourceAliases, 'news'))->toSql())

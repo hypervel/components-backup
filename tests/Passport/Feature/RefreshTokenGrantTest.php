@@ -285,7 +285,7 @@ class RefreshTokenGrantTest extends PassportTestCase
         $oldToken = $this->getNewAccessToken($client);
         $user = auth('web')->user();
         $accessToken = Passport::token()->where('user_id', $user->getAuthIdentifier())->firstOrFail();
-        $refreshToken = $accessToken->refreshToken;
+        $refreshToken = $accessToken->refreshToken()->getResults();
 
         $accessToken->forceFill(['expires_at' => now()->subDays(8)])->save();
         $refreshToken->forceFill(['expires_at' => now()->addDays(30)])->save();
@@ -300,7 +300,7 @@ class RefreshTokenGrantTest extends PassportTestCase
 
         $user->tokens()->each(function ($token): void {
             $token->revoke();
-            $token->refreshToken->revoke();
+            $token->refreshToken()->getResults()->revoke();
         });
 
         $this->post('/oauth/token', [

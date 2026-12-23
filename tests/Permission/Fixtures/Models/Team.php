@@ -8,7 +8,7 @@ use Hypervel\Database\Eloquent\Model;
 
 class Team extends Model
 {
-    protected array $fillable = ['name'];
+    protected array $fillable = ['id', 'name'];
 
     public bool $timestamps = false;
 

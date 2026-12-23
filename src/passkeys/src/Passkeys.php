@@ -316,7 +316,7 @@ class Passkeys
      */
     public static function allowsLogin(Request $request, Passkey $passkey): bool
     {
-        $user = $passkey->user;
+        $user = $passkey->loadMissing('user')->user;
 
         if (! $user instanceof PasskeyUser) {
             return false;

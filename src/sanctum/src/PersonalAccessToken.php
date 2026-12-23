@@ -141,25 +141,25 @@ class PersonalAccessToken extends Model implements HasAbilities
         }
 
         if (! Sanctum::cacheEnabled(config())) {
-            return $accessToken->getAttribute('tokenable');
+            $tokenable = $accessToken->tokenable()->getResults();
+        } else {
+            $morphType = (string) $accessToken->getAttribute('tokenable_type');
+            /** @var int|string $morphId */
+            $morphId = $accessToken->getAttribute('tokenable_id');
+
+            $tokenable = static::getCacheCoordinator()->fill(
+                static::getCache(),
+                static fn (): Model => $accessToken->newRelatedInstance($accessToken->getActualClassNameForMorph($morphType)),
+                static::getTokenableCacheKey($morphType, $morphId),
+                config()->integer('sanctum.cache.ttl', Sanctum::DEFAULT_CACHE_TTL),
+                function () use ($accessToken): ?Authenticatable {
+                    $tokenable = $accessToken->tokenable()->useWritePdo()->getResults();
+
+                    return $tokenable instanceof Authenticatable ? $tokenable : null;
+                },
+                cacheNull: false,
+            );
         }
-
-        $morphType = (string) $accessToken->getAttribute('tokenable_type');
-        /** @var int|string $morphId */
-        $morphId = $accessToken->getAttribute('tokenable_id');
-
-        $tokenable = static::getCacheCoordinator()->fill(
-            static::getCache(),
-            static fn (): Model => $accessToken->newRelatedInstance($accessToken->getActualClassNameForMorph($morphType)),
-            static::getTokenableCacheKey($morphType, $morphId),
-            config()->integer('sanctum.cache.ttl', Sanctum::DEFAULT_CACHE_TTL),
-            function () use ($accessToken): ?Authenticatable {
-                $tokenable = $accessToken->tokenable()->useWritePdo()->getResults();
-
-                return $tokenable instanceof Authenticatable ? $tokenable : null;
-            },
-            cacheNull: false,
-        );
 
         $tokenable = $tokenable instanceof Authenticatable ? $tokenable : null;
 

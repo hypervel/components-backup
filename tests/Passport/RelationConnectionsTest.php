@@ -114,7 +114,7 @@ class RelationConnectionsTest extends TestCase
         $this->assertSame([$result->token->id], $loaded->tokens->modelKeys());
         $this->assertSame($personal->id, $loaded->tokens->sole()->client->id);
         $this->assertSame([$owned->id], $loaded->oauthApps->modelKeys());
-        $this->assertSame($user->id, $owned->owner->id);
+        $this->assertSame($user->id, $owned->owner()->getResults()->id);
         $this->assertSame($result->token->id, $personal->tokens()->sole()->id);
 
         $this->assertSame(1, $user->tokens()->update(['revoked' => true]));
@@ -143,7 +143,7 @@ class RelationConnectionsTest extends TestCase
         $token = $client->tokens()->create(['id' => 'token', 'revoked' => false]);
 
         $this->assertSame($client->getKey(), $token->client_id);
-        $this->assertSame($client->getKey(), $token->client->getKey());
+        $this->assertSame($client->getKey(), $token->client()->getResults()->getKey());
         $this->assertSame($client->getKey(), $token->fresh()->load('client')->client->getKey());
     }
 }

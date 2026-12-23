@@ -167,7 +167,7 @@ class SaloonIntegrationTest extends TestCase
             $this->assertNull(OAuthAccount::find($other->id));
             $this->assertSame(0, OAuthAccount::whereKey($other->id)->update(['provider_account_id' => 'wrong']));
             $this->assertSame($first->id, $account->tenant_id);
-            $this->assertTrue($account->owner->is($this->owner));
+            $this->assertTrue($account->owner()->getResults()->is($this->owner));
         });
     }
 

@@ -857,7 +857,7 @@ class HasRolesTest extends TestCase
         $role = app(Role::class)->create(['name' => 'editor', 'guard_name' => '01']);
         $this->testUser->assignRole($role);
 
-        foreach ([$role->name, $role->getKey(), $role, $this->testUser->roles] as $input) {
+        foreach ([$role->name, $role->getKey(), $role, $this->testUser->roles()->getResults()] as $input) {
             $this->assertTrue($this->testUser->hasRole($input, '01'));
             $this->assertFalse($this->testUser->hasRole($input, '1'));
         }
@@ -883,13 +883,13 @@ class HasRolesTest extends TestCase
         $this->assertFalse($user->hasRole($webRole->getKey(), '0'));
         $this->assertTrue($user->hasRole($zeroRole->name, '0'));
         $this->assertFalse($user->hasRole($webRole->name, '0'));
-        $this->assertTrue($user->hasRole(collect([$user->roles->firstWhere('guard_name', '0')]), '0'));
-        $this->assertFalse($user->hasRole(collect([$user->roles->firstWhere('guard_name', 'web')]), '0'));
+        $this->assertTrue($user->hasRole(collect([$user->roles()->getResults()->firstWhere('guard_name', '0')]), '0'));
+        $this->assertFalse($user->hasRole(collect([$user->roles()->getResults()->firstWhere('guard_name', 'web')]), '0'));
         $this->assertTrue($user->hasAllRoles([$zeroRole->name], '0'));
         $this->assertFalse($user->hasAllRoles([$zeroRole->name, $webRole->name], '0'));
         $this->assertTrue($user->hasRole($webRole->getKey(), ''));
         $this->assertTrue($user->hasRole($webRole->name, ''));
-        $this->assertTrue($user->hasRole(collect([$user->roles->firstWhere('guard_name', 'web')]), ''));
+        $this->assertTrue($user->hasRole(collect([$user->roles()->getResults()->firstWhere('guard_name', 'web')]), ''));
         $this->assertTrue($user->hasAllRoles([$webRole->name], ''));
     }
 
@@ -1252,8 +1252,6 @@ class HasRolesTest extends TestCase
 
     public function testItCanBeGivenARoleOnPermissionWhenLazyLoadingIsRestricted(): void
     {
-        $this->assertTrue(Model::preventsLazyLoading());
-
         $testPermission = app(Permission::class)->with('roles')->get()->first();
 
         $testPermission->assignRole('testRole');
@@ -1263,8 +1261,6 @@ class HasRolesTest extends TestCase
 
     public function testItCanBeGivenARoleOnUserWhenLazyLoadingIsRestricted(): void
     {
-        $this->assertTrue(Model::preventsLazyLoading());
-
         User::create(['email' => 'other@user.com']);
         $user = User::with('roles')->get()->first();
         $user->assignRole('testRole');

@@ -153,7 +153,7 @@ class VerifyPasskey
             throw InvalidPasskeyException::make(__('Passkey not recognized. It may have been removed from your account.'));
         }
 
-        $user = $passkey->user;
+        $user = $passkey->loadMissing('user')->user;
 
         if (! $user instanceof PasskeyUser) {
             throw InvalidPasskeyException::make(__('Passkey not recognized. It may have been removed from your account.'));

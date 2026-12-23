@@ -59,7 +59,7 @@ class DatabaseTest extends TestCase
     public function testParticipationIsUniqueForASessionAndClient(): void
     {
         $session = ClientSession::factory()->create();
-        $this->assertSame($session->client_id, $session->client->id);
+        $this->assertSame($session->client_id, $session->client()->getResults()->id);
         $this->assertTrue($session->fresh()->expires_at->isFuture());
 
         ClientSession::factory()->create(['sid' => $session->sid]);

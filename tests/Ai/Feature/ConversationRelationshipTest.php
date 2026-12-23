@@ -120,9 +120,9 @@ class ConversationRelationshipTest extends TestCase
             ],
         ]);
 
-        $this->assertCount(1, $conversation->messages);
-        $this->assertSame('Hello', $conversation->messages->first()->content);
-        $this->assertIsArray($conversation->messages->first()->attachments);
+        $this->assertCount(1, $conversation->messages()->getResults());
+        $this->assertSame('Hello', $conversation->messages()->getResults()->first()->content);
+        $this->assertIsArray($conversation->messages()->getResults()->first()->attachments);
     }
 
     public function testMessageToolCallsAndResultsFlattenAcrossStepsInOrderAndSerializeWithTheModel(): void
@@ -156,7 +156,7 @@ class ConversationRelationshipTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $message = $conversation->messages->first();
+        $message = $conversation->messages()->getResults()->first();
 
         $this->assertSame(['call-1', 'call-2'], array_column($message->tool_calls, 'id'));
         $this->assertSame([
@@ -178,8 +178,8 @@ class ConversationRelationshipTest extends TestCase
             'title' => 'Conversation',
         ]);
 
-        $this->assertInstanceOf(ConversationRelationshipUser::class, $conversation->participant);
-        $this->assertTrue($conversation->participant->is($user));
+        $this->assertInstanceOf(ConversationRelationshipUser::class, $conversation->participant()->getResults());
+        $this->assertTrue($conversation->participant()->getResults()->is($user));
     }
 
     public function testConversationAndMessageKeepTheirStringKeysWhenCreated(): void

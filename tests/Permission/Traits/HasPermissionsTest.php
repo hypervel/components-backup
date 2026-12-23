@@ -114,7 +114,7 @@ class HasPermissionsTest extends TestCase
         $this->testUser->givePermissionTo(['edit-articles', true]);
 
         $this->assertTrue($this->testUser->hasPermissionTo('edit-articles'));
-        $this->assertCount(1, $this->testUser->permissions);
+        $this->assertCount(1, $this->testUser->permissions()->getResults());
     }
 
     public function testItCanRevokeAPermissionWhenUsingACustomPivotClassWithoutTeams(): void
@@ -1107,8 +1107,6 @@ class HasPermissionsTest extends TestCase
 
     public function testItCanBeGivenAPermissionOnRoleWhenLazyLoadingIsRestricted(): void
     {
-        $this->assertTrue(Model::preventsLazyLoading());
-
         $testRole = app(Role::class)->with('permissions')->get()->first();
 
         $testRole->givePermissionTo('edit-articles');
@@ -1118,8 +1116,6 @@ class HasPermissionsTest extends TestCase
 
     public function testItCanBeGivenAPermissionOnUserWhenLazyLoadingIsRestricted(): void
     {
-        $this->assertTrue(Model::preventsLazyLoading());
-
         User::create(['email' => 'other@user.com']);
         $testUser = User::with('permissions')->get()->first();
 

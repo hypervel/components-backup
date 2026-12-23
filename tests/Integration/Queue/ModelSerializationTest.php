@@ -53,16 +53,6 @@ class ModelSerializationTest extends TestCase
     }
 
     /**
-     * Allow the serialized models to reload their relations.
-     */
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Model::preventLazyLoading(false);
-    }
-
-    /**
      * Create the serialization tables once, before the transaction on each connection.
      */
     protected function defineDatabaseMigrationsAfterDatabaseRefreshed(): void
@@ -345,7 +335,7 @@ class ModelSerializationTest extends TestCase
         RoleUser::create(['user_id' => $user->id, 'role_id' => $role1->id]);
         RoleUser::create(['user_id' => $user->id, 'role_id' => $role2->id]);
 
-        $user->roles->each(function (Role $role): void {
+        $user->roles()->getResults()->each(function (Role $role): void {
             $role->pivot->load('user', 'role');
         });
 

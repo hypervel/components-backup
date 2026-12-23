@@ -69,7 +69,7 @@ class StorePasskeyTest extends TestCase
         $this->assertSame('My MacBook', $passkey->name);
         $this->assertSame($user->getMorphClass(), $passkey->user_type);
         $this->assertSame($user->getKey(), $passkey->user_id);
-        $this->assertTrue($passkey->user->is($user));
+        $this->assertTrue($passkey->user()->getResults()->is($user));
         $this->assertSame(1, $user->passkeys()->count());
 
         Event::assertDispatched(
@@ -125,7 +125,7 @@ class StorePasskeyTest extends TestCase
 
         $passkey = $action->createPasskey($user, 'Laptop', $source);
 
-        $this->assertTrue($passkey->user->is($user));
+        $this->assertTrue($passkey->user()->getResults()->is($user));
 
         $this->expectException(InvalidPasskeyException::class);
         $this->expectExceptionMessageIs('Unable to register this passkey.');

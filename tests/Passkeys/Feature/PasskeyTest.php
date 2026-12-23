@@ -47,8 +47,8 @@ class PasskeyTest extends TestCase
             'user_id' => $user->getKey(),
         ]);
 
-        $this->assertNotNull($passkey->user);
-        $this->assertTrue($passkey->user->is($user));
+        $this->assertNotNull($passkey->user()->getResults());
+        $this->assertTrue($passkey->user()->getResults()->is($user));
     }
 
     public function testItOnlyAppendsTheAuthenticatorLabelByDefault(): void

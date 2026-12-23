@@ -89,9 +89,9 @@ class TenantDomainTest extends TestCase
                 );
                 $this->assertInstanceOf(
                     ConfiguredTenantDomainOwner::class,
-                    $domain->tenant,
+                    $domain->tenant()->getResults(),
                 );
-                $this->assertSame($tenant->id, $domain->tenant->id);
+                $this->assertSame($tenant->id, $domain->tenant()->getResults()->id);
                 $this->assertTrue($tenant->domains()->sole()->is($domain));
             },
         );

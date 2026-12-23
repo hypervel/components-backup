@@ -20,11 +20,6 @@ class Role extends BaseRole
 
     protected ?string $primaryKey = 'role_test_id';
 
-    protected array $visible = [
-        'role_test_id',
-        'name',
-    ];
-
     public function getNameAttribute(): BackedEnum|string
     {
         $name = $this->attributes['name'];

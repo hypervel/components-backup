@@ -770,7 +770,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokensForTheSameOwnerShareOneTokenableCacheEntry(): void
     {
         $first = $this->createToken();
-        $second = $first->tokenable->tokens()->create([
+        $second = $first->tokenable()->getResults()->tokens()->create([
             'name' => 'Second Token',
             'token' => hash('sha256', 'second-secret'),
             'abilities' => ['*'],
@@ -795,7 +795,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         $this->assertInstanceOf(TestUser::class, PersonalAccessToken::findTokenable($accessToken));
 
-        PersonalAccessToken::clearTokenableCache($token->tokenable);
+        PersonalAccessToken::clearTokenableCache($token->tokenable()->getResults());
 
         $this->assertNull($this->cacheRepository()->getRaw($this->tokenableCacheKey($token)));
 
@@ -810,7 +810,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         $token = $this->createToken();
         $this->warmTokenCache($token);
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
 
         DB::transaction(function () use ($token, $user): void {
             $user->forceFill(['name' => 'Updated User'])->save();
@@ -826,7 +826,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         $token = $this->createToken();
         $this->warmTokenCache($token);
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
 
         try {
             DB::transaction(function () use ($user): never {
@@ -846,7 +846,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $token = $this->createToken();
         $this->warmTokenCache($token);
 
-        $token->tokenable->delete();
+        $token->tokenable()->getResults()->delete();
 
         $this->assertNull($this->cacheRepository()->getRaw($this->tokenableCacheKey($token)));
         $this->assertNotNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
@@ -856,7 +856,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenAndOwnerCachesFollowTransactionWritesAndRollback(bool $warm): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         $connection = $token->getConnection();
         $originalLevel = $connection->transactionLevel();
         $find = fn (): PersonalAccessToken => PersonalAccessToken::findToken($token->id . '|secret');
@@ -966,7 +966,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $foundToken = PersonalAccessToken::findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
-        $this->assertTrue($token->tokenable->is(PersonalAccessToken::findTokenable($foundToken)));
+        $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
 
         PersonalAccessToken::clearTokenCache($token->id);
 
@@ -1021,7 +1021,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $foundToken = PersonalAccessToken::findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
-        $this->assertTrue($token->tokenable->is(PersonalAccessToken::findTokenable($foundToken)));
+        $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
         $this->assertNotNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
         $this->assertNotNull($this->cacheRepository()->getRaw($this->tokenableCacheKey($token)));
 
@@ -1127,7 +1127,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $foundToken = PersonalAccessToken::findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
-        $this->assertTrue($token->tokenable->is(PersonalAccessToken::findTokenable($foundToken)));
+        $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
         $this->assertNotNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
         $this->assertNotNull($this->cacheRepository()->getRaw($this->tokenableCacheKey($token)));
 
@@ -1228,7 +1228,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         $foundToken = NamespacedPersonalAccessToken::findToken('1|secret');
         $this->assertInstanceOf(NamespacedPersonalAccessToken::class, $foundToken);
-        $this->assertSame(1, $token->tokenable->tokens()->delete());
+        $this->assertSame(1, $token->tokenable()->getResults()->tokens()->delete());
         $this->assertNull($this->cacheRepository()->getRaw('custom-sanctum:1'));
     }
 
@@ -1277,7 +1277,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $token = $this->createToken();
         $foundToken = SoftDeletingPersonalAccessToken::findToken($token->id . '|secret');
         $this->assertInstanceOf(SoftDeletingPersonalAccessToken::class, $foundToken);
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
 
         $this->assertSame(1, $user->tokens()->delete());
 
@@ -1291,7 +1291,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         $first = $this->createToken();
         $first->update(['name' => '0000']);
-        $user = $first->tokenable;
+        $user = $first->tokenable()->getResults();
         $rows = [];
 
         for ($index = 0; $index < 1000; ++$index) {
@@ -1355,7 +1355,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testLaterDeleteBatchFailureRollsBackEarlierBatchesAndKeepsCache(): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         $rows = [];
 
         for ($index = 0; $index < 1000; ++$index) {
@@ -1393,7 +1393,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationDeleteOnlyDeletesTheSelectedKeys(): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         $insertedToken = null;
         $selected = false;
 
@@ -1421,7 +1421,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationDeleteDoesNotRetainItsInternalIdConstraint(): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         $relation = $user->tokens();
 
         $this->assertSame(1, $relation->delete());
@@ -1438,7 +1438,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testConstrainedTokenRelationDeletesAndInvalidatesOnlyTheSelectedSet(): void
     {
         $first = $this->createToken();
-        $user = $first->tokenable;
+        $user = $first->tokenable()->getResults();
         $second = $user->tokens()->create([
             'name' => 'Second Token',
             'token' => hash('sha256', 'second-secret'),
@@ -1463,7 +1463,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $token = $this->createToken();
         $this->warmTokenCache($token);
 
-        $this->assertSame(0, $token->tokenable->tokens()->whereKey(-1)->delete());
+        $this->assertSame(0, $token->tokenable()->getResults()->tokens()->whereKey(-1)->delete());
 
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->id]);
         $this->assertNotNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
@@ -1473,7 +1473,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationInvalidationWaitsForCommit(): void
     {
         $first = $this->createToken();
-        $user = $first->tokenable;
+        $user = $first->tokenable()->getResults();
         $second = $user->tokens()->create([
             'name' => 'Second Token',
             'token' => hash('sha256', 'second-secret'),
@@ -1524,7 +1524,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         $this->createSecondaryConnectionTokenTable();
         $token = $this->createToken();
-        $user = $token->tokenable->setConnection('sanctum_secondary');
+        $user = $token->tokenable()->getResults()->setConnection('sanctum_secondary');
         $this->warmTokenCache($token);
         $connection = DB::connection('sanctum_secondary');
         $connection->beginTransaction();
@@ -1616,7 +1616,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testRolledBackTokenRelationDeleteKeepsCommittedCache(): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         $this->warmTokenCache($token);
 
         try {
@@ -1638,7 +1638,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testCacheDisabledTokenRelationDeleteUsesOneQuery(): void
     {
         $token = $this->createToken();
-        $user = $token->tokenable;
+        $user = $token->tokenable()->getResults();
         DB::flushQueryLog();
         DB::enableQueryLog();
 

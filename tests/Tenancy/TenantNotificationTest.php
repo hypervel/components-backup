@@ -120,9 +120,9 @@ class TenantNotificationTest extends TestCase
         $notificationsA->first()->markAsRead();
         $this->assertSame(['first-a'], $user->unreadNotifications()->get()->pluck('data.message')->all());
         $this->assertSame(['second-a'], $user->readNotifications()->get()->pluck('data.message')->all());
-        $this->assertSame(['second-a', 'first-a'], $user->notifications->pluck('data.message')->all());
-        $this->assertSame(['first-a'], $user->unreadNotifications->pluck('data.message')->all());
-        $this->assertSame(['second-a'], $user->readNotifications->pluck('data.message')->all());
+        $this->assertSame(['second-a', 'first-a'], $user->notifications()->getResults()->pluck('data.message')->all());
+        $this->assertSame(['first-a'], $user->unreadNotifications()->getResults()->pluck('data.message')->all());
+        $this->assertSame(['second-a'], $user->readNotifications()->getResults()->pluck('data.message')->all());
 
         // Base DatabaseNotification queries route to TenantNotification and stay scoped to the active tenant.
         $this->assertSame(['second-a', 'first-a'], DatabaseNotification::query()->latest()->get()->pluck('data.message')->all());
@@ -130,9 +130,9 @@ class TenantNotificationTest extends TestCase
         $tenancy->setTenant($tenantB);
         // After switching tenants on an already-loaded model, unloading cached relations reads the new tenant's inbox.
         $user->unsetRelations();
-        $this->assertSame(['only-b'], $user->notifications->pluck('data.message')->all());
-        $this->assertSame(['only-b'], $user->unreadNotifications->pluck('data.message')->all());
-        $this->assertSame([], $user->readNotifications->pluck('data.message')->all());
+        $this->assertSame(['only-b'], $user->notifications()->getResults()->pluck('data.message')->all());
+        $this->assertSame(['only-b'], $user->unreadNotifications()->getResults()->pluck('data.message')->all());
+        $this->assertSame([], $user->readNotifications()->getResults()->pluck('data.message')->all());
 
         $idA = $notificationsA->first()->getKey();
         $this->assertNull(DatabaseNotification::find($idA));

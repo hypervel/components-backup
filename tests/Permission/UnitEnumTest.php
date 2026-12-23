@@ -36,7 +36,7 @@ class UnitEnumTest extends TestCase
         $this->assertTrue($this->testUser->hasRole(PureRole::StaffWriter));
         $this->assertTrue($this->testUser->hasPermissionTo(PurePermission::PublishArticles));
         $this->assertTrue($role->hasPermissionTo(PurePermission::PublishArticles));
-        $this->assertTrue($permission->roles->contains($role));
+        $this->assertTrue($permission->roles()->getResults()->contains($role));
     }
 
     public function testPureUnitEnumsCanBeUsedWithMiddlewareUsingMethods(): void

@@ -325,8 +325,8 @@ class TenantFactoryTest extends TestCase
             'source_actor_id' => $actor->id,
         ]);
 
-        $this->assertInstanceOf(FactorySubject::class, $audit->sourceActor);
-        $this->assertSame($actor->id, $audit->sourceActor->getKey());
+        $this->assertInstanceOf(FactorySubject::class, $audit->sourceActor()->getResults());
+        $this->assertSame($actor->id, $audit->sourceActor()->getResults()->getKey());
     }
 
     public function testTokenFactoryDefaultsFollowConfiguredMorphKeyType(): void

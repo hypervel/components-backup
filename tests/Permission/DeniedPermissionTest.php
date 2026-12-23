@@ -22,7 +22,7 @@ class DeniedPermissionTest extends TestCase
         $this->assertTrue($this->testUser->hasDeniedPermission('edit-articles'));
         $this->assertFalse($this->testUser->hasDirectPermission('edit-articles'));
         $this->assertFalse($this->testUser->hasPermissionTo('edit-articles'));
-        $this->assertTrue((bool) $this->testUser->permissions->firstWhere('name', 'edit-articles')->pivot->getAttribute('is_denied'));
+        $this->assertTrue((bool) $this->testUser->permissions()->getResults()->firstWhere('name', 'edit-articles')->pivot->getAttribute('is_denied'));
     }
 
     public function testDirectDeniedPermissionFlipsExistingAllowedPermission(): void

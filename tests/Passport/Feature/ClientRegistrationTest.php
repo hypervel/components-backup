@@ -423,7 +423,7 @@ class ClientRegistrationTest extends PassportTestCase
             'grant_types' => ['client_credentials'], 'owner_id' => 999,
         ])->assertCreated();
         $client = Client::findOrFail($response->json('client_id'));
-        $this->assertTrue($client->owner->is($owner));
+        $this->assertTrue($client->owner()->getResults()->is($owner));
         $this->assertTrue($client->third_party);
         $this->assertFalse($client->firstParty());
 

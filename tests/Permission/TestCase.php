@@ -82,8 +82,6 @@ abstract class TestCase extends TestbenchTestCase
      */
     protected function defineEnvironment(ApplicationContract $app): void
     {
-        Model::preventLazyLoading();
-
         $app->make('config')->set([
             'database.default' => 'testing',
             'permission.register_permission_check_method' => true,

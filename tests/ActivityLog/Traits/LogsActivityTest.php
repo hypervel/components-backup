@@ -70,8 +70,8 @@ class LogsActivityTest extends TestCase
         $activity = $this->lastActivity();
 
         $this->assertSame(1, Activity::query()->count());
-        $this->assertInstanceOf($this->article::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($this->article::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);
     }
@@ -101,8 +101,8 @@ class LogsActivityTest extends TestCase
         $activity = $this->lastActivity();
 
         $this->assertSame(1, Activity::query()->count());
-        $this->assertInstanceOf($this->article::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($this->article::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('updated', $activity->description);
         $this->assertSame('updated', $activity->event);
     }
@@ -154,8 +154,8 @@ class LogsActivityTest extends TestCase
         $activity = $this->lastActivity();
 
         $this->assertSame(2, Activity::query()->count());
-        $this->assertInstanceOf($this->article::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($this->article::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('updated', $activity->description);
         $this->assertSame('updated', $activity->event);
     }
@@ -250,7 +250,7 @@ class LogsActivityTest extends TestCase
         $article->setAttribute('name', 'changed name');
         $article->save();
 
-        $this->assertCount(2, $article->activitiesAsSubject);
+        $this->assertCount(2, $article->activitiesAsSubject()->getResults());
     }
 
     public function testCanFetchSoftDeletedModels(): void
@@ -263,12 +263,12 @@ class LogsActivityTest extends TestCase
 
         $activity = $this->lastActivity();
 
-        $this->assertCount(3, $article->activitiesAsSubject);
+        $this->assertCount(3, $article->activitiesAsSubject()->getResults());
         $this->assertSame($this->article::class, $activity->subject_type);
         $this->assertSame($article->getKey(), $activity->subject_id);
         $this->assertSame('deleted', $activity->description);
         $this->assertSame('deleted', $activity->event);
-        $this->assertSame('changed name', $activity->subject?->getAttribute('name'));
+        $this->assertSame('changed name', $activity->subject()->getResults()?->getAttribute('name'));
     }
 
     public function testCanFetchSubjectWhenModelDoesNotUseSoftDeletesAndConfigIsEnabled(): void
@@ -291,7 +291,7 @@ class LogsActivityTest extends TestCase
         $article->setAttribute('name', 'test article');
         $article->save();
 
-        $subject = Activity::query()->firstOrFail()->subject;
+        $subject = Activity::query()->firstOrFail()->subject()->getResults();
 
         $this->assertNotNull($subject);
         $this->assertSame('test article', $subject->getAttribute('name'));
@@ -341,8 +341,8 @@ class LogsActivityTest extends TestCase
         $activity = $this->lastActivity();
 
         $this->assertSame(1, Activity::query()->count());
-        $this->assertInstanceOf($articleClass::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($articleClass::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);
     }
@@ -369,11 +369,11 @@ class LogsActivityTest extends TestCase
         $entity->save();
         $entity->setAttribute('name', 'my name');
         $entity->save();
-        $activities = $entity->activitiesAsSubject;
+        $activities = $entity->activitiesAsSubject()->getResults();
 
         $this->assertCount(2, $activities);
-        $this->assertSame($entity->getKey(), $activities[0]->subject?->getKey());
-        $this->assertSame($entity->getKey(), $activities[1]->subject?->getKey());
+        $this->assertSame($entity->getKey(), $activities[0]->subject()->getResults()?->getKey());
+        $this->assertSame($entity->getKey(), $activities[1]->subject()->getResults()?->getKey());
         $this->assertSame(':causer.name created', $activities[0]->description);
         $this->assertSame(':causer.name updated', $activities[1]->description);
     }
@@ -386,11 +386,11 @@ class LogsActivityTest extends TestCase
         $activity = $this->lastActivity();
 
         $this->assertSame(1, Activity::query()->count());
-        $this->assertInstanceOf($this->user::class, $activity->subject);
-        $this->assertSame($user->getKey(), $activity->subject?->getKey());
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
-        $this->assertCount(1, $user->activitiesAsSubject);
-        $this->assertCount(1, $user->activitiesAsCauser);
+        $this->assertInstanceOf($this->user::class, $activity->subject()->getResults());
+        $this->assertSame($user->getKey(), $activity->subject()->getResults()?->getKey());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
+        $this->assertCount(1, $user->activitiesAsSubject()->getResults());
+        $this->assertCount(1, $user->activitiesAsCauser()->getResults());
     }
 
     public function testCanLogActivityWhenAttributesAreChangedWithTap(): void
@@ -619,8 +619,8 @@ class LogsActivityTest extends TestCase
 
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf($article::class, $activity->subject);
-        $this->assertTrue($article->is($activity->subject));
+        $this->assertInstanceOf($article::class, $activity->subject()->getResults());
+        $this->assertTrue($article->is($activity->subject()->getResults()));
         $this->assertSame('retrieved', $activity->description);
     }
 
@@ -649,8 +649,8 @@ class LogsActivityTest extends TestCase
         $article->save();
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf($articleClass::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($articleClass::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame($article->getRawOriginal('name'), $activity->attribute_changes['attributes']['name']);
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);
@@ -700,8 +700,8 @@ class LogsActivityTest extends TestCase
         $article->save();
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf($articleClass::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($articleClass::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('Draft', $activity->attribute_changes['attributes']['status']);
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);
@@ -730,8 +730,8 @@ class LogsActivityTest extends TestCase
         $article->save();
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf($articleClass::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($articleClass::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame(1, $activity->attribute_changes['attributes']['status']);
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);
@@ -760,8 +760,8 @@ class LogsActivityTest extends TestCase
         $article->save();
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf($articleClass::class, $activity->subject);
-        $this->assertSame($article->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf($articleClass::class, $activity->subject()->getResults());
+        $this->assertSame($article->getKey(), $activity->subject()->getResults()?->getKey());
         $this->assertSame('draft', $activity->attribute_changes['attributes']['status']);
         $this->assertSame('created', $activity->description);
         $this->assertSame('created', $activity->event);

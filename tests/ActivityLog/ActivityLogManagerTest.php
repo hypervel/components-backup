@@ -90,7 +90,7 @@ class ActivityLogManagerTest extends TestCase
 
         $this->assertNull($activity->causer_id);
         $this->assertNull($activity->causer_type);
-        $this->assertNull($activity->causer);
+        $this->assertNull($activity->causer()->getResults());
         $this->assertSame('Causer :causer.name', $activity->description);
     }
 

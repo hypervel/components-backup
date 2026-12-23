@@ -78,7 +78,7 @@ class TokenManagementTest extends PassportTestCase
         $this->form('revoke', $client, ['token' => $credentials['access_token']])->assertOk()->assertContent('');
         $this->form('introspect', $client, ['token' => $credentials['access_token']])->assertExactJson(['active' => false]);
         $this->assertTrue($token->fresh()->revoked);
-        $this->assertFalse($token->refreshToken->revoked);
+        $this->assertFalse($token->refreshToken()->getResults()->revoked);
     }
 
     public function testOtherClientsCannotRevokeOrInspectCredentialsWithoutAccessTokenPermission(): void
@@ -166,7 +166,7 @@ class TokenManagementTest extends PassportTestCase
         $refresh = Passport::refreshToken()->newQuery()->sole();
         $this->form('introspect', $client, ['token' => $credentials['refresh_token']])->assertExactJson([
             'active' => true, 'client_id' => $client->id, 'scope' => 'read',
-            'sub' => (string) $refresh->accessToken->user_id, 'iss' => 'https://auth.example',
+            'sub' => (string) $refresh->accessToken()->getResults()->user_id, 'iss' => 'https://auth.example',
             'exp' => $refresh->expires_at->getTimestamp(), 'jti' => $refresh->id,
         ]);
         $refresh->revoke();

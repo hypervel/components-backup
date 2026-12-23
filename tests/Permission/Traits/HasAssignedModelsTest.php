@@ -97,8 +97,8 @@ class HasAssignedModelsTest extends TestCase
 
         $this->assertTrue($user1->fresh()->hasRole($this->testUserRole));
         $this->assertTrue($user2->fresh()->hasRole($this->testUserRole));
-        $this->assertTrue($this->testUserRole->users->contains($user1));
-        $this->assertTrue($this->testUserRole->users->contains($user2));
+        $this->assertTrue($this->testUserRole->users()->getResults()->contains($user1));
+        $this->assertTrue($this->testUserRole->users()->getResults()->contains($user2));
     }
 
     public function testItCanAssignARoleToASingleModelInstance(): void

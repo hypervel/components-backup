@@ -13,7 +13,7 @@ class MenuItem extends Model
 
     public bool $timestamps = false;
 
-    protected array $fillable = ['menu_id', 'parent_id'];
+    protected array $fillable = ['menu_id', 'parent_id', 'title'];
 
     /**
      * Get the attributes that scope the tree.

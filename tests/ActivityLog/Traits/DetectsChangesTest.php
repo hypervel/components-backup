@@ -721,7 +721,7 @@ class DetectsChangesTest extends TestCase
             ],
         ]);
 
-        $activities = $article->activitiesAsSubject;
+        $activities = $article->activitiesAsSubject()->getResults();
 
         $this->assertCount(3, $activities);
         $this->assertEquals('deleted', $this->getLastActivity()->description);

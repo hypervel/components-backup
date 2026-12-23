@@ -421,8 +421,8 @@ class PermissionRegistrarTest extends TestCase
 
         $this->assertSame($connection, $role->getConnectionName());
         $this->assertTrue($role->is($roleClass::query()->find($role->getKey())));
-        $this->assertTrue($user->roles->contains($role));
-        $this->assertTrue($user->permissions->contains($permission));
+        $this->assertTrue($user->roles()->getResults()->contains($role));
+        $this->assertTrue($user->permissions()->getResults()->contains($permission));
     }
 
     /**

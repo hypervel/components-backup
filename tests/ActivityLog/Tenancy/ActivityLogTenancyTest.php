@@ -183,8 +183,8 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertEqualsCanonicalizing(['created', 'manual-a'], Activity::query()->pluck('description')->all());
         $this->assertSame($loggedA->id, Activity::find($loggedA->id)?->id);
         $this->assertNull(Activity::find($loggedB->id));
-        $this->assertEqualsCanonicalizing(['created', 'manual-a'], $articleA->activitiesAsSubject->pluck('description')->all());
-        $this->assertSame(['manual-a'], $user->activitiesAsCauser->pluck('description')->all());
+        $this->assertEqualsCanonicalizing(['created', 'manual-a'], $articleA->activitiesAsSubject()->getResults()->pluck('description')->all());
+        $this->assertSame(['manual-a'], $user->activitiesAsCauser()->getResults()->pluck('description')->all());
 
         // Route binding resolves same-tenant UUIDs, rejects foreign tenant UUIDs, and rejects non-UUIDs.
         $this->assertSame($loggedA->id, (new Activity)->resolveRouteBinding($loggedA->id)?->getKey());
@@ -197,7 +197,7 @@ class ActivityLogTenancyTest extends TestCase
         // Switching tenants on a shared causer requires unloading cached relations before property read.
         $tenancy->setTenant($tenantB);
         $user->unsetRelations();
-        $this->assertSame(['manual-b'], $user->activitiesAsCauser->pluck('description')->all());
+        $this->assertSame(['manual-b'], $user->activitiesAsCauser()->getResults()->pluck('description')->all());
 
         // Explicit connection on Activity::on() is preserved.
         config()->set('database.connections.activity_secondary', [
@@ -1192,7 +1192,7 @@ class ActivityLogTenancyTest extends TestCase
             $this->assertSame('customer-action', $restoredActivity->description);
             $this->assertSame(ActivityTenancyUuidUser::class, $restoredActivity->causer_type);
             $this->assertSame($user->id, $restoredActivity->causer_id);
-            $this->assertTrue($restoredActivity->causer?->is($user));
+            $this->assertTrue($restoredActivity->causer()->getResults()?->is($user));
         } finally {
             SchemaBuilder::defaultMorphKeyType('int');
             $files->deleteDirectory($exportDir);

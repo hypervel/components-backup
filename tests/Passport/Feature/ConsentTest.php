@@ -156,7 +156,7 @@ class ConsentTest extends PassportTestCase
         $this->assertTrue($consent->isRemembered());
         $this->assertTrue($repository->findForUser($consent->client_id, null, $consent->user_id)->is($consent));
         $this->assertNull($repository->findForUser($consent->client_id, 'users', $consent->user_id));
-        $this->assertTrue($consent->client->consents()->first()->is($consent));
+        $this->assertTrue($consent->client()->getResults()->consents()->first()->is($consent));
 
         $this->travel(1)->minute();
         $this->assertFalse($consent->isRemembered());

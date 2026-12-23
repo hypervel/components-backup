@@ -8,8 +8,4 @@ use Hypervel\Permission\Models\Role;
 
 class RuntimeRole extends Role
 {
-    protected array $visible = [
-        'id',
-        'name',
-    ];
 }

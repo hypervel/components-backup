@@ -55,11 +55,11 @@ class PartitionModelTest extends TestCase
         $this->assertSame([$conversationB->id], Conversation::query()->pluck('id')->all());
         $this->assertSame([$messageB->id], ConversationMessage::query()->pluck('id')->all());
         $this->assertSame([$messageB->id], $conversationB->messages()->pluck('id')->all());
-        $this->assertTrue($messageB->conversation->is($conversationB));
+        $this->assertTrue($messageB->conversation()->getResults()->is($conversationB));
 
         CoroutineContext::set('ai-test.account', self::ACCOUNT_A);
         $this->assertSame([$messageA->id], $conversationA->messages()->pluck('id')->all());
-        $this->assertTrue($messageA->conversation->is($conversationA));
+        $this->assertTrue($messageA->conversation()->getResults()->is($conversationA));
     }
 
     #[DataProvider('existingModelOperations')]
@@ -193,8 +193,8 @@ class PartitionModelTest extends TestCase
         $conversation = $this->conversation()->fresh();
 
         $this->assertSame('Welcome conversation', $conversation->title);
-        $this->assertSame('Welcome', $conversation->messages->sole()->content);
-        $this->assertSame(self::ACCOUNT_A, $conversation->messages->sole()->account_id);
+        $this->assertSame('Welcome', $conversation->messages()->getResults()->sole()->content);
+        $this->assertSame(self::ACCOUNT_A, $conversation->messages()->getResults()->sole()->account_id);
     }
 
     public function testAnUnresolvedPartitionFailsClosed(): void

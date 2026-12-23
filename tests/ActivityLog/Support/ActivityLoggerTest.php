@@ -146,8 +146,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(Article::class, $activity->subject);
-        $this->assertSame($subject->getKey(), $activity->subject?->getKey());
+        $this->assertInstanceOf(Article::class, $activity->subject()->getResults());
+        $this->assertSame($subject->getKey(), $activity->subject()->getResults()?->getKey());
     }
 
     public function testCanLogAnActivityWithACauser(): void
@@ -160,8 +160,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testCanLogAnActivityWithACauserOtherThanUserModel(): void
@@ -174,8 +174,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(Article::class, $activity->causer);
-        $this->assertSame($article->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(Article::class, $activity->causer()->getResults());
+        $this->assertSame($article->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testCanLogAnActivityWithACauserThatHasBeenSetFromOtherContext(): void
@@ -187,8 +187,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(Article::class, $activity->causer);
-        $this->assertSame($causer->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(Article::class, $activity->causer()->getResults());
+        $this->assertSame($causer->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testCanLogAnActivityWithACauserWhenThereIsNoWebGuard(): void
@@ -205,8 +205,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testPreassignedCauserAndArrayPropertiesOnACustomActivity(): void
@@ -323,8 +323,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = Activity::query()->firstOrFail();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($userId, $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($userId, $activity->causer()->getResults()?->getKey());
     }
 
     public function testWillThrowAnExceptionIfItCannotTranslateACauserId(): void
@@ -344,8 +344,8 @@ class ActivityLoggerTest extends TestCase
 
         $activity = $this->lastActivity();
 
-        $this->assertInstanceOf(User::class, $activity->causer);
-        $this->assertSame($user->getKey(), $activity->causer?->getKey());
+        $this->assertInstanceOf(User::class, $activity->causer()->getResults());
+        $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
     public function testResolvesTheDefaultCauserWhenTheActivityIsLoggedNotWhenTheLoggerIsBuilt(): void
@@ -354,7 +354,7 @@ class ActivityLoggerTest extends TestCase
         Auth::login(User::query()->findOrFail(1));
         $logger->log('late login');
 
-        $this->assertInstanceOf(User::class, $this->lastActivity()->causer);
+        $this->assertInstanceOf(User::class, $this->lastActivity()->causer()->getResults());
         $this->assertSame(1, $this->lastActivity()->causer_id);
     }
 

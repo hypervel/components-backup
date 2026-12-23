@@ -209,7 +209,7 @@ class TeamScopeTest extends TestCase
     public function testItRejectsAModelThatIsNotTheConfiguredTeamModel(): void
     {
         Team::create(['id' => 2, 'name' => 'Team Two']);
-        $user = User::create(['id' => 2, 'email' => 'user2@test.com']);
+        $user = User::forceCreate(['id' => 2, 'email' => 'user2@test.com']);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The team must be an instance of the configured team model.');

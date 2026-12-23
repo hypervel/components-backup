@@ -94,11 +94,11 @@ class SearchUsingTest extends TestCase
 
         $this->assertSame(
             ['label' => 'greeting', 'chirp' => ['content' => 'Hello']],
-            BookmarkWithSearchUsing::find($bookmark->id)->toSearchableArray(),
+            BookmarkWithSearchUsing::with('chirp')->find($bookmark->id)->toSearchableArray(),
         );
         $this->assertSame(
             ['content' => 'Hello', 'bookmarks' => ['label' => ['greeting', 'saved']]],
-            ChirpWithSearchUsing::find($chirp->id)->toSearchableArray(),
+            ChirpWithSearchUsing::with('bookmarks')->find($chirp->id)->toSearchableArray(),
         );
     }
 
@@ -174,7 +174,7 @@ class SearchUsingTest extends TestCase
         $this->assertEqualsCanonicalizing([$news->id, $saved->id], BookmarkWithNestedSearchUsing::search('saved')->get()->modelKeys());
         $this->assertSame(
             ['label' => 'news', 'chirp' => ['bookmarks' => ['label' => ['news', 'saved']]]],
-            BookmarkWithNestedSearchUsing::find($news->id)->toSearchableArray(),
+            BookmarkWithNestedSearchUsing::with('chirp.bookmarks')->find($news->id)->toSearchableArray(),
         );
         $this->assertSame(['chirp.bookmarks'], (new BookmarkWithNestedSearchUsing)->searchableRelations());
     }
@@ -186,7 +186,7 @@ class SearchUsingTest extends TestCase
 
         $this->assertSame([$note->id], NoteWithSearchUsing::search('release')->get()->modelKeys());
         $this->assertSame(['meta' => ['title' => 'Release notes'], 'chirp' => ['content' => null]], $note->toSearchableArray());
-        $this->assertSame('Release notes', NoteWithoutCast::find($note->id)->toSearchableArray()['meta']['title']);
+        $this->assertSame('Release notes', NoteWithoutCast::with('chirp')->find($note->id)->toSearchableArray()['meta']['title']);
 
         $dotted = NoteWithDottedJson::create(['meta' => ['display.name' => 'Release notes']]);
 
@@ -204,7 +204,7 @@ class SearchUsingTest extends TestCase
         $this->assertSame([$bookmark->id], BookmarkWithRelatedJson::search('taylor')->get()->modelKeys());
         $this->assertSame(
             ['label' => 'news', 'note' => ['meta' => ['author' => ['name' => 'Taylor']]]],
-            BookmarkWithRelatedJson::find($bookmark->id)->toSearchableArray(),
+            BookmarkWithRelatedJson::with('note')->find($bookmark->id)->toSearchableArray(),
         );
         $this->assertSame(['note'], (new BookmarkWithRelatedJson)->searchableRelations());
     }

@@ -60,7 +60,7 @@ class CommandTest extends TestCase
         Artisan::call('permission:create-role', ['name' => 'new-role']);
 
         $this->assertCount(1, Role::where('name', 'new-role')->get());
-        $this->assertCount(0, Role::where('name', 'new-role')->first()->permissions);
+        $this->assertCount(0, Role::where('name', 'new-role')->first()->permissions()->getResults());
         $this->assertSame($teamId, getPermissionsTeamId());
     }
 
@@ -110,7 +110,7 @@ class CommandTest extends TestCase
         Artisan::call('permission:create-role', ['name' => 'new-role']);
 
         $this->assertCount(1, Role::where('name', 'new-role')->get());
-        $this->assertCount(0, Role::where('name', 'new-role')->first()->permissions);
+        $this->assertCount(0, Role::where('name', 'new-role')->first()->permissions()->getResults());
     }
 
     public function testItCanCreateAPermissionWithoutDuplication(): void
@@ -371,7 +371,7 @@ class CommandTest extends TestCase
 
         $this->assertStringContainsString('Role `testRole` assigned to user ID ' . $user->id . ' successfully.', $output);
         $this->assertCount(1, Role::where('name', 'testRole')->get());
-        $this->assertCount(1, $user->roles);
+        $this->assertCount(1, $user->roles()->getResults());
         $this->assertTrue($user->hasRole('testRole'));
     }
 

@@ -150,7 +150,7 @@ PHP);
     {
         $user = ImplicitBindingUser::create(['name' => 'Dries']);
         $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts);
+        $this->assertEmpty($user->posts()->getResults());
 
         config(['app.key' => str_repeat('a', 32)]);
 
@@ -198,7 +198,7 @@ PHP);
     {
         $user = ImplicitBindingUser::create(['name' => 'Dries']);
         $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts);
+        $this->assertEmpty($user->posts()->getResults());
 
         $this->defineCacheRoutes(<<<'PHP'
 <?php
@@ -223,7 +223,7 @@ PHP);
     {
         $user = ImplicitBindingUser::create(['name' => 'Dries']);
         $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts);
+        $this->assertEmpty($user->posts()->getResults());
 
         config(['app.key' => str_repeat('a', 32)]);
 

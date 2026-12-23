@@ -503,8 +503,8 @@ class TenantImpersonationTest extends TestCase
         // Source actor stores getKey() (primary key), not getAuthIdentifier(), so the morph relation resolves.
         $this->assertSame($actor->id, $row->source_actor_id);
         $this->assertSame(99, $row->user_id);
-        $this->assertInstanceOf(ImpersonationDistinctActor::class, $row->sourceActor);
-        $this->assertSame($actor->id, $row->sourceActor->getKey());
+        $this->assertInstanceOf(ImpersonationDistinctActor::class, $row->sourceActor()->getResults());
+        $this->assertSame($actor->id, $row->sourceActor()->getResults()->getKey());
 
         $this->establish($targetTenant, $targetRole, $targetDomain);
         $consumeRequest = $this->requestWithSession('https://tenant.example.com/support-login/' . $token);

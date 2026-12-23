@@ -52,13 +52,13 @@ class RoleTest extends TestCase
         $this->testAdmin->assignRole($this->testAdminRole);
         $this->testUser->assignRole($this->testUserRole);
 
-        $this->assertCount(1, $this->testUserRole->users);
-        $this->assertTrue($this->testUserRole->users->first()->is($this->testUser));
-        $this->assertInstanceOf(User::class, $this->testUserRole->users->first());
+        $this->assertCount(1, $this->testUserRole->users()->getResults());
+        $this->assertTrue($this->testUserRole->users()->getResults()->first()->is($this->testUser));
+        $this->assertInstanceOf(User::class, $this->testUserRole->users()->getResults()->first());
 
-        $this->assertCount(1, $this->testAdminRole->users);
-        $this->assertTrue($this->testAdminRole->users->first()->is($this->testAdmin));
-        $this->assertInstanceOf(Admin::class, $this->testAdminRole->users->first());
+        $this->assertCount(1, $this->testAdminRole->users()->getResults());
+        $this->assertTrue($this->testAdminRole->users()->getResults()->first()->is($this->testAdmin));
+        $this->assertInstanceOf(Admin::class, $this->testAdminRole->users()->getResults()->first());
     }
 
     #[DataProvider('roleNameProvider')]
@@ -390,8 +390,8 @@ class RoleTest extends TestCase
 
         $this->testUser->assignRole('test-role');
         $this->assertTrue($this->testUser->hasRole('test-role'));
-        $this->assertInstanceOf(RuntimeRole::class, $this->testUser->roles[0]);
-        $this->assertSame('test-role', $this->testUser->roles[0]->name);
+        $this->assertInstanceOf(RuntimeRole::class, $this->testUser->roles()->getResults()[0]);
+        $this->assertSame('test-role', $this->testUser->roles()->getResults()[0]->name);
     }
 
     public function testIntegerKeyAliasPreservesRepeatedRoleAssignment(): void

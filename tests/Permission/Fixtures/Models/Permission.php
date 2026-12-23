@@ -14,11 +14,6 @@ class Permission extends BasePermission
 
     protected ?string $primaryKey = 'permission_test_id';
 
-    protected array $visible = [
-        'permission_test_id',
-        'name',
-    ];
-
     protected static function boot(): void
     {
         parent::boot();

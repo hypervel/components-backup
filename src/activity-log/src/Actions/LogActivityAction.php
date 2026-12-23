@@ -101,7 +101,9 @@ class LogActivityAction
      */
     protected function beforeActivityLogged(ActivityContract&Model $activity): void
     {
-        $subject = $activity->getRelationValue('subject');
+        $subject = $activity->relationLoaded('subject')
+            ? $activity->getRelation('subject')
+            : $activity->subject()->getResults();
 
         if (! $subject instanceof Model) {
             return;
@@ -169,7 +171,11 @@ class LogActivityAction
 
             $propertyName = substr($match, strpos($match, '.') + 1);
 
-            $attributeValue = $activity->getAttribute($attribute);
+            $attributeValue = match (true) {
+                $attribute === 'properties' => $activity->getAttribute('properties'),
+                $activity->relationLoaded($attribute) => $activity->getRelation($attribute),
+                default => $activity->{$attribute}()->getResults(),
+            };
 
             if ($attributeValue === null) {
                 return $match;
