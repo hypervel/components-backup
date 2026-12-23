@@ -3691,7 +3691,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      */
     public function matchesForeignKey(string $column, mixed $key, self $foreignModel, string $foreignColumn, mixed $foreignKey): bool
     {
-        if (is_int($key) && is_int($foreignKey)) {
+        if ((is_int($key) && is_int($foreignKey)) || (is_string($key) && is_string($foreignKey))) {
             return $key === $foreignKey;
         }
 

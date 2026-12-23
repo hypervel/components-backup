@@ -969,7 +969,14 @@ trait InteractsWithPivotTable
     {
         $key = $model->{$column};
 
-        return $key instanceof DateTimeInterface ? $model->getStoredDateKey($column, $key) : $key;
+        if (! $key instanceof DateTimeInterface) {
+            return $key;
+        }
+
+        $date = $model->getRawDateKey($column);
+
+        // A date that the model hasn't saved has no stored value yet, so it is handled like a date on its own.
+        return $date !== null && $date !== $model->getRawOriginal($column) ? $key : $model->getStoredDateKey($column, $key);
     }
 
     /**

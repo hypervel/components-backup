@@ -308,7 +308,8 @@ class EloquentDateKeyTest extends DatabaseTestCase
         $this->assertSame(self::UNCHANGED, $relation->sync($shifts));
         $this->assertSame(self::UNCHANGED, $relation->sync(PreciseShift::pluck('starts_at')));
         $this->assertSame(['kept', 'kept'], $this->notes());
-        $this->assertSame(1, $relation->detach($shifts[1]));
+        // A model that isn't saved has only its date.
+        $this->assertSame(1, $relation->detach(new PlainShift(['starts_at' => PreciseShift::find(2)->starts_at])));
         $this->assertSame([[1], []], $this->relatedIds(PlainShift::class, 'planners'));
     }
 
@@ -347,6 +348,50 @@ class EloquentDateKeyTest extends DatabaseTestCase
 
         $this->assertSame([1, 2, 2], $this->ownerIds(Note::class, 'notable'));
         $this->assertSame([2], Note::whereMorphedTo('notable', $second)->pluck('id')->all());
+    }
+
+    public function testMorphToMatchesADatePrimaryKey(): void
+    {
+        Schema::create('days', function (Blueprint $table) {
+            $table->date('date')->primary();
+        });
+
+        Schema::create('day_notes', function (Blueprint $table) {
+            $table->id();
+            $table->string('notable_type');
+            $table->string('notable_id');
+        });
+
+        // The note stores "2026-01-02 00:00:00", but most databases return the day as "2026-01-02".
+        (new DayNote)->notable()->associate(KeyedDay::create(['date' => '2026-01-02 00:00:00']))->save();
+
+        $this->assertTrue(KeyedDay::first()->is(DayNote::with('notable')->first()->notable));
+    }
+
+    public function testMorphToReadsDatesOnlyForTheTypesThatHaveThem(): void
+    {
+        Schema::create('holidays', function (Blueprint $table) {
+            $table->id();
+            $table->string('starts_at');
+        });
+
+        Schema::create('notes', function (Blueprint $table) {
+            $table->id();
+            $table->string('notable_type');
+            $table->string('notable_starts_at');
+        });
+
+        $notes = new Collection;
+
+        // The first note still holds the date object that it was given.
+        foreach ([Shift::create(['starts_at' => '2026-01-01 09:00:00']), Holiday::create(['starts_at' => 'easter'])] as $owner) {
+            ($note = new Note)->notable()->associate($owner)->save();
+            $notes->push($note->unsetRelation('notable'));
+        }
+
+        $notes->push(Note::create(['notable_type' => Holiday::class, 'notable_starts_at' => 'removed']));
+
+        $this->assertSame([Shift::class, Holiday::class, null], $notes->load('notable')->map(fn (Note $note): ?string => $note->notable === null ? null : $note->notable::class)->all());
     }
 
     #[RequiresDatabase(['mysql', 'mariadb', 'pgsql'])]
@@ -640,6 +685,40 @@ class NoteFactory extends Factory
     public function definition(): array
     {
         return [];
+    }
+}
+
+class KeyedDay extends Day
+{
+    protected ?string $table = 'days';
+
+    protected ?string $primaryKey = 'date';
+
+    public bool $incrementing = false;
+
+    protected string $keyType = 'string';
+
+    protected array $casts = [];
+}
+
+class Holiday extends Model
+{
+    public bool $timestamps = false;
+
+    protected array $guarded = [];
+}
+
+class DayNote extends Model
+{
+    public bool $timestamps = false;
+
+    protected array $casts = ['notable_id' => 'date'];
+
+    protected array $guarded = [];
+
+    public function notable(): MorphTo
+    {
+        return $this->morphTo();
     }
 }
 

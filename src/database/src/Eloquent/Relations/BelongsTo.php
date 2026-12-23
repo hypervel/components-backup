@@ -322,7 +322,7 @@ class BelongsTo extends Relation
      * @param EloquentCollection<int, TRelatedModel> $results
      * @return array<array-key, TRelatedModel>
      */
-    protected function ownerDictionary(EloquentCollection $results): array
+    private function ownerDictionary(EloquentCollection $results): array
     {
         $dictionary = [];
 

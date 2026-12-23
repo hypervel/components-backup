@@ -66,6 +66,13 @@ class MorphTo extends BelongsTo
     protected array $dictionary = [];
 
     /**
+     * A model of each type whose foreign key was read as a date, since other types can hold any text.
+     *
+     * @var array<int|string, TDeclaringModel>
+     */
+    protected array $dateKeyReaders = [];
+
+    /**
      * A buffer of dynamic calls to query macros.
      *
      * @var list<array{method: string, parameters: array<array-key, mixed>}>
@@ -160,7 +167,13 @@ class MorphTo extends BelongsTo
             }
 
             $foreignKeyKey = $model->{$this->foreignKey};
-            $foreignKeyKey = $this->getDictionaryKey($foreignKeyKey instanceof DateTimeInterface ? $this->getEagerDateKey($model, $this->foreignKey, $foreignKeyKey) : $foreignKeyKey);
+
+            if ($foreignKeyKey instanceof DateTimeInterface) {
+                $this->dateKeyReaders[$morphTypeKey] ??= $model;
+                $foreignKeyKey = $model->getStoredDateKey($this->foreignKey, $foreignKeyKey);
+            }
+
+            $foreignKeyKey = $this->getDictionaryKey($foreignKeyKey);
 
             if ($foreignKeyKey === null) {
                 continue;
@@ -216,7 +229,7 @@ class MorphTo extends BelongsTo
 
         $keys = $this->gatherKeysByType($type, $instance->shouldBindKeyAsString($ownerKey) ? 'string' : 'int');
 
-        $reader = $this->dateKeyReader ?? $instance->getDateKeyReader($ownerKey);
+        $reader = $this->dateKeyReaders[$type] ?? $instance->getDateKeyReader($ownerKey);
 
         if ($reader !== null) {
             $keys = $this->parent->bindDateKeys($query->getQuery()->getConnection(), $keys, $reader);
@@ -297,30 +310,44 @@ class MorphTo extends BelongsTo
     protected function matchToMorphParents(int|string $type, EloquentCollection $results): void
     {
         $declaredOwnerKey = $this->getDeclaredOwnerKeyName();
-        $ownerReader = $declaredOwnerKey === null ? null : $results->first()?->getDateKeyReader($declaredOwnerKey);
-
-        if ($declaredOwnerKey !== null && ($this->dateKeyReader !== null || $ownerReader !== null)) {
-            $owners = $this->ownerDictionary($results);
-            $stored = array_keys($this->dictionary[$type]);
-
-            foreach ($this->findDateKeys(array_combine($stored, $stored), $owners, $this->dateKeyReader, $ownerReader) as $stored => $key) {
-                if (isset($owners[$key])) {
-                    foreach ($this->dictionary[$type][$stored] as $model) {
-                        $model->setRelation($this->relationName, $owners[$key]);
-                    }
-                }
-            }
-
-            return;
-        }
+        $reader = $this->dateKeyReaders[$type] ?? null;
+        $ownerReader = null;
+        $owners = [];
 
         foreach ($results as $result) {
             $ownerKey = ! is_null($declaredOwnerKey) ? $result->{$declaredOwnerKey} : $result->getKey();
-            $ownerKey = $this->getDictionaryKey($ownerKey instanceof DateTimeInterface ? $result->getStoredDateKey($declaredOwnerKey ?? $result->getKeyName(), $ownerKey) : $ownerKey);
 
-            if ($ownerKey !== null && isset($this->dictionary[$type][$ownerKey])) {
+            if ($ownerKey instanceof DateTimeInterface) {
+                $name = $declaredOwnerKey ?? $result->getKeyName();
+                $ownerReader ??= $result->getDateKeyReader($name);
+                $ownerKey = $result->getStoredDateKey($name, $ownerKey);
+            }
+
+            $ownerKey = $this->getDictionaryKey($ownerKey);
+
+            if ($ownerKey === null) {
+                continue;
+            }
+
+            if ($reader !== null || $ownerReader !== null) {
+                $owners[$ownerKey] = $result;
+            } elseif (isset($this->dictionary[$type][$ownerKey])) {
                 foreach ($this->dictionary[$type][$ownerKey] as $model) {
                     $model->setRelation($this->relationName, $result);
+                }
+            }
+        }
+
+        if ($owners === []) {
+            return;
+        }
+
+        $stored = array_keys($this->dictionary[$type]);
+
+        foreach ($this->findDateKeys(array_combine($stored, $stored), $owners, $reader, $ownerReader) as $stored => $key) {
+            if (isset($owners[$key])) {
+                foreach ($this->dictionary[$type][$stored] as $model) {
+                    $model->setRelation($this->relationName, $owners[$key]);
                 }
             }
         }

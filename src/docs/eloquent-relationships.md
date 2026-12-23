@@ -433,9 +433,11 @@ protected function casts(): array
 }
 ```
 
-If the dates include microseconds, set the `$dateFormat` property of both models to `Y-m-d H:i:s.u`. SQLite compares dates as text, so the columns should always use the same format there.
+If the date is the primary key of a model, cast the foreign key on the other model instead, since a primary key should not be cast.
 
-Methods such as `sync` and `detach` accept dates as well as related models. When you pass a date to the `sync` or `toggle` method, or a new model whose key is still a date, the related model or a custom pivot model must cast the column to a date. Models retrieved from the database may be passed without the cast. If you cast the column to a string instead, its text is compared exactly as written and may match another record when it differs from the stored text. When using the `sync` method, a single date should be wrapped in an array:
+If the dates include microseconds, set the `$dateFormat` property of both models to `Y-m-d H:i:s.u`. A date object assigned to a column without a date cast is stored without its microseconds, so you should cast the column first or assign the exact stored text instead. SQLite compares dates as text, so the columns should always use the same format there.
+
+Methods such as `sync` and `detach` accept dates as well as related models. When you pass a date to the `sync` or `toggle` method, or a new model whose key is still a date, the related model or a custom pivot model must cast the column to a date. Models retrieved from the database may be passed without the cast. If you cast the column to a string instead, its text is compared exactly as written, so text that differs from the stored value may match another record or none at all. When using the `sync` method, a single date should be wrapped in an array:
 
 ```php
 $planner->shifts()->sync([$shift->starts_at]);
