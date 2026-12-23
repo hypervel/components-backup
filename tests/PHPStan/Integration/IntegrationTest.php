@@ -697,18 +697,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a dynamic with*() reads one value by position.
-        yield [
-            __DIR__ . '/data/dynamic-method-arguments.php',
-            [
-                10 => ['Method Hypervel\Mail\Mailable::withFoo() invoked with 0 parameters, 1 required.'],
-                11 => [
-                    'Missing parameter $ (mixed) in call to method Hypervel\Mail\Mailable::withFoo().',
-                    'Unknown parameter $value in call to method Hypervel\Mail\Mailable::withFoo().',
-                ],
-            ],
-        ];
-
         // Hypervel: optional() passes its callback only values that are not null.
         yield [__DIR__ . '/data/optional-callbacks.php'];
 

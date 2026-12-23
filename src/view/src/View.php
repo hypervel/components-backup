@@ -18,7 +18,6 @@ use Hypervel\Support\Collection;
 use Hypervel\Support\FailureReporter;
 use Hypervel\Support\HtmlString;
 use Hypervel\Support\MessageBag;
-use Hypervel\Support\Str;
 use Hypervel\Support\Traits\Macroable;
 use Hypervel\Support\ViewErrorBag;
 use Stringable;
@@ -32,7 +31,6 @@ use function is_array;
 use function is_null;
 use function sprintf;
 use function str_starts_with;
-use function substr;
 
 /**
  * @implements ArrayAccess<string, mixed>
@@ -453,10 +451,9 @@ class View implements ArrayAccess, Htmlable, Stringable, ViewContract
     }
 
     /**
-     * Dynamically bind parameters to the view.
+     * Handle dynamic calls to the view's macros.
      *
      * @param array<array-key, mixed> $parameters
-     * @return static
      *
      * @throws BadMethodCallException
      */
@@ -466,15 +463,20 @@ class View implements ArrayAccess, Htmlable, Stringable, ViewContract
             return $this->macroCall($method, $parameters);
         }
 
-        if (! str_starts_with($method, 'with')) {
+        // Unlike Laravel, withFoo() does not bind a "foo" parameter: a misspelled method would bind a new name.
+        if (str_starts_with($method, 'with')) {
             throw new BadMethodCallException(sprintf(
-                'Method %s::%s does not exist.',
+                'Method %s::%s() does not exist. Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.',
                 static::class,
-                $method
+                $method,
             ));
         }
 
-        return $this->with(Str::camel(substr($method, 4)), $parameters[0]);
+        throw new BadMethodCallException(sprintf(
+            'Method %s::%s does not exist.',
+            static::class,
+            $method
+        ));
     }
 
     /**

@@ -13,11 +13,8 @@ class DynamicMethodParameterReflection implements ParameterReflection
 {
     /**
      * Create a new dynamic method parameter reflection.
-     *
-     * Hypervel: upstream's value is always named and optional, but a dynamic with*() reads its value by
-     * position, so its parameter is required and unnamed, as PHPStan names a callable type's parameters.
      */
-    public function __construct(private string $name = '', private bool $optional = false)
+    public function __construct(private string $name, private bool $optional)
     {
     }
 

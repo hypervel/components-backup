@@ -14,8 +14,8 @@ function test(View $view, CustomView $customView): void
     assertType('Hypervel\View\Factory', view());
     assertType('Hypervel\Contracts\View\View', view('foo'));
     assertType('Hypervel\Contracts\View\View', view('foo')->with('bar', 'baz'));
-    // The contract does not promise the view's dynamic with*() methods.
+    // Hypervel: dynamic with*() methods are not supported.
     assertType('*ERROR*', view('foo')->withFoo('bar'));
-    assertType('Hypervel\View\View', $view->withFoo('bar'));
-    assertType('Hypervel\Tests\PHPStan\Fixtures\Type\CustomView', $customView->withFoo('bar'));
+    assertType('*ERROR*', $view->withFoo('bar'));
+    assertType('*ERROR*', $customView->withFoo('bar'));
 }

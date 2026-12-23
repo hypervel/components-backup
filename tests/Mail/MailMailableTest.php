@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Mail;
 
+use BadMethodCallException;
 use Closure;
 use Hypervel\Contracts\Filesystem\Factory as FilesystemFactory;
 use Hypervel\Contracts\Mail\Attachable;
@@ -585,6 +586,14 @@ class MailMailableTest extends TestCase
         ];
 
         $this->assertSame($expected, $mailable->buildViewData());
+    }
+
+    public function testDynamicWithMethodsAreNotSupported(): void
+    {
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.');
+
+        (new WelcomeMailableStub)->withLastName('Otwell');
     }
 
     public function testViewDataReadsInitializedPropertiesFromEachMessage(): void
@@ -1622,8 +1631,9 @@ class WelcomeMailableStub extends Mailable
      */
     public function build(): void
     {
+        // REMOVED: upstream calls the dynamic withLastName() here, which Hypervel does not support.
         $this->with('first_name', 'Taylor')
-            ->withLastName('Otwell');
+            ->with('lastName', 'Otwell');
     }
 }
 

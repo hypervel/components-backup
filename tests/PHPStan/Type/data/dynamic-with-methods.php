@@ -33,23 +33,21 @@ class GenericMail extends Mailable
  */
 function test(Mailable $mailable, WelcomeMail $welcomeMail, CustomMail $customMail, GenericMail $genericMail, View $view, ViewContract $viewContract, CustomRedirectResponse $customResponse): void
 {
-    assertType(RedirectResponse::class, redirect()->back()->withSuccess(true));
+    // Hypervel: dynamic with*() methods are not supported, so only real methods, method tags and macros exist.
+    assertType('*ERROR*', redirect()->back()->withSuccess(true));
     assertType(RedirectResponse::class, redirect()->back()->withCookie('foo'));
-    assertType(CustomRedirectResponse::class, $customResponse->withSuccess(true));
+    assertType('*ERROR*', $customResponse->withSuccess(true));
     assertType('string', $customResponse->withFlag());
 
-    assertType(View::class, $view->withFoo('bar'));
-    // Hypervel: the view contract, which view() returns, does not promise dynamic with*() methods.
+    assertType('*ERROR*', $view->withFoo('bar'));
     assertType('*ERROR*', view('foo')->withFoo('bar'));
     assertType('*ERROR*', $viewContract->withFoo('bar'));
 
-    assertType(Mailable::class, $mailable->withFoo('bar'));
-    assertType(WelcomeMail::class, $welcomeMail->withFoo('bar'));
-    // Hypervel: a declared method keeps its signature, and the receiver keeps its template types.
+    assertType('*ERROR*', $mailable->withFoo('bar'));
+    assertType('*ERROR*', $welcomeMail->withFoo('bar'));
     assertType('string', $customMail->withCustom('bar'));
-    assertType('DynamicWithMethods\GenericMail<int>', $genericMail->withFoo('bar'));
+    assertType('*ERROR*', $genericMail->withFoo('bar'));
 
-    // Macros take precedence over the dynamic with* methods.
     assertType('Hypervel\Mail\Mailable', $mailable->mailableMacro());
     assertType('DynamicWithMethods\WelcomeMail', $welcomeMail->mailableMacro());
     assertType('Hypervel\View\View', $view->viewMacro());

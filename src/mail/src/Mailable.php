@@ -58,8 +58,8 @@ use function is_object;
 use function is_string;
 use function json_encode;
 use function method_exists;
+use function sprintf;
 use function str_starts_with;
-use function substr;
 
 class Mailable implements MailableContract, Renderable
 {
@@ -1859,7 +1859,7 @@ class Mailable implements MailableContract, Renderable
     }
 
     /**
-     * Dynamically bind parameters to the message.
+     * Handle dynamic calls to the mailable's macros.
      *
      * @param array<array-key, mixed> $parameters
      *
@@ -1871,8 +1871,13 @@ class Mailable implements MailableContract, Renderable
             return $this->macroCall($method, $parameters);
         }
 
+        // Unlike Laravel, withFoo() does not bind a "foo" parameter: a misspelled method would bind a new name.
         if (str_starts_with($method, 'with')) {
-            return $this->with(Str::camel(substr($method, 4)), $parameters[0]);
+            throw new BadMethodCallException(sprintf(
+                'Method %s::%s() does not exist. Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.',
+                static::class,
+                $method,
+            ));
         }
 
         static::throwBadMethodCallException($method);

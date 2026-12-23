@@ -22,8 +22,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse as BaseRedirectResponse;
 use function func_get_args;
 use function is_array;
 use function preg_match;
+use function sprintf;
 use function str_starts_with;
-use function substr;
 
 class RedirectResponse extends BaseRedirectResponse implements Responsable
 {
@@ -274,7 +274,7 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
     }
 
     /**
-     * Dynamically bind flash data in the session.
+     * Handle dynamic calls to the response's macros.
      *
      * @param array<array-key, mixed> $parameters
      * @throws BadMethodCallException
@@ -285,8 +285,13 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
             return $this->macroCall($method, $parameters);
         }
 
+        // Unlike Laravel, withFoo() does not flash a "foo" key: a misspelled method would flash a new key.
         if (str_starts_with($method, 'with')) {
-            return $this->with(Str::snake(substr($method, 4)), $parameters[0]);
+            throw new BadMethodCallException(sprintf(
+                'Method %s::%s() does not exist. Dynamic with methods are not supported in Hypervel. Use with() with the key instead.',
+                static::class,
+                $method,
+            ));
         }
 
         static::throwBadMethodCallException($method);

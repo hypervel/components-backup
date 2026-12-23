@@ -38,10 +38,14 @@ class ViewTest extends TestCase
         $view->with('foo', 'bar');
         $view->with(['baz' => 'boom']);
         $this->assertEquals(['foo' => 'bar', 'baz' => 'boom'], $view->getData());
+    }
 
-        $view = $this->getView();
-        $view->withFoo('bar')->withBaz('boom');
-        $this->assertEquals(['foo' => 'bar', 'baz' => 'boom'], $view->getData());
+    public function testDynamicWithMethodsAreNotSupported(): void
+    {
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.');
+
+        $this->getView()->withFoo('bar');
     }
 
     public function testRenderProperlyRendersView(): void

@@ -359,16 +359,14 @@ class HttpRedirectResponseTest extends TestCase
         $this->assertSame(['bar'], $errors->getBag('default')->get('foo'));
     }
 
-    public function testMagicCall(): void
-    {
-        $response = new RedirectResponse('foo.bar');
-        $response->setRequest(Request::create('/', 'GET', ['name' => 'Taylor', 'age' => 26]));
-        $session = new Store('test', new NullSessionHandler);
-        $response->setSession($session);
-        $response->withFoo('bar');
+    // REMOVED: testMagicCall - dynamic with*() methods are not supported in Hypervel.
 
-        $this->assertSame('bar', $session->get('foo'));
-        $this->assertContains('foo', $session->get('_flash.new', []));
+    public function testDynamicWithMethodsAreNotSupported(): void
+    {
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the key instead.');
+
+        (new RedirectResponse('foo.bar'))->withFoo('bar');
     }
 
     public function testMagicCallException(): void

@@ -407,17 +407,7 @@ class HttpResponseTest extends TestCase
         $this->assertNull($response->headers->get('zal'));
     }
 
-    public function testMagicCall(): void
-    {
-        $response = new RedirectResponse('foo.bar');
-        $response->setRequest(Request::create('/', 'GET', ['name' => 'Taylor', 'age' => 26]));
-        $session = new Store('test', new NullSessionHandler);
-        $response->setSession($session);
-        $response->withFoo('bar');
-
-        $this->assertSame('bar', $session->get('foo'));
-        $this->assertContains('foo', $session->get('_flash.new', []));
-    }
+    // REMOVED: testMagicCall - dynamic with*() methods are not supported in Hypervel.
 
     public function testMagicCallException(): void
     {
