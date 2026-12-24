@@ -17,6 +17,7 @@ use Hypervel\Database\Schema\Grammars\MySqlGrammar;
 use Hypervel\Database\Schema\IndexDefinition;
 use Hypervel\Foundation\Auth\User as Authenticatable;
 use Hypervel\Support\Fluent;
+use Hypervel\Tests\Database\Fixtures\Models\EloquentModelMarkingUlidKey;
 use Hypervel\Tests\Database\Fixtures\Models\EloquentModelUsingIntegerKeyType;
 use Hypervel\Tests\Database\Fixtures\Models\EloquentModelUsingNonIncrementedInt;
 use Hypervel\Tests\Database\Fixtures\Models\EloquentModelUsingUlid;
@@ -827,6 +828,15 @@ class DatabaseSchemaBlueprintTest extends TestCase
         $this->assertEquals([
             'alter table `posts` add `model_using_ulid_id` char(26) not null',
         ], $getSql('MySql'));
+    }
+
+    public function testGenerateRelationshipColumnWithModelThatMarksAUlidKey(): void
+    {
+        $sql = $this->getBlueprint('MySql', 'posts', function ($table) {
+            $table->foreignIdFor(EloquentModelMarkingUlidKey::class);
+        })->toSql();
+
+        $this->assertEquals(['alter table `posts` add `model_marking_ulid_key_id` char(26) not null'], $sql);
     }
 
     public function testGenerateUlidRelationshipColumnWithUlidModel(): void

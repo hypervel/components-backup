@@ -8,6 +8,7 @@ use BadMethodCallException;
 use Closure;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
 use Hypervel\Database\Connection;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\Expression;
@@ -1082,7 +1083,8 @@ class Blueprint
                 ->referencesModelColumn($model->getKeyName());
         }
 
-        if (isset(class_uses_recursive($model)[HasUlids::class])) {
+        // A model that declares its columns marks a ULID key on the column. Any other says so with the trait.
+        if ($model::columnMap()?->keyIdKind() === ColumnMap::ULID || isset(class_uses_recursive($model)[HasUlids::class])) {
             return $this->foreignUlid($column, 26)
                 ->table($model->getTable())
                 ->referencesModelColumn($model->getKeyName());

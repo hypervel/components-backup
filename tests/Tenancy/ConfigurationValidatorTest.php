@@ -6,6 +6,10 @@ namespace Hypervel\Tests\Tenancy;
 
 use Hypervel\Config\Repository;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\Ulid;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
@@ -739,6 +743,7 @@ class ConfigurationValidatorTest extends TestCase
         yield 'ulid model with ulid morphs' => ['ulid', UlidGrantAuthenticatable::class, null];
         yield 'ulid model with int morphs' => ['int', UlidGrantAuthenticatable::class, 'Call Schema::morphUsingUlids()'];
         yield 'ulid model with uuid morphs' => ['uuid', UlidGrantAuthenticatable::class, 'Call Schema::morphUsingUlids()'];
+        yield 'model that marks a ulid key with int morphs' => ['int', MarkedUlidGrantAuthenticatable::class, 'Call Schema::morphUsingUlids()'];
         yield 'secondary uuid column on int pk with int morphs' => ['int', SecondaryUuidGrantAuthenticatable::class, null];
         yield 'secondary uuid column on int pk with uuid morphs' => ['uuid', SecondaryUuidGrantAuthenticatable::class, 'uses [int] primary keys, which conflicts with the configured [uuid] stock morph key layout'];
         yield 'custom string key with int morphs' => ['int', CustomStringGrantAuthenticatable::class, null];
@@ -1701,6 +1706,19 @@ class UlidGrantAuthenticatable extends Model implements HasTenantAccess
 {
     use HasTenantAccessGrants;
     use HasUlids;
+}
+
+class MarkedUlidGrantColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Ulid]
+    public string $id;
+}
+
+#[UseColumns(MarkedUlidGrantColumns::class)]
+class MarkedUlidGrantAuthenticatable extends Model implements HasTenantAccess
+{
+    use HasTenantAccessGrants;
 }
 
 class SecondaryUuidGrantAuthenticatable extends Model implements HasTenantAccess

@@ -12,6 +12,7 @@ use Hypervel\Contracts\Config\Repository;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Routing\UrlGenerator;
 use Hypervel\Database\ConfigurationUrlParser;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
@@ -779,6 +780,15 @@ class ConfigurationValidator
     {
         if (in_array(strtolower($model->getKeyType()), ['int', 'integer'], true)) {
             return 'int';
+        }
+
+        // A model that declares its columns marks the family on its key column.
+        if (($columns = $model::columnMap()) !== null) {
+            return match ($columns->keyIdKind()) {
+                null => null,
+                ColumnMap::ULID => 'ulid',
+                default => 'uuid',
+            };
         }
 
         if (! in_array($model->getKeyName(), $model->uniqueIds(), true)) {
