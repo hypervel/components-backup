@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace Hypervel\Passkeys;
 
-use Hypervel\Contracts\Auth\Factory as AuthFactory;
-use Hypervel\Contracts\Auth\StatefulGuard;
-use Hypervel\Contracts\Routing\BindingRegistrar;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Passkeys\Actions\PruneOrphanedPasskeys as PruneOrphanedPasskeysAction;
 use Hypervel\Passkeys\Console\PruneOrphanedPasskeys;
 use Hypervel\Passkeys\Contracts\PasskeyConfirmationResponse as PasskeyConfirmationResponseContract;
 use Hypervel\Passkeys\Contracts\PasskeyDeletedResponse as PasskeyDeletedResponseContract;
 use Hypervel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
 use Hypervel\Passkeys\Contracts\PasskeyRegistrationResponse as PasskeyRegistrationResponseContract;
-use Hypervel\Passkeys\Contracts\PasskeyUser;
 use Hypervel\Passkeys\Http\Responses\PasskeyConfirmationResponse;
 use Hypervel\Passkeys\Http\Responses\PasskeyDeletedResponse;
 use Hypervel\Passkeys\Http\Responses\PasskeyLoginResponse;
@@ -57,7 +52,6 @@ class PasskeysServiceProvider extends ServiceProvider
         }
 
         $this->registerRoutes();
-        $this->registerRouteBindings();
 
         if ($this->app->bound(TenancyManager::class)) {
             $this->app->make(TenancyIntegration::class)->boot();
@@ -90,28 +84,6 @@ class PasskeysServiceProvider extends ServiceProvider
         if (Passkeys::shouldRegisterRoutes()) {
             $this->loadRoutesFrom(__DIR__ . '/../routes/routes.php');
         }
-    }
-
-    /**
-     * Register the package route bindings.
-     */
-    protected function registerRouteBindings(): void
-    {
-        $this->app->make(BindingRegistrar::class)->bind('passkey', function (string $value): Passkey {
-            $model = Passkeys::passkeyModel();
-            $guard = $this->app->make(AuthFactory::class)->guard();
-            $user = $guard instanceof StatefulGuard ? $guard->user() : null;
-
-            if (! $user instanceof PasskeyUser) {
-                throw (new ModelNotFoundException)->setModel($model, [$value]);
-            }
-
-            $passkeys = $user->passkeys();
-
-            return $passkeys->getRelated()
-                ->resolveRouteBindingQuery($passkeys, $value)
-                ->firstOrFail();
-        });
     }
 
     /**

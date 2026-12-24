@@ -15,12 +15,6 @@
     if (typeof {!! $args !!} === 'string' || typeof {!! $args !!} === 'number' || typeof {!! $args !!} === 'boolean') {
         {!! $args !!} = { {!! $parameters->first()->name !!}: {!! $args !!} }
     }
-
-    @if ($parameters->first()->key)
-        if ({!! $args !!} !== null && typeof {!! $args !!} === 'object' && !Array.isArray({!! $args !!}) && @js($parameters->first()->key) in {!! $args !!}) {
-            {!! $args !!} = { {!! $parameters->first()->name !!}: {!! $args !!}[{!! $parameters->first()->keyAccessor() !!}] }
-        }
-    @endif
 @endif
 
 @if ($parameters->isNotEmpty())
@@ -38,14 +32,7 @@
 @if ($parameters->isNotEmpty())
     const {!! $parsedArgs !!} = {
     @foreach ($parameters as $parameter)
-        @if ($parameter->key)
-            {!! $parameter->name !!}: {!! when($parameter->default !== null, '(') !!}{!! $args !!}{!! when($parameters->every->optional, '?') !!}.{!! $parameter->name !!} !== null
-                && typeof {!! $args !!}{!! when($parameters->every->optional, '?') !!}.{!! $parameter->name !!} === 'object'
-                ? {!! $args !!}.{!! $parameter->name !!}[{!! $parameter->keyAccessor() !!}]
-                : {!! $args !!}{!! when($parameters->every->optional, '?') !!}.{!! $parameter->name !!}{!! when($parameter->default !== null, ') ?? ') !!}@if ($parameter->default !== null)@js($parameter->default)@endif,
-        @else
-            {!! $parameter->name !!}: {!! $args !!}{!! when($parameters->every->optional, '?') !!}.{!! $parameter->name !!}{!! when($parameter->default !== null, ' ?? ') !!}@if ($parameter->default !== null)@js($parameter->default)@endif,
-        @endif
+        {!! $parameter->name !!}: {!! $args !!}{!! when($parameters->every->optional, '?') !!}.{!! $parameter->name !!}{!! when($parameter->default !== null, ' ?? ') !!}@if ($parameter->default !== null)@js($parameter->default)@endif,
     @endforeach
     }
 @endif

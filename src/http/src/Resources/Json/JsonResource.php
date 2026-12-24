@@ -6,7 +6,6 @@ namespace Hypervel\Http\Resources\Json;
 
 use ArrayAccess;
 use Hypervel\Container\Container;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Database\Eloquent\JsonEncodingException;
@@ -26,7 +25,7 @@ use function property_exists;
 /**
  * @implements ArrayAccess<array-key, mixed>
  */
-class JsonResource implements ArrayAccess, JsonSerializable, Responsable, UrlRoutable
+class JsonResource implements ArrayAccess, JsonSerializable, Responsable
 {
     use ConditionallyLoadsAttributes;
     use DelegatesToResource;

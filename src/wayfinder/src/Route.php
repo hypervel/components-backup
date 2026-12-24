@@ -6,11 +6,12 @@ namespace Hypervel\Wayfinder;
 
 use BackedEnum;
 use Closure;
-use Hypervel\Contracts\Routing\UrlRoutable;
+use Hypervel\Container\Util;
 use Hypervel\Routing\Route as BaseRoute;
 use Hypervel\Routing\RouteAction;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Js;
+use Hypervel\Support\Reflector;
 use Hypervel\Support\Str;
 use Laravel\SerializableClosure\SerializableClosure;
 use Laravel\SerializableClosure\Serializers\Native as NativeSerializer;
@@ -21,7 +22,10 @@ use Laravel\SerializableClosure\UnsignedSerializableClosure;
 use ReflectionClass;
 use ReflectionParameter;
 
+use function array_filter;
+use function array_values;
 use function class_exists;
+use function is_a;
 use function is_scalar;
 use function ltrim;
 use function parse_url;
@@ -140,24 +144,33 @@ class Route
     {
         $routeOptionalParameters = collect($this->base->toSymfonyRoute()->getDefaults());
 
-        $signatureParams = collect($this->base->signatureParameters(UrlRoutable::class));
+        // Route values reach the action by position, in the parameters the container does not fill,
+        // whatever those parameters are named.
+        $valueParameters = array_values(array_filter(
+            $this->base->signatureParameters(),
+            static function (ReflectionParameter $parameter): bool {
+                $class = Reflector::getParameterClassName($parameter);
 
-        return collect($this->base->parameterNames())->map(function (string $name) use ($routeOptionalParameters, $signatureParams): Parameter {
+                return Util::getContextualAttributeFromDependency($parameter) === null
+                    && ($class === null || is_a($class, BackedEnum::class, true));
+            },
+        ));
+
+        return collect($this->base->parameterNames())->map(function (string $name, int $index) use ($routeOptionalParameters, $valueParameters): Parameter {
             $routeOptional = $routeOptionalParameters->has($name);
 
             return new Parameter(
                 $name,
                 $routeOptional || $this->paramDefaults->has($name),
                 $routeOptional,
-                $this->base->bindingFieldFor($name),
                 $this->paramDefaults->get($name),
-                $signatureParams->first(fn (ReflectionParameter $parameter) => Str::snake($parameter->getName()) === Str::snake($name)),
+                $valueParameters[$index] ?? null,
             );
         });
     }
 
     /**
-     * Resolve URL defaults against this route's binding fields.
+     * Resolve URL defaults for this route's parameters.
      *
      * @param Collection<string, mixed> $rawDefaults
      * @return Collection<string, null|bool|float|int|string>
@@ -168,23 +181,13 @@ class Route
         $defaults = collect();
 
         foreach ($this->base->parameterNames() as $name) {
-            $field = $this->base->bindingFieldFor($name);
-            $lookup = $field === null ? $name : "{$name}:{$field}";
-
-            if (! $rawDefaults->has($lookup)) {
+            if (! $rawDefaults->has($name)) {
                 continue;
             }
 
-            $value = $rawDefaults->get($lookup);
-            $value = match (true) {
-                $value instanceof UrlRoutable && $field !== null => $value->{$field},
-                $value instanceof UrlRoutable => $value->getRouteKey(),
-                $value instanceof BackedEnum => $value->value,
-                default => $value,
-            };
+            $value = $rawDefaults->get($name);
 
-            // Routing unwraps enum-valued binding fields before final URL formatting.
-            if ($field !== null && $value instanceof BackedEnum) {
+            if ($value instanceof BackedEnum) {
                 $value = $value->value;
             }
 

@@ -11,17 +11,16 @@ use Hypervel\Auth\Middleware\Authorize;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Auth\Access\Gate as GateContract;
 use Hypervel\Contracts\Routing\Registrar;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Events\Dispatcher;
 use Hypervel\Http\Request;
 use Hypervel\Routing\CallableDispatcher;
 use Hypervel\Routing\Contracts\CallableDispatcher as CallableDispatcherContract;
-use Hypervel\Routing\Middleware\SubstituteBindings;
 use Hypervel\Routing\Router;
 use Hypervel\Tests\Auth\Fixtures\AbilitiesEnum;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
 use stdClass;
-use Symfony\Component\HttpFoundation\Response;
 
 class AuthorizeMiddlewareTest extends TestCase
 {
@@ -60,11 +59,11 @@ class AuthorizeMiddlewareTest extends TestCase
         $signature = Authorize::using('ability');
         $this->assertSame('Hypervel\Auth\Middleware\Authorize:ability', $signature);
 
-        $signature = Authorize::using('ability', 'model');
-        $this->assertSame('Hypervel\Auth\Middleware\Authorize:ability,model', $signature);
+        $signature = Authorize::using('ability', Comment::class);
+        $this->assertSame('Hypervel\Auth\Middleware\Authorize:ability,App\Models\Comment', $signature);
 
-        $signature = Authorize::using('ability', 'model', Comment::class);
-        $this->assertSame('Hypervel\Auth\Middleware\Authorize:ability,model,App\Models\Comment', $signature);
+        $signature = Authorize::using('ability', 'App\Models\Post', Comment::class);
+        $this->assertSame('Hypervel\Auth\Middleware\Authorize:ability,App\Models\Post,App\Models\Comment', $signature);
     }
 
     public function testUsingWithBackedEnum(): void
@@ -147,22 +146,27 @@ class AuthorizeMiddlewareTest extends TestCase
         $this->assertSame('success', $response->content());
     }
 
-    public function testSimpleAbilityWithStringParameter(): void
-    {
-        $this->gate()->define('view-dashboard', function (stdClass $user, string $param): bool {
-            return $param === 'some string';
-        });
+    // REMOVED: The middleware no longer takes quoted strings, the null literal or route parameter names
+    // after the ability, so the tests of each form are replaced by the rejection test below.
 
-        $this->router->get('dashboard', [
-            'middleware' => Authorize::class . ':view-dashboard,"some string"',
+    #[TestWith(['"some string"'])]
+    #[TestWith(['null'])]
+    #[TestWith(['post'])]
+    public function testAnArgumentThatIsNotAClassNameIsRejected(string $argument): void
+    {
+        $this->gate()->define('view-comments', fn (stdClass $user): bool => true);
+
+        $this->router->get('posts/{post}/comments', [
+            'middleware' => Authorize::class . ':view-comments,' . $argument,
             'uses' => function (): string {
                 return 'success';
             },
         ]);
 
-        $response = $this->router->dispatch(Request::create('dashboard', 'GET'));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The can middleware takes model class names, so [' . $argument . '] was rejected.');
 
-        $this->assertSame('success', $response->content());
+        $this->router->dispatch(Request::create('posts/1/comments', 'GET'));
     }
 
     public function testSimpleAbilityWithBackedEnumParameter(): void
@@ -182,94 +186,6 @@ class AuthorizeMiddlewareTest extends TestCase
         $this->assertSame('success', $response->content());
     }
 
-    public function testSimpleAbilityWithNullParameter(): void
-    {
-        $this->gate()->define('view-dashboard', function (stdClass $user, mixed $param = null): bool {
-            $this->assertNull($param);
-
-            return true;
-        });
-
-        $this->router->get('dashboard', [
-            'middleware' => Authorize::class . ':view-dashboard,null',
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $this->router->dispatch(Request::create('dashboard', 'GET'));
-    }
-
-    public function testSimpleAbilityWithOptionalParameter(): void
-    {
-        $post = new stdClass;
-
-        $this->router->bind('post', function () use ($post): stdClass {
-            return $post;
-        });
-
-        $this->gate()->define('view-comments', function (stdClass $user, ?stdClass $model = null): bool {
-            return true;
-        });
-
-        $middleware = [SubstituteBindings::class, Authorize::class . ':view-comments,post'];
-
-        $this->router->get('comments', [
-            'middleware' => $middleware,
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-        $this->router->get('posts/{post}/comments', [
-            'middleware' => $middleware,
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $response = $this->router->dispatch(Request::create('posts/1/comments', 'GET'));
-        $this->assertSame('success', $response->content());
-
-        $response = $this->router->dispatch(Request::create('comments', 'GET'));
-        $this->assertSame('success', $response->content());
-    }
-
-    public function testSimpleAbilityWithStringParameterFromRouteParameter(): void
-    {
-        $this->gate()->define('view-dashboard', function (stdClass $user, string $param): bool {
-            return $param === 'true';
-        });
-
-        $this->router->get('dashboard/{route_parameter}', [
-            'middleware' => Authorize::class . ':view-dashboard,route_parameter',
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $response = $this->router->dispatch(Request::create('dashboard/true', 'GET'));
-
-        $this->assertSame('success', $response->content());
-    }
-
-    public function testSimpleAbilityWithStringParameter0FromRouteParameter(): void
-    {
-        $this->gate()->define('view-dashboard', function (stdClass $user, string $param): bool {
-            return $param === '0';
-        });
-
-        $this->router->get('dashboard/{route_parameter}', [
-            'middleware' => Authorize::class . ':view-dashboard,route_parameter',
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $response = $this->router->dispatch(Request::create('dashboard/0', 'GET'));
-
-        $this->assertSame('success', $response->content());
-    }
-
     public function testModelTypeUnauthorized(): void
     {
         $this->expectExceptionObject(new AuthorizationException('This action is unauthorized.'));
@@ -281,7 +197,7 @@ class AuthorizeMiddlewareTest extends TestCase
         });
 
         $this->router->get('users/create', [
-            'middleware' => [SubstituteBindings::class, Authorize::class . ':create,App\User'],
+            'middleware' => Authorize::class . ':create,App\User',
             'uses' => function (): string {
                 return 'success';
             },
@@ -308,78 +224,6 @@ class AuthorizeMiddlewareTest extends TestCase
         $response = $this->router->dispatch(Request::create('users/create', 'GET'));
 
         $this->assertSame('success', $response->content());
-    }
-
-    public function testModelUnauthorized(): void
-    {
-        $this->expectExceptionObject(new AuthorizationException('This action is unauthorized.'));
-
-        $post = new stdClass;
-
-        $this->router->bind('post', function () use ($post): stdClass {
-            return $post;
-        });
-
-        $this->gate()->define('edit', function (stdClass $user, stdClass $model) use ($post): bool {
-            $this->assertSame($model, $post);
-
-            return false;
-        });
-
-        $this->router->get('posts/{post}/edit', [
-            'middleware' => [SubstituteBindings::class, Authorize::class . ':edit,post'],
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $this->router->dispatch(Request::create('posts/1/edit', 'GET'));
-    }
-
-    public function testModelAuthorized(): void
-    {
-        $post = new stdClass;
-
-        $this->router->bind('post', function () use ($post): stdClass {
-            return $post;
-        });
-
-        $this->gate()->define('edit', function (stdClass $user, stdClass $model) use ($post): bool {
-            $this->assertSame($model, $post);
-
-            return true;
-        });
-
-        $this->router->get('posts/{post}/edit', [
-            'middleware' => [SubstituteBindings::class, Authorize::class . ':edit,post'],
-            'uses' => function (): string {
-                return 'success';
-            },
-        ]);
-
-        $response = $this->router->dispatch(Request::create('posts/1/edit', 'GET'));
-
-        $this->assertSame('success', $response->content());
-    }
-
-    public function testModelInstanceAsParameter(): void
-    {
-        $instance = new class extends Model {};
-
-        $this->gate()->define('success', function (stdClass $user, Model $model) use ($instance): bool {
-            $this->assertSame($model, $instance);
-
-            return true;
-        });
-
-        $request = new Request;
-
-        $next = function (): Response {
-            return new Response;
-        };
-
-        (new Authorize($this->gate()))
-            ->handle($request, $next, 'success', $instance);
     }
 
     /**

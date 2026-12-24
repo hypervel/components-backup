@@ -9,12 +9,13 @@ use Closure;
 use DateInterval;
 use DateTimeInterface;
 use Hypervel\Contracts\Routing\UrlGenerator;
-use Hypervel\Contracts\Routing\UrlRoutable;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Routing\Route;
 use Hypervel\Support\Stringable as HypervelStringable;
 use Hypervel\Support\Uri;
 use Hypervel\Tests\Support\Concerns\TestsInteractsWithDataContract;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use League\Uri\Contracts\UriInterface;
@@ -40,16 +41,14 @@ class SupportUriTest extends TestCase
         $this->assertSame('https://hypervel.org/action', Uri::action('')->value());
     }
 
-    public function testSpecialUrlParametersAcceptUrlRoutableInstances(): void
+    // REMOVED: testSpecialUrlParametersAcceptUrlRoutableInstances - Hypervel has no UrlRoutable; a URL takes the value.
+
+    public function testWithQueryRejectsAModel(): void
     {
-        Uri::setUrlGeneratorResolver(fn () => new CustomUrlGeneratorResolver);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A model cannot be a query string value');
 
-        $parameter = Double::for(UrlRoutable::class)->strict();
-
-        $this->assertSame('https://hypervel.org/route', Uri::route('', $parameter)->value());
-        $this->assertSame('https://hypervel.org/signed-route', Uri::signedRoute('', $parameter)->value());
-        $this->assertSame('https://hypervel.org/signed-route', Uri::temporarySignedRoute('', 60, $parameter)->value());
-        $this->assertSame('https://hypervel.org/action', Uri::action('', $parameter)->value());
+        Uri::of('https://hypervel.org')->withQuery(['user' => new class extends Model {}]);
     }
 
     public function testBasicUriInteractions(): void

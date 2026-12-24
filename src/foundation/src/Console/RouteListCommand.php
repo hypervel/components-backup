@@ -47,7 +47,6 @@ use function str_replace;
 use function str_starts_with;
 use function strlen;
 use function strtoupper;
-use function strtr;
 use function substr;
 
 class RouteListCommand extends Command
@@ -183,7 +182,7 @@ class RouteListCommand extends Command
         return $this->filterRoute([
             'domain' => $route->domain(),
             'method' => implode('|', $route->methods()),
-            'uri' => $this->resolveUri($route),
+            'uri' => $route->uri(),
             'name' => $route->getName(),
             'action' => ltrim($route->getActionName(), '\\'),
             'middleware' => $this->getMiddleware($route),
@@ -239,25 +238,6 @@ class RouteListCommand extends Command
             $this->option('json') ? $this->asJson($routes) : $this->forCli($routes),
             $this->option('json') ? OutputInterface::OUTPUT_RAW : OutputInterface::OUTPUT_NORMAL,
         );
-    }
-
-    /**
-     * Get the URI for the given route, including any binding fields.
-     */
-    protected function resolveUri(Route $route): string
-    {
-        $uri = $route->uri();
-
-        foreach ($route->bindingFields() as $parameter => $field) {
-            if (! empty($field)) {
-                $uri = strtr($uri, [
-                    "{{$parameter}}" => "{{$parameter}:{$field}}",
-                    "{{$parameter}?}" => "{{$parameter}:{$field}?}",
-                ]);
-            }
-        }
-
-        return $uri;
     }
 
     /**

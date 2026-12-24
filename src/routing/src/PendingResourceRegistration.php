@@ -248,41 +248,8 @@ class PendingResourceRegistration
         return $this;
     }
 
-    /**
-     * Define the callable that should be invoked on a missing model exception.
-     *
-     * @return $this
-     */
-    public function missing(callable $callback): static
-    {
-        $this->options['missing'] = $callback;
-
-        return $this;
-    }
-
-    /**
-     * Indicate that the resource routes should be scoped using the given binding fields.
-     *
-     * @param array<string, ?string> $fields
-     */
-    public function scoped(array $fields = []): static
-    {
-        $this->options['bindingFields'] = $fields;
-
-        return $this;
-    }
-
-    /**
-     * Define which routes should allow "trashed" models to be retrieved when resolving implicit model bindings.
-     *
-     * @param array<int, string> $methods
-     */
-    public function withTrashed(array $methods = []): static
-    {
-        $this->options['trashed'] = $methods;
-
-        return $this;
-    }
+    // Unlike Laravel, there is no missing(), scoped() or withTrashed(): they configured route model binding,
+    // which does not exist. The controller queries for the model and decides what a miss means.
 
     /**
      * Register the resource route.

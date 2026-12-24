@@ -69,11 +69,7 @@ PHP);
             return $category->value;
         })->middleware('web');
 
-        Route::bind('categoryCode', fn (string $categoryCode): CategoryBackedEnum => CategoryBackedEnum::fromCode($categoryCode) ?? abort(404));
-
-        Route::post('/categories-code/{categoryCode}', function (CategoryBackedEnum $categoryCode): string {
-            return $categoryCode->value;
-        })->middleware(['web']);
+        // REMOVED: The route that resolved an enum through Route::bind() - explicit bindings are not supported.
 
         $response = $this->post('/categories/fruits');
         $response->assertSee('fruits');
@@ -92,14 +88,5 @@ PHP);
 
         $response = $this->post('/categories-default/fruits');
         $response->assertSee('fruits');
-
-        $response = $this->post('/categories-code/c01');
-        $response->assertSee('people');
-
-        $response = $this->post('/categories-code/c02');
-        $response->assertSee('fruits');
-
-        $response = $this->post('/categories-code/00');
-        $response->assertNotFound();
     }
 }

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Routing;
 
-use Hypervel\Foundation\Auth\User;
 use Hypervel\Http\RedirectResponse;
-use Hypervel\Routing\Middleware\SubstituteBindings;
 use Hypervel\Support\Facades\Route;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Tests\Routing\Fixtures\ApiResourceTestController;
@@ -43,18 +41,7 @@ class RouteRedirectTest extends TestCase
         ];
     }
 
-    public function testRouteRedirectWithExplicitRouteModelBinding(): void
-    {
-        $this->withoutExceptionHandling();
-        Route::middleware([SubstituteBindings::class])->group(function (): void {
-            Route::redirect('users/{user}', 'users/{user}/overview');
-        });
-        Route::bind('user', fn (string $id): User => (new User)->setAttribute('id', '999'));
-
-        $response = $this->get('users/1');
-
-        $response->assertRedirect('users/999/overview');
-    }
+    // REMOVED: testRouteRedirectWithExplicitRouteModelBinding - route model binding is not supported.
 
     public function testToActionHelper(): void
     {

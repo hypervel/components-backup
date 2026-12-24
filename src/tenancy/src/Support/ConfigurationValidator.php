@@ -43,7 +43,6 @@ use function array_diff;
 use function array_is_list;
 use function array_key_exists;
 use function array_keys;
-use function array_unique;
 use function class_exists;
 use function count;
 use function filter_var;
@@ -58,6 +57,7 @@ use function is_int;
 use function is_string;
 use function ltrim;
 use function parse_url;
+use function preg_match;
 use function rtrim;
 use function str_contains;
 use function str_ends_with;
@@ -263,45 +263,26 @@ class ConfigurationValidator
      */
     protected function validatePathResolver(): void
     {
-        $parameter = $this->config->string('tenancy.resolvers.path.parameter');
-        $bindingField = $this->config->string('tenancy.resolvers.path.binding_field');
-        $allowedFields = $this->config->array(
-            'tenancy.resolvers.path.allowed_binding_fields',
-        );
+        $parameters = $this->config->array('tenancy.resolvers.path.parameters');
 
-        if (trim($parameter) === '') {
+        if ($parameters === []) {
             throw MisconfigurationException::because(
-                'resolvers.path.parameter must be a non-empty string.',
+                'resolvers.path.parameters must map at least one route parameter name to a tenant field.',
             );
         }
 
-        if (trim($bindingField) === '') {
-            throw MisconfigurationException::because(
-                'resolvers.path.binding_field must be a non-empty string.',
-            );
-        }
+        foreach ($parameters as $parameter => $field) {
+            if (! is_string($parameter) || preg_match('/^[A-Za-z_]\w*$/', $parameter) !== 1) {
+                throw MisconfigurationException::because(
+                    "resolvers.path.parameters key [{$parameter}] must be a route parameter name: letters, digits and underscores, not starting with a digit.",
+                );
+            }
 
-        if (
-            $allowedFields === []
-            || ! array_is_list($allowedFields)
-            || array_any(
-                $allowedFields,
-                fn (mixed $field): bool => ! is_string($field)
-                    || trim($field) === '',
-            )
-            || count(array_unique($allowedFields)) !== count(
-                $allowedFields,
-            )
-        ) {
-            throw MisconfigurationException::because(
-                'resolvers.path.allowed_binding_fields must be a non-empty list of unique, non-empty field names.',
-            );
-        }
-
-        if (! in_array($bindingField, $allowedFields, true)) {
-            throw MisconfigurationException::because(
-                "resolvers.path.binding_field [{$bindingField}] must be listed in resolvers.path.allowed_binding_fields.",
-            );
+            if (! is_string($field) || trim($field) === '') {
+                throw MisconfigurationException::because(
+                    "resolvers.path.parameters.{$parameter} must be a non-empty tenant field name.",
+                );
+            }
         }
     }
 

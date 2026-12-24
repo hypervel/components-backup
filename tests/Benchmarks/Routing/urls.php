@@ -6,7 +6,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Benchmarks\Routing;
 
 use Hypervel\Context\RequestContext;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Route;
 use Hypervel\Routing\RouteCollection;
@@ -18,10 +17,6 @@ use function dirname;
 
 require dirname(__DIR__, 3) . '/tests/bootstrap.php';
 
-class Article extends Model
-{
-}
-
 enum Status
 {
     case Open;
@@ -30,28 +25,26 @@ enum Status
 $request = Request::create('https://example.test');
 $url = new UrlGenerator($routes = new RouteCollection, $request);
 $url->defaults(['locale' => 'fr', 'tenant' => 'site']);
-$article = (new Article)->setRawAttributes(['id' => 42, 'slug' => 'title']);
 
 $cases = [
     'path' => [static fn (): string => $url->to('posts/42'), 'https://example.test/posts/42'],
     'absolute' => [static fn (): string => $url->to('https://other.test/posts'), 'https://other.test/posts'],
     'asset' => [static fn (): string => $url->asset('css/app.css'), 'https://example.test/css/app.css'],
-    'switch' => [static fn (): string => $url->to('posts', [$article, true], false), 'http://example.test/posts/42/1'],
+    'switch' => [static fn (): string => $url->to('posts', [42, true], false), 'http://example.test/posts/42/1'],
 ];
 
 foreach ([
     'static' => ['help', [], 'https://example.test/help'],
     'id' => ['posts/{id}', 42, 'https://example.test/posts/42'],
     'named' => ['named/{id}', ['id' => 42], 'https://example.test/named/42'],
-    'model' => ['articles/{post}', $article, 'https://example.test/articles/42'],
-    'bound' => ['news/{post:slug}', $article, 'https://example.test/news/title'],
+    'text' => ['news/{post}', 'title', 'https://example.test/news/title'],
     'optional' => ['story/{id}/{tab?}', 0, 'https://example.test/story/0'],
     'relative' => ['relative/{title}', ['title' => 'a?#%'], '/relative/a%3F%23%25'],
     'fragment' => ['guide#section', ['q' => 'a b'], 'https://example.test/guide?q=a%20b#section'],
-    'domain' => ['{locale}/post/{post:slug}', [$article], 'https://site.example.test/fr/post/title'],
+    'domain' => ['{locale}/post/{post}', ['title'], 'https://site.example.test/fr/post/title'],
     'mixed' => [
-        '{locale}/user/{user}/posts/{post:slug}/{tab?}',
-        ['user' => 99, $article, 'details'],
+        '{locale}/user/{user}/posts/{post}/{tab?}',
+        ['user' => 99, 'title', 'details'],
         'https://example.test/fr/user/99/posts/title/details',
     ],
     'query' => [

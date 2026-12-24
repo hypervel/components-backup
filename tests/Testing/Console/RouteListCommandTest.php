@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Testing\Console;
 use Closure;
 use DateTime;
 use Hypervel\Contracts\Routing\Registrar;
-use Hypervel\Foundation\Auth\User;
 use Hypervel\Foundation\Console\RouteListCommand;
 use Hypervel\Foundation\Testing\Concerns\InteractsWithDeprecationHandling;
 use Hypervel\Http\RedirectResponse;
@@ -231,36 +230,8 @@ class RouteListCommandTest extends TestCase
             ->expectsOutputToContain('DateTime@createFromFormat');
     }
 
-    public function testDisplayRoutesWithBindingFields(): void
-    {
-        $this->withoutMockingConsoleOutput();
-
-        RouteListCommand::resolveTerminalWidthUsing(static fn (): int => 200);
-
-        $this->router->get('users/{user:name}', [RouteListFooController::class, 'show']);
-        $closureLine = __LINE__ + 1;
-        $this->router->get('users/{user:name}/posts/{post:slug}', function () {
-        });
-
-        $this->artisan(RouteListCommand::class, ['-v' => true]);
-        $output = Artisan::output();
-
-        $this->assertStringContainsString('users/{user:name}', $output);
-        $this->assertStringContainsString('RouteListFooController@show', $output);
-        $this->assertStringContainsString('users/{user:name}/posts/{post:slug}', $output);
-        $this->assertStringContainsString('RouteListCommandTest.php:' . $closureLine, $output);
-        $this->assertStringContainsString('Showing [2] routes', $output);
-    }
-
-    public function testDisplayRoutesWithBindingFieldsAsJson(): void
-    {
-        $this->router->get('users/{user:name}/posts/{post:slug}', function () {
-        });
-
-        $this->artisan(RouteListCommand::class, ['--json' => true])
-            ->assertSuccessful()
-            ->expectsOutputToContain('users\/{user:name}\/posts\/{post:slug}');
-    }
+    // REMOVED: testDisplayRoutesWithBindingFields and testDisplayRoutesWithBindingFieldsAsJson - a route
+    // parameter has no binding field.
 }
 
 class RouteListFooController extends Controller
@@ -268,7 +239,7 @@ class RouteListFooController extends Controller
     /**
      * Show the given user.
      */
-    public function show(User $user): void
+    public function show(string $user): void
     {
         // ..
     }

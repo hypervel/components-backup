@@ -12,7 +12,6 @@ use Hypervel\Tests\Wayfinder\Fixtures\Controllers\DomainController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\InvokableController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\InvokablePlusController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\KeyController;
-use Hypervel\Tests\Wayfinder\Fixtures\Controllers\ModelBindingController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\NamedInvokableController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\NavigationItemController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\Nested\NestedController;
@@ -24,6 +23,7 @@ use Hypervel\Tests\Wayfinder\Fixtures\Controllers\ReverseBarrelCollisionControll
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\SearchController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\SharedUriController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\TwoRoutesSameActionController;
+use Hypervel\Tests\Wayfinder\Fixtures\Controllers\TypedParameterController;
 use Hypervel\Tests\Wayfinder\Fixtures\Controllers\UrlDefaultsController;
 use Hypervel\Tests\Wayfinder\Fixtures\Middleware\UrlDefaultsMiddleware;
 use Hypervel\Tests\Wayfinder\Fixtures\Prism\Prism\Http\Controllers\PrismChatController;
@@ -67,11 +67,11 @@ Route::post('/required-with-optional/{required}/{one?}/{two?}', [OptionalControl
 Route::get('/literal/[ draft ]/(bar )/ .replace', fn () => 'literal')->name('literal.syntax');
 
 Route::middleware(UrlDefaultsMiddleware::class)
-    ->get('/users/{user}', [ModelBindingController::class, 'show']);
-Route::get('/users/active/{user:active}', [ModelBindingController::class, 'active']);
-Route::get('/users/price/{user:price}', [ModelBindingController::class, 'price']);
-Route::get('/users/reference/{user:reference}', [ModelBindingController::class, 'reference']);
-Route::get('/optional-users/{user?}/{filter?}', [ModelBindingController::class, 'optional']);
+    ->get('/users/{user}', [TypedParameterController::class, 'show']);
+Route::get('/users/active/{user}', [TypedParameterController::class, 'active']);
+Route::get('/users/price/{user}', [TypedParameterController::class, 'price']);
+Route::get('/users/reference/{user}', [TypedParameterController::class, 'reference']);
+Route::get('/optional-users/{user?}/{filter?}', [TypedParameterController::class, 'optional']);
 Route::get('/audit-entries/{audit_entry}', [AuditEntryController::class, 'show']);
 
 Route::middleware(UrlDefaultsMiddleware::class)->post('/with-defaults/{locale}', [UrlDefaultsController::class, 'onlyDefaults']);
@@ -82,9 +82,7 @@ Route::middleware(UrlDefaultsMiddleware::class)->get(
 );
 
 Route::get('/keys/{key}', [KeyController::class, 'show']);
-Route::get('/keys/{key:uuid}/edit', [KeyController::class, 'edit']);
-Route::get('/keys/{key}/external', [KeyController::class, 'external'])
-    ->setBindingFields(['key' => 'external-id']);
+Route::get('/keys/{key}/edit', [KeyController::class, 'edit']);
 
 Route::get('/parameter-names/{camelCase}/camel', [ParameterNameController::class, 'camel']);
 Route::get('/parameter-names/{StudlyCase}/studly', [ParameterNameController::class, 'studly']);

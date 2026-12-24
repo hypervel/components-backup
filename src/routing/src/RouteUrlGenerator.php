@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Routing;
 
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Routing\Exceptions\UrlGenerationException;
 use Hypervel\Support\Arr;
 use Stringable;
@@ -209,8 +208,7 @@ class RouteUrlGenerator
             }
 
             // An explicit empty string can take a default but doesn't claim a positional value like null.
-            $field = $route->bindingFieldFor($name);
-            $missing[$name] = $defaultParameters[$field ? "{$name}:{$field}" : $name] ?? $value;
+            $missing[$name] = $defaultParameters[$name] ?? $value;
 
             if ($missing[$name] === null) {
                 $optional ??= $route->optionalParameterNames();
@@ -266,10 +264,6 @@ class RouteUrlGenerator
         }
 
         foreach ($named as $name => $value) {
-            if ($value instanceof UrlRoutable && ($field = $route->bindingFieldFor($name))) {
-                $value = $value->{$field};
-            }
-
             $named[$name] = $value instanceof UnitEnum || is_array($value) ? $this->formatEnumValue($value) : $value;
         }
 

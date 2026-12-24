@@ -28,6 +28,7 @@ use Hypervel\Tenancy\Resolution\SurfaceMatcher;
 use function array_any;
 use function array_filter;
 use function array_keys;
+use function array_unique;
 use function array_values;
 use function count;
 use function in_array;
@@ -90,7 +91,7 @@ class DataOperationPreflight
     public function validateSchema(bool $forArchive = false): array
     {
         $tables = $forArchive ? $this->graph->archiveTables() : $this->graph->tables();
-        $this->validatePathBindingColumns();
+        $this->validatePathFields();
         $this->validateTenantDomainRows();
 
         return $tables;
@@ -104,7 +105,7 @@ class DataOperationPreflight
     public function validateForImport(): array
     {
         $tables = $this->graph->archiveTables();
-        $this->validatePathBindingColumns();
+        $this->validatePathFields();
         $this->validateQueue();
 
         return $tables;
@@ -186,7 +187,7 @@ class DataOperationPreflight
     public function validateSchemaAndQueue(): array
     {
         $tables = $this->graph->tables();
-        $this->validatePathBindingColumns();
+        $this->validatePathFields();
         $this->validateQueue();
 
         return $tables;
@@ -346,9 +347,9 @@ class DataOperationPreflight
     }
 
     /**
-     * Validate physical path-binding fields against the tenant schema.
+     * Validate the tenant fields that path parameters name against the tenant schema.
      */
-    protected function validatePathBindingColumns(): void
+    protected function validatePathFields(): void
     {
         $tenant = $this->tenantModel();
         $table = $tenant->getTable();
@@ -358,19 +359,17 @@ class DataOperationPreflight
         $columns = $schema->getColumnListing($table);
         $indexes = $schema->getIndexes($table);
 
-        /** @var list<string> $fields */
-        $fields = $this->config->array(
-            'tenancy.resolvers.path.allowed_binding_fields',
-        );
+        /** @var array<string, string> $parameters */
+        $parameters = $this->config->array('tenancy.resolvers.path.parameters');
 
-        foreach ($fields as $field) {
+        foreach (array_unique(array_values($parameters)) as $field) {
             if ($field === 'short_key') {
                 continue;
             }
 
             if (! in_array($field, $columns, true)) {
                 throw MisconfigurationException::because(
-                    "path binding field [{$table}.{$field}] does not exist. Add the physical column with a single-column unique index or remove it from resolvers.path.allowed_binding_fields.",
+                    "path field [{$table}.{$field}] does not exist. Add the physical column with a single-column unique index or remove the parameter mapped to it from resolvers.path.parameters.",
                 );
             }
 
@@ -382,7 +381,7 @@ class DataOperationPreflight
                     && ($index['unique'] || $index['primary']),
             )) {
                 throw MisconfigurationException::because(
-                    "path binding field [{$table}.{$field}] must have a non-partial single-column unique index. Add one or remove the field from resolvers.path.allowed_binding_fields.",
+                    "path field [{$table}.{$field}] must have a non-partial single-column unique index. Add one or remove the parameter mapped to it from resolvers.path.parameters.",
                 );
             }
         }

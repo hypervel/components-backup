@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Routing;
 
 use Closure;
-use Hypervel\Support\Reflector;
 use Hypervel\Support\Str;
 use Laravel\SerializableClosure\SerializableClosure;
 use Laravel\SerializableClosure\Serializers\Native as NativeSerializer;
@@ -19,7 +18,6 @@ use ReflectionMethod;
 use ReflectionParameter;
 use WeakMap;
 
-use function array_filter;
 use function is_string;
 use function unserialize;
 
@@ -29,8 +27,7 @@ class RouteSignatureParameters
      * Cached reflection parameters keyed by action string.
      *
      * Reflection is resolved once per action and persists for the worker
-     * lifetime. Filtering (subClass, backedEnum) is applied per call since
-     * the same action may be queried with different conditions.
+     * lifetime.
      *
      * @var array<string, array<int, ReflectionParameter>>
      */
@@ -50,10 +47,9 @@ class RouteSignatureParameters
      * Extract the route action's signature parameters.
      *
      * @param array<array-key, mixed> $action
-     * @param array<string, mixed> $conditions
      * @return array<int, ReflectionParameter>
      */
-    public static function fromAction(array $action, array $conditions = []): array
+    public static function fromAction(array $action): array
     {
         $callback = RouteAction::containsSerializedClosure($action)
             ? unserialize($action['uses'], ['allowed_classes' => [
@@ -66,24 +62,18 @@ class RouteSignatureParameters
             : $action['uses'];
 
         if (is_string($callback)) {
-            $parameters = static::$cache[$callback] ??= static::fromClassMethodString($callback);
-        } else {
-            $objectCache = static::$objectCache ??= new WeakMap;
-
-            if (! isset($objectCache[$callback])) {
-                $objectCache[$callback] = $callback instanceof Closure
-                    ? (new ReflectionFunction($callback))->getParameters()
-                    : (new ReflectionMethod($callback, '__invoke'))->getParameters();
-            }
-
-            $parameters = $objectCache[$callback];
+            return static::$cache[$callback] ??= static::fromClassMethodString($callback);
         }
 
-        return match (true) {
-            ! empty($conditions['subClass']) => array_filter($parameters, fn (ReflectionParameter $parameter) => Reflector::isParameterSubclassOf($parameter, $conditions['subClass'])),
-            ! empty($conditions['backedEnum']) => array_filter($parameters, fn (ReflectionParameter $parameter) => Reflector::isParameterBackedEnumWithStringBackingType($parameter)),
-            default => $parameters,
-        };
+        $objectCache = static::$objectCache ??= new WeakMap;
+
+        if (! isset($objectCache[$callback])) {
+            $objectCache[$callback] = $callback instanceof Closure
+                ? (new ReflectionFunction($callback))->getParameters()
+                : (new ReflectionMethod($callback, '__invoke'))->getParameters();
+        }
+
+        return $objectCache[$callback];
     }
 
     /**

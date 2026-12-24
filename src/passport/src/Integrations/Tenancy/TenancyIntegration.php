@@ -94,6 +94,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 use function array_intersect;
 use function array_key_exists;
+use function array_key_first;
 use function count;
 use function implode;
 use function is_string;
@@ -197,7 +198,8 @@ class TenancyIntegration
         $config = $app->make(Repository::class);
         $routes = $app->make(RouteRegistrar::class);
         $path = trim($path ?? $config->string('passport.path'), '/');
-        $tenantPrefix = trim($tenantPrefix ?? ('{' . $config->string('tenancy.resolvers.path.parameter') . '}'), '/');
+        // The first configured tenant path parameter is the default one.
+        $tenantPrefix = trim($tenantPrefix ?? ('{' . array_key_first($config->array('tenancy.resolvers.path.parameters')) . '}'), '/');
         $tenantPath = $path === '' ? $tenantPrefix : "{$tenantPrefix}/{$path}";
         $allowRegistration = $config->enum('passport.tenancy.clients', TenancyMode::class) === TenancyMode::Shared;
 

@@ -18,7 +18,7 @@ class OptionalController
     {
     }
 
-    public function requiredWithOptional(string $required, ?string $one = null, ?string $two = null): void
+    public function requiredWithOptional(mixed $required, mixed $one = null, mixed $two = null): void
     {
     }
 }

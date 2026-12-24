@@ -8,15 +8,14 @@ use Closure;
 use Hypervel\Auth\Access\AuthorizationException;
 use Hypervel\Auth\AuthenticationException;
 use Hypervel\Contracts\Auth\Access\Gate;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 use UnitEnum;
 
-use function array_map;
 use function Hypervel\Support\enum_value;
 use function implode;
-use function preg_match;
+use function sprintf;
 use function str_contains;
 use function trim;
 
@@ -41,48 +40,30 @@ class Authorize
     /**
      * Handle an incoming request.
      *
+     * Unlike Laravel, the arguments after the ability are model class names only. Without route model
+     * binding a route parameter is a plain value, not a model to authorize, so a fetched model is
+     * authorized in the controller or in the form request's authorize() method.
+     *
      * @throws AuthenticationException
      * @throws AuthorizationException
+     * @throws InvalidArgumentException
      */
-    public function handle(Request $request, Closure $next, string $ability, Model|string ...$models): Response
+    public function handle(Request $request, Closure $next, string $ability, string ...$models): Response
     {
-        $this->gate->authorize($ability, $this->getGateArguments($request, $models));
+        foreach ($models as $index => $model) {
+            $models[$index] = $model = trim($model);
 
-        return $next($request);
-    }
-
-    /**
-     * Get the arguments parameter for the gate.
-     *
-     * @param array<int, Model|string> $models
-     * @return array<int, mixed>
-     */
-    protected function getGateArguments(Request $request, array $models): array
-    {
-        return array_map(
-            fn ($model) => $model instanceof Model ? $model : $this->getModel($request, $model),
-            $models
-        );
-    }
-
-    /**
-     * Get the model to authorize.
-     */
-    protected function getModel(Request $request, string $model): mixed
-    {
-        if ($this->isClassName($model)) {
-            return trim($model);
+            // A class name is taken as Laravel takes it: a name with a namespace.
+            if (! str_contains($model, '\\')) {
+                throw new InvalidArgumentException(sprintf(
+                    'The can middleware takes model class names, so [%s] was rejected. Authorize a fetched model in the controller or in the form request.',
+                    $model,
+                ));
+            }
         }
 
-        return $request->route($model, null)
-            ?? ((preg_match("/^['\"](.*)['\"]$/", trim($model), $matches)) ? $matches[1] : null);
-    }
+        $this->gate->authorize($ability, $models);
 
-    /**
-     * Check if the given string looks like a fully-qualified class name.
-     */
-    protected function isClassName(string $value): bool
-    {
-        return str_contains($value, '\\');
+        return $next($request);
     }
 }

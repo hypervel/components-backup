@@ -14,8 +14,10 @@ use Hypervel\Support\Facades\Schema;
 use Hypervel\Testbench\Attributes\WithConfig;
 use Hypervel\Testbench\Concerns\InteractsWithPublishedFiles;
 use Hypervel\Testbench\TestCase;
+use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
 
-use function str_repeat;
+use function sprintf;
 
 #[WithConfig('app.key', 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF')]
 #[WithConfig('database.default', 'testing')]
@@ -64,248 +66,130 @@ class ImplicitModelRouteBindingTest extends TestCase
         });
     }
 
-    public function testWithRouteCachingEnabled(): void
+    // REMOVED: every upstream test in this file - Hypervel has no route model binding, scoped bindings,
+    // withTrashed() on a route or {parameter:field}. The tests below cover what replaces them.
+
+    public function testAnActionQueriesForTheModelItsRouteNames(): void
     {
-        $this->defineCacheRoutes(<<<'PHP'
-<?php
-
-use Hypervel\Support\Facades\Route;
-use Hypervel\Tests\Integration\Routing\ImplicitModelRouteBindingTest\ImplicitBindingUser;
-
-Route::post('/user/{user}', function (ImplicitBindingUser $user) {
-    return $user;
-})->middleware('web');
-PHP);
-
         $user = ImplicitBindingUser::create(['name' => 'Dries']);
+        $deleted = ImplicitBindingUser::create(['name' => 'Taylor']);
+        $deleted->delete();
 
-        $response = $this->postJson("/user/{$user->id}");
+        Route::post('/user/{id}', fn (int $id) => ImplicitBindingUser::query()->find($id) ?? abort(404))->middleware(['web']);
+        Route::post('/trashed-user/{id}', fn (int $id) => ImplicitBindingUser::query()->withTrashed()->find($id) ?? abort(404))->middleware(['web']);
 
-        $response->assertJson([
-            'id' => $user->id,
-            'name' => $user->name,
-        ]);
+        $this->postJson("/user/{$user->id}")->assertOk()->assertJson(['id' => $user->id, 'name' => 'Dries']);
+        $this->postJson("/user/{$deleted->id}")->assertNotFound();
+        $this->postJson("/trashed-user/{$deleted->id}")->assertOk()->assertJson(['id' => $deleted->id, 'name' => 'Taylor']);
+        $this->postJson('/user/999')->assertNotFound();
     }
 
-    public function testWithoutRouteCachingEnabled(): void
+    public function testAnActionFetchesAChildThroughItsParent(): void
     {
         $user = ImplicitBindingUser::create(['name' => 'Dries']);
-
-        config(['app.key' => str_repeat('a', 32)]);
-
-        Route::post('/user/{user}', function (ImplicitBindingUser $user) {
-            return $user;
-        })->middleware(['web']);
-
-        $response = $this->postJson("/user/{$user->id}");
-
-        $response->assertJson([
-            'id' => $user->id,
-            'name' => $user->name,
-        ]);
-
-        $this->assertTrue($user->is($response->baseRequest->route('user')));
-    }
-
-    public function testSoftDeletedModelsAreNotRetrieved(): void
-    {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-
-        $user->delete();
-
-        config(['app.key' => str_repeat('a', 32)]);
-
-        Route::post('/user/{user}', function (ImplicitBindingUser $user) {
-            return $user;
-        })->middleware(['web']);
-
-        $response = $this->postJson("/user/{$user->id}");
-
-        $response->assertStatus(404);
-    }
-
-    public function testSoftDeletedModelsCanBeRetrievedUsingWithTrashedMethod(): void
-    {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-
-        $user->delete();
-
-        config(['app.key' => str_repeat('a', 32)]);
-
-        Route::post('/user/{user}', function (ImplicitBindingUser $user) {
-            return $user;
-        })->middleware(['web'])->withTrashed();
-
-        $response = $this->postJson("/user/{$user->id}");
-
-        $response->assertJson([
-            'id' => $user->id,
-            'name' => $user->name,
-        ]);
-
-        $this->assertTrue($user->is($response->baseRequest->route('user')));
-    }
-
-    public function testEnforceScopingImplicitRouteBindings(): void
-    {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-        $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts()->getResults());
-
-        config(['app.key' => str_repeat('a', 32)]);
-
-        Route::scopeBindings()->group(function () {
-            Route::get('/user/{user}/post/{post}', function (ImplicitBindingUser $user, ImplicitBindingPost $post) {
-                return [$user, $post];
-            })->middleware(['web']);
-        });
-
-        $response = $this->getJson("/user/{$user->id}/post/{$post->id}");
-
-        $response->assertNotFound();
-    }
-
-    public function testEnforceScopingImplicitRouteBindingsWithTrashedAndChildWithNoSoftDeleteTrait(): void
-    {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-
         $post = $user->posts()->create();
+        $otherPost = ImplicitBindingPost::create(['user_id' => $user->id + 1]);
 
-        $user->delete();
+        Route::get('/user/{user}/post/{post}', function (int $user, int $post) {
+            $user = ImplicitBindingUser::query()->find($user) ?? abort(404);
 
-        config(['app.key' => str_repeat('a', 32)]);
-        Route::scopeBindings()->group(function () {
-            Route::get('/user/{user}/post/{post}', function (ImplicitBindingUser $user, ImplicitBindingPost $post) {
-                return [$user, $post];
-            })->middleware(['web'])->withTrashed();
+            return $user->posts()->find($post) ?? abort(404);
         });
 
-        $response = $this->getJson("/user/{$user->id}/post/{$post->id}");
-        $response->assertOk();
-        $response->assertJson([
-            [
-                'id' => $user->id,
-                'name' => $user->name,
-            ],
-            [
-                'id' => 1,
-                'user_id' => 1,
-            ],
-        ]);
+        $this->getJson("/user/{$user->id}/post/{$post->id}")->assertOk()->assertJson(['id' => $post->id]);
+        $this->getJson("/user/{$user->id}/post/{$otherPost->id}")->assertNotFound();
     }
 
-    public function testEnforceScopingImplicitRouteBindingsWithRouteCachingEnabled(): void
+    public function testAKeyThatIsNotAUniqueIdentifierIsNotFound(): void
     {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-        $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts()->getResults());
+        $comment = ImplicitBindingComment::create(['slug' => 'slug', 'user_id' => 1]);
+        $tag = ImplicitBindingTag::create(['slug' => 'slug', 'post_id' => 1]);
 
-        $this->defineCacheRoutes(<<<'PHP'
-<?php
+        Route::get('/comment/{id}', fn (string $id) => ImplicitBindingComment::query()->find($id) ?? abort(404));
+        Route::get('/tag/{id}', fn (string $id) => ImplicitBindingTag::query()->find($id) ?? abort(404));
 
-use Hypervel\Support\Facades\Route;
-use Hypervel\Tests\Integration\Routing\ImplicitModelRouteBindingTest\ImplicitBindingUser;
-use Hypervel\Tests\Integration\Routing\ImplicitModelRouteBindingTest\ImplicitBindingPost;
-
-Route::group(['scope_bindings' => true], function () {
-    Route::get('/user/{user}/post/{post}', function (ImplicitBindingUser $user, ImplicitBindingPost $post) {
-        return [$user, $post];
-    })->middleware(['web']);
-});
-PHP);
-
-        $response = $this->getJson("/user/{$user->id}/post/{$post->id}");
-
-        $response->assertNotFound();
+        $this->getJson("/comment/{$comment->id}")->assertOk()->assertJson(['id' => $comment->id]);
+        $this->getJson('/comment/not-a-uuid')->assertNotFound();
+        $this->getJson("/tag/{$tag->id}")->assertOk()->assertJson(['id' => $tag->id]);
+        $this->getJson('/tag/not-a-ulid')->assertNotFound();
     }
 
-    public function testWithoutEnforceScopingImplicitRouteBindings(): void
+    #[TestWith(['abc'])]
+    #[TestWith(['01'])]
+    #[TestWith(['+1'])]
+    #[TestWith(['1.5'])]
+    #[TestWith(['9223372036854775808'])]
+    public function testARouteValueThatIsNotAWholeNumberIsNotFoundForAnIntParameter(string $value): void
     {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-        $post = ImplicitBindingPost::create(['user_id' => 2]);
-        $this->assertEmpty($user->posts()->getResults());
+        Route::get('/closure/{id}', fn (int $id) => ['id' => $id]);
+        Route::get('/controller/{id}', [ImplicitBindingController::class, 'show']);
+        Route::get('/page/{page?}', fn (int $page = 1) => ['page' => $page]);
 
-        config(['app.key' => str_repeat('a', 32)]);
+        $this->getJson('/closure/12')->assertOk()->assertExactJson(['id' => 12]);
+        $this->getJson("/closure/{$value}")->assertNotFound();
 
-        Route::group(['scope_bindings' => false], function () {
-            Route::get('/user/{user}/post/{post}', function (ImplicitBindingUser $user, ImplicitBindingPost $post) {
-                return [$user, $post];
-            })->middleware(['web']);
-        });
+        $this->getJson('/controller/12')->assertOk()->assertExactJson(['id' => 12]);
+        $this->getJson("/controller/{$value}")->assertNotFound();
 
-        $response = $this->getJson("/user/{$user->id}/post/{$post->id}");
-        $response->assertOk();
-        $response->assertJson([
-            [
-                'id' => $user->id,
-                'name' => $user->name,
-            ],
-            [
-                'id' => 1,
-                'user_id' => 2,
-            ],
-        ]);
+        $this->getJson('/page')->assertOk()->assertExactJson(['page' => 1]);
+        $this->getJson('/page/2')->assertOk()->assertExactJson(['page' => 2]);
+        $this->getJson("/page/{$value}")->assertNotFound();
     }
 
-    public function testImplicitRouteBindingChildHasUuids(): void
+    public function testAModelTypedClosureParameterIsRejected(): void
     {
-        $user = ImplicitBindingUser::create(['name' => 'Dries']);
-        $comment = ImplicitBindingComment::create([
-            'slug' => 'slug',
-            'user_id' => $user->id,
-        ]);
+        Route::get('/user/{user}', fn (ImplicitBindingUser $user) => $user); // @phpstan-ignore hypervel.routeModelParameter (The test checks that the action is rejected.)
 
-        config(['app.key' => str_repeat('a', 32)]);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(sprintf(
+            'Route model binding is not supported, so [a route closure] cannot take the model [%s] as $user. Take the route value and query for the model, as in ImplicitBindingUser::query()->find($id) ?? abort(404).',
+            ImplicitBindingUser::class,
+        ));
 
-        $function = function (ImplicitBindingUser $user, ImplicitBindingComment $comment) {
-            return [$user, $comment];
-        };
-
-        Route::middleware(['web'])->group(function () use ($function) {
-            Route::get('/user/{user}/comment/{comment}', $function);
-            Route::get('/user/{user}/comment-id/{comment:id}', $function);
-            Route::get('/user/{user}/comment-slug/{comment:slug}', $function);
-        });
-
-        $response = $this->getJson("/user/{$user->id}/comment/{$comment->slug}");
-        $response->assertJsonFragment(['id' => $comment->id]);
-
-        $response = $this->getJson("/user/{$user->id}/comment-id/{$comment->id}");
-        $response->assertJsonFragment(['id' => $comment->id]);
-
-        $response = $this->getJson("/user/{$user->id}/comment-slug/{$comment->slug}");
-        $response->assertJsonFragment(['id' => $comment->id]);
+        $this->withoutExceptionHandling()->get('/user/1');
     }
 
-    public function testImplicitRouteBindingChildHasUlids(): void
+    public function testAModelTypedControllerParameterIsRejected(): void
     {
-        $user = ImplicitBindingUser::create(['name' => 'Michael Nabil']);
-        $post = ImplicitBindingPost::create(['user_id' => $user->id]);
-        $tag = ImplicitBindingTag::create([
-            'slug' => 'slug',
-            'post_id' => $post->id,
-        ]);
+        Route::get('/user/{user}', [ImplicitBindingController::class, 'bound']); // @phpstan-ignore hypervel.routeModelParameter (The test checks that the action is rejected.)
 
-        config(['app.key' => str_repeat('a', 32)]);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(sprintf(
+            'Route model binding is not supported, so [%s::bound()] cannot take the model [%s] as $user.',
+            ImplicitBindingController::class,
+            ImplicitBindingUser::class,
+        ));
 
-        $function = function (ImplicitBindingPost $post, ImplicitBindingTag $tag) {
-            return [$post, $tag];
-        };
+        $this->withoutExceptionHandling()->get('/user/1');
+    }
 
-        Route::middleware(['web'])->group(function () use ($function) {
-            Route::get('/post/{post}/tag/{tag}', $function);
-            Route::get('/post/{post}/tag-id/{tag:id}', $function);
-            Route::get('/post/{post}/tag-slug/{tag:slug}', $function);
-        });
+    public function testAParameterWithABindingFieldIsRejected(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The route [comment/{comment:slug}] uses the parameter [{comment:slug}], but route model binding is not supported. Write {comment} and query by [slug] in the controller.');
 
-        $response = $this->getJson("/post/{$post->id}/tag/{$tag->slug}");
-        $response->assertJsonFragment(['id' => $tag->id]);
+        Route::get('/comment/{comment:slug}', fn (string $comment) => $comment);
+    }
+}
 
-        $response = $this->getJson("/post/{$post->id}/tag-id/{$tag->id}");
-        $response->assertJsonFragment(['id' => $tag->id]);
+class ImplicitBindingController
+{
+    /**
+     * Return the route value the action received.
+     *
+     * @return array{id: int}
+     */
+    public function show(int $id): array
+    {
+        return ['id' => $id];
+    }
 
-        $response = $this->getJson("/post/{$post->id}/tag-slug/{$tag->slug}");
-        $response->assertJsonFragment(['id' => $tag->id]);
+    /**
+     * Take a model where a route value is expected.
+     */
+    public function bound(ImplicitBindingUser $user): ImplicitBindingUser
+    {
+        return $user;
     }
 }
 
@@ -321,11 +205,6 @@ class ImplicitBindingUser extends Model
     {
         return $this->hasMany(ImplicitBindingPost::class, 'user_id');
     }
-
-    public function comments()
-    {
-        return $this->hasMany(ImplicitBindingComment::class, 'user_id');
-    }
 }
 
 class ImplicitBindingPost extends Model
@@ -333,11 +212,6 @@ class ImplicitBindingPost extends Model
     protected ?string $table = 'posts';
 
     protected array $fillable = ['user_id'];
-
-    public function tags()
-    {
-        return $this->hasMany(ImplicitBindingTag::class, 'post_id');
-    }
 }
 
 class ImplicitBindingTag extends Model
@@ -347,11 +221,6 @@ class ImplicitBindingTag extends Model
     protected ?string $table = 'tags';
 
     protected array $fillable = ['slug', 'post_id'];
-
-    public function getRouteKeyName(): string
-    {
-        return 'slug';
-    }
 }
 
 class ImplicitBindingComment extends Model
@@ -361,9 +230,4 @@ class ImplicitBindingComment extends Model
     protected ?string $table = 'comments';
 
     protected array $fillable = ['slug', 'user_id'];
-
-    public function getRouteKeyName(): string
-    {
-        return 'slug';
-    }
 }

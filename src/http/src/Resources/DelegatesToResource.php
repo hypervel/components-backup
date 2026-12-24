@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Http\Resources;
 
-use Exception;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Support\Attributes\Unsupported;
 use Hypervel\Support\Traits\ForwardsCalls;
 use Hypervel\Support\Traits\Macroable;
 
@@ -16,43 +14,7 @@ trait DelegatesToResource
         __call as macroCall;
     }
 
-    /**
-     * Get the value of the resource's route key.
-     */
-    public function getRouteKey(): mixed
-    {
-        return $this->resource->getRouteKey();
-    }
-
-    /**
-     * Get the route key for the resource.
-     */
-    public function getRouteKeyName(): string
-    {
-        return $this->resource->getRouteKeyName();
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     *
-     * @throws Exception
-     */
-    #[Unsupported]
-    public function resolveRouteBinding(mixed $value, ?string $field = null): never
-    {
-        throw new Exception('Resources may not be implicitly resolved from route bindings.');
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     *
-     * @throws Exception
-     */
-    #[Unsupported]
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field = null): ?Model
-    {
-        throw new Exception('Resources may not be implicitly resolved from child route bindings.');
-    }
+    // Unlike Laravel, a resource is not UrlRoutable: there is no route model binding.
 
     /**
      * Determine if the given attribute exists.

@@ -112,14 +112,6 @@ interface Registrar
     public function resources(array $resources, array $options = []): void;
 
     /**
-     * Register an array of resource controllers that can be soft deleted.
-     *
-     * @param array<string, string> $resources
-     * @param array<string, mixed> $options
-     */
-    public function softDeletableResources(array $resources, array $options = []): void;
-
-    /**
      * Route a resource to a controller.
      *
      * @param array<string, mixed> $options
@@ -180,15 +172,12 @@ interface Registrar
      */
     public function group(array $attributes, Closure|array|string $routes): static;
 
-    /**
-     * Substitute the route bindings onto the route.
-     */
-    public function substituteBindings(Route $route): Route;
+    // Unlike Laravel, there is no route model binding, so no substituteBindings() or softDeletableResources().
 
     /**
-     * Substitute the implicit Eloquent model bindings for the route.
+     * Substitute the backed enum bindings for the route.
      */
-    public function substituteImplicitBindings(Route $route): mixed;
+    public function substituteImplicitBindings(Route $route): void;
 
     /**
      * Set a global where pattern on all routes.

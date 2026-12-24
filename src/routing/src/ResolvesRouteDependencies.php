@@ -9,6 +9,7 @@ use Hypervel\Support\Reflector;
 use ReflectionClass;
 use ReflectionParameter;
 use stdClass;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 use function array_key_exists;
 use function array_splice;
@@ -67,8 +68,10 @@ trait ResolvesRouteDependencies
      * Resolve dependencies at their original positions in the action signature.
      *
      * @param array<array-key, mixed> $parameters
-     * @param array<int, class-string|ReflectionParameter> $dependencies
+     * @param array<int, class-string|ReflectionParameter|RouteActionParameters::INTEGER> $dependencies
      * @return array<array-key, mixed>
+     *
+     * @throws NotFoundHttpException
      */
     private function resolveDependencies(array $parameters, array $dependencies): array
     {
@@ -77,6 +80,13 @@ trait ResolvesRouteDependencies
         $originalParameters = $parameters;
 
         foreach ($dependencies as $key => $parameter) {
+            if ($parameter === RouteActionParameters::INTEGER) {
+                $values ??= array_values($originalParameters);
+                $this->ensureWholeNumber($values[$key - $instanceCount] ?? null);
+
+                continue;
+            }
+
             if (is_string($parameter)) {
                 if (! $this->alreadyInParameters($parameter, $parameters)) {
                     ++$instanceCount;
@@ -99,6 +109,10 @@ trait ResolvesRouteDependencies
                 $this->spliceIntoParameters($parameters, $key, $instance);
             } elseif (array_key_exists($key - $instanceCount, $values)) {
                 $instance = $values[$key - $instanceCount];
+
+                if (RouteActionParameters::isInteger($parameter)) {
+                    $this->ensureWholeNumber($instance);
+                }
             } else {
                 continue;
             }
@@ -109,6 +123,21 @@ trait ResolvesRouteDependencies
         }
 
         return $parameters;
+    }
+
+    /**
+     * Ensure a route value given to an int parameter is a whole number that fits in an int.
+     *
+     * Without this PHP would throw a TypeError for a URL such as /posts/abc, which is a 500. Only the
+     * plain spelling passes, so /posts/01 and /posts/+1 are not second URLs for /posts/1.
+     *
+     * @throws NotFoundHttpException
+     */
+    private function ensureWholeNumber(mixed $value): void
+    {
+        if (is_string($value) && $value !== (string) (int) $value) {
+            throw new NotFoundHttpException;
+        }
     }
 
     /**
@@ -125,8 +154,8 @@ trait ResolvesRouteDependencies
         $className = Reflector::getParameterClassName($parameter);
 
         // If the parameter has a type-hinted class, we will check to see if it is already in
-        // the list of parameters. If it is we will just skip it as it is probably a model
-        // binding and we do not want to mess with those; otherwise, we resolve it here.
+        // the list of parameters. If it is we will just skip it, as a bound enum or an object
+        // a middleware set on the route takes that position; otherwise, we resolve it here.
         if ($className && ! $this->alreadyInParameters($className, $parameters)) {
             return $this->resolveClassParameter($className, $parameter);
         }

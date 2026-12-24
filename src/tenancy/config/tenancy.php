@@ -91,19 +91,22 @@ return [
     | Tenant Resolvers
     |--------------------------------------------------------------------------
     |
-    | Path resolution reads the named route parameter using the selected
-    | binding field. You may limit which binding fields routes are allowed to
-    | select. Header resolution accepts only a tenant UUID after the configured
-    | trust service approves the request. By default, every header request is
-    | denied.
+    | Path resolution reads a route parameter, and the parameter's name says
+    | which tenant field its value holds: "/{tenant}/..." identifies a tenant
+    | by slug and "/{tenant_id}/..." by ID. A route declares one of them. The
+    | first entry is the parameter integrations use by default. Header
+    | resolution accepts only a tenant UUID after the configured trust service
+    | approves the request. By default, every header request is denied.
     |
     */
 
     'resolvers' => [
         'path' => [
-            'parameter' => 'tenant',
-            'binding_field' => 'slug',
-            'allowed_binding_fields' => ['id', 'slug', 'short_key'],
+            'parameters' => [
+                'tenant' => 'slug',
+                'tenant_id' => 'id',
+                'tenant_key' => 'short_key',
+            ],
         ],
         'header' => [
             'name' => 'X-Tenant',

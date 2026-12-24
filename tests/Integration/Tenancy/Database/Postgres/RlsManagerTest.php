@@ -558,7 +558,7 @@ class RlsManagerTest extends TestCase
         $config->set([
             'tenancy.tenant_model' => Tenant::class,
             'tenancy.roles' => [],
-            'tenancy.resolvers.path.allowed_binding_fields' => [],
+            'tenancy.resolvers.path.parameters' => ['tenant_id' => 'id'],
             'tenancy.schema.global_tables' => ['tenant_purge_records'],
             'tenancy.schema.global_references' => [],
             'tenancy.schema.global_morphs' => [],

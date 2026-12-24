@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Routing;
 
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Redirector;
@@ -15,7 +14,6 @@ use Hypervel\Support\Uri;
 use Hypervel\Tests\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
-use JMac\Testing\Matching\Argument;
 use Symfony\Component\HttpFoundation\HeaderBag;
 
 class RoutingRedirectorTest extends TestCase
@@ -223,16 +221,7 @@ class RoutingRedirectorTest extends TestCase
         $this->assertSame('http://foo.com/bar', $response->getTargetUrl());
     }
 
-    public function testRouteAcceptsUrlRoutableParameters(): void
-    {
-        $parameter = Double::for(UrlRoutable::class)->strict();
-
-        $this->url->expects('route')->with('home', Argument::same($parameter))->returns('http://foo.com/bar');
-
-        $response = $this->redirect->route('home', $parameter);
-
-        $this->assertSame('http://foo.com/bar', $response->getTargetUrl());
-    }
+    // REMOVED: testRouteAcceptsUrlRoutableParameters - Hypervel has no UrlRoutable; a URL takes the value.
 
     public function testSignedRoute(): void
     {

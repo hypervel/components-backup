@@ -9,7 +9,6 @@ use Closure;
 use Hypervel\Console\Command;
 use Hypervel\Contracts\Http\Kernel as HttpKernel;
 use Hypervel\Contracts\Routing\UrlGenerator;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Filesystem\Filesystem;
 use Hypervel\Routing\Route as BaseRoute;
 use Hypervel\Routing\Router;
@@ -76,7 +75,7 @@ class GenerateCommand extends Command
         'RouteFormDefinition',
     ];
 
-    protected ?string $signature = 'wayfinder:generate {--path=} {--skip-actions} {--skip-routes} {--skip-database} {--with-form}';
+    protected ?string $signature = 'wayfinder:generate {--path=} {--skip-actions} {--skip-routes} {--with-form}';
 
     private ?string $forcedScheme = null;
 
@@ -121,8 +120,6 @@ class GenerateCommand extends Command
             throw new InvalidArgumentException('The --path option may not be empty.');
         }
 
-        BindingResolver::skipDatabase($this->option('skip-database') === true);
-
         $this->view->replaceNamespace('wayfinder', __DIR__ . '/../resources');
         $this->view->addExtension('blade.ts', 'blade');
 
@@ -130,9 +127,7 @@ class GenerateCommand extends Command
 
         $globalUrlDefaults = collect(URL::getDefaultParameters())
             ->filter(
-                fn (mixed $value): bool => $value instanceof UrlRoutable
-                    || $value instanceof BackedEnum
-                    || is_scalar($value),
+                fn (mixed $value): bool => $value instanceof BackedEnum || is_scalar($value),
             )
             ->merge($this->urlDefaultsForMiddleware($this->hypervel->make(HttpKernel::class)->getGlobalMiddleware()));
 

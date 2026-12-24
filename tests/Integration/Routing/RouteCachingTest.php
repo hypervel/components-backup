@@ -155,57 +155,8 @@ class RouteCachingTest extends TestCase
         $this->assertNull($this->getProtectedProperty($route, 'callable'));
     }
 
-    public function testSerializedMissingHandlerIsCachedAcrossCalls(): void
-    {
-        $closure = fn () => 'missing handler';
-        $serialized = serialize(SerializableClosure::unsigned($closure));
-
-        $route = new Route('GET', '/test', ['uses' => fn () => null]);
-        $route->action['missing'] = $serialized;
-
-        $first = $route->getMissing();
-        $second = $route->getMissing();
-
-        $this->assertInstanceOf(Closure::class, $first);
-        $this->assertSame($first, $second);
-    }
-
-    public function testMissingSetterInvalidatesMissingCache(): void
-    {
-        $closure = fn () => 'original';
-        $serialized = serialize(SerializableClosure::unsigned($closure));
-
-        $route = new Route('GET', '/test', ['uses' => fn () => null]);
-        $route->action['missing'] = $serialized;
-
-        $first = $route->getMissing();
-        $this->assertInstanceOf(Closure::class, $first);
-
-        // The missing() setter should invalidate the cache.
-        $newClosure = fn () => 'replaced';
-        $route->missing($newClosure);
-
-        $second = $route->getMissing();
-        $this->assertSame($newClosure, $second);
-        $this->assertNotSame($first, $second);
-    }
-
-    public function testSetActionInvalidatesMissingCache(): void
-    {
-        $closure = fn () => 'missing handler';
-        $serialized = serialize(SerializableClosure::unsigned($closure));
-
-        $route = new Route('GET', '/test', ['uses' => fn () => null]);
-        $route->action['missing'] = $serialized;
-
-        // Populate the missing cache.
-        $route->getMissing();
-        $this->assertNotNull($this->getProtectedProperty($route, 'missing'));
-
-        // setAction should invalidate.
-        $route->setAction(['uses' => fn () => null]);
-        $this->assertNull($this->getProtectedProperty($route, 'missing'));
-    }
+    // REMOVED: testSerializedMissingHandlerIsCachedAcrossCalls, testMissingSetterInvalidatesMissingCache and
+    // testSetActionInvalidatesMissingCache - a route has no missing() callback in Hypervel.
 
     public function testPrepareForSerializationClearsAllCaches(): void
     {
@@ -219,20 +170,16 @@ class RouteCachingTest extends TestCase
         $container->singleton(ControllerDispatcherContract::class, fn () => $controllerDispatcher);
 
         $closure = fn () => 'result';
-        $missingClosure = fn () => 'missing';
 
         $route = new Route('GET', '/test', ['uses' => $closure]);
         $route->setContainer($container);
-        $route->action['missing'] = serialize(SerializableClosure::unsigned($missingClosure));
 
         // Populate all caches.
         $route->run();
-        $route->getMissing();
         $route->controllerDispatcher();
 
         // Verify all caches are populated.
         $this->assertNotNull($this->getProtectedProperty($route, 'callable'));
-        $this->assertNotNull($this->getProtectedProperty($route, 'missing'));
         $this->assertNotNull($this->getProtectedProperty($route, 'callableDispatcher'));
         $this->assertNotNull($this->getProtectedProperty($route, 'controllerDispatcher'));
 
@@ -240,7 +187,6 @@ class RouteCachingTest extends TestCase
 
         // All caches should be cleared.
         $this->assertNull($this->getProtectedProperty($route, 'callable'));
-        $this->assertNull($this->getProtectedProperty($route, 'missing'));
         $this->assertNull($this->getProtectedProperty($route, 'callableDispatcher'));
         $this->assertNull($this->getProtectedProperty($route, 'controllerDispatcher'));
     }

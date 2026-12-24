@@ -11,7 +11,7 @@ use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Routing\UrlGenerator as UrlGeneratorContract;
-use Hypervel\Contracts\Routing\UrlRoutable;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Exceptions\UrlGenerationException;
 use Hypervel\Support\Arr;
@@ -49,6 +49,7 @@ use function preg_match;
 use function preg_quote;
 use function preg_replace;
 use function rtrim;
+use function sprintf;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
@@ -613,7 +614,11 @@ class UrlGenerator implements UrlGeneratorContract
     /**
      * Format the array of URL parameters.
      *
+     * Unlike Laravel, a model is not a URL parameter: there is no route key, so the caller passes the value.
+     *
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
     public function formatParameters(mixed $parameters): array
     {
@@ -621,7 +626,10 @@ class UrlGenerator implements UrlGeneratorContract
 
         foreach (Arr::wrap($parameters) as $key => $parameter) {
             $formatted[$key] = match (true) {
-                $parameter instanceof UrlRoutable => $parameter->getRouteKey(),
+                $parameter instanceof Model => throw new InvalidArgumentException(sprintf(
+                    'A model cannot be a URL parameter, so [%s] was rejected. Pass the value the route expects, as in route($name, $model->id).',
+                    $parameter::class,
+                )),
                 $parameter === true => '1',
                 $parameter === false => '0',
                 default => $parameter,

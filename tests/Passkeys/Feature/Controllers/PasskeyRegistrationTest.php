@@ -4,32 +4,25 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Passkeys\Feature\Controllers;
 
-use Hypervel\Contracts\Auth\Factory as AuthFactory;
-use Hypervel\Contracts\Auth\Guard;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Passkeys\Actions\StorePasskey;
+use Hypervel\Passkeys\Events\PasskeyDeleted;
 use Hypervel\Passkeys\Exceptions\InvalidPasskeyException;
 use Hypervel\Passkeys\Passkey;
 use Hypervel\Passkeys\Passkeys;
-use Hypervel\Passkeys\PasskeysServiceProvider;
 use Hypervel\Passkeys\Support\WebAuthn;
-use Hypervel\Support\Facades\Route;
+use Hypervel\Support\Facades\Event;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Testbench\Attributes\WithConfig;
 use Hypervel\Tests\Passkeys\Fixtures\User;
 use Hypervel\Tests\Passkeys\Fixtures\WebAuthnFixtures;
 use Hypervel\Tests\Passkeys\TestCase;
-use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use UnitEnum;
 
-use function base64_encode;
-use function rtrim;
-use function strtr;
 use function time;
 
 class PasskeyRegistrationTest extends TestCase
@@ -372,9 +365,23 @@ class PasskeyRegistrationTest extends TestCase
         $this->assertNull(Passkey::find($passkey->id));
     }
 
-    public function testItResolvesPasskeyRouteBindingsWithTheConfiguredPasskeyModel(): void
+    public function testItReturnsNotFoundForAPasskeyIdThatIsNotAKey(): void
     {
-        Passkeys::usePasskeyModel(CustomRouteKeyPasskey::class);
+        $user = User::create([
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['auth.password_confirmed_at_web' => time()])
+            ->deleteJson('/user/passkeys/1abc')
+            ->assertNotFound();
+    }
+
+    public function testItDeletesAPasskeyOfTheConfiguredPasskeyModel(): void
+    {
+        Passkeys::usePasskeyModel(ConfiguredPasskey::class);
+        Event::fake([PasskeyDeleted::class]);
 
         $user = User::create([
             'name' => 'Test User',
@@ -389,40 +396,18 @@ class PasskeyRegistrationTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at_web' => time()])
-            ->deleteJson("/user/passkeys/{$passkey->credential_id}")
+            ->deleteJson("/user/passkeys/{$passkey->id}")
             ->assertOk()
             ->assertJson(['status' => 'passkey-deleted']);
 
-        $this->assertNull(CustomRouteKeyPasskey::find($passkey->id));
+        $this->assertNull(ConfiguredPasskey::query()->find($passkey->id));
+        Event::assertDispatched(PasskeyDeleted::class, fn (PasskeyDeleted $event): bool => $event->passkey instanceof ConfiguredPasskey);
     }
 
-    public function testItResolvesPasskeyRouteBindingsWhenPackageRoutesAreIgnored(): void
-    {
-        Passkeys::ignoreRoutes();
-        (new PasskeysServiceProvider($this->app))->boot();
+    // REMOVED: testItResolvesPasskeyRouteBindingsWhenPackageRoutesAreIgnored - Hypervel has no route model
+    // binding; the controller queries for the passkey.
 
-        Passkeys::usePasskeyModel(CustomRouteKeyPasskey::class);
-
-        $user = User::create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
-
-        $passkey = $user->passkeys()->create([
-            'name' => 'Test Passkey',
-            'credential_id' => 'dGVzdC1jdXN0b20tY3JlZGVudGlhbC1pZA',
-            'credential' => ['publicKey' => 'test'],
-        ]);
-
-        $this->actingAs($user);
-
-        $binding = Route::getBindingCallback('passkey');
-
-        $this->assertInstanceOf(CustomRouteKeyPasskey::class, $binding($passkey->credential_id));
-        $this->assertSame($passkey->id, $binding($passkey->credential_id)->id);
-    }
-
-    public function testPasskeyBindingUsesTheAuthenticatedUsersMorphIdentity(): void
+    public function testDeletingAPasskeyUsesTheAuthenticatedUsersMorphIdentity(): void
     {
         Relation::morphMap(['passkey-user' => User::class]);
 
@@ -439,12 +424,12 @@ class PasskeyRegistrationTest extends TestCase
 
             $this->assertSame('passkey-user', $passkey->user_type);
 
-            $this->actingAs($user);
+            $this->actingAs($user)
+                ->withSession(['auth.password_confirmed_at_web' => time()])
+                ->deleteJson("/user/passkeys/{$passkey->id}")
+                ->assertOk();
 
-            $binding = Route::getBindingCallback('passkey');
-            $resolved = $binding((string) $passkey->getRouteKey());
-
-            $this->assertTrue($resolved->is($passkey));
+            $this->assertNull(Passkey::query()->find($passkey->id));
         } finally {
             Relation::morphMap([], false);
         }
@@ -455,7 +440,7 @@ class PasskeyRegistrationTest extends TestCase
         'database' => ':memory:',
         'foreign_key_constraints' => false,
     ])]
-    public function testPasskeyBindingUsesTheConfiguredModelConnection(): void
+    public function testDeletingAPasskeyUsesTheConfiguredModelConnection(): void
     {
         Passkeys::usePasskeyModel(ConnectionBoundPasskey::class);
 
@@ -479,14 +464,14 @@ class PasskeyRegistrationTest extends TestCase
             'credential' => ['publicKey' => 'test'],
         ]);
 
-        $this->actingAs($user);
+        $this->assertSame('passkeys_testing', $passkey->getConnectionName());
 
-        $binding = Route::getBindingCallback('passkey');
-        $resolved = $binding((string) $passkey->getRouteKey());
+        $this->actingAs($user)
+            ->withSession(['auth.password_confirmed_at_web' => time()])
+            ->deleteJson("/user/passkeys/{$passkey->id}")
+            ->assertOk();
 
-        $this->assertInstanceOf(ConnectionBoundPasskey::class, $resolved);
-        $this->assertSame('passkeys_testing', $resolved->getConnectionName());
-        $this->assertTrue($resolved->is($passkey));
+        $this->assertNull(ConnectionBoundPasskey::query()->find($passkey->id));
     }
 
     public function testItForbidsDeletingAnotherUsersPasskey(): void
@@ -517,43 +502,10 @@ class PasskeyRegistrationTest extends TestCase
         ]);
     }
 
-    public function testPasskeyBindingReturnsNotFoundWithoutAnAuthenticatedUser(): void
-    {
-        $passkey = $this->createPasskeyForBinding('unauthenticated@example.com');
-        $binding = Route::getBindingCallback('passkey');
-
-        $this->expectException(ModelNotFoundException::class);
-
-        $binding((string) $passkey->getRouteKey());
-    }
-
-    public function testPasskeyBindingReturnsNotFoundForANonStatefulGuard(): void
-    {
-        $passkey = $this->createPasskeyForBinding('stateless@example.com');
-        $auth = Double::for(AuthFactory::class)->strict();
-        $auth->expects('guard')->returns(Double::for(Guard::class)->strict());
-        $this->app->instance(AuthFactory::class, $auth);
-
-        $binding = Route::getBindingCallback('passkey');
-
-        $this->expectException(ModelNotFoundException::class);
-
-        $binding((string) $passkey->getRouteKey());
-    }
-
-    public function testPasskeyBindingDoesNotHideGuardConfigurationFailures(): void
-    {
-        $auth = Double::for(AuthFactory::class)->strict();
-        $auth->expects('guard')->throws(new InvalidArgumentException('Invalid guard configuration.'));
-        $this->app->instance(AuthFactory::class, $auth);
-
-        $binding = Route::getBindingCallback('passkey');
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs('Invalid guard configuration.');
-
-        $binding('1');
-    }
+    // REMOVED: testPasskeyBindingReturnsNotFoundWithoutAnAuthenticatedUser,
+    // testPasskeyBindingReturnsNotFoundForANonStatefulGuard and
+    // testPasskeyBindingDoesNotHideGuardConfigurationFailures - Hypervel has no route model binding. The
+    // controller reads the user from Passkeys::guard() and queries that user's passkeys.
 
     public function testItRequiresPasswordConfirmationToDeleteAPasskey(): void
     {
@@ -622,30 +574,11 @@ class PasskeyRegistrationTest extends TestCase
             ])
             ->assertSuccessful();
     }
-
-    private function createPasskeyForBinding(string $email): Passkey
-    {
-        $user = User::create([
-            'name' => 'Binding User',
-            'email' => $email,
-        ]);
-
-        return $user->passkeys()->create([
-            'name' => 'Binding Passkey',
-            'credential_id' => rtrim(strtr(base64_encode($email), '+/', '-_'), '='),
-            'credential' => ['publicKey' => 'test'],
-        ]);
-    }
 }
 
-class CustomRouteKeyPasskey extends Passkey
+class ConfiguredPasskey extends Passkey
 {
     protected ?string $table = 'passkeys';
-
-    public function getRouteKeyName(): string
-    {
-        return 'credential_id';
-    }
 }
 
 class ConnectionBoundPasskey extends Passkey

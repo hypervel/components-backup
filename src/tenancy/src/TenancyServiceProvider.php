@@ -127,7 +127,7 @@ use Hypervel\Tenancy\Queue\TenantJobContext;
 use Hypervel\Tenancy\Resolution\DomainRole;
 use Hypervel\Tenancy\Resolution\DomainRoleRegistry;
 use Hypervel\Tenancy\Resolution\SurfaceMatcher;
-use Hypervel\Tenancy\Resolution\TenantBindingFieldFormatter;
+use Hypervel\Tenancy\Resolution\TenantPathParameterFormatter;
 use Hypervel\Tenancy\Support\ConfigurationValidator;
 use Hypervel\Tenancy\Urls\TenantUrlGenerator;
 use Hypervel\Tenancy\Validation\TenantPresenceConditions;
@@ -256,7 +256,7 @@ class TenancyServiceProvider extends ServiceProvider
         TenantRepository $tenants,
         FrameworkUrlGenerator $frameworkUrls,
         TenantUrlGenerator $tenantUrls,
-        TenantBindingFieldFormatter $bindingFields,
+        TenantPathParameterFormatter $formatter,
         TenantChannelPrefixer $channels,
         TenantJobContext $jobs,
         RateLimiter $rateLimiter,
@@ -320,7 +320,7 @@ class TenancyServiceProvider extends ServiceProvider
             $tenancy,
             $config,
             $tenantUrls,
-            $bindingFields,
+            $formatter,
         );
         $this->registerBroadcasting($channels);
         $this->registerQueueContext($jobs, $tenancy);
@@ -636,7 +636,7 @@ class TenancyServiceProvider extends ServiceProvider
         TenancyManager $tenancy,
         ConfigRepository $config,
         TenantUrlGenerator $tenantUrls,
-        TenantBindingFieldFormatter $bindingFields,
+        TenantPathParameterFormatter $formatter,
     ): void {
         $frameworkUrls->resolveOriginUsing(static function () use (
             $tenancy,
@@ -669,7 +669,7 @@ class TenancyServiceProvider extends ServiceProvider
         $frameworkUrls->resolveDefaultsUsing(static function () use (
             $tenancy,
             $config,
-            $bindingFields,
+            $formatter,
         ): ?array {
             if (RequestContext::getOrNull() !== null) {
                 return null;
@@ -685,10 +685,7 @@ class TenancyServiceProvider extends ServiceProvider
                 return null;
             }
 
-            $parameter = $config->string(
-                'tenancy.resolvers.path.parameter',
-            );
-            return $bindingFields->routeDefaults($tenant, $parameter);
+            return $formatter->routeDefaults($tenant);
         });
     }
 

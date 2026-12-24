@@ -12,3 +12,4 @@
 - Hypervel's `Str::orderedUuid()` returns a UUIDv7. Laravel returns a timestamp-first COMB UUIDv4, so code that checks UUID versions or relies on their ordering must account for the difference.
 - Hypervel's `plus()` and `minus()` methods accept Carbon's fractional units, overflow modes and optional anchor day. Subclasses overriding these methods need to match the wider signatures.
 - `Carbon::createFromId()` accepts ULIDs and v1, v6, and v7 UUIDs. Symfony UID does not provide timestamps for UUIDv2, so those values are rejected.
+- `Uri::withQuery()` and the methods that build on it throw an `InvalidArgumentException` for an Eloquent model. Laravel replaces a `UrlRoutable` value with its route key. Pass the value, as in `$user->id`.

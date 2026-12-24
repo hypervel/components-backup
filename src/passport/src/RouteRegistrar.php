@@ -25,8 +25,9 @@ use Hypervel\Passport\Http\Controllers\TokenManagementController;
 use Hypervel\Passport\Http\Controllers\TransientTokenController;
 use Hypervel\Tenancy\TenancyManager;
 
+use function array_keys;
+use function implode;
 use function preg_match;
-use function preg_quote;
 use function trim;
 
 class RouteRegistrar
@@ -227,9 +228,10 @@ class RouteRegistrar
     protected function metadataDiscoveryUri(?string $path): string
     {
         if ($path !== null && $this->app->bound(TenancyManager::class)) {
-            $parameter = preg_quote($this->config->string('tenancy.resolvers.path.parameter'), '#');
+            // Parameter names are validated as plain identifiers, so they need no quoting.
+            $parameters = implode('|', array_keys($this->config->array('tenancy.resolvers.path.parameters')));
 
-            if (preg_match('#^(?:[^/]+/)*\{' . $parameter . '(?::[^}]+)?\}(?=/|$)#', trim($path, '/'), $matches) === 1) {
+            if (preg_match('#^(?:[^/]+/)*\{(?:' . $parameters . ')\}(?=/|$)#', trim($path, '/'), $matches) === 1) {
                 return '/.well-known/oauth-authorization-server/' . $matches[0] . '/{issuerPath?}';
             }
         }

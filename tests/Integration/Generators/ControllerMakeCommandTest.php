@@ -99,10 +99,11 @@ class ControllerMakeCommandTest extends TestCase
             'public function index()',
             'public function create()',
             'public function store(Request $request)',
-            'public function show(Foo $foo)',
-            'public function edit(Foo $foo)',
-            'public function update(Request $request, Foo $foo)',
-            'public function destroy(Foo $foo)',
+            'public function show(string $id)',
+            'public function edit(string $id)',
+            'public function update(Request $request, string $id)',
+            'public function destroy(string $id)',
+            '$foo = Foo::query()->find($id) ?? abort(404);',
         ], 'app/Http/Controllers/FooController.php');
     }
 
@@ -115,15 +116,20 @@ class ControllerMakeCommandTest extends TestCase
 
         $this->assertFileContains([
             'namespace App\Http\Controllers;',
-            'use App\Models\Bar;',
             'use App\Models\Foo;',
-            'public function index(Foo $foo)',
-            'public function create(Foo $foo)',
-            'public function store(Request $request, Foo $foo)',
-            'public function show(Foo $foo, Bar $bar)',
-            'public function edit(Foo $foo, Bar $bar)',
-            'public function update(Request $request, Foo $foo, Bar $bar)',
-            'public function destroy(Foo $foo, Bar $bar)',
+            'public function index(string $fooId)',
+            'public function create(string $fooId)',
+            'public function store(Request $request, string $fooId)',
+            'public function show(string $fooId, string $id)',
+            'public function edit(string $fooId, string $id)',
+            'public function update(Request $request, string $fooId, string $id)',
+            'public function destroy(string $fooId, string $id)',
+            '$foo = Foo::query()->find($fooId) ?? abort(404);',
+            'Fetch the bar through its relationship on the foo',
+        ], 'app/Http/Controllers/FooController.php');
+
+        $this->assertFileNotContains([
+            'use App\Models\Bar;',
         ], 'app/Http/Controllers/FooController.php');
     }
 
@@ -179,14 +185,15 @@ class ControllerMakeCommandTest extends TestCase
             'use App\Models\Foo;',
             'public function index()',
             'public function store(Request $request)',
-            'public function show(Foo $foo)',
-            'public function update(Request $request, Foo $foo)',
-            'public function destroy(Foo $foo)',
+            'public function show(string $id)',
+            'public function update(Request $request, string $id)',
+            'public function destroy(string $id)',
+            '$foo = Foo::query()->find($id) ?? abort(404);',
         ], 'app/Http/Controllers/FooController.php');
 
         $this->assertFileNotContains([
             'public function create()',
-            'public function edit(Foo $foo)',
+            'public function edit(string $id)',
         ], 'app/Http/Controllers/FooController.php');
     }
 

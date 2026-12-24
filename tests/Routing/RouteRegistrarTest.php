@@ -156,27 +156,8 @@ class RouteRegistrarTest extends TestCase
         $this->assertEquals(['one'], $this->getRoute()->excludedMiddleware());
     }
 
-    public function testGetRouteWithTrashed(): void
-    {
-        $route = $this->router->get('users', [RouteRegistrarControllerStub::class, 'index'])->withTrashed();
-
-        $this->assertTrue($route->allowsTrashedBindings());
-    }
-
-    public function testResourceWithTrashed(): void
-    {
-        $this->router->resource('users', RouteRegistrarControllerStub::class)
-            ->only(['index', 'destroy'])
-            ->withTrashed([
-                'index',
-                'destroy',
-            ]);
-
-        /** @var Route $route */
-        foreach ($this->router->getRoutes() as $route) {
-            $this->assertTrue($route->allowsTrashedBindings());
-        }
-    }
+    // REMOVED: testGetRouteWithTrashed and testResourceWithTrashed - a route has no withTrashed() in Hypervel.
+    // The controller's query calls withTrashed().
 
     public function testFallbackRoute(): void
     {
@@ -581,49 +562,9 @@ class RouteRegistrarTest extends TestCase
         });
     }
 
-    public function testCanSetWithoutScopedBindings(): void
-    {
-        $route = $this->router->withoutScopedBindings()->get('users', function () {
-            return 'all-users';
-        });
-
-        $this->assertTrue($route->preventsScopedBindings());
-    }
-
-    public function testCanSetWithoutScopedBindingsOnGroup(): void
-    {
-        $this->router->withoutScopedBindings()->group(function ($router) {
-            $router->get('foo', function () {
-                return 'hello';
-            });
-        });
-
-        $route = $this->router->getRoutes()->getRoutes()[0];
-
-        $this->assertTrue($route->preventsScopedBindings());
-    }
-
-    public function testCanSetScopeBindings(): void
-    {
-        $route = $this->router->scopeBindings()->get('users', function () {
-            return 'all-users';
-        });
-
-        $this->assertTrue($route->enforcesScopedBindings());
-    }
-
-    public function testCanSetScopeBindingsOnGroup(): void
-    {
-        $this->router->scopeBindings()->group(function ($router) {
-            $router->get('foo', function () {
-                return 'hello';
-            });
-        });
-
-        $route = $this->router->getRoutes()->getRoutes()[0];
-
-        $this->assertTrue($route->enforcesScopedBindings());
-    }
+    // REMOVED: testCanSetWithoutScopedBindings, testCanSetWithoutScopedBindingsOnGroup, testCanSetScopeBindings
+    // and testCanSetScopeBindingsOnGroup - Hypervel has no scoped bindings. A controller fetches a child
+    // through its parent's relation.
 
     public function testCanSetRouteMetadata(): void
     {
@@ -897,23 +838,7 @@ class RouteRegistrarTest extends TestCase
         }
     }
 
-    public function testCanRegisterResourceWithMissingOption(): void
-    {
-        $this->router->middleware('resource-middleware')
-            ->resource('users', RouteRegistrarControllerStub::class)
-            ->missing(function () {
-                return 'missing';
-            });
-
-        $this->assertIsCallable($this->router->getRoutes()->getByName('users.show')->getMissing());
-        $this->assertIsCallable($this->router->getRoutes()->getByName('users.edit')->getMissing());
-        $this->assertIsCallable($this->router->getRoutes()->getByName('users.update')->getMissing());
-        $this->assertIsCallable($this->router->getRoutes()->getByName('users.destroy')->getMissing());
-
-        $this->assertNull($this->router->getRoutes()->getByName('users.index')->getMissing());
-        $this->assertNull($this->router->getRoutes()->getByName('users.create')->getMissing());
-        $this->assertNull($this->router->getRoutes()->getByName('users.store')->getMissing());
-    }
+    // REMOVED: testCanRegisterResourceWithMissingOption - a route has no missing() callback in Hypervel.
 
     public function testCanAccessRegisteredResourceRoutesAsRouteCollection(): void
     {
@@ -979,33 +904,7 @@ class RouteRegistrarTest extends TestCase
         $this->assertFalse($this->router->getRoutes()->hasNamedRoute('users.tasks.show'));
     }
 
-    public function testCanSetScopedOptionOnRegisteredResource(): void
-    {
-        $this->router->resource('users.tasks', RouteRegistrarControllerStub::class)->scoped();
-        $this->router->getRoutes()->refreshNameLookups();
-
-        $this->assertSame(
-            ['user' => null],
-            $this->router->getRoutes()->getByName('users.tasks.index')->bindingFields()
-        );
-        $this->assertSame(
-            ['user' => null, 'task' => null],
-            $this->router->getRoutes()->getByName('users.tasks.show')->bindingFields()
-        );
-
-        $this->router->resource('users.tasks', RouteRegistrarControllerStub::class)->scoped([
-            'task' => 'slug',
-        ]);
-        $this->router->getRoutes()->refreshNameLookups();
-        $this->assertSame(
-            ['user' => null],
-            $this->router->getRoutes()->getByName('users.tasks.index')->bindingFields()
-        );
-        $this->assertSame(
-            ['user' => null, 'task' => 'slug'],
-            $this->router->getRoutes()->getByName('users.tasks.show')->bindingFields()
-        );
-    }
+    // REMOVED: testCanSetScopedOptionOnRegisteredResource - a resource has no scoped() option in Hypervel.
 
     public function testCanExcludeMethodsOnRegisteredApiResource(): void
     {

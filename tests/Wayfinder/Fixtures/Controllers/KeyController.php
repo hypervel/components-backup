@@ -13,8 +13,4 @@ class KeyController
     public function edit(): void
     {
     }
-
-    public function external(): void
-    {
-    }
 }

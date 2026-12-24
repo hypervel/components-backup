@@ -174,7 +174,7 @@ class TenantResolutionTest extends TestCase
             ])
             ->name('tenant.path.default');
 
-        $router->prefix('{tenant:id}')
+        $router->prefix('{tenant_id}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
@@ -185,7 +185,7 @@ class TenantResolutionTest extends TestCase
             ])
             ->name('tenant.path.id');
 
-        $router->prefix('{tenant:short_key}')
+        $router->prefix('{tenant_key}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
@@ -196,7 +196,7 @@ class TenantResolutionTest extends TestCase
             ])
             ->name('tenant.path.short-key');
 
-        $router->prefix('{tenant:vanity_code}')
+        $router->prefix('{tenant_code}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
@@ -207,27 +207,34 @@ class TenantResolutionTest extends TestCase
             ])
             ->name('tenant.path.vanity');
 
-        $router->prefix('{tenant:forbidden}')
+        $router->prefix('{account}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
             ])
-            ->get('/forbidden', fn () => $this->state());
+            ->get('/unmapped', fn () => $this->state());
 
-        $router->prefix('{tenant:route_payload}')
+        $router->prefix('{tenant}')
+            ->middleware([
+                'tenancy.resolve:members',
+                'tenancy.require',
+            ])
+            ->get('/both/{tenant_id}', fn () => $this->state());
+
+        $router->prefix('{tenant_payload}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
             ])
             ->get('/payload', fn () => $this->state());
 
-        $router->prefix('{tenant:id}')
+        $router->prefix('{tenant_id}')
             ->middleware([
                 'tenancy.resolve:members',
                 'tenancy.require',
             ])
             ->get(
-                '/different-spelling',
+                '/unmapped-url',
                 fn () => route('tenant.path.vanity'),
             );
 
@@ -583,9 +590,9 @@ class TenantResolutionTest extends TestCase
     }
 
     /**
-     * Assert a route binding field wins over the configured default.
+     * Assert the parameter's name selects the tenant field.
      */
-    public function testRouteBindingFieldOverridesConfiguredDefault(): void
+    public function testParameterNameSelectsTheTenantField(): void
     {
         $tenant = $this->tenant('acme');
 
@@ -656,15 +663,15 @@ class TenantResolutionTest extends TestCase
     }
 
     /**
-     * Assert a custom binding field resolves and fills its exact placeholder.
+     * Assert a parameter mapped to a custom field resolves and fills its placeholder.
      */
-    public function testResolvesAllowedCustomBindingField(): void
+    public function testResolvesAParameterMappedToACustomField(): void
     {
         $tenant = $this->tenant('acme');
         $tenant->setAttribute('vanity_code', 'acme-code')->save();
         $this->app->make('config')->set(
-            'tenancy.resolvers.path.allowed_binding_fields',
-            ['id', 'slug', 'vanity_code'],
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'slug', 'tenant_id' => 'id', 'tenant_code' => 'vanity_code'],
         );
 
         $this->getJson('http://central.test/acme-code/vanity')
@@ -676,14 +683,14 @@ class TenantResolutionTest extends TestCase
     }
 
     /**
-     * Assert the configured default fills a plain placeholder with its value.
+     * Assert a parameter resolves and fills by the field it is mapped to.
      */
-    public function testConfiguredBindingFieldFillsPlainPlaceholder(): void
+    public function testAParameterResolvesByTheFieldItIsMappedTo(): void
     {
         $tenant = $this->tenant('acme');
         $this->app->make('config')->set(
-            'tenancy.resolvers.path.binding_field',
-            'id',
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'id'],
         );
 
         $this->getJson("http://central.test/{$tenant->id}/path")
@@ -695,28 +702,41 @@ class TenantResolutionTest extends TestCase
     }
 
     /**
-     * Assert an unapproved route binding field fails before querying.
+     * Assert a parameter outside the configured map does not identify a tenant.
      */
-    public function testRejectsUnapprovedRouteBindingField(): void
+    public function testAnUnmappedParameterDoesNotIdentifyATenant(): void
     {
-        $this->withoutExceptionHandling();
-        $this->expectException(MisconfigurationException::class);
-        $this->expectExceptionMessage(
-            'Tenancy is misconfigured: tenant path binding field [forbidden] is not listed in [tenancy.resolvers.path.allowed_binding_fields]. Add it to that list, or use one of [id, slug, short_key].',
-        );
+        $this->tenant('acme');
 
-        $this->get('http://central.test/acme/forbidden');
+        $this->getJson('http://central.test/acme/unmapped')
+            ->assertNotFound();
     }
 
     /**
-     * Assert a different placeholder spelling is not filled implicitly.
+     * Assert a route declaring two tenant parameters is rejected.
      */
-    public function testDoesNotFillAnotherBindingRepresentation(): void
+    public function testRejectsARouteWithTwoTenantParameters(): void
+    {
+        $tenant = $this->tenant('acme');
+
+        $this->withoutExceptionHandling();
+        $this->expectException(MisconfigurationException::class);
+        $this->expectExceptionMessage(
+            'route [{tenant}/both/{tenant_id}] declares the tenant path parameters [{tenant}] and [{tenant_id}]. A route identifies its tenant by one of them.',
+        );
+
+        $this->get("http://central.test/acme/both/{$tenant->id}");
+    }
+
+    /**
+     * Assert a parameter outside the configured map is not filled.
+     */
+    public function testDoesNotFillAnUnmappedParameter(): void
     {
         $tenant = $this->tenant('acme');
 
         $response = $this->get(
-            "http://central.test/{$tenant->id}/different-spelling",
+            "http://central.test/{$tenant->id}/unmapped-url",
         );
 
         $response->assertServerError();
@@ -727,9 +747,9 @@ class TenantResolutionTest extends TestCase
     }
 
     /**
-     * Assert non-serializable route-key attributes fail with remediation.
+     * Assert a field that cannot be written into a URL fails with remediation.
      */
-    public function testRejectsNonSerializableRouteBindingAttribute(): void
+    public function testRejectsANonSerializableTenantField(): void
     {
         $tenant = NonSerializableRouteTenant::create([
             'name' => 'Acme',
@@ -742,34 +762,34 @@ class TenantResolutionTest extends TestCase
         ]);
         $this->app->make('config')->set([
             'tenancy.tenant_model' => NonSerializableRouteTenant::class,
-            'tenancy.resolvers.path.allowed_binding_fields' => [
-                'id',
-                'slug',
-                'route_payload',
+            'tenancy.resolvers.path.parameters' => [
+                'tenant' => 'slug',
+                'tenant_id' => 'id',
+                'tenant_payload' => 'route_payload',
             ],
         ]);
 
         $this->withoutExceptionHandling();
         $this->expectException(MisconfigurationException::class);
         $this->expectExceptionMessage(
-            'tenant path binding field [route_payload] for [{tenant:route_payload}]',
+            'tenant path field [route_payload] for [{tenant_payload}]',
         );
 
         $this->get('http://central.test/opaque/payload');
     }
 
     /**
-     * Assert custom binding fields cannot resolve the landlord tenant.
+     * Assert a custom field cannot resolve the landlord tenant.
      */
     #[Group('tenancy-security-invariant-landlord-surface-isolation')]
-    public function testCustomBindingFieldRefusesLandlordTenant(): void
+    public function testCustomFieldRefusesLandlordTenant(): void
     {
         DB::table('tenants')->where('id', Tenant::LANDLORD_KEY)->update([
             'vanity_code' => 'platform-owner',
         ]);
         $this->app->make('config')->set(
-            'tenancy.resolvers.path.allowed_binding_fields',
-            ['id', 'slug', 'vanity_code'],
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'slug', 'tenant_id' => 'id', 'tenant_code' => 'vanity_code'],
         );
 
         $this->getJson('http://central.test/platform-owner/vanity')

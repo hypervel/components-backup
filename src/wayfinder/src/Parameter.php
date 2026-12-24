@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Wayfinder;
 
-use Hypervel\Support\Js;
-use Hypervel\Support\Reflector;
+use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionUnionType;
 
+use function array_values;
 use function implode;
 
 class Parameter
@@ -18,14 +19,15 @@ class Parameter
 
     /**
      * Create a new Parameter instance.
+     *
+     * @param null|ReflectionParameter $action the action parameter that receives the route value
      */
     public function __construct(
         public string $name,
         public bool $optional,
         public bool $routeOptional,
-        public ?string $key,
         public string|int|float|bool|null $default,
-        public ?ReflectionParameter $bound = null,
+        public ?ReflectionParameter $action = null,
     ) {
         $this->placeholder = $optional ? "{{$name}?}" : "{{$name}}";
 
@@ -33,25 +35,44 @@ class Parameter
     }
 
     /**
-     * Resolve the TypeScript types for this parameter.
+     * Resolve the TypeScript types for this parameter from the action parameter that receives it.
+     *
+     * Unlike upstream, there is no route model binding, so the type is the one the action declares.
      *
      * @return string[]
      */
     protected function resolveTypes(): array
     {
-        if (! $this->bound) {
-            return ['string', 'number', 'boolean'];
+        $type = $this->action?->getType();
+
+        $declared = match (true) {
+            $type instanceof ReflectionNamedType => [$type],
+            $type instanceof ReflectionUnionType => $type->getTypes(),
+            default => [],
+        };
+
+        $types = [];
+
+        foreach ($declared as $member) {
+            $scalar = match ($member instanceof ReflectionNamedType ? $member->getName() : null) {
+                'int', 'float' => 'number',
+                'string' => 'string',
+                'bool', 'true', 'false' => 'boolean',
+                'null' => null,
+                default => false,
+            };
+
+            // Anything that is not a scalar, such as an enum or mixed, can receive any route value.
+            if ($scalar === false) {
+                return ['string', 'number', 'boolean'];
+            }
+
+            if ($scalar !== null) {
+                $types[$scalar] = $scalar;
+            }
         }
 
-        $model = Reflector::getParameterClassName($this->bound);
-
-        if (! $model) {
-            return ['string', 'number', 'boolean'];
-        }
-
-        [$types, $this->key] = BindingResolver::resolveTypesAndKey($model, $this->key);
-
-        return $types === [] ? ['string', 'number', 'boolean'] : $types;
+        return $types === [] ? ['string', 'number', 'boolean'] : array_values($types);
     }
 
     /**
@@ -60,21 +81,5 @@ class Parameter
     public function safeName(): string
     {
         return TypeScript::safeMethod($this->name, 'Param');
-    }
-
-    /**
-     * Return the binding key as a TypeScript object member.
-     */
-    public function keyName(): ?string
-    {
-        return $this->key === null ? null : TypeScript::quoteIfNeeded($this->key);
-    }
-
-    /**
-     * Return the binding key as a TypeScript bracket accessor.
-     */
-    public function keyAccessor(): ?string
-    {
-        return $this->key === null ? null : Js::from($this->key)->toHtml();
     }
 }

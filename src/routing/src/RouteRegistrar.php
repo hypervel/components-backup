@@ -41,15 +41,12 @@ use function strncmp;
  * @method $this domain(BackedEnum|string $value)
  * @method $this metadata(array<array-key, mixed> $metadata)
  * @method $this middleware(null|array<int, string|Stringable>|string|Stringable $middleware)
- * @method $this missing(Closure $missing)
  * @method $this name(BackedEnum|string $value)
  * @method $this namespace(null|string $value)
  * @method $this port(int $port)
  * @method $this prefix(string $prefix)
- * @method $this scopeBindings()
  * @method $this where(array<string, string> $where)
  * @method $this withoutMiddleware(array<int, string>|string $middleware)
- * @method $this withoutScopedBindings()
  */
 class RouteRegistrar
 {
@@ -91,15 +88,12 @@ class RouteRegistrar
         'domain',
         'metadata',
         'middleware',
-        'missing',
         'name',
         'namespace',
         'port',
         'prefix',
-        'scopeBindings',
         'where',
         'withoutMiddleware',
-        'withoutScopedBindings',
     ];
 
     /**
@@ -109,8 +103,6 @@ class RouteRegistrar
      */
     protected array $aliases = [
         'name' => 'as',
-        'scopeBindings' => 'scope_bindings',
-        'withoutScopedBindings' => 'scope_bindings',
         'withoutMiddleware' => 'excluded_middleware',
     ];
 
@@ -161,10 +153,6 @@ class RouteRegistrar
                 (array) ($this->attributes[$attributeKey] ?? []),
                 Arr::wrap($value)
             );
-        }
-
-        if ($key === 'withoutScopedBindings') {
-            $value = false;
         }
 
         if ($value instanceof BackedEnum && ! is_string($value = $value->value)) {

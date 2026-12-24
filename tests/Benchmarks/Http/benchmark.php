@@ -167,7 +167,6 @@ try {
             range(1, 20)
         ));
         $router->get('/v1/direct/{id}', [ChirpController::class, 'find']);
-        $router->get('/v1/bound/{chirp}', [ChirpController::class, 'bound']);
     });
 
     $server = new Server($application);
@@ -290,7 +289,6 @@ try {
             static fn (NullResponse $response): bool => (json_decode($response->content, true)['author']['username'] ?? null) === 'author10',
         ],
         'request-direct' => [$parse("GET /api/v1/direct/150 HTTP/1.1\r\n" . $client), $isChirp],
-        'request-bound' => [$parse("GET /api/v1/bound/150 HTTP/1.1\r\n" . $client), $isChirp],
         'request-links' => [
             $parse("GET /api/v1/links HTTP/1.1\r\n" . $client),
             static fn (NullResponse $response): bool => json_decode($response->content, true, flags: JSON_THROW_ON_ERROR)

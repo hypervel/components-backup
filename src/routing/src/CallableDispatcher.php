@@ -80,9 +80,10 @@ class CallableDispatcher implements CallableDispatcherContract
     protected function resolveParameters(Route $route, callable $callable): array
     {
         if (! is_object($callable)) {
-            $reflectedParameters = (new ReflectionFunction($callable(...)))->getParameters();
+            // Built for its check of the signature, which rejects a model-typed parameter.
+            $action = new RouteActionParameters((new ReflectionFunction($callable(...)))->getParameters());
 
-            return $this->resolveMethodDependencies($route->parametersWithoutNulls(), $reflectedParameters);
+            return $this->resolveMethodDependencies($route->parametersWithoutNulls(), $action->parameters);
         }
 
         $reflectionCache = static::$reflectionCache ??= new WeakMap;

@@ -12,7 +12,6 @@ use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Routing\ResponseFactory as ResponseFactoryContract;
 use Hypervel\Contracts\View\Factory as ViewFactory;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\JsonResponse;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Redirector;
@@ -154,7 +153,7 @@ class PusherBroadcasterTest extends TestCase
     {
         $wireChannel = 'presence-application.tenant.orders.5';
         $calls = 0;
-        $boundOrder = null;
+        $receivedOrder = null;
         $user = Double::for(Authenticatable::class)->strict();
         $user->expects('getAuthIdentifier')->returns(42);
 
@@ -175,8 +174,8 @@ class PusherBroadcasterTest extends TestCase
 
         $this->broadcaster->channel(
             'application.orders.{order}',
-            function (object $authenticatedUser, PusherBroadcasterTestEloquentModelStub $order) use ($user, &$boundOrder): array|false {
-                $boundOrder = $order;
+            function (object $authenticatedUser, int $order) use ($user, &$receivedOrder): array|false {
+                $receivedOrder = $order;
 
                 return $authenticatedUser === $user ? ['role' => 'viewer'] : false;
             },
@@ -192,8 +191,7 @@ class PusherBroadcasterTest extends TestCase
             $this->broadcaster->auth($request->instance()),
         );
         $this->assertSame(1, $calls);
-        $this->assertInstanceOf(PusherBroadcasterTestEloquentModelStub::class, $boundOrder);
-        $this->assertSame('5', $boundOrder->boundValue);
+        $this->assertSame(5, $receivedOrder);
     }
 
     public function testPresenceIdentityUsesMatchedScopeGuardWhenTenantAndGlobalPatternsCollide(): void
@@ -409,21 +407,5 @@ class PusherBroadcasterTest extends TestCase
     protected function getMockRequestWithoutUserForChannel(string $channel): Request
     {
         return Request::create('/', 'POST', ['channel_name' => $channel]);
-    }
-}
-
-class PusherBroadcasterTestEloquentModelStub extends Model
-{
-    public string $boundValue = '';
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?self
-    {
-        $instance = new static;
-        $instance->boundValue = (string) $value;
-
-        return $instance;
     }
 }

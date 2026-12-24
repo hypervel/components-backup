@@ -12,6 +12,7 @@ use Hypervel\Passkeys\Actions\GenerateRegistrationOptions;
 use Hypervel\Passkeys\Actions\StorePasskey;
 use Hypervel\Passkeys\Contracts\PasskeyDeletedResponse;
 use Hypervel\Passkeys\Contracts\PasskeyRegistrationResponse;
+use Hypervel\Passkeys\Contracts\PasskeyUser;
 use Hypervel\Passkeys\Http\Requests\PasskeyRegistrationRequest;
 use Hypervel\Passkeys\Passkey;
 use Hypervel\Passkeys\Passkeys;
@@ -63,11 +64,14 @@ class PasskeyRegistrationController extends Controller
      * Delete a passkey for the authenticated user.
      */
     public function destroy(
-        Passkey $passkey,
+        string $passkey,
         DeletePasskey $deletePasskey
     ): PasskeyDeletedResponse {
         $user = Passkeys::guard()->user()
             ?? throw new AuthenticationException;
+
+        // Looked up through the user's own passkeys, so another user's passkey is not found.
+        $passkey = ($user instanceof PasskeyUser ? $user->passkeys()->find($passkey) : null) ?? abort(404);
 
         $deletePasskey($user, $passkey);
 

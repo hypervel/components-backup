@@ -33,11 +33,9 @@ class PackageMetadataTest extends TestCase
             JSON_THROW_ON_ERROR,
         );
 
-        foreach (['ext-tokenizer', 'phpstan/phpdoc-parser'] as $dependency) {
-            $this->assertArrayHasKey($dependency, $composer['require']);
-            $this->assertArrayHasKey($dependency, $rootComposer['require']);
-            $this->assertSame($rootComposer['require'][$dependency], $composer['require'][$dependency]);
-        }
+        $this->assertArrayHasKey('ext-tokenizer', $composer['require']);
+        $this->assertArrayHasKey('ext-tokenizer', $rootComposer['require']);
+        $this->assertSame($rootComposer['require']['ext-tokenizer'], $composer['require']['ext-tokenizer']);
 
         $internalConstraint = '^' . Str::before(
             $composer['extra']['branch-alias']['dev-main'],
@@ -45,7 +43,6 @@ class PackageMetadataTest extends TestCase
         );
 
         $this->assertSame($internalConstraint, $composer['require']['hypervel/reflection'] ?? null);
-        $this->assertArrayNotHasKey('phpstan/phpdoc-parser', $rootComposer['require-dev']);
         $this->assertSame(
             [WayfinderServiceProvider::class],
             $composer['extra']['hypervel']['providers'],

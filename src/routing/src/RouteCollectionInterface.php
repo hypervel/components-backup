@@ -18,11 +18,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *     fallback: bool,
  *     defaults: array<string, mixed>,
  *     wheres: array<string, string>,
- *     bindingFields: array<string, ?string>,
  *     lockSeconds?: ?int,
  *     waitSeconds?: ?int,
  *     readOnlySession: bool,
- *     withTrashed?: bool,
  * }
  *
  * @extends IteratorAggregate<int, Route>

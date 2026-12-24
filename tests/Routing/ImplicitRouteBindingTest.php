@@ -5,11 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Routing\ImplicitRouteBindingTest;
 
 use Closure;
-use Hypervel\Container\Container;
-use Hypervel\Contracts\Routing\UrlRoutable;
-use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Hypervel\Routing\ImplicitRouteBinding;
@@ -17,7 +12,6 @@ use Hypervel\Routing\Route;
 use Hypervel\Tests\Routing\Fixtures\CategoryBackedEnum;
 use Hypervel\Tests\Routing\Fixtures\CategoryEnum;
 use Hypervel\Tests\TestCase;
-use LogicException;
 use ReflectionProperty;
 use WeakMap;
 
@@ -28,7 +22,7 @@ class ImplicitRouteBindingTest extends TestCase
         $route = new EmptyParameterRoute('GET', '/test', fn () => 'ok');
         $route->bind(Request::create('/test'));
 
-        ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertSame(0, $route->signatureParameterCalls);
     }
@@ -44,9 +38,7 @@ class ImplicitRouteBindingTest extends TestCase
 
         $route->prepareForSerialization();
 
-        $container = Container::getInstance();
-
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertSame('fruits', $route->parameter('category')->value);
     }
@@ -62,9 +54,7 @@ class ImplicitRouteBindingTest extends TestCase
 
         $route->prepareForSerialization();
 
-        $container = Container::getInstance();
-
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertSame('fruits', $route->parameter('category')->value);
     }
@@ -80,9 +70,7 @@ class ImplicitRouteBindingTest extends TestCase
 
         $route->prepareForSerialization();
 
-        $container = Container::getInstance();
-
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertNull($route->parameter('category'));
     }
@@ -98,9 +86,7 @@ class ImplicitRouteBindingTest extends TestCase
 
         $route->prepareForSerialization();
 
-        $container = Container::getInstance();
-
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertIsString($route->parameter('category'));
         $this->assertSame('fruits', $route->parameter('category'));
@@ -117,11 +103,9 @@ class ImplicitRouteBindingTest extends TestCase
 
         $route->prepareForSerialization();
 
-        $container = Container::getInstance();
-
         $this->expectExceptionObject(new BackedEnumCaseNotFoundException(CategoryBackedEnum::class, 'cars'));
 
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
     }
 
     public function testInvalidEnumDefaultReportsTheAttemptedValue(): void
@@ -132,86 +116,13 @@ class ImplicitRouteBindingTest extends TestCase
 
         $this->expectExceptionObject(new BackedEnumCaseNotFoundException(CategoryBackedEnum::class, '7'));
 
-        ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
+        ImplicitRouteBinding::resolveForRoute($route);
     }
 
-    public function testItCanResolveTheImplicitModelRouteBindingsForTheGivenRoute(): void
-    {
-        $this->expectNotToPerformAssertions();
-
-        $action = ['uses' => function (ImplicitRouteBindingUser $user) {
-            return $user;
-        }];
-
-        $route = new Route('GET', '/test/{user}', $action);
-        $route->bind(Request::create('/test/1'));
-        $route->setParameter('user', new ImplicitRouteBindingUser);
-
-        $route->prepareForSerialization();
-
-        $container = Container::getInstance();
-
-        ImplicitRouteBinding::resolveForRoute($container, $route);
-    }
-
-    public function testItResolvesTrashedBindingsForNonModelBindings(): void
-    {
-        $route = (new Route('GET', '/test/{resource}', ['uses' => fn (ImplicitRouteBindingResource $resource): ImplicitRouteBindingResource => $resource]))->withTrashed();
-        $route->bind(Request::create('/test/1'));
-
-        ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
-
-        $this->assertSame('1', $route->parameter('resource')->value);
-    }
-
-    public function testItResolvesScopedTrashedBindingsThroughNonModelParents(): void
-    {
-        $action = ['uses' => fn (ImplicitRouteBindingResource $resource, ImplicitRouteBindingSoftDeletableChild $child): ImplicitRouteBindingSoftDeletableChild => $child];
-
-        $route = (new Route('GET', '/test/{resource}/{child}', $action))->scopeBindings()->withTrashed();
-        $route->bind(Request::create('/test/1/2'));
-        $route->setParameter('resource', new ImplicitRouteBindingResource);
-
-        ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
-
-        $this->assertSame('child:2', $route->parameter('child'));
-    }
-
-    public function testMissingNullBindingsReportNoIdentifiers(): void
-    {
-        $route = (new Route('GET', '/test/{resource?}', ['uses' => fn (?ImplicitRouteBindingResource $resource = null): ?ImplicitRouteBindingResource => $resource]))
-            ->defaults('resource', null);
-        $route->bind(Request::create('/test'));
-
-        try {
-            ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
-        } catch (ModelNotFoundException $e) {
-            $this->assertSame([], $e->getIds());
-            $this->assertSame('No query results for model [' . ImplicitRouteBindingResource::class . '].', $e->getMessage());
-
-            return;
-        }
-
-        $this->fail('No exception was thrown.');
-    }
-
-    public function testItUsesAFreshModelForEachImplicitRouteBinding(): void
-    {
-        $container = Container::getInstance();
-
-        foreach ([1, 2] as $identifier) {
-            $action = ['uses' => function (FreshImplicitRouteBindingUser $user) {
-                return $user;
-            }];
-            $route = new Route('GET', '/test/{user}', $action);
-            $route->bind(Request::create("/test/{$identifier}"));
-            $route->prepareForSerialization();
-
-            ImplicitRouteBinding::resolveForRoute($container, $route);
-
-            $this->assertSame($identifier, $route->parameter('user')->getKey());
-        }
-    }
+    // REMOVED: testItCanResolveTheImplicitModelRouteBindingsForTheGivenRoute,
+    // testItResolvesTrashedBindingsForNonModelBindings, testItResolvesScopedTrashedBindingsThroughNonModelParents,
+    // testMissingNullBindingsReportNoIdentifiers and testItUsesAFreshModelForEachImplicitRouteBinding - Hypervel
+    // has no route model binding. Only backed enums are bound.
 
     public function testItResolvesInvokableObjectSignatureParameters(): void
     {
@@ -222,7 +133,7 @@ class ImplicitRouteBindingTest extends TestCase
         );
         $route->bind(Request::create('/test/fruits'));
 
-        ImplicitRouteBinding::resolveForRoute(Container::getInstance(), $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertInstanceOf(CategoryBackedEnum::class, $route->parameter('category'));
         $this->assertSame('fruits', $route->parameter('category')->value);
@@ -230,8 +141,6 @@ class ImplicitRouteBindingTest extends TestCase
 
     public function testItDoesNotReuseStaleImplicitBindingSignatureParametersWhenClosureObjectIdIsReused(): void
     {
-        $container = Container::getInstance();
-
         $closureWithNoParameters = function () {
             return 'ok';
         };
@@ -239,19 +148,12 @@ class ImplicitRouteBindingTest extends TestCase
             return $category->value;
         };
 
-        $staleSignature = [
-            [],
-            [],
-        ];
-        $this->seedImplicitBindingSignatureCache(
-            $closureWithNoParameters,
-            $staleSignature,
-        );
+        $this->seedImplicitBindingSignatureCache($closureWithNoParameters, []);
 
         $route = new Route('GET', '/test/{category}', ['uses' => $closureWithEnumParameter]);
         $route->bind(Request::create('/test/fruits'));
 
-        ImplicitRouteBinding::resolveForRoute($container, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
 
         $this->assertInstanceOf(CategoryBackedEnum::class, $route->parameter('category'));
         $this->assertSame('fruits', $route->parameter('category')->value);
@@ -261,8 +163,8 @@ class ImplicitRouteBindingTest extends TestCase
 
         $this->assertInstanceOf(WeakMap::class, $cache);
         $this->assertCount(2, $cache);
-        $this->assertSame([[], []], $cache[$closureWithNoParameters]);
-        $this->assertSame(['category' => CategoryBackedEnum::class], $cache[$closureWithEnumParameter][1]);
+        $this->assertSame([], $cache[$closureWithNoParameters]);
+        $this->assertSame(['category' => CategoryBackedEnum::class], $cache[$closureWithEnumParameter]);
     }
 
     protected function seedImplicitBindingSignatureCache(
@@ -281,84 +183,15 @@ class ImplicitRouteBindingTest extends TestCase
     }
 }
 
-class ImplicitRouteBindingUser extends Model
-{
-}
-
-class ImplicitRouteBindingResource implements UrlRoutable
-{
-    public mixed $value = null;
-
-    /**
-     * Get the value of the resource's route key.
-     */
-    public function getRouteKey(): mixed
-    {
-        return $this->value;
-    }
-
-    /**
-     * Get the route key for the resource.
-     */
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    /**
-     * Retrieve the resource for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?self
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $resource = new self;
-        $resource->value = $value;
-
-        return $resource;
-    }
-
-    /**
-     * Retrieve the child for a bound value.
-     */
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): string
-    {
-        return "{$childType}:{$value}";
-    }
-}
-
-class ImplicitRouteBindingSoftDeletableChild extends Model
-{
-    use SoftDeletes;
-}
-
-class FreshImplicitRouteBindingUser extends Model
-{
-    private bool $resolved = false;
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?self
-    {
-        if ($this->resolved) {
-            throw new LogicException('The route binding model was reused.');
-        }
-
-        $this->resolved = true;
-
-        return (new static)->setAttribute($this->getRouteKeyName(), $value);
-    }
-}
-
 class EmptyParameterRoute extends Route
 {
     public int $signatureParameterCalls = 0;
 
-    public function signatureParameters(array|string $conditions = []): array
+    public function signatureParameters(): array
     {
         ++$this->signatureParameterCalls;
 
-        return parent::signatureParameters($conditions);
+        return parent::signatureParameters();
     }
 }
 

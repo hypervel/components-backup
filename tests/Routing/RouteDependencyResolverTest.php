@@ -6,7 +6,7 @@ namespace Hypervel\Tests\Routing;
 
 use Attribute;
 use Hypervel\Container\Container;
-use Hypervel\Database\Eloquent\Model;
+use Hypervel\Contracts\Container\Transient;
 use Hypervel\Http\Request;
 use Hypervel\Routing\CallableDispatcher;
 use Hypervel\Routing\Controller;
@@ -16,23 +16,22 @@ use Hypervel\Tests\TestCase;
 use ReflectionException;
 use ReflectionFunction;
 use ReflectionParameter;
-use TypeError;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class RouteDependencyResolverTest extends TestCase
 {
-    public function testInjectedModelsAreFreshWhileOrdinaryServicesRemainShared(): void
+    public function testInjectedTransientsAreFreshWhileOrdinaryServicesRemainShared(): void
     {
         $container = new Container;
         $dispatcher = new CallableDispatcher($container);
-        $action = function (InjectedRouteModel $model, InjectedRouteService $service): array {
-            $modelWasDirty = $model->exists || $model->getAttribute('leaked') !== null;
-            $model->exists = true;
-            $model->setAttribute('leaked', true);
+        $action = function (InjectedRouteDraft $draft, InjectedRouteService $service): array {
+            $draftWasUsed = $draft->used;
+            $draft->used = true;
 
-            return [$modelWasDirty, ++$service->hits];
+            return [$draftWasUsed, ++$service->hits];
         };
-        $route = new Route('GET', '/injected-model', $action);
-        $route->bind(Request::create('/injected-model'));
+        $route = new Route('GET', '/injected-draft', $action);
+        $route->bind(Request::create('/injected-draft'));
 
         $this->assertSame([false, 1], $dispatcher->dispatch($route, $action));
         $this->assertSame([false, 2], $dispatcher->dispatch($route, $action));
@@ -52,7 +51,7 @@ class RouteDependencyResolverTest extends TestCase
     {
         $container = new Container;
         $values = [];
-        $container->afterResolvingAttribute(RouteValue::class, static function (RouteValue $attribute, InjectedRouteModel|string $value) use (&$values): void {
+        $container->afterResolvingAttribute(RouteValue::class, static function (RouteValue $attribute, InjectedRouteDraft|string $value) use (&$values): void {
             $values[] = $value;
         });
 
@@ -60,7 +59,7 @@ class RouteDependencyResolverTest extends TestCase
         $action = $controller->filter(...);
         $route = (new Route('GET', '/authors/{authorId}/posts/{post}/{slug}', $action))
             ->bind(Request::create('/authors/7/posts/123/title'));
-        $route->setParameter('post', $post = new InjectedRouteModel);
+        $route->setParameter('post', $post = new InjectedRouteDraft);
         $expected = [7, $container->make(InjectedRouteService::class), $post, 'title', 'all'];
 
         $this->assertSame($expected, (new ControllerDispatcher($container))->dispatch($route, $controller, 'filter'));
@@ -148,7 +147,7 @@ class RouteDependencyResolverTest extends TestCase
 
         $invalid = (new Route('GET', '/posts/{id}', $closure))->bind(Request::create('/posts/abc'));
 
-        $this->expectException(TypeError::class);
+        $this->expectException(NotFoundHttpException::class);
 
         $callables->dispatch($invalid, $closure);
     }
@@ -194,7 +193,7 @@ class TypedRouteController
         int $authorId,
         InjectedRouteService $service,
         #[RouteValue]
-        InjectedRouteModel $post,
+        InjectedRouteDraft $post,
         #[RouteValue]
         string $slug,
         #[RouteValue]
@@ -223,8 +222,9 @@ class TypedRouteBaseController extends Controller
     }
 }
 
-class InjectedRouteModel extends Model
+class InjectedRouteDraft implements Transient
 {
+    public bool $used = false;
 }
 
 class InjectedRouteService

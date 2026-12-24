@@ -185,29 +185,21 @@ class ConfigurationValidatorTest extends TestCase
      */
     public static function invalidPathConfigurationProvider(): iterable
     {
-        yield 'empty parameter' => [[
-            'tenancy.resolvers.path.parameter' => ' ',
-        ], 'path.parameter'];
+        yield 'empty map' => [[
+            'tenancy.resolvers.path.parameters' => [],
+        ], 'resolvers.path.parameters must map at least one route parameter name'];
 
-        yield 'empty binding field' => [[
-            'tenancy.resolvers.path.binding_field' => '',
-        ], 'path.binding_field'];
+        yield 'list in place of a map' => [[
+            'tenancy.resolvers.path.parameters' => ['tenant'],
+        ], 'resolvers.path.parameters key [0] must be a route parameter name'];
 
-        yield 'empty allowlist' => [[
-            'tenancy.resolvers.path.allowed_binding_fields' => [],
-        ], 'path.allowed_binding_fields'];
+        yield 'invalid parameter name' => [[
+            'tenancy.resolvers.path.parameters' => ['tenant-id' => 'id'],
+        ], 'resolvers.path.parameters key [tenant-id] must be a route parameter name'];
 
-        yield 'duplicate allowlist' => [[
-            'tenancy.resolvers.path.allowed_binding_fields' => [
-                'id',
-                'slug',
-                'slug',
-            ],
-        ], 'path.allowed_binding_fields'];
-
-        yield 'default outside allowlist' => [[
-            'tenancy.resolvers.path.binding_field' => 'vanity_code',
-        ], 'must be listed'];
+        yield 'empty field' => [[
+            'tenancy.resolvers.path.parameters' => ['tenant' => ' '],
+        ], 'resolvers.path.parameters.tenant must be a non-empty tenant field name'];
     }
 
     /**

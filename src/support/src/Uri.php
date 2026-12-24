@@ -8,9 +8,9 @@ use BackedEnum;
 use Closure;
 use DateInterval;
 use DateTimeInterface;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Support\Htmlable;
 use Hypervel\Contracts\Support\Responsable;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Traits\Conditionable;
@@ -32,6 +32,7 @@ use function explode;
 use function is_array;
 use function is_null;
 use function preg_replace_callback;
+use function sprintf;
 use function str_contains;
 use function trim;
 
@@ -289,9 +290,13 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public function withQuery(array $query, bool $merge = true): static
     {
-        foreach ($query as $key => $value) {
-            if ($value instanceof UrlRoutable) {
-                $query[$key] = $value->getRouteKey();
+        // Unlike Laravel, a model is not replaced by its route key. Left in, its public properties would be encoded.
+        foreach ($query as $value) {
+            if ($value instanceof Model) {
+                throw new InvalidArgumentException(sprintf(
+                    'A model cannot be a query string value, so [%s] was rejected. Pass the value, as in $model->id.',
+                    $value::class,
+                ));
             }
         }
 

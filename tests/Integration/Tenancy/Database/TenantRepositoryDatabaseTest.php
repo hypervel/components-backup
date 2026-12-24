@@ -26,12 +26,12 @@ class TenantRepositoryDatabaseTest extends TestCase
         $app->make('config')->set([
             'cache.default' => 'array',
             'tenancy.tenant_model' => TenantRepositoryDatabaseTestTenant::class,
-            'tenancy.resolvers.path.allowed_binding_fields' => [
-                'id',
-                'slug',
-                'short_key',
-                'binding_code',
-                'binding_number',
+            'tenancy.resolvers.path.parameters' => [
+                'tenant' => 'slug',
+                'tenant_id' => 'id',
+                'tenant_key' => 'short_key',
+                'tenant_code' => 'binding_code',
+                'tenant_number' => 'binding_number',
             ],
         ]);
     }

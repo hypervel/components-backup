@@ -6,8 +6,8 @@ namespace Hypervel\Routing\Middleware;
 
 use Closure;
 use Hypervel\Contracts\Routing\Registrar;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Http\Request;
+use Hypervel\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Symfony\Component\HttpFoundation\Response;
 
 class SubstituteBindings
@@ -28,22 +28,13 @@ class SubstituteBindings
     /**
      * Handle an incoming request.
      *
-     * @throws ModelNotFoundException
+     * Unlike Laravel, this binds backed enums only: there is no route model binding.
+     *
+     * @throws BackedEnumCaseNotFoundException
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $route = $request->route();
-
-        try {
-            $this->router->substituteBindings($route);
-            $this->router->substituteImplicitBindings($route);
-        } catch (ModelNotFoundException $exception) {
-            if ($missing = $route->getMissing()) {
-                return $missing($request, $exception);
-            }
-
-            throw $exception;
-        }
+        $this->router->substituteImplicitBindings($request->route());
 
         return $next($request);
     }

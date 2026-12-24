@@ -9,14 +9,11 @@ use Closure;
 use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Events\Dispatcher;
-use Hypervel\Contracts\Routing\BindingRegistrar;
 use Hypervel\Contracts\Routing\Registrar as RegistrarContract;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Jsonable;
 use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Events\QueuedClosure;
 use Hypervel\Http\JsonResponse;
 use Hypervel\Http\Request;
@@ -55,7 +52,6 @@ use function array_merge;
 use function array_pop;
 use function array_push;
 use function array_unshift;
-use function call_user_func;
 use function class_exists;
 use function func_get_args;
 use function in_array;
@@ -68,7 +64,6 @@ use function ltrim;
 use function method_exists;
 use function spl_object_id;
 use function str_contains;
-use function str_replace;
 use function str_starts_with;
 use function strrchr;
 use function trim;
@@ -76,7 +71,7 @@ use function trim;
 /**
  * @mixin RouteRegistrar
  */
-class Router implements BindingRegistrar, RegistrarContract
+class Router implements RegistrarContract
 {
     use Macroable {
         __call as macroCall;
@@ -126,13 +121,6 @@ class Router implements BindingRegistrar, RegistrarContract
     public array $middlewarePriority = [];
 
     /**
-     * The registered route value binders.
-     *
-     * @var array<string, Closure>
-     */
-    protected array $binders = [];
-
-    /**
      * The globally available parameter patterns.
      *
      * @var array<string, string>
@@ -145,11 +133,6 @@ class Router implements BindingRegistrar, RegistrarContract
      * @var list<array<array-key, mixed>>
      */
     protected array $groupStack = [];
-
-    /**
-     * The registered custom implicit binding callback.
-     */
-    protected ?Closure $implicitBindingCallback = null;
 
     /**
      * All of the verbs supported by the router.
@@ -293,16 +276,6 @@ class Router implements BindingRegistrar, RegistrarContract
     {
         foreach ($resources as $name => $controller) {
             $this->resource($name, $controller, $options);
-        }
-    }
-
-    /**
-     * Register an array of resource controllers that can be soft deleted.
-     */
-    public function softDeletableResources(array $resources, array $options = []): void
-    {
-        foreach ($resources as $name => $controller) {
-            $this->resource($name, $controller, $options)->withTrashed();
         }
     }
 
@@ -1013,69 +986,17 @@ class Router implements BindingRegistrar, RegistrarContract
         return $response->prepare($request);
     }
 
+    // Unlike Laravel, there is no route model binding: no substituteBindings(), bind(), model() or
+    // substituteImplicitBindingsUsing(). A controller takes the route value and runs its own query.
+
     /**
-     * Substitute the route bindings onto the route.
+     * Substitute the backed enum bindings for the given route.
      *
-     * @throws ModelNotFoundException<Model>
      * @throws BackedEnumCaseNotFoundException
      */
-    public function substituteBindings(Route $route): Route
+    public function substituteImplicitBindings(Route $route): void
     {
-        foreach ($route->parameters() as $key => $value) {
-            if (isset($this->binders[$key])) {
-                $route->setParameter($key, $this->performBinding($key, $value, $route));
-            }
-        }
-
-        return $route;
-    }
-
-    /**
-     * Substitute the implicit route bindings for the given route.
-     *
-     * @throws ModelNotFoundException<UrlRoutable>
-     * @throws BackedEnumCaseNotFoundException
-     */
-    public function substituteImplicitBindings(Route $route): mixed
-    {
-        if ($this->implicitBindingCallback === null) {
-            ImplicitRouteBinding::resolveForRoute($this->container, $route);
-
-            return null;
-        }
-
-        return call_user_func(
-            $this->implicitBindingCallback,
-            $this->container,
-            $route,
-            fn () => ImplicitRouteBinding::resolveForRoute($this->container, $route)
-        );
-    }
-
-    /**
-     * Register a callback to run after implicit bindings are substituted.
-     *
-     * The callback persists on the singleton Router and affects every
-     * subsequent route binding.
-     *
-     * @return $this
-     */
-    #[BootOnly(whenShared: true)]
-    public function substituteImplicitBindingsUsing(callable $callback): static
-    {
-        $this->implicitBindingCallback = $callback(...);
-
-        return $this;
-    }
-
-    /**
-     * Call the binding callback for the given key.
-     *
-     * @throws ModelNotFoundException<Model>
-     */
-    protected function performBinding(string $key, mixed $value, Route $route): mixed
-    {
-        return call_user_func($this->binders[$key], $value, $route);
+        ImplicitRouteBinding::resolveForRoute($route);
     }
 
     /**
@@ -1242,45 +1163,6 @@ class Router implements BindingRegistrar, RegistrarContract
         $this->middlewareGroups = [];
 
         return $this;
-    }
-
-    /**
-     * Add a new route parameter binder.
-     *
-     * The binder persists in the singleton Router for the worker lifetime
-     * and runs on every subsequent route parameter resolution.
-     */
-    #[BootOnly(whenShared: true)]
-    public function bind(string $key, string|callable $binder): void
-    {
-        $this->binders[str_replace('-', '_', $key)] = RouteBinding::forCallback(
-            $this->container,
-            $binder
-        );
-    }
-
-    /**
-     * Register a model binder for a wildcard.
-     *
-     * The model binder persists in the singleton Router for the worker
-     * lifetime and runs on every subsequent route parameter resolution.
-     */
-    #[BootOnly(whenShared: true)]
-    public function model(string $key, string $class, ?Closure $callback = null): void
-    {
-        $this->bind($key, RouteBinding::forModel($this->container, $class, $callback));
-    }
-
-    /**
-     * Get the binding callback for a given binding.
-     */
-    public function getBindingCallback(string $key): ?Closure
-    {
-        if (isset($this->binders[$key = str_replace('-', '_', $key)])) {
-            return $this->binders[$key];
-        }
-
-        return null;
     }
 
     /**
@@ -1523,7 +1405,7 @@ class Router implements BindingRegistrar, RegistrarContract
      * container's 'routes' instance; runtime use breaks every concurrent
      * request mid-dispatch.
      *
-     * @param array{compiled: array<int, mixed>, attributes: array<array-key, array{methods: array<array-key, string>, uri: string, action: array<array-key, mixed>, fallback: bool, defaults: array<string, mixed>, wheres: array<string, string>, bindingFields: array<string, ?string>, lockSeconds?: ?int, waitSeconds?: ?int, readOnlySession: bool, withTrashed?: bool}>} $routes
+     * @param array{compiled: array<int, mixed>, attributes: array<array-key, array{methods: array<array-key, string>, uri: string, action: array<array-key, mixed>, fallback: bool, defaults: array<string, mixed>, wheres: array<string, string>, lockSeconds?: ?int, waitSeconds?: ?int, readOnlySession: bool}>} $routes
      */
     #[BootOnly]
     public function setCompiledRoutes(array $routes): void

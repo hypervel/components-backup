@@ -37,32 +37,40 @@ class {{ class }} extends Controller
     /**
      * Display the specified resource.
      */
-    public function show({{ model }} ${{ modelVariable }})
+    public function show(string $id)
     {
+        ${{ modelVariable }} = {{ model }}::query()->find($id) ?? abort(404);
+
         //
     }
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit({{ model }} ${{ modelVariable }})
+    public function edit(string $id)
     {
+        ${{ modelVariable }} = {{ model }}::query()->find($id) ?? abort(404);
+
         //
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update({{ updateRequest }} $request, {{ model }} ${{ modelVariable }})
+    public function update({{ updateRequest }} $request, string $id)
     {
+        ${{ modelVariable }} = {{ model }}::query()->find($id) ?? abort(404);
+
         //
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy({{ model }} ${{ modelVariable }})
+    public function destroy(string $id)
     {
+        ${{ modelVariable }} = {{ model }}::query()->find($id) ?? abort(404);
+
         //
     }
 }

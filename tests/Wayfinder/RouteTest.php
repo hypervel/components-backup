@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Wayfinder;
 
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Routing\Route as BaseRoute;
 use Hypervel\Support\Collection;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Wayfinder\ControllerPathResolver;
+use Hypervel\Wayfinder\Parameter;
 use Hypervel\Wayfinder\Route;
 use Laravel\SerializableClosure\SerializableClosure;
 use stdClass;
@@ -57,14 +57,16 @@ class RouteTest extends TestCase
         $this->assertSame($sibling, $resolver->resolve($sibling));
     }
 
-    public function testBindingAwareDefaultsNormalizeRoutableAndEnumValues(): void
-    {
-        $default = new WayfinderUrlRoutableStub;
-        $default->slug = WayfinderRouteDefault::Team;
+    // REMOVED: the binding field and UrlRoutable parts of testBindingAwareDefaultsNormalizeRoutableAndEnumValues,
+    // testBindingAwareDefaultsRejectPlainKeysAndUnsupportedValues and
+    // testUnboundDefaultsNormalizeEnumsAndRoutableKeys - Hypervel has no route model binding, so a URL
+    // default is a value keyed by the parameter name.
 
+    public function testDefaultsNormalizeEnumValues(): void
+    {
         $route = new Route(
-            new BaseRoute(['GET'], 'teams/{team:slug}', [WayfinderRouteDefaultsController::class, 'show']),
-            new Collection(['team:slug' => $default]),
+            new BaseRoute(['GET'], 'teams/{team}', [WayfinderRouteDefaultsController::class, 'show']),
+            new Collection(['team' => WayfinderRouteDefault::Team]),
             null,
         );
 
@@ -76,33 +78,29 @@ class RouteTest extends TestCase
         $this->assertSame("'/teams/{team?}'", $route->uri());
     }
 
-    public function testBindingAwareDefaultsRejectPlainKeysAndUnsupportedValues(): void
+    public function testDefaultsIgnoreUnsupportedValues(): void
     {
-        $baseRoute = new BaseRoute(['GET'], 'teams/{team:slug}', [WayfinderRouteDefaultsController::class, 'show']);
+        $route = new Route(
+            new BaseRoute(['GET'], 'teams/{team}', [WayfinderRouteDefaultsController::class, 'show']),
+            new Collection(['team' => new stdClass]),
+            null,
+        );
 
-        $plainDefault = new Route($baseRoute, new Collection(['team' => 'engineering']), null);
-        $unsupportedDefault = new Route($baseRoute, new Collection(['team:slug' => new stdClass]), null);
+        $parameter = $route->parameters()->sole();
 
-        foreach ([$plainDefault, $unsupportedDefault] as $route) {
-            $parameter = $route->parameters()->sole();
-
-            $this->assertFalse($parameter->optional);
-            $this->assertFalse($parameter->routeOptional);
-            $this->assertNull($parameter->default);
-            $this->assertSame("'/teams/{team}'", $route->uri());
-        }
+        $this->assertFalse($parameter->optional);
+        $this->assertFalse($parameter->routeOptional);
+        $this->assertNull($parameter->default);
+        $this->assertSame("'/teams/{team}'", $route->uri());
     }
 
-    public function testUnboundDefaultsNormalizeEnumsAndRoutableKeys(): void
+    public function testDefaultsNormalizeEnumsAndKeepScalars(): void
     {
-        $member = new WayfinderUrlRoutableStub;
-        $member->routeKey = 42;
-
         $route = new Route(
             new BaseRoute(['GET'], 'status/{status}/members/{member}', fn () => null),
             new Collection([
                 'status' => WayfinderRouteDefault::Active,
-                'member' => $member,
+                'member' => 42,
             ]),
             null,
         );
@@ -112,6 +110,20 @@ class RouteTest extends TestCase
         $this->assertSame('active', $status->default);
         $this->assertSame(42, $member->default);
         $this->assertSame("'/status/{status?}/members/{member?}'", $route->uri());
+    }
+
+    public function testParameterTypesComeFromTheActionParameterThatReceivesTheValue(): void
+    {
+        $route = new Route(
+            new BaseRoute(['GET'], 'posts/{post_id}/{slug}/{published}/{price}/{anything}/{unmatched}', [WayfinderRouteDefaultsController::class, 'typed']),
+            new Collection,
+            null,
+        );
+
+        $this->assertSame(
+            ['number', 'string', 'boolean', 'number', 'string | number | boolean', 'string | number | boolean'],
+            $route->parameters()->map(fn (Parameter $parameter): string => $parameter->types)->all(),
+        );
     }
 
     public function testOriginalNamePreservesNamespacedRouteNames(): void
@@ -137,35 +149,13 @@ class RouteTest extends TestCase
 
 class WayfinderRouteDefaultsController
 {
-    public function show(WayfinderUrlRoutableStub $team): void
+    public function show(string $team): void
     {
     }
-}
 
-class WayfinderUrlRoutableStub implements UrlRoutable
-{
-    public int|string $routeKey = 1;
-
-    public string|WayfinderRouteDefault $slug = 'engineering';
-
-    public function getRouteKey(): int|string
+    // The names differ from the route's, and the container fills the first parameter: values go by position.
+    public function typed(stdClass $service, int $id, string $name, bool $published, float $price, mixed $anything): void
     {
-        return $this->routeKey;
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return null;
-    }
-
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-    {
-        return null;
     }
 }
 

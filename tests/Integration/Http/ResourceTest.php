@@ -814,31 +814,8 @@ class ResourceTest extends TestCase
         ]);
     }
 
-    public function testResourceIsUrlRoutable(): void
-    {
-        $post = new PostResource(new Post([
-            'id' => 5,
-            'title' => 'Test Title',
-        ]));
-
-        $this->assertSame('http://localhost/post/5', url('/post', $post));
-    }
-
-    public function testNamedRoutesAreUrlRoutable(): void
-    {
-        $post = new PostResource(new Post([
-            'id' => 5,
-            'title' => 'Test Title',
-        ]));
-
-        Route::get('/post/{id}', function () use ($post) {
-            return route('post.show', $post);
-        })->name('post.show');
-
-        $response = $this->withoutExceptionHandling()->get('/post/1');
-
-        $this->assertSame('http://localhost/post/5', $response->original);
-    }
+    // REMOVED: testResourceIsUrlRoutable and testNamedRoutesAreUrlRoutable - Hypervel has no UrlRoutable; a URL
+    // takes the value, as in route('post.show', $post->id).
 
     public function testResourcesMayBeSerializable(): void
     {

@@ -9,30 +9,32 @@ use Exception;
 use Hypervel\Contracts\Broadcasting\Broadcaster as BroadcasterContract;
 use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
 use Hypervel\Contracts\Container\Container;
-use Hypervel\Contracts\Routing\BindingRegistrar;
-use Hypervel\Contracts\Routing\UrlRoutable;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Reflector;
+use LogicException;
 use ReflectionClass;
 use ReflectionFunction;
+use ReflectionNamedType;
 use ReflectionParameter;
 use Stringable;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 use function array_map;
 use function array_values;
-use function call_user_func;
 use function class_exists;
+use function count;
 use function is_a;
 use function is_callable;
+use function is_int;
 use function is_null;
-use function is_numeric;
 use function preg_match;
 use function preg_replace;
+use function sprintf;
 use function str_replace;
 
 abstract class Broadcaster implements BroadcasterContract
@@ -86,11 +88,6 @@ abstract class Broadcaster implements BroadcasterContract
      * @var null|Closure(Request, string): (null|AuthorizedChannel|string)
      */
     protected static ?Closure $channelAuthorizer = null;
-
-    /**
-     * The binding registrar instance.
-     */
-    protected ?BindingRegistrar $bindingRegistrar = null;
 
     /**
      * Resolve the authenticated user payload for the incoming connection request.
@@ -269,17 +266,42 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * Extract the parameters from the given pattern and channel.
      *
-     * @return list<mixed>
+     * @return list<int|string>
+     *
+     * @throws AccessDeniedHttpException
      */
     protected function extractAuthParameters(string $pattern, string $channel, callable|string $callback): array
     {
         $callbackParameters = $this->extractParameters($callback);
 
-        return (new Collection($this->extractChannelKeys($pattern, $channel)))
-            ->reject(fn ($value, $key) => is_numeric($key))
-            ->map(fn ($value, $key) => $this->resolveBinding($key, $value, $callbackParameters))
-            ->values()
-            ->all();
+        // The first parameter is the user. There is no route model binding, so the rest take channel values.
+        foreach ($callbackParameters as $index => $parameter) {
+            $class = Reflector::getParameterClassName($parameter);
+
+            if ($index > 0 && $class !== null && is_a($class, Model::class, true)) {
+                throw new LogicException(static::modelParameterMessage($pattern, $class, $parameter->getName()));
+            }
+        }
+
+        $values = [];
+
+        foreach ($this->extractChannelKeys($pattern, $channel) as $key => $value) {
+            if (is_int($key)) {
+                continue;
+            }
+
+            // Values are passed by position after the user, whatever the parameters are named. The
+            // callback runs under strict types, so a value for an int parameter is converted here.
+            $type = ($callbackParameters[count($values) + 1] ?? null)?->getType();
+
+            if ($type instanceof ReflectionNamedType && $type->getName() === 'int') {
+                $value = $value === (string) ($integer = (int) $value) ? $integer : throw new AccessDeniedHttpException;
+            }
+
+            $values[] = $value;
+        }
+
+        return $values;
     }
 
     /**
@@ -329,68 +351,20 @@ abstract class Broadcaster implements BroadcasterContract
     }
 
     /**
-     * Resolve the given parameter binding.
+     * Get the error for a channel callback parameter typed as a model.
      *
-     * @param array<int, ReflectionParameter> $callbackParameters
-     */
-    protected function resolveBinding(string $key, string $value, array $callbackParameters): mixed
-    {
-        $newValue = $this->resolveExplicitBindingIfPossible($key, $value);
-
-        return $newValue === $value ? $this->resolveImplicitBindingIfPossible(
-            $key,
-            $value,
-            $callbackParameters
-        ) : $newValue;
-    }
-
-    /**
-     * Resolve an explicit parameter binding if applicable.
-     */
-    protected function resolveExplicitBindingIfPossible(string $key, mixed $value): mixed
-    {
-        $binder = $this->binder();
-
-        if ($binder && $binder->getBindingCallback($key)) {
-            return call_user_func($binder->getBindingCallback($key), $value);
-        }
-
-        return $value;
-    }
-
-    /**
-     * Resolve an implicit parameter binding if applicable.
+     * @internal
      *
-     * @param array<int, ReflectionParameter> $callbackParameters
-     *
-     * @throws AccessDeniedHttpException
+     * @param class-string<Model> $class
      */
-    protected function resolveImplicitBindingIfPossible(string $key, string $value, array $callbackParameters): mixed
+    public static function modelParameterMessage(string $pattern, string $class, string $parameter): string
     {
-        foreach ($callbackParameters as $parameter) {
-            if (! $this->isImplicitlyBindable($key, $parameter)) {
-                continue;
-            }
-
-            $className = Reflector::getParameterClassName($parameter);
-
-            if (is_null($model = (new $className)->resolveRouteBinding($value))) {
-                throw new AccessDeniedHttpException;
-            }
-
-            return $model;
-        }
-
-        return $value;
-    }
-
-    /**
-     * Determine if a given key and parameter is implicitly bindable.
-     */
-    protected function isImplicitlyBindable(string $key, ReflectionParameter $parameter): bool
-    {
-        return $parameter->getName() === $key
-            && Reflector::isParameterSubclassOf($parameter, UrlRoutable::class);
+        return sprintf(
+            'Route model binding is not supported, so the channel [%s] cannot take the model [%s] as $%s. Take the channel value and query for the model in the callback.',
+            $pattern,
+            $class,
+            $parameter,
+        );
     }
 
     /**
@@ -409,20 +383,6 @@ abstract class Broadcaster implements BroadcasterContract
             static fn (mixed $channel): string => (string) $channel,
             $channels,
         ));
-    }
-
-    /**
-     * Get the model binding registrar instance.
-     */
-    protected function binder(): ?BindingRegistrar
-    {
-        if (! $this->bindingRegistrar) {
-            $this->bindingRegistrar = $this->container->bound(BindingRegistrar::class)
-                ? $this->container->make(BindingRegistrar::class)
-                : null;
-        }
-
-        return $this->bindingRegistrar;
     }
 
     /**

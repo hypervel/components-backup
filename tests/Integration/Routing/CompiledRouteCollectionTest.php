@@ -826,34 +826,8 @@ class CompiledRouteCollectionTest extends TestCase
         $this->assertSame('BarController@index', $routes->match(Request::create('/bar', 'GET'))->getAction()['uses']);
     }
 
-    public function testRouteBindingsAreProperlySaved(): void
-    {
-        $this->routeCollection->add($this->newRoute('GET', 'posts/{post:slug}/show', [
-            'uses' => 'FooController@index',
-            'prefix' => 'profile/{user:username}',
-            'as' => 'foo',
-        ]));
-
-        $route = $this->collection()->getByName('foo');
-
-        $this->assertSame('profile/{user}/posts/{post}/show', $route->uri());
-        $this->assertSame(['user' => 'username', 'post' => 'slug'], $route->bindingFields());
-    }
-
-    public function testScopedResourceKeepsDomainAndPrefixBindingFields(): void
-    {
-        $this->router->setRoutes($this->routeCollection);
-        $this->router->group(['domain' => '{team:code}.example.test', 'prefix' => '{author:slug}'], function () {
-            $this->router->resource('posts', 'PostController')->only('show')->scoped(['post' => 'uuid']);
-        });
-
-        $route = $this->collection()->match(Request::create('https://writers.example.test/alice/posts/abc'));
-
-        $this->assertSame(['team' => 'writers', 'author' => 'alice', 'post' => 'abc'], $route->parameters());
-        $this->assertSame('code', $route->bindingFieldFor('team'));
-        $this->assertSame('slug', $route->bindingFieldFor('author'));
-        $this->assertSame('uuid', $route->bindingFieldFor('post'));
-    }
+    // REMOVED: testRouteBindingsAreProperlySaved and testScopedResourceKeepsDomainAndPrefixBindingFields - a
+    // route has no binding fields in Hypervel, and {post:slug} is rejected.
 
     public function testReadOnlySessionRoutesAreProperlySaved(): void
     {

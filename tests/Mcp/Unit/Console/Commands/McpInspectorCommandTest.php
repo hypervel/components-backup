@@ -117,7 +117,7 @@ class McpInspectorCommandTest extends TestCase
 
     public function testAsksForRouteParameterValuesWhenBuildingTheServerUrl(): void
     {
-        $route = (new Registrar)->web('mcp/{organisation:uuid}', ExampleServer::class);
+        $route = (new Registrar)->web('mcp/{organisation}', ExampleServer::class);
 
         $output = Double::for(new OutputStyle(new ArrayInput([]), new BufferedOutput))->passthru();
         $output->expects('askQuestion')
@@ -138,7 +138,7 @@ class McpInspectorCommandTest extends TestCase
 
     public function testFailsWhenARouteParameterIsLeftBlank(): void
     {
-        Mcp::web('mcp/{organisation:uuid}', ExampleServer::class);
+        Mcp::web('mcp/{organisation}', ExampleServer::class);
 
         $this->artisan('mcp:inspector', ['handle' => 'demo'])
             ->expectsQuestion('What is the value for the [organisation] route parameter?', null)
@@ -148,7 +148,7 @@ class McpInspectorCommandTest extends TestCase
 
     public function testFailsWhenARouteParameterOnlyContainsWhitespace(): void
     {
-        Mcp::web('mcp/{organisation:uuid}', ExampleServer::class);
+        Mcp::web('mcp/{organisation}', ExampleServer::class);
 
         $this->artisan('mcp:inspector', ['handle' => 'demo'])
             ->expectsQuestion('What is the value for the [organisation] route parameter?', '   ')

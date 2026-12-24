@@ -11,7 +11,6 @@ use Hypervel\Http\Request;
 use Hypervel\Routing\Router;
 use Hypervel\Support\Facades\URL;
 use Hypervel\Tenancy\Enums\TenantStatus;
-use Hypervel\Tenancy\Exceptions\MisconfigurationException;
 use Hypervel\Tenancy\Exceptions\TenantUrlUnavailableException;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Models\TenantDomain;
@@ -73,12 +72,10 @@ class TenantUrlGeneratorTest extends TestCase
             ->name('billing.show');
         $router->get('/{tenant}/dashboard', fn () => '')
             ->name('tenant.dashboard');
-        $router->get('/{tenant:id}/settings', fn () => '')
+        $router->get('/{tenant_id}/settings', fn () => '')
             ->name('tenant.settings');
-        $router->get('/{tenant}/domains/{domain:domain}', fn () => '')
+        $router->get('/{tenant}/domains/{domain}', fn () => '')
             ->name('tenant.domains.show');
-        $router->get('/{tenant:forbidden}/forbidden', fn () => '')
-            ->name('tenant.forbidden');
         $router->domain('app.acme.test')
             ->get('/domain-route', fn () => '')
             ->name('tenant.domain');
@@ -136,9 +133,9 @@ class TenantUrlGeneratorTest extends TestCase
     }
 
     /**
-     * Assert explicit tenant routes preserve native route parameter binding.
+     * Assert explicit tenant routes accept a route name enum and a single parameter value.
      */
-    public function testAcceptsRouteNameEnumsAndSingleRoutableParameters(): void
+    public function testAcceptsRouteNameEnumsAndSingleParameters(): void
     {
         $tenant = $this->tenant('acme');
         $domain = $this->domain($tenant, 'app.acme.test');
@@ -149,7 +146,7 @@ class TenantUrlGeneratorTest extends TestCase
                 $tenant,
                 'app',
                 TenantRouteName::Domain,
-                $domain,
+                $domain->domain,
             ),
         );
     }
@@ -245,14 +242,14 @@ class TenantUrlGeneratorTest extends TestCase
     }
 
     /**
-     * Assert ambient path routes support the virtual short-key binding.
+     * Assert ambient path routes support the virtual short-key field.
      */
     public function testGeneratesAmbientShortKeyRoutesOutsideHttp(): void
     {
         $tenant = $this->tenant('acme');
         $this->app->make('config')->set([
             'tenancy.urls.origin_role' => null,
-            'tenancy.resolvers.path.binding_field' => 'short_key',
+            'tenancy.resolvers.path.parameters' => ['tenant' => 'short_key'],
         ]);
         $this->app->make(TenancyManager::class)->setTenant($tenant);
 
@@ -283,7 +280,7 @@ class TenantUrlGeneratorTest extends TestCase
     }
 
     /**
-     * Assert path tenant parameters use the route's binding representation.
+     * Assert path tenant parameters use the field the route's parameter names.
      */
     public function testFillsPathTenantParametersFromTheTargetTenant(): void
     {
@@ -316,7 +313,7 @@ class TenantUrlGeneratorTest extends TestCase
 
         $parameters = $generator->routeParameters($tenant, 'tenant.settings', ['tab' => 'security']);
 
-        $this->assertSame(['tab' => 'security', 'tenant' => $tenant->id], $parameters);
+        $this->assertSame(['tab' => 'security', 'tenant_id' => $tenant->id], $parameters);
         $this->assertSame(
             "https://localhost/{$tenant->id}/settings?tab=security",
             URL::route('tenant.settings', $parameters),
@@ -388,7 +385,7 @@ class TenantUrlGeneratorTest extends TestCase
         $acme = $this->tenant('acme');
 
         $this->expectException(TenantUrlUnavailableException::class);
-        $this->expectExceptionMessage('does not declare tenant path parameter [{tenant}]');
+        $this->expectExceptionMessage('does not declare a tenant path parameter ({tenant}, {tenant_id}, {tenant_key})');
 
         tenant_route($acme, 'path_app', 'billing.show', ['invoice' => 42]);
     }
@@ -449,32 +446,12 @@ class TenantUrlGeneratorTest extends TestCase
         $this->assertThrows(
             static fn () => tenant_route($acme, 'path_app', 'tenant.domain-placeholder'),
             TenantUrlUnavailableException::class,
-            'does not declare tenant path parameter [{tenant}]',
+            'does not declare a tenant path parameter ({tenant}, {tenant_id}, {tenant_key})',
         );
 
         $this->assertSame(
             'https://shop.example.test/domain-placeholder',
             tenant_route($acme, 'app', 'tenant.domain-placeholder', ['tenant' => 'shop']),
-        );
-    }
-
-    /**
-     * Assert an unapproved route binding field explains the safe remedies.
-     */
-    public function testRejectsUnapprovedRouteBindingField(): void
-    {
-        $tenant = $this->tenant('acme');
-        $this->domain($tenant, 'app.acme.test');
-
-        $this->expectException(MisconfigurationException::class);
-        $this->expectExceptionMessage(
-            'Tenancy is misconfigured: tenant path binding field [forbidden] is not listed in [tenancy.resolvers.path.allowed_binding_fields]. Add it to that list, or use one of [id, slug, short_key].',
-        );
-
-        $this->app->make(TenantUrlGenerator::class)->route(
-            $tenant,
-            'app',
-            'tenant.forbidden',
         );
     }
 

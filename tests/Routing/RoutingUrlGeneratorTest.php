@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Routing\RoutingUrlGeneratorTest;
 use ErrorException;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Context\RequestContext;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Routing\EncodedParameter;
@@ -530,40 +529,28 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame('http://www.foo.com/invokable/namespace', $url->action('\root\namespace\InvokableActionStub'));
     }
 
-    public function testRoutableInterfaceRouting(): void
+    // REMOVED: testRoutableInterfaceRouting and testRoutableInterfaceRoutingWithCustomBindingField - Hypervel
+    // has no UrlRoutable and no binding fields. A URL takes the value, and a model is rejected.
+
+    public function testAModelIsRejectedAsAUrlParameter(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
             Request::create('http://www.foo.com/')
         );
 
-        $route = new Route(['GET'], 'foo/{bar}', ['as' => 'routable']);
-        $routes->add($route);
+        $routes->add(new Route(['GET'], 'foo/{bar}', ['as' => 'routable']));
 
-        $model = new RoutableInterfaceStub;
-        $model->key = 'routable';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(sprintf(
+            'A model cannot be a URL parameter, so [%s] was rejected. Pass the value the route expects, as in route($name, $model->id).',
+            RoutingUrlGeneratorTestUser::class,
+        ));
 
-        $this->assertSame('/foo/routable', $url->route('routable', [$model], false));
+        $url->route('routable', ['bar' => new RoutingUrlGeneratorTestUser]);
     }
 
-    public function testRoutableInterfaceRoutingWithCustomBindingField(): void
-    {
-        $url = new UrlGenerator(
-            $routes = new RouteCollection,
-            Request::create('http://www.foo.com/')
-        );
-
-        $route = new Route(['GET'], 'foo/{bar:slug}', ['as' => 'routable']);
-        $routes->add($route);
-
-        $model = new RoutableInterfaceStub;
-        $model->key = 'routable';
-
-        $this->assertSame('/foo/test-slug', $url->route('routable', ['bar' => $model], false));
-        $this->assertSame('/foo/test-slug', $url->route('routable', [$model], false));
-    }
-
-    public function testRoutableInterfaceRoutingAsQueryString(): void
+    public function testSingleValueRoutingAsQueryString(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
@@ -573,38 +560,18 @@ class RoutingUrlGeneratorTest extends TestCase
         $route = new Route(['GET'], 'foo', ['as' => 'query-string']);
         $routes->add($route);
 
-        $model = new RoutableInterfaceStub;
-        $model->key = 'routable';
+        $this->assertSame('/foo?routable', $url->route('query-string', 'routable', false));
+        $this->assertSame('/foo?routable', $url->route('query-string', ['routable'], false));
+        $this->assertSame('/foo?foo=routable', $url->route('query-string', ['foo' => 'routable'], false));
 
-        $this->assertSame('/foo?routable', $url->route('query-string', $model, false));
-        $this->assertSame('/foo?routable', $url->route('query-string', [$model], false));
-        $this->assertSame('/foo?foo=routable', $url->route('query-string', ['foo' => $model], false));
-
-        $routes->add(new Route('GET', 'posts/{post:slug}', ['as' => 'posts.show']));
-        $this->assertSame('/posts/test-slug?routable', $url->route('posts.show', [$model, $model], false));
+        $routes->add(new Route('GET', 'posts/{post}', ['as' => 'posts.show']));
+        $this->assertSame('/posts/test-slug?routable', $url->route('posts.show', ['test-slug', 'routable'], false));
     }
 
-    public function testRoutableInterfaceRoutingWithSeparateBindingFieldOnlyForSecondParameter(): void
-    {
-        $url = new UrlGenerator(
-            $routes = new RouteCollection,
-            Request::create('http://www.foo.com/')
-        );
+    // REMOVED: testRoutableInterfaceRoutingWithSeparateBindingFieldOnlyForSecondParameter - a route has no
+    // binding fields in Hypervel.
 
-        $route = new Route(['GET'], 'foo/{bar}/{baz:slug}', ['as' => 'routable']);
-        $routes->add($route);
-
-        $model1 = new RoutableInterfaceStub;
-        $model1->key = 'routable-1';
-
-        $model2 = new RoutableInterfaceStub;
-        $model2->key = 'routable-2';
-
-        $this->assertSame('/foo/routable-1/test-slug', $url->route('routable', ['bar' => $model1, 'baz' => $model2], false));
-        $this->assertSame('/foo/routable-1/test-slug', $url->route('routable', [$model1, $model2], false));
-    }
-
-    public function testRoutableInterfaceRoutingWithSingleParameter(): void
+    public function testRoutingWithSingleParameter(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
@@ -614,13 +581,10 @@ class RoutingUrlGeneratorTest extends TestCase
         $route = new Route(['GET'], 'foo/{bar}', ['as' => 'routable']);
         $routes->add($route);
 
-        $model = new RoutableInterfaceStub;
-        $model->key = 'routable';
-
-        $this->assertSame('/foo/routable', $url->route('routable', $model, false));
+        $this->assertSame('/foo/routable', $url->route('routable', 'routable', false));
     }
 
-    public function testUrlParameterForwardingAcceptsRoutableInstances(): void
+    public function testUrlParameterForwardingAcceptsASingleValue(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
@@ -633,17 +597,14 @@ class RoutingUrlGeneratorTest extends TestCase
         ]);
         $routes->add($route);
 
-        $model = new RoutableInterfaceStub;
-        $model->key = 'routable';
-
-        $this->assertSame('http://www.foo.com/foo/routable', $url->to('foo', $model));
-        $this->assertSame('http://www.foo.com/foo/routable?filter=active', $url->query('foo', ['filter' => 'active'], $model));
-        $this->assertSame('https://www.foo.com/foo/routable', $url->secure('foo', $model));
-        $this->assertSame('http://www.foo.com/foo/routable', $url->action('RoutableActionStub@show', $model));
+        $this->assertSame('http://www.foo.com/foo/routable', $url->to('foo', 'routable'));
+        $this->assertSame('http://www.foo.com/foo/routable?filter=active', $url->query('foo', ['filter' => 'active'], 'routable'));
+        $this->assertSame('https://www.foo.com/foo/routable', $url->secure('foo', 'routable'));
+        $this->assertSame('http://www.foo.com/foo/routable', $url->action('RoutableActionStub@show', 'routable'));
 
         $url->setKeyResolver(fn () => 'secret');
 
-        $request = Request::create($url->temporarySignedRoute('routable-forwarding', 60, $model));
+        $request = Request::create($url->temporarySignedRoute('routable-forwarding', 60, 'routable'));
 
         $this->assertSame('/foo/routable', $request->getPathInfo());
         $this->assertNotNull($request->query('expires'));
@@ -1519,26 +1480,7 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertFalse($url->hasValidSignature($request));
     }
 
-    public function testSignedUrlImplicitModelBinding(): void
-    {
-        $url = new UrlGenerator(
-            $routes = new RouteCollection,
-            $request = Request::create('http://www.foo.com/')
-        );
-        $url->setKeyResolver(function () {
-            return 'secret';
-        });
-
-        $route = new Route(['GET'], 'foo/{user:uuid}', ['as' => 'foo', function () {
-        }]);
-        $routes->add($route);
-
-        $user = new RoutingUrlGeneratorTestUser(['uuid' => '0231d4ac-e9e3-4452-a89a-4427cfb23c3e']);
-
-        $request = Request::create($url->signedRoute('foo', $user));
-
-        $this->assertTrue($url->hasValidSignature($request));
-    }
+    // REMOVED: testSignedUrlImplicitModelBinding - Hypervel has no route model binding; a URL takes the value.
 
     public function testSignedRelativeUrl(): void
     {
@@ -1856,8 +1798,8 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame(
             'https://www.foo.com/bar/concreteTenant/concretePost',
             $url->route('bar', [
-                'tenant' => tap(new RoutableInterfaceStub, fn ($x) => $x->key = 'concreteTenant'),
-                'post' => tap(new RoutableInterfaceStub, fn ($x) => $x->key = 'concretePost'),
+                'tenant' => 'concreteTenant',
+                'post' => 'concretePost',
             ]),
         );
 
@@ -1865,8 +1807,8 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame(
             'https://www.foo.com/bar/concreteTenant/concretePost',
             $url->route('bar', [
-                tap(new RoutableInterfaceStub, fn ($x) => $x->key = 'concreteTenant'),
-                tap(new RoutableInterfaceStub, fn ($x) => $x->key = 'concretePost'),
+                'concreteTenant',
+                'concretePost',
             ]),
         );
     }
@@ -1894,54 +1836,40 @@ class RoutingUrlGeneratorTest extends TestCase
         );
     }
 
-    public function testBindingFieldDefaultRemainsAuthoritativeForExplicitNull(): void
+    // REMOVED: testBindingFieldDefaultRemainsAuthoritativeForExplicitNull and
+    // testPlainDefaultDoesNotSatisfyBoundRouteParameter - a route has no binding fields in Hypervel, so
+    // there are no "team:slug" defaults.
+
+    public function testDefaultRemainsAuthoritativeForExplicitNull(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
             Request::create('https://www.foo.com/')
         );
 
-        $url->defaults([
-            'team' => 'plain-team',
-            'team:slug' => 'bound-team',
-        ]);
-        $routes->add(new Route(['GET'], 'teams/{team:slug}', ['as' => 'teams.show', fn () => '']));
+        $url->defaults(['team' => 'default-team']);
+        $routes->add(new Route(['GET'], 'teams/{team}', ['as' => 'teams.show', fn () => '']));
 
         $this->assertSame(
-            'https://www.foo.com/teams/bound-team',
+            'https://www.foo.com/teams/default-team',
             $url->route('teams.show', ['team' => null])
         );
     }
 
-    public function testPlainDefaultDoesNotSatisfyBoundRouteParameter(): void
+    public function testDefaultSuppliesRouteDomainParameter(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
             Request::create('https://www.foo.com/')
         );
 
-        $url->defaults(['team' => 'plain-team']);
-        $routes->add(new Route(['GET'], 'teams/{team:slug}', ['as' => 'teams.show', fn () => '']));
-
-        $this->expectException(UrlGenerationException::class);
-
-        $url->route('teams.show');
-    }
-
-    public function testBindingAwareDefaultSuppliesRouteDomainParameter(): void
-    {
-        $url = new UrlGenerator(
-            $routes = new RouteCollection,
-            Request::create('https://www.foo.com/')
-        );
-
-        $url->defaults(['team:slug' => 'bound-team']);
+        $url->defaults(['team' => 'default-team']);
         $routes->add(
             (new Route(['GET'], 'dashboard', ['as' => 'domain-dashboard', fn () => '']))
-                ->domain('{team:slug}.example.com')
+                ->domain('{team}.example.com')
         );
 
-        $this->assertSame('https://bound-team.example.com/dashboard', $url->route('domain-dashboard'));
+        $this->assertSame('https://default-team.example.com/dashboard', $url->route('domain-dashboard'));
     }
 
     public function testConsumedRootDefaultsDoNotLeakIntoTheQueryString(): void
@@ -2358,7 +2286,9 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame('https://request.example.com/en/acme/dashboard', $url->route('dashboard'));
     }
 
-    public function testComplexRouteGenerationWithDefaultsAndBindingFields(): void
+    // REMOVED: the route variants with binding fields, such as {tenant:slug} - a route has no binding fields
+    // in Hypervel, and a URL takes values, not models.
+    public function testComplexRouteGenerationWithDefaults(): void
     {
         $url = new UrlGenerator(
             $routes = new RouteCollection,
@@ -2367,20 +2297,12 @@ class RoutingUrlGeneratorTest extends TestCase
 
         $url->defaults([
             'tenant' => 'defaultTenant',
-            'tenant:slug' => 'defaultTenantSlug',
             'team' => 'defaultTeam',
-            'team:slug' => 'defaultTeamSlug',
             'user' => 'defaultUser',
-            'user:slug' => 'defaultUserSlug',
         ]);
-
-        $keyParam = fn ($value) => tap(new RoutableInterfaceStub, fn ($routable) => $routable->key = $value);
-        $slugParam = fn ($value) => tap(new RoutableInterfaceStub, fn ($routable) => $routable->slug = $value);
 
         /**
          * One parameter with a default value, one without a default value.
-         *
-         * No binding fields.
          */
         $route = new Route(['GET'], 'tenantPost/{tenant}/{post}', ['as' => 'tenantPost', fn () => '']);
         $routes->add($route);
@@ -2388,113 +2310,25 @@ class RoutingUrlGeneratorTest extends TestCase
         // tenantPost: Both parameters passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantPost/concreteTenant/concretePost',
-            $url->route('tenantPost', [$keyParam('concreteTenant'), $keyParam('concretePost')]),
+            $url->route('tenantPost', ['concreteTenant', 'concretePost']),
         );
 
         // tenantPost: Both parameters passed with keys
         $this->assertSame(
             'https://www.foo.com/tenantPost/concreteTenant/concretePost',
-            $url->route('tenantPost', ['tenant' => $keyParam('concreteTenant'), 'post' => $keyParam('concretePost')]),
+            $url->route('tenantPost', ['tenant' => 'concreteTenant', 'post' => 'concretePost']),
         );
 
         // tenantPost: Tenant (with default) omitted, post passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantPost/defaultTenant/concretePost',
-            $url->route('tenantPost', [$keyParam('concretePost')]),
+            $url->route('tenantPost', ['concretePost']),
         );
 
         // tenantPost: Tenant (with default) omitted, post passed using key
         $this->assertSame(
             'https://www.foo.com/tenantPost/defaultTenant/concretePost',
-            $url->route('tenantPost', ['post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * One parameter with a default value, one without a default value.
-         *
-         * Binding field for the first {tenant} parameter with a default value.
-         */
-        $route = new Route(['GET'], 'tenantSlugPost/{tenant:slug}/{post}', ['as' => 'tenantSlugPost', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugPost: Both parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/concreteTenantSlug/concretePost',
-            $url->route('tenantSlugPost', [$slugParam('concreteTenantSlug'), $keyParam('concretePost')]),
-        );
-
-        // tenantSlugPost: Both parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/concreteTenantSlug/concretePost',
-            $url->route('tenantSlugPost', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost')]),
-        );
-
-        // tenantSlugPost: Tenant (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/defaultTenantSlug/concretePost',
-            $url->route('tenantSlugPost', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugPost: Tenant (with default) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/defaultTenantSlug/concretePost',
-            $url->route('tenantSlugPost', ['post' => $keyParam('concretePost')]),
-        );
-
-        // Repeat the two assertions above without the 'tenant' default (without slug)
-        $url->defaults(['tenant' => null]);
-
-        // tenantSlugPost: Tenant (with default) omitted, post passed positionally, with the default value for 'tenant' (without slug) removed
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/defaultTenantSlug/concretePost',
-            $url->route('tenantSlugPost', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugPost: Tenant (with default) omitted, post passed using key, with the default value for 'tenant' (without slug) removed
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/defaultTenantSlug/concretePost',
-            $url->route('tenantSlugPost', ['post' => $keyParam('concretePost')]),
-        );
-
-        // Revert the default value for the tenant parameter back
-        $url->defaults(['tenant' => 'defaultTenant']);
-
-        /**
-         * One parameter with a default value, one without a default value.
-         *
-         * Binding field for the second parameter without a default value.
-         *
-         * This is the only route in this test where we use a binding field
-         * for a parameter that does not have a default value and is not
-         * the first parameter. This is the simplest scenario so it doesn't
-         * need to be tested as repetitively as the other scenarios which are
-         * all special in some way.
-         */
-        $route = new Route(['GET'], 'tenantPostSlug/{tenant}/{post:slug}', ['as' => 'tenantPostSlug', fn () => '']);
-        $routes->add($route);
-
-        // tenantPostSlug: Both parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantPostSlug/concreteTenant/concretePostSlug',
-            $url->route('tenantPostSlug', [$keyParam('concreteTenant'), $slugParam('concretePostSlug')]),
-        );
-
-        // tenantPostSlug: Both parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantPostSlug/concreteTenant/concretePostSlug',
-            $url->route('tenantPostSlug', ['tenant' => $keyParam('concreteTenant'), 'post' => $slugParam('concretePostSlug')]),
-        );
-
-        // tenantPostSlug: Tenant (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantPostSlug/defaultTenant/concretePostSlug',
-            $url->route('tenantPostSlug', [$slugParam('concretePostSlug')]),
-        );
-
-        // tenantPostSlug: Tenant (with default) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantPostSlug/defaultTenant/concretePostSlug',
-            $url->route('tenantPostSlug', ['post' => $slugParam('concretePostSlug')]),
+            $url->route('tenantPost', ['post' => 'concretePost']),
         );
 
         /**
@@ -2509,121 +2343,25 @@ class RoutingUrlGeneratorTest extends TestCase
         // tenantTeamPost: All parameters passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantTeamPost/concreteTenant/concreteTeam/concretePost',
-            $url->route('tenantTeamPost', [$keyParam('concreteTenant'), $keyParam('concreteTeam'), $keyParam('concretePost')]),
+            $url->route('tenantTeamPost', ['concreteTenant', 'concreteTeam', 'concretePost']),
         );
 
         // tenantTeamPost: Tenant (with default) omitted, team and post passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantTeamPost/defaultTenant/concreteTeam/concretePost',
-            $url->route('tenantTeamPost', [$keyParam('concreteTeam'), $keyParam('concretePost')]),
+            $url->route('tenantTeamPost', ['concreteTeam', 'concretePost']),
         );
 
         // tenantTeamPost: Tenant and team (with defaults) omitted, post passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantTeamPost/defaultTenant/defaultTeam/concretePost',
-            $url->route('tenantTeamPost', [$keyParam('concretePost')]),
+            $url->route('tenantTeamPost', ['concretePost']),
         );
 
         // tenantTeamPost: Tenant passed by key, team (with default) omitted, post passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantTeamPost/concreteTenant/defaultTeam/concretePost',
-            $url->route('tenantTeamPost', ['tenant' => $keyParam('concreteTenant'), $keyParam('concretePost')]),
-        );
-
-        /**
-         * Two parameters with a default value, one without.
-         *
-         * The first {tenant} parameter also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantSlugTeamPost/{tenant:slug}/{team}/{post}', ['as' => 'tenantSlugTeamPost', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugTeamPost: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamPost/concreteTenantSlug/concreteTeam/concretePost',
-            $url->route('tenantSlugTeamPost', [$slugParam('concreteTenantSlug'), $keyParam('concreteTeam'), $keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamPost: Tenant (with default) omitted, team and post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamPost/defaultTenantSlug/concreteTeam/concretePost',
-            $url->route('tenantSlugTeamPost', [$keyParam('concreteTeam'), $keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamPost: Tenant and team (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamPost/defaultTenantSlug/defaultTeam/concretePost',
-            $url->route('tenantSlugTeamPost', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamPost: Tenant passed by key, team (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamPost/concreteTenantSlug/defaultTeam/concretePost',
-            $url->route('tenantSlugTeamPost', ['tenant' => $slugParam('concreteTenantSlug'), $keyParam('concretePost')]),
-        );
-
-        /**
-         * Two parameters with a default value, one without.
-         *
-         * The second {team} parameter also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantTeamSlugPost/{tenant}/{team:slug}/{post}', ['as' => 'tenantTeamSlugPost', fn () => '']);
-        $routes->add($route);
-
-        // tenantTeamSlugPost: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantTeamSlugPost/concreteTenant/concreteTeamSlug/concretePost',
-            $url->route('tenantTeamSlugPost', [$keyParam('concreteTenant'), $slugParam('concreteTeamSlug'), $keyParam('concretePost')]),
-        );
-
-        // tenantTeamSlugPost: Tenant (with default) omitted, team and post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantTeamSlugPost/defaultTenant/concreteTeamSlug/concretePost',
-            $url->route('tenantTeamSlugPost', [$slugParam('concreteTeamSlug'), $keyParam('concretePost')]),
-        );
-
-        // tenantTeamSlugPost: Tenant and team (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantTeamSlugPost/defaultTenant/defaultTeamSlug/concretePost',
-            $url->route('tenantTeamSlugPost', [$keyParam('concretePost')]),
-        );
-
-        // tenantTeamSlugPost: Tenant passed by key, team (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantTeamSlugPost/concreteTenantSlug/defaultTeamSlug/concretePost',
-            $url->route('tenantTeamSlugPost', ['tenant' => $keyParam('concreteTenantSlug'), $keyParam('concretePost')]),
-        );
-
-        /**
-         * Two parameters with a default value, one without.
-         *
-         * Both parameters with default values, {tenant} and {team}, also have binding fields.
-         */
-        $route = new Route(['GET'], 'tenantSlugTeamSlugPost/{tenant:slug}/{team:slug}/{post}', ['as' => 'tenantSlugTeamSlugPost', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugTeamSlugPost: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamSlugPost/concreteTenantSlug/concreteTeamSlug/concretePost',
-            $url->route('tenantSlugTeamSlugPost', [$slugParam('concreteTenantSlug'), $slugParam('concreteTeamSlug'), $keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamSlugPost: Tenant (with default) omitted, team and post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamSlugPost/defaultTenantSlug/concreteTeamSlug/concretePost',
-            $url->route('tenantSlugTeamSlugPost', [$slugParam('concreteTeamSlug'), $keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamSlugPost: Tenant and team (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamSlugPost/defaultTenantSlug/defaultTeamSlug/concretePost',
-            $url->route('tenantSlugTeamSlugPost', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugTeamSlugPost: Tenant passed by key, team (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugTeamSlugPost/concreteTenantSlug/defaultTeamSlug/concretePost',
-            $url->route('tenantSlugTeamSlugPost', ['tenant' => $slugParam('concreteTenantSlug'), $keyParam('concretePost')]),
+            $url->route('tenantTeamPost', ['tenant' => 'concreteTenant', 'concretePost']),
         );
 
         /**
@@ -2637,130 +2375,26 @@ class RoutingUrlGeneratorTest extends TestCase
         // postUser: Both parameters passed positionally
         $this->assertSame(
             'https://www.foo.com/postUser/concretePost/concreteUser',
-            $url->route('postUser', [$keyParam('concretePost'), $keyParam('concreteUser')]),
+            $url->route('postUser', ['concretePost', 'concreteUser']),
         );
 
         // postUser: Both parameters passed with keys
         $this->assertSame(
             'https://www.foo.com/postUser/concretePost/concreteUser',
             // Reversed order just to check it doesn't matter with named parameters
-            $url->route('postUser', ['user' => $keyParam('concreteUser'), 'post' => $keyParam('concretePost')]),
+            $url->route('postUser', ['user' => 'concreteUser', 'post' => 'concretePost']),
         );
 
         // postUser: User (with default) omitted, post passed positionally
         $this->assertSame(
             'https://www.foo.com/postUser/concretePost/defaultUser',
-            $url->route('postUser', [$keyParam('concretePost')]),
+            $url->route('postUser', ['concretePost']),
         );
 
         // postUser: User (with default) omitted, post passed using key
         $this->assertSame(
             'https://www.foo.com/postUser/concretePost/defaultUser',
-            $url->route('postUser', ['post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * One parameter without a default value, one with a default value.
-         *
-         * Importantly, the parameter with the default value comes second.
-         *
-         * In this variation the first parameter, without a default value,
-         * also has a binding field.
-         */
-        $route = new Route(['GET'], 'postSlugUser/{post:slug}/{user}', ['as' => 'postSlugUser', fn () => '']);
-        $routes->add($route);
-
-        // postSlugUser: Both parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postSlugUser/concretePostSlug/concreteUser',
-            $url->route('postSlugUser', [$slugParam('concretePostSlug'), $keyParam('concreteUser')]),
-        );
-
-        // postSlugUser: Both parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/postSlugUser/concretePostSlug/concreteUser',
-            $url->route('postSlugUser', ['post' => $slugParam('concretePostSlug'), 'user' => $keyParam('concreteUser')]),
-        );
-
-        // postSlugUser: User (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postSlugUser/concretePostSlug/defaultUser',
-            $url->route('postSlugUser', [$slugParam('concretePostSlug')]),
-        );
-
-        // postSlugUser: User (with default) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/postSlugUser/concretePostSlug/defaultUser',
-            $url->route('postSlugUser', ['post' => $slugParam('concretePostSlug')]),
-        );
-
-        /**
-         * One parameter without a default value, one with a default value.
-         *
-         * Importantly, the parameter with the default value comes second.
-         *
-         * In this variation the second parameter, with a default value,
-         * also has a binding field.
-         */
-        $route = new Route(['GET'], 'postUserSlug/{post}/{user:slug}', ['as' => 'postUserSlug', fn () => '']);
-        $routes->add($route);
-
-        // postUserSlug: Both parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postUserSlug/concretePost/concreteUserSlug',
-            $url->route('postUserSlug', [$keyParam('concretePost'), $slugParam('concreteUserSlug')]),
-        );
-
-        // postUserSlug: Both parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/postUserSlug/concretePost/concreteUserSlug',
-            $url->route('postUserSlug', ['post' => $keyParam('concretePost'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // postUserSlug: User (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postUserSlug/concretePost/defaultUserSlug',
-            $url->route('postUserSlug', [$keyParam('concretePost')]),
-        );
-
-        // postUserSlug: User (with default) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/postUserSlug/concretePost/defaultUserSlug',
-            $url->route('postUserSlug', ['post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * One parameter without a default value, one with a default value.
-         *
-         * Importantly, the parameter with the default value comes second.
-         *
-         * In this variation, both parameters have binding fields.
-         */
-        $route = new Route(['GET'], 'postSlugUserSlug/{post:slug}/{user:slug}', ['as' => 'postSlugUserSlug', fn () => '']);
-        $routes->add($route);
-
-        // postSlugUserSlug: Both parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postSlugUserSlug/concretePostSlug/concreteUserSlug',
-            $url->route('postSlugUserSlug', [$slugParam('concretePostSlug'), $slugParam('concreteUserSlug')]),
-        );
-
-        // postSlugUserSlug: Both parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/postSlugUserSlug/concretePostSlug/concreteUserSlug',
-            $url->route('postSlugUserSlug', ['post' => $slugParam('concretePostSlug'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // postSlugUserSlug: User (with default) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/postSlugUserSlug/concretePostSlug/defaultUserSlug',
-            $url->route('postSlugUserSlug', [$slugParam('concretePostSlug')]),
-        );
-
-        // postSlugUserSlug: User (with default) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/postSlugUserSlug/concretePostSlug/defaultUserSlug',
-            $url->route('postSlugUserSlug', ['post' => $slugParam('concretePostSlug')]),
+            $url->route('postUser', ['post' => 'concretePost']),
         );
 
         /**
@@ -2772,247 +2406,43 @@ class RoutingUrlGeneratorTest extends TestCase
         // tenantPostUser: All parameters passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/concreteTenant/concretePost/concreteUser',
-            $url->route('tenantPostUser', [$keyParam('concreteTenant'), $keyParam('concretePost'), $keyParam('concreteUser')]),
+            $url->route('tenantPostUser', ['concreteTenant', 'concretePost', 'concreteUser']),
         );
 
         // tenantPostUser: Tenant parameter omitted, post and user passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/defaultTenant/concretePost/concreteUser',
-            $url->route('tenantPostUser', [$keyParam('concretePost'), $keyParam('concreteUser')]),
+            $url->route('tenantPostUser', ['concretePost', 'concreteUser']),
         );
 
         // tenantPostUser: Both tenant and user (with defaults) omitted, post passed positionally
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/defaultTenant/concretePost/defaultUser',
-            $url->route('tenantPostUser', [$keyParam('concretePost')]),
+            $url->route('tenantPostUser', ['concretePost']),
         );
 
         // tenantPostUser: All parameters passed with keys
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/concreteTenant/concretePost/concreteUser',
-            $url->route('tenantPostUser', ['tenant' => $keyParam('concreteTenant'), 'post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
+            $url->route('tenantPostUser', ['tenant' => 'concreteTenant', 'post' => 'concretePost', 'user' => 'concreteUser']),
         );
 
         // tenantPostUser: Both tenant and user (with defaults) omitted, post passed using key
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/defaultTenant/concretePost/defaultUser',
-            $url->route('tenantPostUser', ['post' => $keyParam('concretePost')]),
+            $url->route('tenantPostUser', ['post' => 'concretePost']),
         );
 
         // tenantPostUser: Tenant parameter (with default) omitted, post and user passed using key
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/defaultTenant/concretePost/concreteUser',
-            $url->route('tenantPostUser', ['post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
+            $url->route('tenantPostUser', ['post' => 'concretePost', 'user' => 'concreteUser']),
         );
 
         // tenantPostUser: User parameter (with default) omitted, tenant and post passed using key
         $this->assertSame(
             'https://www.foo.com/tenantPostUser/concreteTenant/concretePost/defaultUser',
-            $url->route('tenantPostUser', ['tenant' => $keyParam('concreteTenant'), 'post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * Parameter without a default value in between two parameters with a default value.
-         *
-         * In this variation of this route, the first {tenant} parameter, with a default value,
-         * also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantSlugPostUser/{tenant:slug}/{post}/{user}', ['as' => 'tenantSlugPostUser', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugPostUser: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', [$slugParam('concreteTenantSlug'), $keyParam('concretePost'), $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Tenant parameter omitted, post and user passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', [$keyParam('concretePost'), $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Both tenant and user (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUser: All parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Both tenant and user (with defaults) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', ['post' => $keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUser: Tenant parameter (with default) omitted, post and user passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', ['post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: User parameter (with default) omitted, tenant and post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * Parameter without a default value in between two parameters with a default value.
-         *
-         * In this variation of this route, the last {user} parameter, with a default value,
-         * also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantPostUserSlug/{tenant}/{post}/{user:slug}', ['as' => 'tenantPostUserSlug', fn () => '']);
-        $routes->add($route);
-
-        // tenantPostUserSlug: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/concreteTenant/concretePost/concreteUserSlug',
-            $url->route('tenantPostUserSlug', [$keyParam('concreteTenant'), $keyParam('concretePost'), $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantPostUserSlug: Tenant parameter omitted, post and user passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/defaultTenant/concretePost/concreteUserSlug',
-            $url->route('tenantPostUserSlug', [$keyParam('concretePost'), $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantPostUserSlug: Both tenant and user (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/defaultTenant/concretePost/defaultUserSlug',
-            $url->route('tenantPostUserSlug', [$keyParam('concretePost')]),
-        );
-
-        // tenantPostUserSlug: All parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/concreteTenant/concretePost/concreteUserSlug',
-            $url->route('tenantPostUserSlug', ['tenant' => $keyParam('concreteTenant'), 'post' => $keyParam('concretePost'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantPostUserSlug: Both tenant and user (with defaults) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/defaultTenant/concretePost/defaultUserSlug',
-            $url->route('tenantPostUserSlug', ['post' => $keyParam('concretePost')]),
-        );
-
-        // tenantPostUserSlug: Tenant parameter (with default) omitted, post and user passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/defaultTenant/concretePost/concreteUserSlug',
-            $url->route('tenantPostUserSlug', ['post' => $keyParam('concretePost'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantPostUserSlug: User parameter (with default) omitted, tenant and post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantPostUserSlug/concreteTenant/concretePost/defaultUserSlug',
-            $url->route('tenantPostUserSlug', ['tenant' => $keyParam('concreteTenant'), 'post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * Parameter without a default value in between two parameters with a default value.
-         *
-         * In this variation of this route, the first {tenant} parameter, with a default value,
-         * also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantSlugPostUser/{tenant:slug}/{post}/{user}', ['as' => 'tenantSlugPostUser', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugPostUser: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', [$slugParam('concreteTenantSlug'), $keyParam('concretePost'), $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Tenant parameter omitted, post and user passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', [$keyParam('concretePost'), $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Both tenant and user (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUser: All parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: Both tenant and user (with defaults) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', ['post' => $keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUser: Tenant parameter (with default) omitted, post and user passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/defaultTenantSlug/concretePost/concreteUser',
-            $url->route('tenantSlugPostUser', ['post' => $keyParam('concretePost'), 'user' => $keyParam('concreteUser')]),
-        );
-
-        // tenantSlugPostUser: User parameter (with default) omitted, tenant and post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUser/concreteTenantSlug/concretePost/defaultUser',
-            $url->route('tenantSlugPostUser', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost')]),
-        );
-
-        /**
-         * Parameter without a default value in between two parameters with a default value.
-         *
-         * In this variation of this route, both fields with a default value, {tenant} and
-         * {user}, also have binding fields.
-         */
-        $route = new Route(['GET'], 'tenantSlugPostUserSlug/{tenant:slug}/{post}/{user:slug}', ['as' => 'tenantSlugPostUserSlug', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugPostUserSlug: All parameters passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/concreteTenantSlug/concretePost/concreteUserSlug',
-            $url->route('tenantSlugPostUserSlug', [$slugParam('concreteTenantSlug'), $keyParam('concretePost'), $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantSlugPostUserSlug: Tenant parameter omitted, post and user passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/defaultTenantSlug/concretePost/concreteUserSlug',
-            $url->route('tenantSlugPostUserSlug', [$keyParam('concretePost'), $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantSlugPostUserSlug: Both tenant and user (with defaults) omitted, post passed positionally
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/defaultTenantSlug/concretePost/defaultUserSlug',
-            $url->route('tenantSlugPostUserSlug', [$keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUserSlug: All parameters passed with keys
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/concreteTenantSlug/concretePost/concreteUserSlug',
-            $url->route('tenantSlugPostUserSlug', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantSlugPostUserSlug: Both tenant and user (with defaults) omitted, post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/defaultTenantSlug/concretePost/defaultUserSlug',
-            $url->route('tenantSlugPostUserSlug', ['post' => $keyParam('concretePost')]),
-        );
-
-        // tenantSlugPostUserSlug: Tenant parameter (with default) omitted, post and user passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/defaultTenantSlug/concretePost/concreteUserSlug',
-            $url->route('tenantSlugPostUserSlug', ['post' => $keyParam('concretePost'), 'user' => $slugParam('concreteUserSlug')]),
-        );
-
-        // tenantSlugPostUserSlug: User parameter (with default) omitted, tenant and post passed using key
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPostUserSlug/concreteTenantSlug/concretePost/defaultUserSlug',
-            $url->route('tenantSlugPostUserSlug', ['tenant' => $slugParam('concreteTenantSlug'), 'post' => $keyParam('concretePost')]),
+            $url->route('tenantPostUser', ['tenant' => 'concreteTenant', 'post' => 'concretePost']),
         );
     }
 
@@ -3111,11 +2541,8 @@ class RoutingUrlGeneratorTest extends TestCase
 
         $url->defaults([
             'tenant' => 'defaultTenant',
-            'tenant:slug' => 'defaultTenantSlug',
             'user' => 'defaultUser',
         ]);
-
-        $slugParam = fn ($value) => tap(new RoutableInterfaceStub, fn ($routable) => $routable->slug = $value);
 
         /**
          * One parameter with a default value, one parameter without a default value.
@@ -3145,38 +2572,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame(
             'https://www.foo.com/tenantPost/concreteTenant/concretePost?extra=query',
             $url->route('tenantPost', ['concreteTenant', 'extra' => 'query', 'concretePost']),
-        );
-
-        /**
-         * One parameter with a default value, one parameter without a default value.
-         *
-         * The first parameter with a default value, {tenant}, also has a binding field.
-         */
-        $route = new Route(['GET'], 'tenantSlugPost/{tenant:slug}/{post}', ['as' => 'tenantSlugPost', fn () => '']);
-        $routes->add($route);
-
-        // tenantSlugPost: Extra positional parameters without values are interpreted as query strings
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/concreteTenantSlug/concretePost?extraQuery',
-            $url->route('tenantSlugPost', [$slugParam('concreteTenantSlug'), 'concretePost', 'extraQuery']),
-        );
-
-        // tenantSlugPost: Query parameters without values go at the end
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/concreteTenantSlug/concretePost?extra=query&extraQuery',
-            $url->route('tenantSlugPost', [$slugParam('concreteTenantSlug'), 'concretePost', 'extraQuery', 'extra' => 'query']),
-        );
-
-        // tenantSlugPost: Defaults can be used with *named* query parameters
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/defaultTenantSlug/concretePost?extra=query',
-            $url->route('tenantSlugPost', ['concretePost', 'extra' => 'query']),
-        );
-
-        // tenantSlugPost: Named query parameters can be placed anywhere in the parameters array
-        $this->assertSame(
-            'https://www.foo.com/tenantSlugPost/concreteTenantSlug/concretePost?extra=query',
-            $url->route('tenantSlugPost', [$slugParam('concreteTenantSlug'), 'extra' => 'query', 'concretePost']),
         );
 
         /**
@@ -3396,45 +2791,6 @@ class RoutingUrlGeneratorTest extends TestCase
             'https://www.foo.com/tenantPostUserOptionalMethod/concreteTenant/concretePost/concreteUser/concreteMethod',
             $url->route('tenantPostUserOptionalMethod', ['concreteTenant', 'concretePost', 'concreteUser', 'concreteMethod']),
         );
-    }
-}
-
-class RoutableInterfaceStub implements UrlRoutable
-{
-    public mixed $key = null;
-
-    public string $slug = 'test-slug';
-
-    /**
-     * Get the value of the model's route key.
-     */
-    public function getRouteKey(): mixed
-    {
-        return $this->{$this->getRouteKeyName()};
-    }
-
-    /**
-     * Get the route key for the model.
-     */
-    public function getRouteKeyName(): string
-    {
-        return 'key';
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?Model
-    {
-        return null;
-    }
-
-    /**
-     * Retrieve the child model for a bound value.
-     */
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field = null): ?Model
-    {
-        return null;
     }
 }
 

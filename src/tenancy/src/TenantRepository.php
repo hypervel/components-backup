@@ -15,10 +15,11 @@ use Hypervel\Tenancy\Enums\DomainCanonicalBehavior;
 use Hypervel\Tenancy\Exceptions\MisconfigurationException;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Resolution\DomainRecord;
-use Hypervel\Tenancy\Resolution\TenantBindingFieldFormatter;
+use Hypervel\Tenancy\Resolution\TenantPathParameterFormatter;
 
 use function array_key_exists;
 use function array_unique;
+use function array_values;
 use function is_string;
 use function strtolower;
 
@@ -33,7 +34,7 @@ class TenantRepository
         protected TenancyCache $cache,
         protected Repository $config,
         protected DatabaseManager $database,
-        protected TenantBindingFieldFormatter $bindingFields,
+        protected TenantPathParameterFormatter $formatter,
     ) {
     }
 
@@ -72,7 +73,7 @@ class TenantRepository
     }
 
     /**
-     * Find a tenant by an exact serialized physical binding field.
+     * Find a tenant by the exact serialized value of a column.
      */
     public function findByColumn(
         string $field,
@@ -82,7 +83,7 @@ class TenantRepository
         $read = function () use ($field, $value): ?string {
             $tenant = $this->newTenantQuery()->useWritePdo()->where($field, $value)->first();
 
-            return $tenant !== null && $this->bindingFields->format($tenant, $field) === $value
+            return $tenant !== null && $this->formatter->format($tenant, $field) === $value
                 ? $tenant->getTenantKey() : null;
         };
 
@@ -92,7 +93,7 @@ class TenantRepository
         }
 
         $tenant = $this->findByKey($key);
-        if ($tenant !== null && $this->bindingFields->format($tenant, $field) === $value) {
+        if ($tenant !== null && $this->formatter->format($tenant, $field) === $value) {
             return $tenant;
         }
 
@@ -100,7 +101,7 @@ class TenantRepository
         $key = $this->cache->remember($cacheKey, $this->tenantModel(...), $read);
         $tenant = $key === null ? null : $this->findByKey($key);
 
-        return $tenant !== null && $this->bindingFields->format($tenant, $field) === $value ? $tenant : null;
+        return $tenant !== null && $this->formatter->format($tenant, $field) === $value ? $tenant : null;
     }
 
     /**
@@ -227,21 +228,21 @@ class TenantRepository
     {
         $keys = [$this->tenantCacheKey($tenant->getTenantKey())];
         $original = null;
-        /** @var list<string> $fields */
-        $fields = $this->config->array('tenancy.resolvers.path.allowed_binding_fields');
+        /** @var array<string, string> $parameters */
+        $parameters = $this->config->array('tenancy.resolvers.path.parameters');
 
-        foreach (array_unique(['slug', ...$fields]) as $field) {
+        foreach (array_unique(['slug', ...array_values($parameters)]) as $field) {
             if ($field === 'id' || $field === 'short_key' || ($changedBindingsOnly && ! $tenant->isDirty($field))) {
                 continue;
             }
 
             if ($changedBindingsOnly && $tenant->getRawOriginal($field) !== null) {
                 $original ??= $tenant->newInstance([], true)->setRawAttributes($tenant->getRawOriginal(), true);
-                $keys[] = $this->bindingCacheKey($field, $this->bindingFields->format($original, $field));
+                $keys[] = $this->bindingCacheKey($field, $this->formatter->format($original, $field));
             }
 
             if ($tenant->getAttribute($field) !== null) {
-                $keys[] = $this->bindingCacheKey($field, $this->bindingFields->format($tenant, $field));
+                $keys[] = $this->bindingCacheKey($field, $this->formatter->format($tenant, $field));
             }
         }
 

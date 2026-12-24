@@ -1,23 +1,17 @@
 import { expect, it, test } from "vite-plus/test";
 import {
     edit,
-    external,
     show,
 } from "./.generated/actions/Hypervel/Tests/Wayfinder/Fixtures/Controllers/KeyController";
 
-it("can pass primitive values to routes with custom keys", () => {
+it("can pass primitive values to routes", () => {
     expect(edit.url({ key: "547a7452-9dc5-4f64-a275-d646dea6ebcf" })).toBe(
         "/keys/547a7452-9dc5-4f64-a275-d646dea6ebcf/edit",
     );
 });
 
-it("can pass objects with custom key", () => {
-    const key = { uuid: "547a7452-9dc5-4f64-a275-d646dea6ebcf" };
-
-    expect(edit.url({ key })).toBe(
-        "/keys/547a7452-9dc5-4f64-a275-d646dea6ebcf/edit",
-    );
-});
+// REMOVED: "can pass objects with custom key" and "model binding fields may use non-identifier property
+// names" - Hypervel has no route model binding, so a route parameter has no key to read from an object.
 
 test("route parameters use backend-equivalent encoding", () => {
     expect(show.url("hello world/ünicode'()")).toBe(
@@ -49,13 +43,6 @@ test("required route parameters reject empty values by name", () => {
     expect(() => show.url({ key: "" })).toThrow(
         "Missing required route parameter: key.",
     );
-});
-
-test("model binding fields may use non-identifier property names", () => {
-    expect(external.url({ key: { "external-id": "value" } })).toBe(
-        "/keys/value/external",
-    );
-    expect(external.url({ key: "value" })).toBe("/keys/value/external");
 });
 
 test("definition", () => {

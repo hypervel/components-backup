@@ -11,21 +11,19 @@ use Hypervel\Container\Container;
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
 use Hypervel\Contracts\Container\Container as ContainerContract;
-use Hypervel\Contracts\Routing\BindingRegistrar;
-use Hypervel\Database\Capsule\Manager as Capsule;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
-use Hypervel\Routing\RouteBinding;
 use Hypervel\Tests\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Workbench\App\Models\User;
 
 use function array_map;
+use function sprintf;
 use function str_starts_with;
 use function substr;
 
@@ -51,23 +49,21 @@ class BroadcasterTest extends TestCase
 
     public function testExtractingParametersWhileCheckingForUserAccess(): void
     {
-        $callback = function (mixed $user, BroadcasterTestEloquentModelStub $model, string $nonModel): void {
+        $callback = function (mixed $user, string $model, string $nonModel): void {
         };
         $parameters = $this->broadcaster->extractAuthParameters('asd.{model}.{nonModel}', 'asd.1.something', $callback);
-        $this->assertCount(2, $parameters);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $parameters[0]);
-        $this->assertSame('1', $parameters[0]->boundValue);
-        $this->assertSame('something', $parameters[1]);
+        $this->assertSame(['1', 'something'], $parameters);
 
-        $callback = function (mixed $user, BroadcasterTestEloquentModelStub $model, BroadcasterTestEloquentModelStub $model2, string $something): void {
+        $callback = function (mixed $user, int $model, string $model2, string $something): void {
         };
         $parameters = $this->broadcaster->extractAuthParameters('asd.{model}.{model2}.{nonModel}', 'asd.1.uid.something', $callback);
-        $this->assertCount(3, $parameters);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $parameters[0]);
-        $this->assertSame('1', $parameters[0]->boundValue);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $parameters[1]);
-        $this->assertSame('uid', $parameters[1]->boundValue);
-        $this->assertSame('something', $parameters[2]);
+        $this->assertSame([1, 'uid', 'something'], $parameters);
+
+        // Values reach the callback by position, so the parameter in each position decides the type.
+        $callback = function (mixed $user, string $second, int $first): void {
+        };
+        $parameters = $this->broadcaster->extractAuthParameters('asd.{first}.{second}', 'asd.uid.7', $callback);
+        $this->assertSame(['uid', 7], $parameters);
 
         $callback = function (mixed $user): void {
         };
@@ -79,29 +75,17 @@ class BroadcasterTest extends TestCase
         $parameters = $this->broadcaster->extractAuthParameters('asd', 'asd', $callback);
         $this->assertSame([], $parameters);
 
-        // Test Explicit Binding...
-        $binder = Double::for(BindingRegistrar::class)->strict();
-        $binder->expects('getBindingCallback')->times(2)->with('model')->returns(function (): string {
-            return 'bound';
-        });
-        $this->container->instance(BindingRegistrar::class, $binder);
-        $callback = function (mixed $user, mixed $model): void {
-        };
-        $parameters = $this->broadcaster->extractAuthParameters('something.{model}', 'something.1', $callback);
-        $this->assertEquals(['bound'], $parameters);
+        // REMOVED: the explicit binding case - Hypervel has no route model binding; the callback queries for its model.
     }
 
     public function testCanUseChannelClasses(): void
     {
         $parameters = $this->broadcaster->extractAuthParameters('asd.{model}.{nonModel}', 'asd.1.something', DummyBroadcastingChannel::class);
-        $this->assertCount(2, $parameters);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $parameters[0]);
-        $this->assertSame('1', $parameters[0]->boundValue);
-        $this->assertSame('something', $parameters[1]);
+        $this->assertSame([1, 'something'], $parameters);
     }
 
     #[DataProvider('callableChannelHandlers')]
-    public function testCallableChannelHandlersReceiveTheUserAndBoundModel(callable $handler): void
+    public function testCallableChannelHandlersReceiveTheUserAndChannelValue(callable $handler): void
     {
         $user = new DummyUser;
         $request = Double::for(Request::class, override: true)->strict();
@@ -112,8 +96,7 @@ class BroadcasterTest extends TestCase
         $result = $this->broadcaster->verifyAccess($request->instance(), 'orders.5');
 
         $this->assertSame($user, $result['user']);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $result['order']);
-        $this->assertSame('5', $result['order']->boundValue);
+        $this->assertSame(5, $result['order']);
     }
 
     /**
@@ -128,19 +111,24 @@ class BroadcasterTest extends TestCase
         ];
     }
 
-    public function testModelRouteBinding(): void
-    {
-        $binder = Double::for(BindingRegistrar::class)->strict();
-        $routeModelCallback = RouteBinding::forModel($this->container, BroadcasterTestEloquentModelStub::class);
+    // REMOVED: testModelRouteBinding - Hypervel has no route model binding.
 
-        $binder->expects('getBindingCallback')->times(2)->with('model')->returns($routeModelCallback);
-        $this->container->instance(BindingRegistrar::class, $binder);
-        $callback = function (mixed $user, mixed $model): void {
+    public function testModelTypedChannelParameterIsRejected(): void
+    {
+        // The first parameter is the authenticated user, which may be a model.
+        $callback = function (BroadcasterTestEloquentModelStub $user, string $order): void {
         };
-        $parameters = $this->broadcaster->extractAuthParameters('something.{model}', 'something.1', $callback);
-        $this->assertCount(1, $parameters);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $parameters[0]);
-        $this->assertSame('1', $parameters[0]->boundValue);
+        $this->assertSame(['5'], $this->broadcaster->extractAuthParameters('orders.{order}', 'orders.5', $callback));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(sprintf(
+            'Route model binding is not supported, so the channel [orders.{order}] cannot take the model [%s] as $order.',
+            BroadcasterTestEloquentModelStub::class,
+        ));
+
+        $callback = function (mixed $user, BroadcasterTestEloquentModelStub $order): void {
+        };
+        $this->broadcaster->extractAuthParameters('orders.{order}', 'orders.5', $callback);
     }
 
     public function testUnknownChannelAuthHandlerTypeThrowsException(): void
@@ -161,29 +149,22 @@ class BroadcasterTest extends TestCase
         $this->assertSame([], $this->broadcaster->retrieveChannelOptions('somethingelse'));
     }
 
-    public function testNotFoundThrowsHttpException(): void
+    // REMOVED: testNotFoundThrowsHttpException - Hypervel has no route model binding; the callback denies a missing model.
+
+    #[TestWith(['missing'])]
+    #[TestWith(['01'])]
+    #[TestWith(['+1'])]
+    #[TestWith(['1x'])]
+    #[TestWith(['9223372036854775808'])]
+    public function testMalformedIntegerChannelKeyDeniesAccess(string $key): void
     {
-        $this->expectException(HttpException::class);
-
-        $callback = function (mixed $user, BroadcasterTestEloquentModelNotFoundStub $model): void {
-        };
-        $this->broadcaster->extractAuthParameters('asd.{model}', 'asd.1', $callback);
-    }
-
-    public function testMalformedIntegerChannelKeyDeniesAccess(): void
-    {
-        $database = new Capsule;
-        $database->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
-        $database->bootEloquent();
-        $database->getConnection()->statement('create table users (id integer primary key)');
-        $database->getConnection()->table('users')->insert(['id' => 1]);
-
-        $this->broadcaster->channel('accounts.{account}', fn (DummyUser $user, User $account): int => $account->getKey());
+        // The parameter is named differently from the wildcard: values are matched by position.
+        $this->broadcaster->channel('accounts.{account}', fn (DummyUser $user, int $accountId): int => $accountId);
         $request = $this->requestResolvingUsers(['' => new DummyUser]);
         $this->assertSame(1, $this->broadcaster->verifyAccess($request, 'accounts.1'));
 
         $this->expectException(AccessDeniedHttpException::class);
-        $this->broadcaster->verifyAccess($request, 'accounts.missing');
+        $this->broadcaster->verifyAccess($request, "accounts.{$key}");
     }
 
     public function testCanRegisterChannelsWithoutOptions(): void
@@ -370,7 +351,7 @@ class BroadcasterTest extends TestCase
         ));
     }
 
-    public function testChannelAuthorizerRewritesTheNameBeforeGuardLookupBindingAndInvocation(): void
+    public function testChannelAuthorizerRewritesTheNameBeforeGuardLookupAndInvocation(): void
     {
         $request = Double::for(Request::class, override: true)->strict();
         $user = new DummyUser;
@@ -390,7 +371,7 @@ class BroadcasterTest extends TestCase
 
         $this->broadcaster->channel(
             'application.orders.{order}',
-            function (DummyUser $user, BroadcasterTestEloquentModelStub $order) use (&$receivedUser, &$receivedOrder): bool {
+            function (DummyUser $user, int $order) use (&$receivedUser, &$receivedOrder): bool {
                 $receivedUser = $user;
                 $receivedOrder = $order;
 
@@ -408,8 +389,7 @@ class BroadcasterTest extends TestCase
         );
         $this->assertSame(1, $calls);
         $this->assertSame($user, $receivedUser);
-        $this->assertInstanceOf(BroadcasterTestEloquentModelStub::class, $receivedOrder);
-        $this->assertSame('5', $receivedOrder->boundValue);
+        $this->assertSame(5, $receivedOrder);
     }
 
     public function testChannelAuthorizerDeniesBeforeTheChannelCallbackRuns(): void
@@ -612,14 +592,10 @@ class BroadcasterTest extends TestCase
         $this->assertArrayHasKey('orders.{order}', Broadcaster::globalChannels());
     }
 
-    public function testAuthorizedChannelAuthorizeUserDeniesBeforeBindingAndCallback(): void
+    public function testAuthorizedChannelAuthorizeUserDeniesBeforeTheCallback(): void
     {
         $user = new DummyUser;
         $callbackCalled = false;
-
-        $binder = Double::for(BindingRegistrar::class)->strict();
-        $binder->expects('getBindingCallback')->never();
-        $this->container->instance(BindingRegistrar::class, $binder);
 
         Broadcaster::authorizeChannelsUsing(static fn (Request $request, string $channel): AuthorizedChannel => new AuthorizedChannel(
             $channel,
@@ -880,45 +856,6 @@ class StringableBroadcastChannel
 
 class BroadcasterTestEloquentModelStub extends Model
 {
-    public string $boundValue = '';
-
-    /**
-     * Get the route key for the model.
-     */
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?self
-    {
-        $instance = new static;
-        $instance->boundValue = (string) $value;
-
-        return $instance;
-    }
-}
-
-class BroadcasterTestEloquentModelNotFoundStub extends Model
-{
-    /**
-     * Get the route key for the model.
-     */
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?self
-    {
-        return null;
-    }
 }
 
 class DummyBroadcastingChannel
@@ -926,7 +863,7 @@ class DummyBroadcastingChannel
     /**
      * Authorize access to the channel.
      */
-    public function join(mixed $user, BroadcasterTestEloquentModelStub $model, string $nonModel): void
+    public function join(mixed $user, int $model, string $nonModel): void
     {
     }
 }
@@ -934,25 +871,25 @@ class DummyBroadcastingChannel
 class BroadcasterTestCallableChannelHandler
 {
     /**
-     * Return the user and model passed to the channel handler.
+     * Return the user and channel value passed to the channel handler.
      */
-    public function authorize(DummyUser $user, BroadcasterTestEloquentModelStub $order): array
+    public function authorize(DummyUser $user, int $order): array
     {
         return ['user' => $user, 'order' => $order];
     }
 
     /**
-     * Return the user and model passed to the static channel handler.
+     * Return the user and channel value passed to the static channel handler.
      */
-    public static function authorizeStatic(DummyUser $user, BroadcasterTestEloquentModelStub $order): array
+    public static function authorizeStatic(DummyUser $user, int $order): array
     {
         return ['user' => $user, 'order' => $order];
     }
 
     /**
-     * Return the user and model passed to the invokable channel handler.
+     * Return the user and channel value passed to the invokable channel handler.
      */
-    public function __invoke(DummyUser $user, BroadcasterTestEloquentModelStub $order): array
+    public function __invoke(DummyUser $user, int $order): array
     {
         return ['user' => $user, 'order' => $order];
     }

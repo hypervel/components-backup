@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Hypervel\Tenancy\Exceptions;
 
+use function array_map;
+use function implode;
+
 class TenantUrlUnavailableException extends TenancyException
 {
     /**
@@ -51,14 +54,18 @@ class TenantUrlUnavailableException extends TenancyException
     }
 
     /**
-     * Create an exception for a path-resolved route missing the tenant placeholder.
+     * Create an exception for a path-resolved route missing a tenant placeholder.
+     *
+     * @param list<string> $parameters the configured tenant path parameter names
      */
     public static function missingPathParameter(
         string $route,
         string $role,
-        string $parameter,
+        array $parameters,
     ): self {
-        return new self("Route [{$route}] does not declare tenant path parameter [{{$parameter}}] required for path-resolved role [{$role}].");
+        $placeholders = implode(', ', array_map(static fn (string $parameter): string => "{{$parameter}}", $parameters));
+
+        return new self("Route [{$route}] does not declare a tenant path parameter ({$placeholders}) required for path-resolved role [{$role}].");
     }
 
     /**

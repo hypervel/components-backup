@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\Routing\UrlSigningTest;
 
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Exceptions\InvalidSignatureException;
 use Hypervel\Routing\Middleware\ValidateSignature;
@@ -64,14 +63,11 @@ class UrlSigningTest extends TestCase
 
     public function testSigningUrlWithCustomRouteSlug(): void
     {
-        Route::get('/foo/{post:slug}', function (Request $request, $slug) {
+        Route::get('/foo/{post}', function (Request $request, $slug) {
             return ['slug' => $slug, 'valid' => $request->hasValidSignature() ? 'valid' : 'invalid'];
         })->name('foo');
 
-        $model = new RoutableInterfaceStub;
-        $model->routable = 'routable-slug';
-
-        $this->assertIsString($url = URL::signedRoute('foo', ['post' => $model]));
+        $this->assertIsString($url = URL::signedRoute('foo', ['post' => 'routable-slug']));
 
         tap($this->get($url), function ($response) {
             $this->assertSame('valid', $response->original['valid']);
@@ -83,19 +79,16 @@ class UrlSigningTest extends TestCase
 
     public function testSigningUrlWithPercentSignInRouteSlug(): void
     {
-        Route::get('/foo/{post:slug}', function (Request $request, string $slug): array {
+        Route::get('/foo/{post}', function (Request $request, string $slug): array {
             return ['slug' => $slug, 'valid' => $request->hasValidSignature() ? 'valid' : 'invalid'];
         })->name('foo');
 
-        $model = new RoutableInterfaceStub;
-        $model->slug = '%66oo';
-
         // The percent sign has to be escaped in the generated URL. Otherwise the router
-        // decodes "%66" back into an "f" when matching the URL and binds a different
-        // model than the one the URL was generated for...
+        // decodes "%66" back into an "f" when matching the URL and hands the action a
+        // different value than the one the URL was generated for...
         $this->assertSame(
             '/foo/%2566oo',
-            parse_url($url = URL::signedRoute('foo', ['post' => $model]), PHP_URL_PATH)
+            parse_url($url = URL::signedRoute('foo', ['post' => '%66oo']), PHP_URL_PATH)
         );
 
         tap($this->get($url), function (TestResponse $response): void {
@@ -297,14 +290,11 @@ class UrlSigningTest extends TestCase
 
     public function testSignedMiddlewareWithRoutableParameter(): void
     {
-        $model = new RoutableInterfaceStub;
-        $model->routable = 'routable';
-
         Route::get('/foo/{bar}', function (Request $request, $routable) {
             return $request->hasValidSignature() ? $routable : 'invalid';
         })->name('foo');
 
-        $this->assertIsString($url = URL::signedRoute('foo', $model));
+        $this->assertIsString($url = URL::signedRoute('foo', 'routable'));
         $this->assertSame('routable', $this->get($url)->original);
     }
 
@@ -445,35 +435,6 @@ class UrlSigningTest extends TestCase
                 $this->ignore = $ignore;
             }
         };
-    }
-}
-
-class RoutableInterfaceStub implements UrlRoutable
-{
-    public mixed $key = null;
-
-    public mixed $routable = null;
-
-    public string $slug = 'routable-slug';
-
-    public function getRouteKey(): mixed
-    {
-        return $this->{$this->getRouteKeyName()};
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'routable';
-    }
-
-    public function resolveRouteBinding(mixed $routeKey, ?string $field = null): ?static
-    {
-        return null;
-    }
-
-    public function resolveChildRouteBinding(string $childType, mixed $routeKey, ?string $field = null): ?static
-    {
-        return null;
     }
 }
 

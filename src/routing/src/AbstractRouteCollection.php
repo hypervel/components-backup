@@ -256,11 +256,9 @@ abstract class AbstractRouteCollection implements RouteCollectionInterface
                 'fallback' => $route->isFallback,
                 'defaults' => $route->defaults,
                 'wheres' => $route->wheres,
-                'bindingFields' => $route->bindingFields(),
                 'lockSeconds' => $route->locksFor(),
                 'waitSeconds' => $route->waitsFor(),
                 'readOnlySession' => $route->hasReadOnlySession(),
-                'withTrashed' => $route->allowsTrashedBindings(),
             ];
         }
 

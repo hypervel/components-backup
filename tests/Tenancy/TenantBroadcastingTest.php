@@ -197,15 +197,15 @@ class TenantBroadcastingTest extends TestCase
         $tenant = $this->tenant('acme');
         $this->app->make(TenancyManager::class)->setTenant($tenant);
         $user = new TenantBroadcastingUser;
-        $boundOrder = null;
+        $receivedOrder = null;
 
         Broadcast::channel(
             'orders.{order}',
             function (
                 TenantBroadcastingUser $authenticatedUser,
-                TenantBroadcastingOrder $order,
-            ) use ($user, &$boundOrder): bool {
-                $boundOrder = $order;
+                int $order,
+            ) use ($user, &$receivedOrder): bool {
+                $receivedOrder = $order;
 
                 return $authenticatedUser === $user;
             },
@@ -231,11 +231,7 @@ class TenantBroadcastingTest extends TestCase
         $this->assertTrue(
             $broadcaster->getChannels()->has('orders.{order}'),
         );
-        $this->assertInstanceOf(
-            TenantBroadcastingOrder::class,
-            $boundOrder,
-        );
-        $this->assertSame('5', $boundOrder->boundValue);
+        $this->assertSame(5, $receivedOrder);
     }
 
     /**
@@ -657,24 +653,6 @@ class InspectableTenantBroadcaster extends Broadcaster
             $channel,
             $guarded,
         );
-    }
-}
-
-class TenantBroadcastingOrder extends Model
-{
-    public string $boundValue = '';
-
-    /**
-     * Resolve the model for a bound channel parameter.
-     */
-    public function resolveRouteBinding(
-        mixed $value,
-        ?string $field = null,
-    ): ?self {
-        $instance = new static;
-        $instance->boundValue = (string) $value;
-
-        return $instance;
     }
 }
 

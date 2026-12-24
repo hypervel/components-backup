@@ -42,14 +42,6 @@ class ChirpController
      */
     public function find(int $id): JsonResponse
     {
-        return response()->json(Chirp::query()->findOrFail($id));
-    }
-
-    /**
-     * Return the same chirp using implicit model binding.
-     */
-    public function bound(Chirp $chirp): JsonResponse
-    {
-        return response()->json($chirp);
+        return response()->json(Chirp::query()->find($id) ?? abort(404));
     }
 }

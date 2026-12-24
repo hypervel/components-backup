@@ -48,15 +48,10 @@ use UnitEnum;
 
 use function array_any;
 use function array_fill_keys;
-use function array_flip;
-use function array_intersect_key;
 use function array_key_exists;
-use function array_keys;
 use function array_last;
 use function array_map;
 use function array_merge;
-use function array_search;
-use function array_values;
 use function explode;
 use function func_get_args;
 use function Hypervel\Support\enum_value;
@@ -64,16 +59,17 @@ use function implode;
 use function in_array;
 use function is_a;
 use function is_array;
-use function is_int;
 use function is_null;
 use function is_string;
 use function ltrim;
 use function method_exists;
+use function preg_match;
 use function preg_match_all;
 use function preg_replace;
 use function rtrim;
 use function serialize;
 use function spl_object_id;
+use function sprintf;
 use function str_replace;
 use function str_starts_with;
 use function trim;
@@ -159,11 +155,6 @@ class Route
     protected ?array $optionalParameterNames = null;
 
     /**
-     * Indicates "trashed" models can be retrieved when resolving implicit model bindings for this route.
-     */
-    protected bool $withTrashedBindings = false;
-
-    /**
      * Indicates the maximum number of seconds the route should acquire a session lock for.
      */
     protected ?int $lockSeconds = null;
@@ -237,13 +228,6 @@ class Route
     protected ?object $callable = null;
 
     /**
-     * The resolved missing model handler for the route.
-     *
-     * Same caching rationale as $callable — avoids repeated unserialize().
-     */
-    protected ?Closure $missing = null;
-
-    /**
      * The cached callable dispatcher instance.
      */
     protected ?CallableDispatcher $callableDispatcher = null;
@@ -299,13 +283,6 @@ class Route
      * The container instance used by the route.
      */
     protected ?Container $container = null;
-
-    /**
-     * The fields that implicit binding should use for a given parameter.
-     *
-     * @var array<string, ?string>
-     */
-    protected array $bindingFields = [];
 
     /**
      * The validators used by the routes.
@@ -850,86 +827,17 @@ class Route
     /**
      * Get the parameters that are listed in the route / controller signature.
      *
-     * @param array<string, mixed>|string $conditions
+     * Unlike Laravel, this takes no conditions: the subclass filter only served route model binding.
+     *
      * @return array<int, ReflectionParameter>
      */
-    public function signatureParameters(array|string $conditions = []): array
+    public function signatureParameters(): array
     {
-        if (is_string($conditions)) {
-            $conditions = ['subClass' => $conditions];
-        }
-
-        return RouteSignatureParameters::fromAction($this->action, $conditions);
+        return RouteSignatureParameters::fromAction($this->action);
     }
 
-    /**
-     * Get the binding field for the given parameter.
-     */
-    public function bindingFieldFor(string|int $parameter): ?string
-    {
-        $fields = is_int($parameter) ? array_values($this->bindingFields) : $this->bindingFields;
-
-        return $fields[$parameter] ?? null;
-    }
-
-    /**
-     * Get the binding fields for the route.
-     *
-     * @return array<string, ?string>
-     */
-    public function bindingFields(): array
-    {
-        return $this->bindingFields;
-    }
-
-    /**
-     * Set the binding fields for the route.
-     *
-     * @param array<string, ?string> $bindingFields
-     * @return $this
-     */
-    public function setBindingFields(array $bindingFields): static
-    {
-        $this->bindingFields = $bindingFields;
-
-        return $this;
-    }
-
-    /**
-     * Get the parent parameter of the given parameter.
-     */
-    public function parentOfParameter(string $parameter): mixed
-    {
-        $parameters = $this->parameters();
-        $keys = array_keys($parameters);
-        $key = array_search($parameter, $keys);
-
-        if ($key === 0 || $key === false) {
-            return null;
-        }
-
-        return $parameters[$keys[$key - 1]];
-    }
-
-    /**
-     * Allow "trashed" models to be retrieved when resolving implicit model bindings for this route.
-     *
-     * @return $this
-     */
-    public function withTrashed(bool $withTrashed = true): static
-    {
-        $this->withTrashedBindings = $withTrashed;
-
-        return $this;
-    }
-
-    /**
-     * Determine if the route allows "trashed" models to be retrieved when resolving implicit model bindings.
-     */
-    public function allowsTrashedBindings(): bool
-    {
-        return $this->withTrashedBindings;
-    }
+    // Unlike Laravel, there is no route model binding, so a route has no binding fields, no withTrashed(),
+    // no scoped bindings and no missing() callback. A controller takes the route value and queries.
 
     /**
      * Set a default value for the route.
@@ -1073,30 +981,42 @@ class Route
             throw new InvalidArgumentException('Enum must be string backed.');
         }
 
-        $parsed = RouteUri::parse($domain);
+        $this->ensureNoBindingField($domain);
 
-        $this->resetRoutePattern(keepPath: true);
-        $this->action['domain'] = $parsed->uri;
-        $this->bindingFields = array_merge($this->bindingFields, $parsed->bindingFields);
+        $this->resetRoutePattern();
+        $this->action['domain'] = $domain;
 
         return $this;
     }
 
     /**
-     * Keep only the binding fields from the part of the route that didn't change.
+     * Forget what was worked out from the route's domain and URI.
      */
-    private function resetRoutePattern(bool $keepPath): void
+    private function resetRoutePattern(): void
     {
         $this->parameterNames = null;
         $this->optionalParameterNames = null;
         $this->compiled = null;
+    }
 
-        if ($this->bindingFields !== []) {
-            $unchanged = $keepPath ? $this->uri : ($this->getDomain() ?? '');
-            $this->bindingFields = array_intersect_key(
-                $this->bindingFields,
-                array_flip($this->parameterNamesIn($unchanged))
-            );
+    /**
+     * Ensure a domain or URI does not use the field form of a parameter, such as {post:slug}.
+     *
+     * Unlike Laravel, the form is rejected: it named the column for route model binding, which does not
+     * exist. Left alone, the placeholder would not match a parameter at all.
+     *
+     * @throws LogicException
+     */
+    private function ensureNoBindingField(string $pattern): void
+    {
+        if (preg_match('/\{(\w+):(\w+)\??\}/', $pattern, $matches) === 1) {
+            throw new LogicException(sprintf(
+                'The route [%s] uses the parameter [%s], but route model binding is not supported. Write {%s} and query by [%s] in the controller.',
+                $pattern,
+                $matches[0],
+                $matches[1],
+                $matches[2],
+            ));
         }
     }
 
@@ -1153,12 +1073,7 @@ class Route
 
         $uri = rtrim($prefix, '/') . '/' . ltrim($this->uri, '/');
 
-        // The existing path has already had its binding fields stripped.
-        $fields = $this->bindingFields;
-        $route = $this->setUri($uri !== '/' ? trim($uri, '/') : $uri);
-        $route->bindingFields = array_merge($route->bindingFields, $fields);
-
-        return $route;
+        return $this->setUri($uri !== '/' ? trim($uri, '/') : $uri);
     }
 
     /**
@@ -1188,22 +1103,12 @@ class Route
      */
     public function setUri(string $uri): static
     {
-        $this->resetRoutePattern(keepPath: false);
-        $this->uri = $this->parseUri($uri);
+        $this->ensureNoBindingField($uri);
+
+        $this->resetRoutePattern();
+        $this->uri = $uri;
 
         return $this;
-    }
-
-    /**
-     * Parse the route URI and normalize / store any implicit binding fields.
-     */
-    protected function parseUri(string $uri): string
-    {
-        $parsed = RouteUri::parse($uri);
-
-        $this->bindingFields = array_merge($parsed->bindingFields, $this->bindingFields);
-
-        return $parsed->uri;
     }
 
     /**
@@ -1324,13 +1229,12 @@ class Route
         $previousDomain = $this->action['domain'] ?? null;
         $this->action = $action;
         $this->callable = null;
-        $this->missing = null;
 
         if (($action['domain'] ?? null) !== $previousDomain) {
             if (isset($action['domain'])) {
                 $this->domain($action['domain']);
             } else {
-                $this->resetRoutePattern(keepPath: true);
+                $this->resetRoutePattern();
             }
         }
 
@@ -1339,47 +1243,6 @@ class Route
                 $this->can($can[0], $can[1] ?? []);
             }
         }
-
-        return $this;
-    }
-
-    /**
-     * Get the value of the action that should be taken on a missing model exception.
-     */
-    public function getMissing(): ?Closure
-    {
-        if ($this->missing) {
-            return $this->missing;
-        }
-
-        $missing = $this->action['missing'] ?? null;
-
-        if (is_string($missing)
-            && Str::startsWith($missing, [
-                'O:47:"Laravel\SerializableClosure\SerializableClosure',
-                'O:55:"Laravel\SerializableClosure\UnsignedSerializableClosure',
-            ])) {
-            return $this->missing = unserialize($missing, ['allowed_classes' => [
-                SerializableClosure::class,
-                UnsignedSerializableClosure::class,
-                NativeSerializer::class,
-                SignedSerializer::class,
-                SelfReference::class,
-            ]])->getClosure();
-        }
-
-        return $missing;
-    }
-
-    /**
-     * Define the callable that should be invoked on a missing model exception.
-     *
-     * @return $this
-     */
-    public function missing(Closure $missing): static
-    {
-        $this->action['missing'] = $missing;
-        $this->missing = null;
 
         return $this;
     }
@@ -1626,46 +1489,6 @@ class Route
     }
 
     /**
-     * Indicate that the route should enforce scoping of multiple implicit Eloquent bindings.
-     *
-     * @return $this
-     */
-    public function scopeBindings(): static
-    {
-        $this->action['scope_bindings'] = true;
-
-        return $this;
-    }
-
-    /**
-     * Indicate that the route should not enforce scoping of multiple implicit Eloquent bindings.
-     *
-     * @return $this
-     */
-    public function withoutScopedBindings(): static
-    {
-        $this->action['scope_bindings'] = false;
-
-        return $this;
-    }
-
-    /**
-     * Determine if the route should enforce scoping of multiple implicit Eloquent bindings.
-     */
-    public function enforcesScopedBindings(): bool
-    {
-        return (bool) ($this->action['scope_bindings'] ?? false);
-    }
-
-    /**
-     * Determine if the route should prevent scoping of multiple implicit Eloquent bindings.
-     */
-    public function preventsScopedBindings(): bool
-    {
-        return isset($this->action['scope_bindings']) && $this->action['scope_bindings'] === false;
-    }
-
-    /**
      * Specify that the route should not allow concurrent requests from the same session.
      *
      * @return $this
@@ -1893,12 +1716,6 @@ class Route
             );
         }
 
-        if (isset($this->action['missing']) && $this->action['missing'] instanceof Closure) {
-            $this->action['missing'] = serialize(
-                SerializableClosure::unsigned($this->action['missing'])
-            );
-        }
-
         $this->compileRoute();
 
         $this->callable = null;
@@ -1910,7 +1727,6 @@ class Route
         $this->parameterContextObjectId = null;
         $this->parametersContextKey = '';
         $this->originalParametersContextKey = '';
-        $this->missing = null;
         $this->router = null;
     }
 

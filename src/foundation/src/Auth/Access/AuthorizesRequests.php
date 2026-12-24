@@ -8,15 +8,10 @@ use Hypervel\Auth\Access\AuthorizationException;
 use Hypervel\Auth\Access\Response;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Auth\Access\Gate;
-use Hypervel\Http\Request;
-use Hypervel\Support\Str;
 use UnitEnum;
 
 use function debug_backtrace;
 use function Hypervel\Support\enum_value;
-use function implode;
-use function in_array;
-use function is_array;
 use function is_string;
 use function str_contains;
 
@@ -76,33 +71,8 @@ trait AuthorizesRequests
         return $map[$ability] ?? $ability;
     }
 
-    /**
-     * Authorize a resource action based on the incoming request.
-     *
-     * @param array<int, string>|string $model
-     * @param null|array<int, string>|string $parameter
-     * @param array<string, mixed> $options
-     */
-    public function authorizeResource(string|array $model, string|array|null $parameter = null, array $options = [], ?Request $request = null): void
-    {
-        $model = is_array($model) ? implode(',', $model) : $model;
-
-        $parameter = is_array($parameter) ? implode(',', $parameter) : $parameter;
-
-        $parameter = $parameter ?: Str::snake(class_basename($model));
-
-        $middleware = [];
-
-        foreach ($this->resourceAbilityMap() as $method => $ability) {
-            $modelName = in_array($method, $this->resourceMethodsWithoutModels()) ? $model : $parameter;
-
-            $middleware["can:{$ability},{$modelName}"][] = $method;
-        }
-
-        foreach ($middleware as $middlewareName => $methods) {
-            $this->middleware($middlewareName, $options)->only($methods);
-        }
-    }
+    // Unlike Laravel, there is no authorizeResource(): it authorized the model that route model binding
+    // fetched. Authorize a fetched model in the controller action or in the form request.
 
     /**
      * Get the map of resource methods to ability names.
@@ -120,15 +90,5 @@ trait AuthorizesRequests
             'update' => 'update',
             'destroy' => 'delete',
         ];
-    }
-
-    /**
-     * Get the list of resource methods which do not have model parameters.
-     *
-     * @return list<string>
-     */
-    protected function resourceMethodsWithoutModels(): array
-    {
-        return ['index', 'create', 'store'];
     }
 }

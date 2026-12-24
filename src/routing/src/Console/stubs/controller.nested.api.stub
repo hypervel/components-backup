@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
-use {{ namespacedModel }};
 use {{ rootNamespace }}Http\Controllers\Controller;
 use {{ namespacedParentModel }};
 use Hypervel\Http\Request;
@@ -14,40 +13,53 @@ class {{ class }} extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index({{ parentModel }} ${{ parentModelVariable }})
+    public function index(string ${{ parentModelVariable }}Id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+
         //
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, {{ parentModel }} ${{ parentModelVariable }})
+    public function store(Request $request, string ${{ parentModelVariable }}Id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+
         //
     }
 
     /**
      * Display the specified resource.
      */
-    public function show({{ parentModel }} ${{ parentModelVariable }}, {{ model }} ${{ modelVariable }})
+    public function show(string ${{ parentModelVariable }}Id, string $id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+        // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
+
         //
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, {{ parentModel }} ${{ parentModelVariable }}, {{ model }} ${{ modelVariable }})
+    public function update(Request $request, string ${{ parentModelVariable }}Id, string $id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+        // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
+
         //
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy({{ parentModel }} ${{ parentModelVariable }}, {{ model }} ${{ modelVariable }})
+    public function destroy(string ${{ parentModelVariable }}Id, string $id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+        // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
+
         //
     }
 }

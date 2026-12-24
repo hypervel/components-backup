@@ -5,10 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Routing;
 
 use BackedEnum;
-use Hypervel\Contracts\Container\Container;
-use Hypervel\Contracts\Routing\UrlRoutable;
-use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Hypervel\Support\Reflector;
 use Hypervel\Support\StrCache;
@@ -21,24 +17,26 @@ use function is_a;
 use function is_string;
 
 /**
- * @phpstan-type BindingParameters array{array<string, class-string<UrlRoutable>>, array<string, class-string<BackedEnum>>}
+ * Unlike Laravel, only backed enums are bound. There is no route model binding: a controller takes the
+ * route value and runs its own query, and a model-typed action parameter is rejected when the action's
+ * parameters are first read (see RouteActionParameters).
  */
 class ImplicitRouteBinding
 {
     /**
-     * Model and enum bindings keyed by action.
+     * Enum bindings keyed by action.
      *
-     * @var array<string, BindingParameters>
+     * @var array<string, array<string, class-string<BackedEnum>>>
      */
     protected static array $signatureCache = [];
 
     /**
-     * Model and enum bindings keyed by callable object.
+     * Enum bindings keyed by callable object.
      *
      * WeakMap ensures signature metadata disappears with the callable, preventing
      * stale binding metadata from leaking to later objects that reuse an object ID.
      *
-     * @var null|WeakMap<object, BindingParameters>
+     * @var null|WeakMap<object, array<string, class-string<BackedEnum>>>
      */
     protected static ?WeakMap $objectSignatureCache = null;
 
@@ -55,12 +53,11 @@ class ImplicitRouteBinding
     }
 
     /**
-     * Resolve the implicit route bindings for the given route.
+     * Resolve the backed enum route bindings for the given route.
      *
-     * @throws ModelNotFoundException<UrlRoutable>
      * @throws BackedEnumCaseNotFoundException
      */
-    public static function resolveForRoute(Container $container, Route $route): void
+    public static function resolveForRoute(Route $route): void
     {
         $parameters = $route->parameters();
 
@@ -71,74 +68,28 @@ class ImplicitRouteBinding
         $action = $route->getAction('uses');
 
         if (is_string($action)) {
-            [$bindings, $backedEnumParameters] = static::$signatureCache[$action] ??= self::bindingParameters($route);
+            $backedEnumParameters = static::$signatureCache[$action] ??= self::backedEnumParameters($route);
         } else {
             $cache = static::$objectSignatureCache ??= new WeakMap;
-            [$bindings, $backedEnumParameters] = $cache[$action] ??= self::bindingParameters($route);
+            $backedEnumParameters = $cache[$action] ??= self::backedEnumParameters($route);
         }
 
         static::resolveBackedEnumsForRoute($route, $parameters, $backedEnumParameters);
-
-        foreach ($bindings as $name => $class) {
-            if (! $parameterName = static::getParameterName($name, $parameters)) {
-                continue;
-            }
-
-            $parameterValue = $parameters[$parameterName];
-
-            if ($parameterValue instanceof UrlRoutable) {
-                continue;
-            }
-
-            $instance = $container->make($class);
-
-            $parent = $route->parentOfParameter($parameterName);
-
-            // Soft-delete resolution exists only on models; other UrlRoutable implementations use the contract methods.
-            $withTrashed = $route->allowsTrashedBindings() && $instance instanceof Model && $instance::isSoftDeletable();
-
-            // Only a missing result becomes a 404. Database errors may come from scopes or custom bindings.
-            if ($parent instanceof UrlRoutable
-                && ! $route->preventsScopedBindings()
-                && ($route->enforcesScopedBindings() || array_key_exists($parameterName, $route->bindingFields()))) {
-                $childRouteBindingMethod = $withTrashed && $parent instanceof Model
-                    ? 'resolveSoftDeletableChildRouteBinding'
-                    : 'resolveChildRouteBinding';
-
-                $model = $parent->{$childRouteBindingMethod}(
-                    $parameterName,
-                    $parameterValue,
-                    $route->bindingFieldFor($parameterName)
-                );
-            } else {
-                $routeBindingMethod = $withTrashed ? 'resolveSoftDeletableRouteBinding' : 'resolveRouteBinding';
-                $model = $instance->{$routeBindingMethod}($parameterValue, $route->bindingFieldFor($parameterName));
-            }
-
-            if (! $model) {
-                throw (new ModelNotFoundException)->setModel($instance::class, $parameterValue === null ? [] : [$parameterValue]);
-            }
-
-            $route->setParameter($parameterName, $model);
-        }
     }
 
     /**
-     * Get the model and enum classes by action parameter name.
+     * Get the enum classes by action parameter name.
      *
-     * @return BindingParameters
+     * @return array<string, class-string<BackedEnum>>
      */
-    private static function bindingParameters(Route $route): array
+    private static function backedEnumParameters(Route $route): array
     {
-        $bindings = [];
-        foreach ($route->signatureParameters(['subClass' => UrlRoutable::class]) as $parameter) {
-            $class = Reflector::getParameterClassName($parameter);
-            assert($class !== null && is_a($class, UrlRoutable::class, true));
-            $bindings[$parameter->getName()] = $class;
-        }
-
         $enums = [];
-        foreach ($route->signatureParameters(['backedEnum' => true]) as $parameter) {
+        foreach ($route->signatureParameters() as $parameter) {
+            if (! Reflector::isParameterBackedEnumWithStringBackingType($parameter)) {
+                continue;
+            }
+
             $type = $parameter->getType();
             assert($type instanceof ReflectionNamedType);
             $class = $type->getName();
@@ -146,7 +97,7 @@ class ImplicitRouteBinding
             $enums[$parameter->getName()] = $class;
         }
 
-        return [$bindings, $enums];
+        return $enums;
     }
 
     /**

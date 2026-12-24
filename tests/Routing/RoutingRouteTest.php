@@ -7,6 +7,7 @@ namespace Hypervel\Tests\Routing\RoutingRouteTest;
 use Attribute;
 use Closure;
 use DateTime;
+use DateTimeInterface;
 use Exception;
 use Hypervel\Auth\Middleware\Authenticate;
 use Hypervel\Auth\Middleware\Authorize;
@@ -17,7 +18,6 @@ use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Routing\Registrar;
 use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Events\Dispatcher;
 use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Http\JsonResponse;
@@ -59,9 +59,6 @@ use function func_get_args;
 use function json_encode;
 use function rtrim;
 use function serialize;
-use function strlen;
-use function strtolower;
-use function strtoupper;
 use function unserialize;
 
 class RoutingRouteTest extends TestCase
@@ -513,49 +510,46 @@ class RoutingRouteTest extends TestCase
         $this->assertNull($closureRoute->getControllerClass());
     }
 
-    public function testResolvingBindingParameters(): void
+    // REMOVED: testResolvingBindingParameters - a route has no binding fields in Hypervel.
+
+    #[TestWith(['uri'])]
+    #[TestWith(['prefix'])]
+    #[TestWith(['domain'])]
+    #[TestWith(['action prefix'])]
+    public function testAParameterWithABindingFieldIsRejected(string $where): void
     {
-        $router = $this->getRouter();
+        $route = new Route('GET', 'posts/{post}', ['uses' => fn () => null]);
 
-        $route = $router->get('foo/{bar:slug}', function () {
-            return 'foo';
-        })->name('foo');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('but route model binding is not supported. Write {team} and query by [slug] in the controller.');
 
-        $this->assertSame('slug', $route->bindingFieldFor('bar'));
-
-        $route = $router->get('foo/{bar:slug}/{baz}', function () {
-            return 'foo';
-        })->name('foo');
-
-        $this->assertNull($route->bindingFieldFor('baz'));
+        match ($where) {
+            'uri' => $route->setUri('teams/{team:slug}'),
+            'prefix' => $route->prefix('{team:slug}'),
+            'domain' => $route->domain('{team:slug}.example.test'),
+            'action prefix' => new Route('GET', '/foo', ['prefix' => 'profiles/{team:slug}/portfolios', 'uses' => fn () => null]),
+        };
     }
 
-    public function testChangingRoutePatternsRefreshesNamesAndKeepsUnchangedBindings(): void
+    public function testChangingRoutePatternsRefreshesNames(): void
     {
-        $route = new Route('GET', 'posts/{post:slug}', ['domain' => '{team:code}.example.test', 'uses' => fn () => null]);
+        $route = new Route('GET', 'posts/{post}', ['domain' => '{team}.example.test', 'uses' => fn () => null]);
         $route->uses(fn () => null);
         $this->assertSame(['team', 'post'], $route->parameterNames());
         $route->ensureCompiled();
 
-        $route->prefix('{locale:key}');
+        $route->prefix('{locale}');
         $this->assertSame(['team', 'locale', 'post'], $route->parameterNames());
-        $this->assertSame('slug', $route->bindingFieldFor('post'));
-        $this->assertSame('key', $route->bindingFieldFor('locale'));
         $this->assertTrue($route->matches(Request::create('https://alpha.example.test/en/posts/first')));
 
-        $route->setUri('entries/{entry:uuid}');
+        $route->setUri('entries/{entry}');
         $this->assertSame(['team', 'entry'], $route->parameterNames());
-        $this->assertSame(['entry' => 'uuid', 'team' => 'code'], $route->bindingFields());
 
-        $route->domain('{team}.example.test');
-        $this->assertNull($route->bindingFieldFor('team'));
-        $route->setAction(['domain' => '{org:slug}.example.test', 'uses' => fn () => null]);
+        $route->setAction(['domain' => '{org}.example.test', 'uses' => fn () => null]);
         $this->assertSame(['org', 'entry'], $route->parameterNames());
-        $this->assertSame('slug', $route->bindingFieldFor('org'));
 
         $route->setAction(['uses' => fn () => null]);
         $this->assertSame(['entry'], $route->parameterNames());
-        $this->assertSame(['entry' => 'uuid'], $route->bindingFields());
 
         $this->assertSame([], $route->optionalParameterNames());
         $route->setUri('entries/{entry}/{tab?}');
@@ -632,16 +626,14 @@ class RoutingRouteTest extends TestCase
         $router = new Router(new Dispatcher, $container);
         $container->instance(Registrar::class, $router);
 
-        $container->bind(RoutingTestUserModel::class, function () {
+        $container->bind(ActionStub::class, function () {
         });
         $container->bind(CallableDispatcherContract::class, fn ($app) => new CallableDispatcher($app));
 
         $router->get('foo/{team}/{post}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (?RoutingTestUserModel $userFromContainer, RoutingTestTeamModel $team, $postId) {
-                $this->assertNull($userFromContainer);
-                $this->assertInstanceOf(RoutingTestTeamModel::class, $team);
-                $this->assertSame('bar', $team->value);
+            'uses' => function (?ActionStub $serviceFromContainer, string $team, $postId) {
+                $this->assertNull($serviceFromContainer);
+                $this->assertSame('bar', $team);
                 $this->assertSame('baz', $postId);
             },
         ]);
@@ -874,18 +866,17 @@ class RoutingRouteTest extends TestCase
         $router->dispatch(Request::create($str, 'GET'));
         $this->assertSame([], $_SERVER['__test.controller_callAction_parameters']);
 
-        // With model bindings
+        // With an injected request and optional parameters
         unset($_SERVER['__test.controller_callAction_parameters']);
         $router->get(($str = Str::random()) . '/{user}/{defaultNull?}/{team?}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => RouteTestAnotherControllerWithParameterStub::class . '@withModels',
+            'uses' => RouteTestAnotherControllerWithParameterStub::class . '@withOptionalValues',
         ]);
         $router->dispatch(Request::create($str . '/1', 'GET'));
 
         $values = array_values($_SERVER['__test.controller_callAction_parameters']);
 
         $this->assertInstanceOf(Request::class, $values[0]);
-        $this->assertEquals(1, $values[1]->value);
+        $this->assertSame('1', $values[1]);
         $this->assertNull($values[2]);
         $this->assertNull($values[3]);
     }
@@ -1139,13 +1130,8 @@ class RoutingRouteTest extends TestCase
         $this->assertTrue($route->matches($request));
     }
 
-    public function testRoutePrefixParameterParsing(): void
-    {
-        $route = new Route('GET', '/foo', ['prefix' => 'profiles/{user:username}/portfolios', 'uses' => function () {
-        }]);
-
-        $this->assertSame('profiles/{user}/portfolios/foo', $route->uri());
-    }
+    // REMOVED: testRoutePrefixParameterParsing - a route has no binding fields in Hypervel, so there is no
+    // field to parse out of a prefix. testAParameterWithABindingFieldIsRejected covers the rejection.
 
     public function testDotDoesNotMatchEverything(): void
     {
@@ -1165,27 +1151,15 @@ class RoutingRouteTest extends TestCase
         $this->assertSame('png', $route->parameter('ext'));
     }
 
-    public function testRouteBinding(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->bind('bar', function ($value) {
-            return strtoupper($value);
-        });
-        $this->assertSame('TAYLOR', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
+    // REMOVED: testRouteBinding, testRouteClassBinding, testRouteClassMethodBinding and testRouteCallableBinding -
+    // Hypervel has no Route::bind().
 
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testBindingsPreserveOptionalParameterDefaults(bool $compiled): void
+    public function testOptionalParameterDefaultsArePreserved(bool $compiled): void
     {
         $router = $this->getRouter();
-        $router->bind('page', static fn (int|string $page): int => (int) $page + 1);
-        $router->model('user', RouteModelBindingStub::class);
         $router->get('reports/{page?}/{user?}', static fn (int $page): string => (string) $page)
-            ->middleware(SubstituteBindings::class)
             ->defaults('page', 7)
             ->defaults('user', null);
 
@@ -1195,48 +1169,10 @@ class RoutingRouteTest extends TestCase
 
         $router->dispatch(Request::create('/reports'));
         $this->assertSame(7, $router->current()->originalParameter('page'));
-        $this->assertSame(8, $router->input('page'));
+        $this->assertSame(7, $router->input('page'));
         $this->assertNull($router->input('user', 'missing'));
         $this->assertSame(17, $router->current()->originalParameter('absent', 17));
         $this->assertSame(17, $router->input('absent', static fn (): int => 17));
-    }
-
-    public function testRouteClassBinding(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->bind('bar', RouteBindingStub::class);
-        $this->assertSame('TAYLOR', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testRouteClassMethodBinding(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->bind('bar', RouteBindingStub::class . '@find');
-        $this->assertSame('dragon', $router->dispatch(Request::create('foo/Dragon', 'GET'))->getContent());
-    }
-
-    public function testRouteCallableBinding(): void
-    {
-        $router = $this->getRouter();
-        $router->get('array/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => fn (string $name): string => $name]);
-        $router->get('invokable/{baz}', ['middleware' => SubstituteBindings::class, 'uses' => fn (string $name): string => $name]);
-
-        $router->bind('bar', [new RouteBindingStub, 'find']);
-        $router->bind('baz', new class {
-            public function __invoke(string $value): string
-            {
-                return strtoupper($value);
-            }
-        });
-
-        $this->assertSame('dragon', $router->dispatch(Request::create('array/Dragon', 'GET'))->getContent());
-        $this->assertSame('DRAGON', $router->dispatch(Request::create('invokable/Dragon', 'GET'))->getContent());
     }
 
     public function testMiddlewarePrioritySorting(): void
@@ -1268,91 +1204,30 @@ class RoutingRouteTest extends TestCase
         ], $router->gatherRouteMiddleware($route));
     }
 
-    public function testModelBinding(): void
+    // REMOVED: testModelBinding, testModelBindingWithNullReturn, testModelBindingWithCustomNullReturn,
+    // testModelBindingWithBindingClosure, testModelBindingWithCompoundParameterNameAndRouteBinding and
+    // testModelBindingThroughIOC - Hypervel has no Route::model().
+
+    public function testResourceRouteValueWithCompoundParameterName(): void
     {
         $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->model('bar', RouteModelBindingStub::class);
-        $this->assertSame('TAYLOR', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testModelBindingWithNullReturn(): void
-    {
-        $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Routing\RoutingRouteTest\RouteModelBindingNullStub].'));
-
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function (string $name): string {
-            return $name;
-        }]);
-        $router->model('bar', RouteModelBindingNullStub::class);
-        $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent();
-    }
-
-    public function testModelBindingWithCustomNullReturn(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->model('bar', RouteModelBindingNullStub::class, function () {
-            return 'missing';
-        });
-        $this->assertSame('missing', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testModelBindingWithBindingClosure(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->model('bar', RouteModelBindingNullStub::class, function ($value) {
-            return (new RouteModelBindingClosureStub)->findAlternate($value);
-        });
-        $this->assertSame('tayloralt', $router->dispatch(Request::create('foo/TAYLOR', 'GET'))->getContent());
-    }
-
-    public function testModelBindingWithCompoundParameterName(): void
-    {
-        $router = $this->getRouter();
-        $router->resource('foo-bar', RouteTestResourceControllerWithModelParameter::class, ['middleware' => SubstituteBindings::class]);
+        $router->resource('foo-bar', RouteTestResourceControllerWithCompoundParameter::class);
         $this->assertSame('12345', $router->dispatch(Request::create('foo-bar/12345', 'GET'))->getContent());
     }
 
-    public function testModelBindingWithCompoundParameterNameAndRouteBinding(): void
+    public function testRouteDependenciesPreserveParameterObjectsAfterInjection(): void
     {
         $router = $this->getRouter();
-        $router->model('foo_bar', RoutingTestUserModel::class);
-        $router->resource('foo-bar', RouteTestResourceControllerWithModelParameter::class, ['middleware' => SubstituteBindings::class]);
-        $this->assertSame('12345', $router->dispatch(Request::create('foo-bar/12345', 'GET'))->getContent());
-    }
+        $date = new DateTime;
 
-    public function testModelBindingThroughIOC(): void
-    {
-        $container = new Container;
-        $router = new Router(new Dispatcher, $container);
-        $container->instance(Registrar::class, $router);
-        $container->bind(CallableDispatcherContract::class, fn ($app) => new CallableDispatcher($app));
-        $container->bind(RouteModelInterface::class, RouteModelBindingStub::class);
-        $router->get('foo/{bar}', ['middleware' => SubstituteBindings::class, 'uses' => function ($name) {
-            return $name;
-        }]);
-        $router->model('bar', RouteModelInterface::class);
-        $this->assertSame('TAYLOR', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testRouteDependenciesPreserveBoundSubclassesAfterInjection(): void
-    {
-        $router = $this->getRouter();
-        $model = new RouteModelBindingStub;
-
-        $router->bind('post', fn () => $model);
         $router->get('teams/{team}/posts/{post}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (stdClass $service, string $team, Model $post) use ($model): string {
-                $this->assertSame($model, $post);
+            'middleware' => function (Request $request, Closure $next) use ($date): mixed {
+                $request->route()->setParameter('post', $date);
+
+                return $next($request);
+            },
+            'uses' => function (stdClass $service, string $team, DateTimeInterface $post) use ($date): string {
+                $this->assertSame($date, $post);
 
                 return $team;
             },
@@ -1638,23 +1513,21 @@ class RoutingRouteTest extends TestCase
     public function testRoutePreservingOriginalParametersState(): void
     {
         $router = $this->getRouter();
-        $router->bind('bar', function ($value) {
-            return strlen($value);
-        });
         $router->get('foo/{bar}', [
             'middleware' => SubstituteBindings::class,
-            'uses' => function ($bar) use ($router) {
+            'uses' => function (CategoryBackedEnum $bar) use ($router) {
                 $route = $router->getCurrentRoute();
 
-                $this->assertSame('taylor', $route->originalParameter('bar'));
+                $this->assertSame('fruits', $route->originalParameter('bar'));
                 $this->assertSame('default', $route->originalParameter('unexisting', 'default'));
-                $this->assertEquals(['bar' => 'taylor'], $route->originalParameters());
+                $this->assertEquals(['bar' => 'fruits'], $route->originalParameters());
+                $this->assertSame(CategoryBackedEnum::Fruits, $route->parameter('bar'));
 
-                return $bar;
+                return $bar->name;
             },
         ]);
 
-        $this->assertEquals(6, $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
+        $this->assertSame('Fruits', $router->dispatch(Request::create('foo/fruits', 'GET'))->getContent());
     }
 
     public function testMergingControllerUses(): void
@@ -2071,191 +1944,17 @@ class RoutingRouteTest extends TestCase
         $this->assertEquals(Response::class, $_SERVER['route.test.controller.middleware.class']);
     }
 
-    public function testImplicitBindings(): void
-    {
-        $router = $this->getRouter();
-
-        $router->get('foo/{bar}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestUserModel $bar) {
-                $this->assertInstanceOf(RoutingTestUserModel::class, $bar);
-
-                return $bar->value;
-            },
-        ]);
-
-        $this->assertSame('taylor', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testImplicitBindingsWithClosure(): void
-    {
-        $router = $this->getRouter();
-
-        $router->substituteImplicitBindingsUsing(function ($container, $route, $default) {
-            $default = $default();
-
-            $model = $route->parameter('bar');
-            $model->value = 'otwell';
-        });
-
-        $router->get('foo/{bar}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestUserModel $bar) {
-                return $bar->value;
-            },
-        ]);
-
-        $this->assertSame('otwell', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testCustomImplicitBindingCallbackRunsForRouteWithoutParameters(): void
-    {
-        $router = $this->getRouter();
-        $calls = 0;
-
-        $router->substituteImplicitBindingsUsing(function ($container, $route, $default) use (&$calls) {
-            ++$calls;
-
-            return $default();
-        });
-
-        $router->get('foo', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => fn () => 'ok',
-        ]);
-
-        $this->assertSame('ok', $router->dispatch(Request::create('foo', 'GET'))->getContent());
-        $this->assertSame(1, $calls);
-    }
-
-    public function testImplicitBindingsWithInvokableCallback(): void
-    {
-        $router = $this->getRouter();
-
-        $router->substituteImplicitBindingsUsing(new class {
-            /**
-             * Substitute the bindings and update the bound model.
-             */
-            public function __invoke(Container $container, Route $route, Closure $default): void
-            {
-                $default();
-                $route->parameter('bar')->value = 'otwell';
-            }
-        });
-
-        $router->get('foo/{bar}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => fn (RoutingTestUserModel $bar) => $bar->value,
-        ]);
-
-        $this->assertSame('otwell', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
-
-    public function testImplicitBindingsWhereScopedBindingsArePrevented(): void
-    {
-        $router = $this->getRouter();
-
-        $router->get('foo/{test_team}/{user:id}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestTeamWithoutUserModel $testTeam, RoutingTestUserModel $user) {
-                $this->assertInstanceOf(RoutingTestTeamWithoutUserModel::class, $testTeam);
-                $this->assertInstanceOf(RoutingTestUserModel::class, $user);
-
-                return $testTeam->value . '|' . $user->value;
-            },
-        ])->withoutScopedBindings();
-
-        $this->assertSame('1|4', $router->dispatch(Request::create('foo/1/4', 'GET'))->getContent());
-    }
-
-    public function testParentChildImplicitBindings(): void
-    {
-        $router = $this->getRouter();
-
-        $router->get('foo/{user}/{post:slug}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestUserModel $user, RoutingTestPostModel $post) {
-                $this->assertInstanceOf(RoutingTestUserModel::class, $user);
-                $this->assertInstanceOf(RoutingTestPostModel::class, $post);
-
-                return $user->value . '|' . $post->value;
-            },
-        ]);
-
-        $this->assertSame('1|test-slug', $router->dispatch(Request::create('foo/1/test-slug', 'GET'))->getContent());
-    }
-
-    public function testParentChildImplicitBindingsWhereOnlySomeParametersAreScoped(): void
-    {
-        $router = $this->getRouter();
-        $action = function (RoutingTestTeamModel $team, RoutingTestUserModel $user, RoutingTestPostModel $post) {
-            $this->assertInstanceOf(RoutingTestTeamModel::class, $team);
-            $this->assertInstanceOf(RoutingTestUserModel::class, $user);
-            $this->assertInstanceOf(RoutingTestPostModel::class, $post);
-
-            return $team->value . '|' . $user->value . '|' . $post->value;
-        };
-
-        $router->get('foo/{team}/{user:slug}/{post}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => $action,
-        ]);
-        $this->assertSame('1|test-slug|2', $router->dispatch(Request::create('foo/1/test-slug/2', 'GET'))->getContent());
-
-        $router->get('foo/{team}/{user}/{post:id}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => $action,
-        ]);
-        $this->assertSame('2|another-test-slug|3', $router->dispatch(Request::create('foo/2/another-test-slug/3', 'GET'))->getContent());
-    }
-
-    public function testApiResourceScopingWhenChildDoesNotBelongToParent(): void
-    {
-        ResourceRegistrar::singularParameters();
-        $router = $this->getRouter();
-        $router->apiResource(
-            'teams.users',
-            RouteTestNestedResourceControllerWithMissingUser::class,
-            ['only' => ['show']],
-        )
-            ->middleware(SubstituteBindings::class)
-            ->scoped();
-
-        $this->expectException(ModelNotFoundException::class);
-
-        $router->dispatch(Request::create('teams/1/users/2', 'GET'));
-    }
-
-    public function testParentChildImplicitBindingsProperlyCamelCased(): void
-    {
-        $router = $this->getRouter();
-
-        $router->get('foo/{user}/{test_team:id}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestUserModel $user, RoutingTestTeamModel $testTeam) {
-                $this->assertInstanceOf(RoutingTestUserModel::class, $user);
-                $this->assertInstanceOf(RoutingTestTeamModel::class, $testTeam);
-
-                return $user->value . '|' . $testTeam->value;
-            },
-        ]);
-
-        $this->assertSame('1|4', $router->dispatch(Request::create('foo/1/4', 'GET'))->getContent());
-    }
-
-    public function testImplicitBindingsWithOptionalParameterWithExistingKeyInUri(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar?}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (?RoutingTestUserModel $bar = null) {
-                $this->assertInstanceOf(RoutingTestUserModel::class, $bar);
-
-                return $bar->value;
-            },
-        ]);
-        $this->assertSame('taylor', $router->dispatch(Request::create('foo/taylor', 'GET'))->getContent());
-    }
+    // REMOVED: testImplicitBindings, testImplicitBindingsWithClosure,
+    // testCustomImplicitBindingCallbackRunsForRouteWithoutParameters, testImplicitBindingsWithInvokableCallback,
+    // testImplicitBindingsWhereScopedBindingsArePrevented, testParentChildImplicitBindings,
+    // testParentChildImplicitBindingsWhereOnlySomeParametersAreScoped,
+    // testApiResourceScopingWhenChildDoesNotBelongToParent, testParentChildImplicitBindingsProperlyCamelCased,
+    // testImplicitBindingsWithOptionalParameterWithExistingKeyInUri,
+    // testImplicitBindingsWithMissingModelHandledByMissing, its group level form,
+    // testImplicitBindingsWithOptionalParameterWithNoKeyInUri,
+    // testImplicitBindingsWithOptionalParameterWithNonExistingKeyInUri and testImplicitBindingThroughIOC -
+    // Hypervel has no route model binding. A controller takes the route value and queries for its model, and
+    // a model-typed action parameter is rejected (see ImplicitModelRouteBindingTest). Only backed enums are bound.
 
     public function testOptionalBackedEnumsReturnNullWhenMissing(): void
     {
@@ -2272,62 +1971,6 @@ class RoutingRouteTest extends TestCase
         $router->dispatch(Request::create('foo', 'GET'))->getContent();
     }
 
-    public function testImplicitBindingsWithMissingModelHandledByMissing(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (?RouteModelBindingNullStub $bar = null) {
-                $this->assertInstanceOf(RouteModelBindingNullStub::class, $bar);
-
-                return $bar->first();
-            },
-        ])->missing(function () {
-            return new RedirectResponse('/', 302);
-        });
-
-        $request = Request::create('foo/taylor', 'GET');
-
-        $response = $router->dispatch($request);
-        $this->assertTrue($response->isRedirect('/'));
-        $this->assertEquals(302, $response->getStatusCode());
-    }
-
-    public function testImplicitBindingsWithMissingModelHandledByMissingOnGroupLevel(): void
-    {
-        $router = $this->getRouter();
-        $router->as('foo.')
-            ->missing(fn () => new RedirectResponse('/', 302))
-            ->group(function () use ($router) {
-                $router->get('foo/{bar}', [
-                    'middleware' => SubstituteBindings::class,
-                    'uses' => function (?RouteModelBindingNullStub $bar = null) {
-                        $this->assertInstanceOf(RouteModelBindingNullStub::class, $bar);
-
-                        return $bar->first();
-                    },
-                ]);
-            });
-
-        $request = Request::create('foo/taylor', 'GET');
-
-        $response = $router->dispatch($request);
-        $this->assertTrue($response->isRedirect('/'));
-        $this->assertEquals(302, $response->getStatusCode());
-    }
-
-    public function testImplicitBindingsWithOptionalParameterWithNoKeyInUri(): void
-    {
-        $router = $this->getRouter();
-        $router->get('foo/{bar?}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (?RoutingTestUserModel $bar = null) {
-                $this->assertNull($bar);
-            },
-        ]);
-        $router->dispatch(Request::create('foo', 'GET'))->getContent();
-    }
-
     public function testImplicitBindingsWithOptionalParameterUsingEnumIsAlwaysCastedToEnum(): void
     {
         $router = $this->getRouter();
@@ -2338,37 +1981,6 @@ class RoutingRouteTest extends TestCase
             },
         ]);
         $router->dispatch(Request::create('foo/people', 'GET'))->getContent();
-    }
-
-    public function testImplicitBindingsWithOptionalParameterWithNonExistingKeyInUri(): void
-    {
-        $this->expectException(ModelNotFoundException::class);
-
-        $router = $this->getRouter();
-        $router->get('foo/{bar?}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (?RoutingTestNonExistingUserModel $bar = null) {
-                $this->fail('ModelNotFoundException was expected.');
-            },
-        ]);
-        $router->dispatch(Request::create('foo/nonexisting', 'GET'))->getContent();
-    }
-
-    public function testImplicitBindingThroughIOC(): void
-    {
-        $container = new Container;
-        $router = new Router(new Dispatcher, $container);
-        $container->instance(Registrar::class, $router);
-        $container->bind(CallableDispatcherContract::class, fn ($app) => new CallableDispatcher($app));
-
-        $container->bind(RoutingTestUserModel::class, RoutingTestExtendedUserModel::class);
-        $router->get('foo/{bar}', [
-            'middleware' => SubstituteBindings::class,
-            'uses' => function (RoutingTestUserModel $bar) {
-                $this->assertInstanceOf(RoutingTestExtendedUserModel::class, $bar);
-            },
-        ]);
-        $router->dispatch(Request::create('foo/baz', 'GET'))->getContent();
     }
 
     public function testDispatchingCallableActionClasses(): void
@@ -2657,23 +2269,8 @@ class RoutingRouteTest extends TestCase
         $this->assertSame($response, $prepared[0]->response);
     }
 
-    public function testSerializedMissingCallbacksAllowOnlySerializableClosureClasses(): void
-    {
-        $captured = new RouteTestInsecureDeserializationStub;
-        $serializedClosure = serialize(SerializableClosure::unsigned(function () use ($captured) {
-            return $captured;
-        }));
-        $route = new Route(['GET'], 'foo', ['uses' => fn () => 'ok', 'missing' => $serializedClosure]);
-
-        RouteTestInsecureDeserializationStub::$instantiated = false;
-
-        try {
-            $route->getMissing();
-        } catch (Throwable) {
-        }
-
-        $this->assertFalse(RouteTestInsecureDeserializationStub::$instantiated);
-    }
+    // REMOVED: testSerializedMissingCallbacksAllowOnlySerializableClosureClasses - a route has no missing()
+    // callback in Hypervel.
 
     public function testSerializedRouteActionsStillRun(): void
     {
@@ -2793,23 +2390,16 @@ class RouteTestAnotherControllerWithParameterStub extends Controller
     {
     }
 
-    public function withModels(Request $request, RoutingTestUserModel $user, $defaultNull = null, ?RoutingTestTeamModel $team = null)
+    public function withOptionalValues(Request $request, string $user, $defaultNull = null, ?string $team = null)
     {
     }
 }
 
-class RouteTestResourceControllerWithModelParameter extends Controller
+class RouteTestResourceControllerWithCompoundParameter extends Controller
 {
-    public function show(RoutingTestUserModel $fooBar)
+    public function show(string $fooBar)
     {
-        return $fooBar->value;
-    }
-}
-
-class RouteTestNestedResourceControllerWithMissingUser extends Controller
-{
-    public function show(RoutingTestTeamWithoutUserModel $team, RoutingTestUserModel $user)
-    {
+        return $fooBar;
     }
 }
 
@@ -2890,62 +2480,6 @@ class ResponsableResponse implements Responsable
     }
 }
 
-class RouteBindingStub
-{
-    public function bind($value, $route)
-    {
-        return strtoupper($value);
-    }
-
-    public function find($value, $route)
-    {
-        return strtolower($value);
-    }
-}
-
-// Model stubs override resolveRouteBinding() directly instead of hooking into
-// where()/first() like Laravel's stubs do. In Laravel (no strict_types), the
-// inherited resolveRouteBinding() chain works because resolveRouteBindingQuery()
-// can return a Model from a Builder|Relation typed method without error. In
-// Hypervel (strict_types on Model.php), that return type is enforced at runtime.
-// Overriding resolveRouteBinding() directly is the simplest fix — these stubs
-// are faking DB lookups anyway, and routing code only calls resolveRouteBinding(),
-// never where()/first() directly.
-class RouteModelBindingStub extends Model
-{
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return strtoupper($value);
-    }
-}
-
-// See comment on RouteModelBindingStub for why resolveRouteBinding() is overridden.
-class RouteModelBindingNullStub extends Model
-{
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return null;
-    }
-}
-
-class RouteModelBindingClosureStub
-{
-    public function findAlternate($value)
-    {
-        return strtolower($value) . 'alt';
-    }
-}
-
 class RoutingTestMiddlewareGroupOne
 {
     public function handle($request, $next)
@@ -2968,114 +2502,8 @@ class RoutingTestChildThrottleMiddleware extends ThrottleRequests
 {
 }
 
-// See comment on RouteModelBindingStub for why resolveRouteBinding() is overridden.
-// resolveChildRouteBinding() is overridden for the same reason — the base Model's
-// version goes through resolveChildRouteBindingQuery() → resolveRouteBindingQuery()
-// which has the same strict Builder|Relation return type issue.
 class RoutingTestUserModel extends Model
 {
-    public function posts()
-    {
-        return new RoutingTestPostModel;
-    }
-
-    public function testTeams()
-    {
-        return new RoutingTestTeamModel;
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        $this->value = $value;
-
-        return $this;
-    }
-
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-    {
-        // Must use childRouteBindingRelationshipName() to pluralize/camelCase
-        // the child type (e.g., 'post' → 'posts') — matching the base Model's
-        // resolveChildRouteBindingQuery() behavior.
-        $related = $this->{$this->childRouteBindingRelationshipName($childType)}();
-        $related->value = $value;
-
-        return $related;
-    }
-}
-
-// See comment on RouteModelBindingStub for why resolveRouteBinding() is overridden.
-class RoutingTestPostModel extends Model
-{
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        $this->value = $value;
-
-        return $this;
-    }
-}
-
-// See comment on RouteModelBindingStub for why resolveRouteBinding() is overridden.
-class RoutingTestTeamModel extends Model
-{
-    public function users()
-    {
-        return new RoutingTestUserModel;
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        $this->value = $value;
-
-        return $this;
-    }
-
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-    {
-        // See RoutingTestUserModel::resolveChildRouteBinding for why this uses
-        // childRouteBindingRelationshipName().
-        $related = $this->{$this->childRouteBindingRelationshipName($childType)}();
-        $related->value = $value;
-
-        return $related;
-    }
-}
-
-class RoutingTestExtendedUserModel extends RoutingTestUserModel
-{
-}
-
-class RoutingTestNonExistingUserModel extends RoutingTestUserModel
-{
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return null;
-    }
-}
-
-class RoutingTestTeamWithoutUserModel extends RoutingTestTeamModel
-{
-    // Inherits resolveChildRouteBinding() from RoutingTestTeamModel which calls
-    // $this->users() via childRouteBindingRelationshipName(). This override makes
-    // that throw, simulating a relationship that doesn't resolve the child model.
-    public function users()
-    {
-        throw new ModelNotFoundException;
-    }
 }
 
 class ActionStub

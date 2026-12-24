@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace {{ namespace }};
 
-use {{ namespacedModel }};
 use {{ rootNamespace }}Http\Controllers\Controller;
 use Hypervel\Http\Request;
 use {{ namespacedParentModel }};
@@ -14,7 +13,7 @@ class {{ class }} extends Controller
     /**
      * Store the newly created resource in storage.
      */
-    public function store(Request $request, {{ parentModel }} ${{ parentModelVariable }}): never
+    public function store(Request $request, string ${{ parentModelVariable }}Id): never
     {
         abort(404);
     }
@@ -22,23 +21,27 @@ class {{ class }} extends Controller
     /**
      * Display the resource.
      */
-    public function show({{ parentModel }} ${{ parentModelVariable }})
+    public function show(string ${{ parentModelVariable }}Id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+
         //
     }
 
     /**
      * Update the resource in storage.
      */
-    public function update(Request $request, {{ parentModel }} ${{ parentModelVariable }})
+    public function update(Request $request, string ${{ parentModelVariable }}Id)
     {
+        ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
+
         //
     }
 
     /**
      * Remove the resource from storage.
      */
-    public function destroy({{ parentModel }} ${{ parentModelVariable }}): never
+    public function destroy(string ${{ parentModelVariable }}Id): never
     {
         abort(404);
     }

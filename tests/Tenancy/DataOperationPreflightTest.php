@@ -154,29 +154,29 @@ class DataOperationPreflightTest extends TestCase
     }
 
     /**
-     * Assert every physical path binding field exists on the tenant table.
+     * Assert every physical path field exists on the tenant table.
      */
-    public function testRejectsMissingPathBindingField(): void
+    public function testRejectsMissingPathField(): void
     {
         config()->set(
-            'tenancy.resolvers.path.allowed_binding_fields',
-            ['missing_column'],
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'missing_column'],
         );
 
         $this->expectException(MisconfigurationException::class);
         $this->expectExceptionMessage(
-            'path binding field [tenants.missing_column] does not exist',
+            'path field [tenants.missing_column] does not exist',
         );
 
         $this->preflight()->validate();
     }
 
     /**
-     * Assert every physical path binding field has a unique index covering all rows.
+     * Assert every physical path field has a unique index covering all rows.
      */
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testRejectsPathBindingWithoutFullUniqueIndex(bool $partialIndex): void
+    public function testRejectsPathFieldWithoutFullUniqueIndex(bool $partialIndex): void
     {
         if ($partialIndex) {
             $table = DB::connection()->getQueryGrammar()->wrapTable('tenants');
@@ -184,13 +184,13 @@ class DataOperationPreflightTest extends TestCase
         }
 
         config()->set(
-            'tenancy.resolvers.path.allowed_binding_fields',
-            ['name'],
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'name'],
         );
 
         $this->expectException(MisconfigurationException::class);
         $this->expectExceptionMessage(
-            'path binding field [tenants.name] must have a non-partial single-column unique index',
+            'path field [tenants.name] must have a non-partial single-column unique index',
         );
 
         $this->preflight()->validate();
@@ -417,16 +417,16 @@ class DataOperationPreflightTest extends TestCase
     /**
      * Assert reduced preflight still validates path-binding schema.
      */
-    public function testSchemaAndQueueValidationRejectsMissingPathBindingField(): void
+    public function testSchemaAndQueueValidationRejectsMissingPathField(): void
     {
         config()->set(
-            'tenancy.resolvers.path.allowed_binding_fields',
-            ['missing_column'],
+            'tenancy.resolvers.path.parameters',
+            ['tenant' => 'missing_column'],
         );
 
         $this->expectException(MisconfigurationException::class);
         $this->expectExceptionMessage(
-            'path binding field [tenants.missing_column] does not exist',
+            'path field [tenants.missing_column] does not exist',
         );
 
         $this->preflight()->validateSchemaAndQueue();

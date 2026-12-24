@@ -24,7 +24,7 @@ use Hypervel\Tenancy\Cache\TenancyCache;
 use Hypervel\Tenancy\Enums\TenantStatus;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Models\TenantDomain;
-use Hypervel\Tenancy\Resolution\TenantBindingFieldFormatter;
+use Hypervel\Tenancy\Resolution\TenantPathParameterFormatter;
 use Hypervel\Tenancy\TenancyManager;
 use Hypervel\Tenancy\TenantDomainManager;
 use Hypervel\Tenancy\TenantRepository;
@@ -57,18 +57,18 @@ class TenantRepositoryTest extends TestCase
         $app->make('config')->set([
             'cache.default' => 'array',
             'tenancy.tenant_model' => TenantRepositoryTestTenant::class,
-            'tenancy.resolvers.path.allowed_binding_fields' => [
-                'id',
-                'slug',
-                'short_key',
-                'binding_code',
-                'binding_number',
+            'tenancy.resolvers.path.parameters' => [
+                'tenant' => 'slug',
+                'tenant_id' => 'id',
+                'tenant_key' => 'short_key',
+                'tenant_code' => 'binding_code',
+                'tenant_number' => 'binding_number',
             ],
         ]);
     }
 
     /**
-     * Add physical binding-field fixtures.
+     * Add physical path field fixtures.
      */
     protected function setUpInCoroutine(): void
     {
@@ -227,9 +227,9 @@ class TenantRepositoryTest extends TestCase
         );
     }
 
-    public function testRenamingASlugClearsOperatorLookupsWithPathSlugBindingDisabled(): void
+    public function testRenamingASlugClearsOperatorLookupsWithNoPathParameterMappedToTheSlug(): void
     {
-        config()->set('tenancy.resolvers.path.allowed_binding_fields', ['id']);
+        config()->set('tenancy.resolvers.path.parameters', ['tenant_id' => 'id']);
         $tenant = $this->tenant('before', 'code', 1);
         $repository = $this->repository();
         $this->assertNull($repository->findBySlug('after'));
@@ -341,7 +341,7 @@ class TenantRepositoryTest extends TestCase
             $this->app->make(TenancyCache::class),
             $this->app->make(ConfigRepository::class),
             $database,
-            $this->app->make(TenantBindingFieldFormatter::class),
+            $this->app->make(TenantPathParameterFormatter::class),
         );
         $resolver = Model::getConnectionResolver();
         $this->assertNotNull($resolver);
@@ -375,7 +375,7 @@ class TenantRepositoryTest extends TestCase
             $this->app->make(TenancyCache::class),
             $this->app->make(ConfigRepository::class),
             $database,
-            $this->app->make(TenantBindingFieldFormatter::class),
+            $this->app->make(TenantPathParameterFormatter::class),
         );
 
         $hydrated = $repository->findByKey($tenant->id);
@@ -737,7 +737,7 @@ class TenantRepositoryTest extends TestCase
             $cache,
             $this->app->make(ConfigRepository::class),
             $this->app->make(DatabaseManager::class),
-            $this->app->make(TenantBindingFieldFormatter::class),
+            $this->app->make(TenantPathParameterFormatter::class),
         );
 
         $repository->forgetMany(['absent']);

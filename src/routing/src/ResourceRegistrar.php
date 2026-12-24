@@ -8,20 +8,15 @@ use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Str;
 
 use function array_diff;
-use function array_fill_keys;
 use function array_intersect;
-use function array_intersect_key;
 use function array_map;
 use function array_merge;
-use function array_replace;
 use function array_slice;
 use function array_values;
 use function end;
 use function explode;
 use function implode;
-use function in_array;
 use function is_string;
-use function preg_match_all;
 use function sprintf;
 use function str_contains;
 use function str_replace;
@@ -143,15 +138,6 @@ class ResourceRegistrar
                 $optionsForMethod
             );
 
-            if (isset($options['bindingFields'])) {
-                $this->setResourceBindingFields($route, $options['bindingFields']);
-            }
-
-            if (isset($options['trashed'])
-                && in_array($m, ! empty($options['trashed']) ? $options['trashed'] : array_intersect($resourceMethods, ['show', 'edit', 'update']))) {
-                $route->withTrashed();
-            }
-
             $collection->add($route);
         }
 
@@ -209,10 +195,6 @@ class ResourceRegistrar
                 $controller,
                 $optionsForMethod
             );
-
-            if (isset($options['bindingFields'])) {
-                $this->setResourceBindingFields($route, $options['bindingFields']);
-            }
 
             $collection->add($route);
         }
@@ -306,8 +288,6 @@ class ResourceRegistrar
     {
         $uri = $this->getResourceUri($name);
 
-        unset($options['missing']);
-
         $action = $this->getResourceAction($name, $controller, 'index', $options);
 
         return $this->router->get($uri, $action);
@@ -322,8 +302,6 @@ class ResourceRegistrar
     {
         $uri = $this->getResourceUri($name) . '/' . static::$verbs['create'];
 
-        unset($options['missing']);
-
         $action = $this->getResourceAction($name, $controller, 'create', $options);
 
         return $this->router->get($uri, $action);
@@ -337,8 +315,6 @@ class ResourceRegistrar
     protected function addResourceStore(string $name, string $base, string $controller, array $options): Route
     {
         $uri = $this->getResourceUri($name);
-
-        unset($options['missing']);
 
         $action = $this->getResourceAction($name, $controller, 'store', $options);
 
@@ -418,8 +394,6 @@ class ResourceRegistrar
     {
         $uri = $this->getResourceUri($name) . '/' . static::$verbs['create'];
 
-        unset($options['missing']);
-
         $action = $this->getResourceAction($name, $controller, 'create', $options);
 
         return $this->router->get($uri, $action);
@@ -434,8 +408,6 @@ class ResourceRegistrar
     {
         $uri = $this->getResourceUri($name);
 
-        unset($options['missing']);
-
         $action = $this->getResourceAction($name, $controller, 'store', $options);
 
         return $this->router->post($uri, $action);
@@ -449,8 +421,6 @@ class ResourceRegistrar
     protected function addSingletonShow(string $name, string $controller, array $options): Route
     {
         $uri = $this->getResourceUri($name);
-
-        unset($options['missing']);
 
         $action = $this->getResourceAction($name, $controller, 'show', $options);
 
@@ -515,24 +485,6 @@ class ResourceRegistrar
         return isset($options['shallow']) && $options['shallow']
             ? last(explode('.', $name))
             : $name;
-    }
-
-    /**
-     * Set the route's binding fields if the resource is scoped.
-     *
-     * @param array<string, ?string> $bindingFields
-     */
-    protected function setResourceBindingFields(Route $route, array $bindingFields): void
-    {
-        preg_match_all('/(?<={).*?(?=})/', $route->uri, $matches);
-
-        $fields = array_fill_keys($matches[0], null);
-
-        $route->setBindingFields(array_replace(
-            $fields,
-            $route->bindingFields(),
-            array_intersect_key($bindingFields, $fields)
-        ));
     }
 
     /**
@@ -607,10 +559,6 @@ class ResourceRegistrar
 
         if (isset($options['wheres'])) {
             $action['where'] = $options['wheres'];
-        }
-
-        if (isset($options['missing'])) {
-            $action['missing'] = $options['missing'];
         }
 
         if (isset($options['metadata'])) {

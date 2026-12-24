@@ -288,18 +288,7 @@ class RouteListCommandTest extends TestCase
         $this->assertStringContainsString('RouteListCommandTest.php:', $routes[0]['path']);
     }
 
-    public function testScopedResourceRoutesOnlyShowCustomBindingFields(): void
-    {
-        $this->router->resource('users.posts', RouteListCommandTestController::class)
-            ->only(['show'])
-            ->scoped(['post' => 'slug']);
-        $this->router->get('users/by-slug/{post:slug?}', fn () => '');
-
-        $this->consoleApp->call('route:list', ['--json' => true, '--path' => 'users']);
-        $routes = json_decode($this->consoleApp->output(), true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertEqualsCanonicalizing(['users/{user}/posts/{post:slug}', 'users/by-slug/{post:slug?}'], array_column($routes, 'uri'));
-    }
+    // REMOVED: testScopedResourceRoutesOnlyShowCustomBindingFields - a route parameter has no binding field.
 
     public function testJsonOutputIsEmptyArrayWhenNoRoutesMatch(): void
     {

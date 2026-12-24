@@ -18,19 +18,18 @@ use Hypervel\Tenancy\Exceptions\TenantUrlUnavailableException;
 use Hypervel\Tenancy\Resolution\DomainRole;
 use Hypervel\Tenancy\Resolution\DomainRoleRegistry;
 use Hypervel\Tenancy\Resolution\SurfaceMatcher;
-use Hypervel\Tenancy\Resolution\TenantBindingFieldFormatter;
+use Hypervel\Tenancy\Resolution\TenantPathParameterFormatter;
 use Hypervel\Tenancy\TenantRepository;
 use InvalidArgumentException;
 use Stringable;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 use function array_key_exists;
+use function array_keys;
 use function is_int;
 use function is_string;
 use function ltrim;
 use function parse_url;
-use function preg_match;
-use function preg_quote;
 use function rtrim;
 use function strtolower;
 
@@ -45,7 +44,7 @@ class TenantUrlGenerator
         protected DomainRoleRegistry $roles,
         protected SurfaceMatcher $surfaces,
         protected TenantOriginGenerator $origins,
-        protected TenantBindingFieldFormatter $formatter,
+        protected TenantPathParameterFormatter $formatter,
         protected Registrar $router,
         protected UrlGenerator $urls,
     ) {
@@ -100,15 +99,11 @@ class TenantUrlGenerator
                 );
             }
 
-            $parameter = $this->config->string(
-                'tenancy.resolvers.path.parameter',
-            );
-
-            if (! $this->routeHasPathParameter($routeDefinition, $parameter)) {
+            if ($this->formatter->routeParameter($routeDefinition) === null) {
                 throw TenantUrlUnavailableException::missingPathParameter(
                     $route,
                     $role->name,
-                    $parameter,
+                    array_keys($this->config->array('tenancy.resolvers.path.parameters')),
                 );
             }
 
@@ -225,16 +220,13 @@ class TenantUrlGenerator
                 ?? throw new RouteNotFoundException("Route [{$route}] not defined.");
         }
 
-        $parameter = $this->config->string(
-            'tenancy.resolvers.path.parameter',
-        );
+        $declared = $this->formatter->routeParameter($route);
 
-        if (! $this->routeHasPathParameter($route, $parameter)) {
+        if ($declared === null) {
             return $parameters;
         }
 
-        $routeBindingField = $route->bindingFieldFor($parameter);
-        $field = $this->formatter->resolveField($routeBindingField);
+        [$parameter, $field] = $declared;
 
         try {
             $expected = $this->formatter->format(
@@ -242,12 +234,8 @@ class TenantUrlGenerator
                 $field,
             );
         } catch (MisconfigurationException $exception) {
-            $placeholder = $routeBindingField === null
-                ? $parameter
-                : "{$parameter}:{$field}";
-
             throw MisconfigurationException::because(
-                "tenant path binding field [{$field}] for [{{$placeholder}}] on route [{$route->getName()}] is not URL-serializable. Use a string, integer, backed enum, or stringable attribute, or configure another binding field.",
+                "tenant path field [{$field}] for [{{$parameter}}] on route [{$route->getName()}] is not URL-serializable. Use a string, integer, backed enum, or stringable attribute, or map the parameter to another field.",
                 $exception,
             );
         }
@@ -266,14 +254,6 @@ class TenantUrlGenerator
         $parameters[$parameter] = $expected;
 
         return $parameters;
-    }
-
-    /**
-     * Determine whether the route URI declares the tenant path placeholder.
-     */
-    protected function routeHasPathParameter(Route $route, string $parameter): bool
-    {
-        return preg_match('/\{' . preg_quote($parameter, '/') . '\??\}/', $route->uri()) === 1;
     }
 
     /**
