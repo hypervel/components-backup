@@ -590,7 +590,9 @@ $user->givePermissionTo('delete articles');
 $user->hasDirectPermission('delete articles'); // true
 $user->hasDirectPermission('edit articles'); // false
 
-$user->getPermissionsViaRoles()->contains('name', 'edit articles'); // true
+$user->getPermissionsViaRoles()->contains(
+    fn (Permission $permission) => $permission->name === 'edit articles'
+); // true
 ```
 
 You may check whether a model has any or all of a given set of permissions:

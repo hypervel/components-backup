@@ -627,10 +627,16 @@ The `contains` method uses "loose" comparisons when checking item values, meanin
 
 For the inverse of `contains`, see the [doesntContain](#method-doesntcontain) method.
 
+> [!NOTE]
+> On [Eloquent Collections](/docs/{{version}}/eloquent-collections#method-contains), the `contains` and `doesntContain` methods only accept a model or a closure.
+
 <a name="method-containsstrict"></a>
 #### `containsStrict()` {.collection-method}
 
 The `containsStrict` method accepts a value, a closure, or a key / value pair like [contains](#method-contains). It compares values using strict equality, so the integer `1` and the string `'1'` are different. To use a comparison operator, pass a closure.
+
+> [!NOTE]
+> This method is not supported on [Eloquent Collections](/docs/{{version}}/eloquent-collections#method-contains). Use the `contains` method instead.
 
 <a name="method-count"></a>
 #### `count()` {.collection-method}
@@ -917,6 +923,9 @@ The `doesntContain` method uses "loose" comparisons when checking item values, m
 #### `doesntContainStrict()` {.collection-method}
 
 The `doesntContainStrict` method accepts the same arguments as [doesntContain](#method-doesntcontain), but compares values using strict equality or inequality.
+
+> [!NOTE]
+> This method is not supported on [Eloquent Collections](/docs/{{version}}/eloquent-collections#method-contains). Use the `doesntContain` method instead.
 
 <a name="method-dot"></a>
 #### `dot()` {.collection-method}

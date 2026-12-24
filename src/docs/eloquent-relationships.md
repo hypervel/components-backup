@@ -2467,7 +2467,7 @@ $post->views()->incrementOrCreate(
 <a name="updating-belongs-to-relationships"></a>
 ### Belongs To Relationships
 
-If you would like to assign a child model to a new parent model, you may use the `associate` method. In this example, the `User` model defines a `belongsTo` relationship to the `Account` model. This `associate` method will set the foreign key on the child model:
+If you would like to assign a child model to a new parent model, you may use the `associate` method. In this example, the `User` model defines a `belongsTo` relationship to the `Account` model. This `associate` method will set the foreign key on the child model. The parent model must already be saved, since the foreign key is read from it:
 
 ```php
 use App\Models\Account;
