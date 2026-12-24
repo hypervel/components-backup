@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Broadcasting\Broadcasters;
 
+use BackedEnum;
 use Closure;
 use Exception;
 use Hypervel\Contracts\Broadcasting\Broadcaster as BroadcasterContract;
@@ -266,7 +267,7 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * Extract the parameters from the given pattern and channel.
      *
-     * @return list<bool|float|int|string>
+     * @return list<BackedEnum|bool|float|int|string>
      *
      * @throws AccessDeniedHttpException
      */
@@ -291,12 +292,17 @@ abstract class Broadcaster implements BroadcasterContract
             }
 
             // Values are passed by position after the user, whatever the parameters are named. The
-            // callback runs under strict types, so a value for an int, float or bool parameter is
-            // converted here.
+            // callback runs under strict types, so a value for an int, float, bool or backed enum
+            // parameter is converted here, as a route converts it for an action.
             $parameter = $callbackParameters[count($values) + 1] ?? null;
 
             if ($parameter !== null && ($type = RouteActionParameters::scalarType($parameter)) !== null) {
                 $value = RouteActionParameters::scalarValue($type, $value) ?? throw new AccessDeniedHttpException;
+            } elseif ($parameter !== null
+                && ($enum = Reflector::getParameterClassName($parameter)) !== null
+                && is_a($enum, BackedEnum::class, true)) {
+                $value = RouteActionParameters::enumValue($enum, RouteActionParameters::enumIsIntBacked($enum), $value)
+                    ?? throw new AccessDeniedHttpException;
             }
 
             $values[] = $value;

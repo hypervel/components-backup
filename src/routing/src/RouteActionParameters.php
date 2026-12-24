@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Hypervel\Routing;
 
+use BackedEnum;
 use Hypervel\Container\Util;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Reflector;
 use LogicException;
+use ReflectionEnum;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -100,6 +102,36 @@ final readonly class RouteActionParameters
                 '0' => false,
                 default => null,
             },
+        };
+    }
+
+    /**
+     * Determine if a backed enum is backed by an int.
+     *
+     * @param class-string<BackedEnum> $enum
+     */
+    public static function enumIsIntBacked(string $enum): bool
+    {
+        return (new ReflectionEnum($enum))->getBackingType()?->getName() === 'int';
+    }
+
+    /**
+     * Convert a route or channel value to a case of the backed enum its parameter declares.
+     *
+     * Returns null when the value is not a case. An int-backed enum takes only the plain form of a
+     * whole number, so /posts/01 is not a second URL for /posts/1.
+     *
+     * @template TEnum of BackedEnum
+     *
+     * @param class-string<TEnum> $enum
+     * @return null|TEnum
+     */
+    public static function enumValue(string $enum, bool $intBacked, string $value): ?BackedEnum
+    {
+        return match (true) {
+            ! $intBacked => $enum::tryFrom($value),
+            $value === (string) (int) $value => $enum::tryFrom((int) $value),
+            default => null,
         };
     }
 

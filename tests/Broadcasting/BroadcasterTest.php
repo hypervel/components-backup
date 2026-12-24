@@ -184,6 +184,26 @@ class BroadcasterTest extends TestCase
         $this->broadcaster->extractAuthParameters('rates.{price}.{active}', $channel, $callback);
     }
 
+    #[TestWith(['orders.draft.1'])]
+    #[TestWith(['orders.Pending.1'])]
+    #[TestWith(['orders.pending.3'])]
+    #[TestWith(['orders.pending.01'])]
+    public function testBackedEnumChannelKeysAreConvertedOrDenied(string $channel): void
+    {
+        // The callback runs under strict types, so it must be handed the cases and not their values.
+        $callback = function (mixed $user, BroadcasterTestStatus $status, BroadcasterTestPriority $priority): void {
+        };
+
+        $this->assertSame(
+            [BroadcasterTestStatus::Pending, BroadcasterTestPriority::High],
+            $this->broadcaster->extractAuthParameters('orders.{status}.{priority}', 'orders.pending.2', $callback),
+        );
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->broadcaster->extractAuthParameters('orders.{status}.{priority}', $channel, $callback);
+    }
+
     public function testCanRegisterChannelsWithoutOptions(): void
     {
         $this->broadcaster->channel('somechannel', function (): void {
@@ -968,6 +988,17 @@ class DummyUser implements Authenticatable
     {
         return 'remember_token';
     }
+}
+
+enum BroadcasterTestStatus: string
+{
+    case Pending = 'pending';
+}
+
+enum BroadcasterTestPriority: int
+{
+    case Low = 1;
+    case High = 2;
 }
 
 class BroadcasterTestHasBroadcastChannelStub implements HasBroadcastChannel

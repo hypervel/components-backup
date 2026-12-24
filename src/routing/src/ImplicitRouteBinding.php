@@ -9,7 +9,6 @@ use Hypervel\Container\Util;
 use Hypervel\Routing\Exceptions\BackedEnumCaseNotFoundException;
 use Hypervel\Support\Reflector;
 use LogicException;
-use ReflectionEnum;
 use ReflectionParameter;
 use WeakMap;
 
@@ -102,12 +101,10 @@ class ImplicitRouteBinding
 
             $value = (string) $value;
 
-            $route->setParameter($names[$position], match (true) {
-                ! $intBacked => $enum::tryFrom($value),
-                // Only the plain form of a whole number, so /posts/01 is not a second URL for /posts/1.
-                $value === (string) (int) $value => $enum::tryFrom((int) $value),
-                default => null,
-            } ?? throw new BackedEnumCaseNotFoundException($enum, $value));
+            $route->setParameter(
+                $names[$position],
+                RouteActionParameters::enumValue($enum, $intBacked, $value) ?? throw new BackedEnumCaseNotFoundException($enum, $value),
+            );
         }
     }
 
@@ -150,7 +147,7 @@ class ImplicitRouteBinding
             $enum = Reflector::getParameterClassName($parameter);
 
             if ($enum !== null) {
-                $enums[$position] = [$enum, (new ReflectionEnum($enum))->getBackingType()?->getName() === 'int'];
+                $enums[$position] = [$enum, RouteActionParameters::enumIsIntBacked($enum)];
             }
         }
 
