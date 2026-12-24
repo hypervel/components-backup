@@ -74,6 +74,7 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error('Hypervel\Foundation\Http\FormRequest::model', $formRequest, 135),
             $error('Hypervel\Foundation\Http\FormRequest::modelOrFail', $formRequest, 136),
             $error('Hypervel\Foundation\Http\FormRequest::models', $formRequest, 137),
+            $error('Database\Factories\UserFactory::set', "Use state() with an array, as in state(['name' => \$value]).", 142),
         ]);
     }
 

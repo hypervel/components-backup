@@ -654,13 +654,7 @@ abstract class Factory
         ]);
     }
 
-    /**
-     * Set a single model attribute.
-     */
-    public function set(string|int $key, mixed $value): static
-    {
-        return $this->state([$key => $value]);
-    }
+    // Unlike Laravel, there is no set(): it is the name-and-value form of state(). Use state([$key => $value]).
 
     /**
      * Add a new sequenced state transformation to the model definition.

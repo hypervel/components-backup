@@ -136,3 +136,8 @@ function testFormRequestModels(FormRequest $request): void
     $request->modelOrFail('user_id', User::class);
     $request->models('user_ids', User::class);
 }
+
+function testFactoryAttributes(): void
+{
+    User::factory()->set('name', 'Taylor');
+}

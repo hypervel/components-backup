@@ -141,6 +141,7 @@ class RemovedMethodRule implements Rule
         [[Relation::class], ['chaperone'], "Use inverse() with the name of the inverse relationship, as in inverse('post')."],
         [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
         [[Factory::class], ['times'], 'Use count().'],
+        [[Factory::class], ['set'], 'Use state() with an array, as in state([\'name\' => $value]).'],
         [
             [Factory::class],
             ['createone', 'createonequietly', 'makeone'],

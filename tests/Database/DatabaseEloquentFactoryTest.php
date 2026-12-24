@@ -158,7 +158,8 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertInstanceOf(Eloquent::class, $user);
         $this->assertSame('Taylor Otwell', $user->name);
 
-        $user = UserFactory::new()->set('name', 'Taylor Otwell')->create();
+        // Hypervel has no set(): state() takes the attributes as an array.
+        $user = UserFactory::new()->state(['name' => 'Taylor Otwell'])->create();
         $this->assertInstanceOf(Eloquent::class, $user);
         $this->assertSame('Taylor Otwell', $user->name);
 
