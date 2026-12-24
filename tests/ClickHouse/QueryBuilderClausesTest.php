@@ -11,7 +11,6 @@ use Hypervel\ClickHouse\Query\JoinClause;
 use Hypervel\ClickHouse\Query\JoinStrictness;
 use Hypervel\ClickHouse\Query\Parameter;
 use Hypervel\ClickHouse\Types\Type;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\Grammar;
 use Hypervel\Database\Query\Processors\Processor;
@@ -280,11 +279,13 @@ class QueryBuilderClausesTest extends TestCase
         yield 'nested single values' => [[['issue' => 42], ['id' => 7], [3]]];
     }
 
-    public function testInListsRetainExplicitElementsAndConvertArrayableOnce(): void
+    public function testInListsRetainExplicitElementsAndReadAnIterableOnce(): void
     {
         $parameter = Parameter::of(Type::array(Type::string()), ['api', 'worker']);
-        $values = Double::for(Arrayable::class)->strict();
-        $values->expects('toArray')->returns([$parameter, new Expression("['system']")]);
+        $values = (static function () use ($parameter): Generator {
+            yield $parameter;
+            yield new Expression("['system']");
+        })();
         $builder = $this->builder()->from('events')->whereIn('tags', $values);
 
         $this->assertSame('select * from "events" where "tags" in (?, [\'system\'])', $builder->toSql());

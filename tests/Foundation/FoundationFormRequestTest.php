@@ -1030,6 +1030,9 @@ class FoundationFormRequestTest extends TestCase
 
         $this->assertEmpty($reflection->getValue());
     }
+
+    // REMOVED: FoundationFormRequestModelTest - Hypervel form requests have no model(), modelOrFail() or models().
+    // Query for the model with the validated input.
 }
 
 class FoundationTestFormRequestStub extends FormRequest

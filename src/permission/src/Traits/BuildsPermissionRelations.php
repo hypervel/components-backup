@@ -124,7 +124,7 @@ trait BuildsPermissionRelations
             if ($team === null) {
                 $relation->wherePivotNull($teamColumn);
             } else {
-                $relation->withPivotValue($teamColumn, $team);
+                $relation->withPivotValue([$teamColumn => $team]);
             }
         }
 
@@ -194,7 +194,7 @@ trait BuildsPermissionRelations
     ): BelongsToMany {
         if ($partition) {
             $relation->withPivot($partition->column)
-                ->withPivotValue($partition->column, $partition->value);
+                ->withPivotValue([$partition->column => $partition->value]);
         }
 
         return $relation;

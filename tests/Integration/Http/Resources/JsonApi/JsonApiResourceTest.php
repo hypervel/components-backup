@@ -1073,7 +1073,7 @@ class JsonApiResourceTest extends TestCase
             ->assertJsonMissingPath('jsonapi');
     }
 
-    public function testItHandlesBidirectionalRelationshipsWithChaperoneWithoutInfiniteLoop(): void
+    public function testItHandlesBidirectionalRelationshipsWithInverseWithoutInfiniteLoop(): void
     {
         $user = User::factory()->create();
 
@@ -1081,31 +1081,31 @@ class JsonApiResourceTest extends TestCase
             'user_id' => $user->getKey(),
         ]);
 
-        // The /with-chaperone-posts route loads chaperonePosts which uses chaperone()
+        // The /with-inverse-posts route loads inversePosts which uses inverse()
         // to automatically set the inverse 'author' relationship on each Post,
         // creating circular object references (User -> Post -> User same instance).
         // Without the fix, this would hang forever due to infinite loop.
         // The same User model appears twice in included: once as "posts" (the Post)
-        // and once as "authors" (Post's author via chaperone) - this is correct
+        // and once as "authors" (Post's author via inverse) - this is correct
         // because different resource types should not be deduplicated.
-        $this->getJson("/users/{$user->getKey()}/with-chaperone-posts?" . http_build_query(['include' => 'chaperonePosts']))
+        $this->getJson("/users/{$user->getKey()}/with-inverse-posts?" . http_build_query(['include' => 'inversePosts']))
             ->assertHeader('Content-type', 'application/vnd.api+json')
             ->assertJsonPath('data.id', (string) $user->getKey())
             ->assertJsonPath('data.type', 'users')
-            ->assertJsonPath('data.relationships.chaperonePosts.data.0.type', 'posts')
-            ->assertJsonPath('data.relationships.chaperonePosts.data.0.id', (string) $post->getKey())
+            ->assertJsonPath('data.relationships.inversePosts.data.0.type', 'posts')
+            ->assertJsonPath('data.relationships.inversePosts.data.0.id', (string) $post->getKey())
             ->assertJsonPath('included.0.type', 'posts')
             ->assertJsonPath('included.1.type', 'authors')
             ->assertJsonCount(2, 'included');
     }
 
-    public function testChaperoneClosuresDoNotReexpandPrimaryResourceRelationships(): void
+    public function testInverseClosuresDoNotReexpandPrimaryResourceRelationships(): void
     {
         $user = User::factory()->create();
         Post::factory()->count(2)->state(['user_id' => $user->getKey()])->createMany();
         Profile::factory()->create(['user_id' => $user->getKey()]);
         $user->load('profile');
-        $user->setRelation('posts', $user->chaperonePosts()->get());
+        $user->setRelation('posts', $user->inversePosts()->get());
         $resource = new RelationshipStateUserResource($user);
         $postWrappers = 0;
         $resource->relationships = ['posts' => function (User $user) use ($resource, &$postWrappers): Collection {
@@ -1131,7 +1131,7 @@ class JsonApiResourceTest extends TestCase
                     }
 
                     /**
-                     * Supply a fresh wrapper for the chaperoned author.
+                     * Supply a fresh wrapper for the author set by the inverse relationship.
                      */
                     #[Override]
                     public function toRelationships(Request $request): array
@@ -1478,7 +1478,7 @@ class JsonApiResourceTest extends TestCase
         // Post's author uses AuthorResource ("authors"), root uses UserResource ("users").
         // We don't want to deduplicate them, as even though the underlying model is the
         // same, they are different resource types, so they have different identity.
-        $this->getJson("/users/{$user->getKey()}/with-chaperone-posts?" . http_build_query(['include' => 'chaperonePosts.author']))
+        $this->getJson("/users/{$user->getKey()}/with-inverse-posts?" . http_build_query(['include' => 'inversePosts.author']))
             ->assertHeader('Content-type', 'application/vnd.api+json')
             ->assertJsonPath('data.id', (string) $user->getKey())
             ->assertJsonPath('data.type', 'users')

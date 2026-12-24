@@ -775,7 +775,7 @@ trait ResolvesJsonApiElements
                     continue;
                 }
 
-                // Implicit linkage expands once per name; re-running inverse closures can make chaperone graphs quadratic.
+                // Implicit linkage expands once per name; re-running inverse closures can make inverse relationship graphs quadratic.
                 $resourceInstance->requestedRelationships = array_map(strval(...), array_keys($names));
                 $resourceInstance->includesPreviouslyLoadedRelationships = false;
             }

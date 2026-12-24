@@ -13,7 +13,6 @@ use Hypervel\Contracts\Validation\ValidatesWhenResolved;
 use Hypervel\Contracts\Validation\Validator;
 use Hypervel\Foundation\Http\Attributes\FailOnUnknownFields;
 use Hypervel\Foundation\Http\Concerns\HasCasts;
-use Hypervel\Foundation\Http\Concerns\InteractsWithModels;
 use Hypervel\Foundation\Validation\InputFileCollisions;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Redirector;
@@ -35,7 +34,9 @@ use function sprintf;
 class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
 {
     use HasCasts;
-    use InteractsWithModels;
+
+    // Unlike Laravel, there is no InteractsWithModels trait: model(), modelOrFail() and models() guess the model
+    // class from the input key. Query for the model with the validated input.
     use ValidatesWhenResolvedTrait;
 
     /**

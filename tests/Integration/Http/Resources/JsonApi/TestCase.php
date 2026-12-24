@@ -33,8 +33,8 @@ abstract class TestCase extends BaseTestCase
             return User::find($userId)->toResource();
         });
 
-        $router->get('users/{userId}/with-chaperone-posts', function ($userId) {
-            return User::find($userId)->load('chaperonePosts')->toResource();
+        $router->get('users/{userId}/with-inverse-posts', function ($userId) {
+            return User::find($userId)->load('inversePosts')->toResource();
         });
 
         $router->get('posts', function () {

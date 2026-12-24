@@ -69,11 +69,21 @@ trait GuardsTenantPivotWrites
     /**
      * Detach records within the captured tenant.
      */
-    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
+    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): int
     {
         $this->ensureWritable();
 
         return parent::detach($ids, $touch);
+    }
+
+    /**
+     * Detach every record within the captured tenant.
+     */
+    public function detachAll(bool $touch = true): int
+    {
+        $this->ensureWritable();
+
+        return parent::detachAll($touch);
     }
 
     /**

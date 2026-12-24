@@ -7,7 +7,6 @@ namespace Hypervel\ClickHouse\Query\Concerns;
 use Closure;
 use DatePeriod;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder;
@@ -54,8 +53,10 @@ trait PreservesBindings
 
     /**
      * Add an IN predicate with Laravel's scalar-list binding semantics.
+     *
+     * @param Builder|Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *> $values
      */
-    public function whereIn(ExpressionContract|string $column, mixed $values, string $boolean = 'and', bool $not = false): static
+    public function whereIn(ExpressionContract|string $column, iterable|Closure|Builder|EloquentBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
     {
         $type = $not ? 'NotIn' : 'In';
 
@@ -70,11 +71,8 @@ trait PreservesBindings
             return $this->addBinding($bindings, 'where');
         }
 
-        // Next, if the value is Arrayable we need to cast it to its raw array form so we
-        // have the underlying array value instead of an Arrayable object which is not
-        // able to be added as a binding, etc. We will then add to the wheres array.
-        if ($values instanceof Arrayable) {
-            $values = $values->toArray();
+        if (! is_array($values)) {
+            $values = iterator_to_array($values, false);
         }
 
         foreach ($values as $value) {

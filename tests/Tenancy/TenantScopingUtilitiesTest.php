@@ -166,7 +166,7 @@ class TenantScopingUtilitiesTest extends TestCase
             $tenancy->forgetTenant();
             $this->expectException(TenantContextMissingException::class);
         }
-        $relation->detach();
+        $relation->detachAll();
     }
 
     public function testBypassKeepsTheCapturedPivotOwner(): void
@@ -580,7 +580,7 @@ class TenantScopingUtilitiesTest extends TestCase
 
             $this->assertSame(
                 1,
-                $user->relatedRecords()->wherePivot('role', 'updated')->orWherePivot('role', 'special')->detach(),
+                $user->relatedRecords()->wherePivot('role', 'updated')->orWherePivot('role', 'special')->detachAll(),
             );
             $this->assertSame(
                 1,

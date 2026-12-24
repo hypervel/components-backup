@@ -29,9 +29,9 @@ class User extends Authenticatable
         return $this->hasMany(Post::class);
     }
 
-    public function chaperonePosts(): HasMany
+    public function inversePosts(): HasMany
     {
-        return $this->hasMany(Post::class)->chaperone('author');
+        return $this->hasMany(Post::class)->inverse('author');
     }
 
     public function comments(): HasMany
