@@ -28,6 +28,7 @@ use PHPStan\Type\UnionType;
 use ReflectionException;
 
 use function array_key_exists;
+use function mb_check_encoding;
 use function str_ends_with;
 use function substr;
 
@@ -88,7 +89,8 @@ class ModelRelationsExtension implements PropertiesClassReflectionExtension
         // Unlike upstream's Str::before(), only the suffix is removed, so stock_count_items_count names stock_count_items().
         $relationName = substr($propertyName, 0, -6);
 
-        return $this->relationReturnType($classReflection, Str::camel($relationName)) !== null
+        // Str throws on a name that is not valid UTF-8, which analyzed code can still use and which names no relation.
+        return (mb_check_encoding($relationName, 'UTF-8') && $this->relationReturnType($classReflection, Str::camel($relationName)) !== null)
             || $this->relationReturnType($classReflection, $relationName) !== null;
     }
 

@@ -8,6 +8,7 @@ use Hypervel\PHPStan\Concerns\HasModelPropertyType;
 use PHPStan\Type\AcceptsResult;
 use PHPStan\Type\CompoundType;
 use PHPStan\Type\Constant\ConstantIntegerType;
+use PHPStan\Type\IntegerRangeType;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\IsSuperTypeOfResult;
 use PHPStan\Type\Type;
@@ -36,7 +37,8 @@ class GenericModelPropertyIntegerType extends IntegerType
             return $this->type->accepts($type->type, $strictTypes);
         }
 
-        if ($type instanceof CompoundType) {
+        // An integer range hands the question back to an integer type, so it is answered below like any other integer.
+        if ($type instanceof CompoundType && ! $type instanceof IntegerRangeType) {
             return $type->isAcceptedBy($this, $strictTypes);
         }
 
@@ -56,7 +58,8 @@ class GenericModelPropertyIntegerType extends IntegerType
             return $this->type->isSuperTypeOf($type->type);
         }
 
-        if ($type instanceof CompoundType) {
+        // An integer range hands the question back to an integer type, so it is answered below like any other integer.
+        if ($type instanceof CompoundType && ! $type instanceof IntegerRangeType) {
             return $type->isSubTypeOf($this);
         }
 

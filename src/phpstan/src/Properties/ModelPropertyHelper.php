@@ -54,6 +54,7 @@ use function array_keys;
 use function array_values;
 use function in_array;
 use function is_string;
+use function mb_check_encoding;
 use function method_exists;
 use function realpath;
 use function spl_object_id;
@@ -667,7 +668,7 @@ class ModelPropertyHelper
      */
     public function hasAccessor(ClassReflection $classReflection, string $propertyName): bool
     {
-        if (! $classReflection->is(Model::class)) {
+        if (! $classReflection->is(Model::class) || ! self::canNameMethod($propertyName)) {
             return false;
         }
 
@@ -712,6 +713,10 @@ class ModelPropertyHelper
      */
     public function getGetMutatorType(ClassReflection $classReflection, string $propertyName): ?Type
     {
+        if (! self::canNameMethod($propertyName)) {
+            return null;
+        }
+
         $studly = Str::studly($propertyName);
 
         return $studly !== '' && $classReflection->hasNativeMethod($method = 'get' . $studly . 'Attribute')
@@ -734,6 +739,10 @@ class ModelPropertyHelper
      */
     private function getSetMutatorType(ClassReflection $classReflection, string $propertyName): ?Type
     {
+        if (! self::canNameMethod($propertyName)) {
+            return null;
+        }
+
         $studly = Str::studly($propertyName);
 
         if ($studly === '' || ! $classReflection->hasNativeMethod($method = 'set' . $studly . 'Attribute')) {
@@ -762,6 +771,10 @@ class ModelPropertyHelper
      */
     private function getAttributeType(ClassReflection $classReflection, string $propertyName): ?Type
     {
+        if (! self::canNameMethod($propertyName)) {
+            return null;
+        }
+
         $cacheKey = $classReflection->getCacheKey() . '-' . $propertyName;
 
         if (array_key_exists($cacheKey, $this->attributeTypes)) {
@@ -779,6 +792,17 @@ class ModelPropertyHelper
         return $this->attributeTypes[$cacheKey] = $returnType instanceof ReflectionNamedType && $returnType->getName() === Attribute::class
             ? $classReflection->getNativeMethod($method)->getVariants()[0]->getReturnType()
             : null;
+    }
+
+    /**
+     * Determine whether a property name can name an accessor, mutator or Attribute method.
+     *
+     * Analyzed code can use any string as a property name. One that is not valid UTF-8 names no method,
+     * and Str throws when asked to change its case.
+     */
+    private static function canNameMethod(string $propertyName): bool
+    {
+        return mb_check_encoding($propertyName, 'UTF-8');
     }
 
     /**
