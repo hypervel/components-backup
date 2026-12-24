@@ -444,12 +444,12 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
 
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testEncryptedClassCastDirtyCheckingUsesItsOwnEncrypter(bool $rotatingKey): void
+    public function testEncryptedClassCastsUseTheModelsEncrypter(bool $rotatingKey): void
     {
         $encrypter = new Encrypter(str_repeat('a', 16));
         $encrypter->previousKeys($rotatingKey ? [str_repeat('c', 16)] : []);
-        Crypt::swap($encrypter);
-        Model::encryptUsing(new Encrypter(str_repeat('b', 16)));
+        Crypt::swap(new Encrypter(str_repeat('b', 16)));
+        Model::encryptUsing($encrypter);
 
         $subject = new EncryptedCast;
         $subject->mergeCasts(['secret_array' => AsEncryptedArrayObject::class]);

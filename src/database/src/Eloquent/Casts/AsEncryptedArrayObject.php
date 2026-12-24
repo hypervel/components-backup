@@ -9,7 +9,6 @@ use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\RequiresRetrievedAttribute;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Support\Facades\Crypt;
 use JsonSerializable;
 use Traversable;
 
@@ -36,7 +35,8 @@ class AsEncryptedArrayObject implements Castable
             public function get(Model $model, string $key, mixed $value, array $attributes): ?ArrayObject
             {
                 if (isset($attributes[$key])) {
-                    $data = Json::decode(Crypt::decryptString($attributes[$key]));
+                    // Unlike Laravel, the model's encrypter is used, as for every other encrypted attribute.
+                    $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
 
                     return is_array($data) ? new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS) : null;
                 }
@@ -61,7 +61,7 @@ class AsEncryptedArrayObject implements Castable
                         throw JsonEncodingException::forAttribute($model, $key, json_last_error_msg());
                     }
 
-                    return [$key => Crypt::encryptString($encoded)];
+                    return [$key => $model::currentEncrypter()->encryptString($encoded)];
                 }
 
                 return null;

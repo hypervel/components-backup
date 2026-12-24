@@ -10,10 +10,10 @@ use Hypervel\Contracts\Database\Eloquent\RequiresRetrievedAttribute;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
-use Hypervel\Support\Facades\Crypt;
 use Hypervel\Support\Str;
 use InvalidArgumentException;
 use JsonSerializable;
+use ReflectionClass;
 use Traversable;
 
 use function array_values;
@@ -45,36 +45,39 @@ class AsEncryptedCollection implements Castable
              * Create a new encrypted collection cast instance.
              *
              * @param list<string> $arguments
+             *
+             * @throws InvalidArgumentException
              */
             public function __construct(array $arguments)
             {
                 $this->arguments = array_values($arguments) + ['', ''];
+
+                // Unlike Laravel, a class the cast cannot build is rejected when the cast is built, not on the first read.
+                if (! empty($this->arguments[0])
+                    && ! (is_a($this->arguments[0], Collection::class, true) && (new ReflectionClass($this->arguments[0]))->isInstantiable())) {
+                    throw new InvalidArgumentException('The provided class must extend [' . Collection::class . '] and be instantiable.');
+                }
             }
 
             /**
              * Transform the attribute from the underlying model values.
              *
              * @return null|Collection<array-key, mixed>
-             *
-             * @throws InvalidArgumentException
              */
             public function get(Model $model, string $key, mixed $value, array $attributes): ?Collection
             {
-                $collectionClass = empty($this->arguments[0]) ? Collection::class : $this->arguments[0];
-
-                if (! is_a($collectionClass, Collection::class, true)) {
-                    throw new InvalidArgumentException('The provided class must extend [' . Collection::class . '].');
-                }
-
                 if (! isset($attributes[$key])) {
                     return null;
                 }
 
-                $data = Json::decode(Crypt::decryptString($attributes[$key]));
+                // Unlike Laravel, the model's encrypter is used, as for every other encrypted attribute.
+                $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
 
                 if (! is_array($data)) {
                     return null;
                 }
+
+                $collectionClass = empty($this->arguments[0]) ? Collection::class : $this->arguments[0];
 
                 $instance = new $collectionClass($data);
 
@@ -113,7 +116,7 @@ class AsEncryptedCollection implements Castable
                         throw JsonEncodingException::forAttribute($model, $key, json_last_error_msg());
                     }
 
-                    return [$key => Crypt::encryptString($encoded)];
+                    return [$key => $model::currentEncrypter()->encryptString($encoded)];
                 }
 
                 return null;

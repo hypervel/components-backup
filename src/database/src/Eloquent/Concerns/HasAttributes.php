@@ -3153,7 +3153,7 @@ trait HasAttributes
      * Set the encrypter instance that will be used to encrypt attributes.
      *
      * The encrypter persists in a static property for the worker lifetime and
-     * is used by primitive encrypted casts across all coroutines.
+     * is used by every encrypted cast across all coroutines.
      */
     #[BootOnly]
     public static function encryptUsing(?EncrypterContract $encrypter): void
@@ -4391,9 +4391,8 @@ trait HasAttributes
             return $current === $original;
         }
         if ($this->isClassCastable($key) && $original !== null && Str::startsWith($this->getCasts()[$key], [AsEncryptedArrayObject::class, AsEncryptedCollection::class])) {
-            // These casts use Crypt, independently of the model's custom encrypter.
-            if (empty(Crypt::getPreviousKeys())) {
-                return Crypt::decryptString($attribute) === Crypt::decryptString($original);
+            if (empty(static::currentEncrypter()->getPreviousKeys())) {
+                return $this->fromEncryptedString($attribute) === $this->fromEncryptedString($original);
             }
 
             return false;
