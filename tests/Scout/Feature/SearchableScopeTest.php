@@ -63,9 +63,9 @@ class SearchableScopeTest extends TestCase
         $searchResults = ConditionalSearchableModel::search('')->get();
 
         $this->assertCount(2, $searchResults);
-        $this->assertTrue($searchResults->contains('title', 'Visible Item'));
-        $this->assertTrue($searchResults->contains('title', 'Another Visible'));
-        $this->assertFalse($searchResults->contains('title', 'hidden Item'));
+        $this->assertTrue($searchResults->contains(fn ($model) => $model->title === 'Visible Item'));
+        $this->assertTrue($searchResults->contains(fn ($model) => $model->title === 'Another Visible'));
+        $this->assertFalse($searchResults->contains(fn ($model) => $model->title === 'hidden Item'));
     }
 
     public function testSearchableMacroRespectsCustomChunkSize(): void

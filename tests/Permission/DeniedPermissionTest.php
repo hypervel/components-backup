@@ -63,7 +63,7 @@ class DeniedPermissionTest extends TestCase
         $this->assertTrue($this->testUser->hasDeniedPermission('edit-articles'));
         $this->assertFalse($this->testUser->hasPermissionTo('edit-articles'));
         $this->assertFalse($this->testUser->hasPermissionTo($this->testUserPermission, 'api'));
-        $this->assertFalse($this->testUser->getAllPermissions()->contains('name', 'edit-articles'));
+        $this->assertFalse($this->testUser->getAllPermissions()->contains(fn ($model) => $model->name === 'edit-articles'));
     }
 
     public function testDirectDeniedPermissionIsGuardExact(): void
@@ -117,7 +117,7 @@ class DeniedPermissionTest extends TestCase
         $this->assertFalse($this->testUser->hasPermissionTo('edit-articles'));
         $this->assertFalse($this->testUser->hasPermissionTo($this->testUserPermission, 'api'));
         $this->assertTrue($this->testUser->hasDirectPermission('edit-articles'));
-        $this->assertFalse($this->testUser->getAllPermissions()->contains('name', 'edit-articles'));
+        $this->assertFalse($this->testUser->getAllPermissions()->contains(fn ($model) => $model->name === 'edit-articles'));
     }
 
     #[TestWith(['permissions:id,name', false])]
@@ -203,7 +203,7 @@ class DeniedPermissionTest extends TestCase
         $this->assertTrue($this->testUser->hasDeniedPermissionViaRoles('edit-articles'));
         $this->assertFalse($this->testUser->hasPermissionTo('edit-articles'));
         $this->assertSame([], $this->testUser->getPermissionsViaRoles()->all());
-        $this->assertFalse($this->testUser->getAllPermissions()->contains('name', 'edit-articles'));
+        $this->assertFalse($this->testUser->getAllPermissions()->contains(fn ($model) => $model->name === 'edit-articles'));
     }
 
     public function testRoleDeniedPermissionIsGuardExact(): void

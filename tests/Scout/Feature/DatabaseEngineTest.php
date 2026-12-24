@@ -665,7 +665,7 @@ class DatabaseEngineTest extends TestCase
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertFalse($results->contains('id', $model1->id));
+        $this->assertFalse($results->find($model1->id) !== null);
     }
 
     public function testSearchIsCaseInsensitive(): void

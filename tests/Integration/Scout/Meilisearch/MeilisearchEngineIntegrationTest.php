@@ -164,8 +164,8 @@ class MeilisearchEngineIntegrationTest extends MeilisearchScoutIntegrationTestCa
         $results = SearchableModel::search('PHP')->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('title', 'PHP Programming'));
-        $this->assertTrue($results->contains('title', 'PHP Best Practices'));
+        $this->assertTrue($results->contains(fn ($model) => $model->title === 'PHP Programming'));
+        $this->assertTrue($results->contains(fn ($model) => $model->title === 'PHP Best Practices'));
     }
 
     public function testSearchWithEmptyQueryReturnsAllDocuments(): void

@@ -251,7 +251,7 @@ class PermissionCacheTransactionTest extends TestCase
                 'guard_name' => 'web',
             ]);
             $this->assertTrue($registrar->forgetCachedPermissions());
-            $this->assertTrue($registrar->getRoles()->contains('name', 'uncommitted-reset-role'));
+            $this->assertTrue($registrar->getRoles()->contains(fn ($model) => $model->name === 'uncommitted-reset-role'));
             $this->assertSame($catalogPayload, $cache->get($catalogCacheKey));
             $this->assertSame($assignmentToken, $cache->get($tokenCacheKey));
         } finally {

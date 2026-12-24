@@ -39,9 +39,9 @@ class TypesenseSoftDeleteIntegrationTest extends TypesenseScoutIntegrationTestCa
         $results = TypesenseSoftDeleteSearchableModel::search('')->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $model1->id));
-        $this->assertTrue($results->contains('id', $model2->id));
-        $this->assertFalse($results->contains('id', $model3->id));
+        $this->assertTrue($results->find($model1->id) !== null);
+        $this->assertTrue($results->find($model2->id) !== null);
+        $this->assertFalse($results->find($model3->id) !== null);
     }
 
     public function testWithTrashedIncludesSoftDeletedModels(): void
@@ -62,8 +62,8 @@ class TypesenseSoftDeleteIntegrationTest extends TypesenseScoutIntegrationTestCa
         $results = TypesenseSoftDeleteSearchableModel::search('')->withTrashed()->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $model1->id));
-        $this->assertTrue($results->contains('id', $model2->id));
+        $this->assertTrue($results->find($model1->id) !== null);
+        $this->assertTrue($results->find($model2->id) !== null);
     }
 
     public function testOnlyTrashedReturnsOnlySoftDeletedModels(): void
@@ -87,8 +87,8 @@ class TypesenseSoftDeleteIntegrationTest extends TypesenseScoutIntegrationTestCa
         $results = TypesenseSoftDeleteSearchableModel::search('')->onlyTrashed()->get();
 
         $this->assertCount(2, $results);
-        $this->assertFalse($results->contains('id', $model1->id));
-        $this->assertTrue($results->contains('id', $model2->id));
-        $this->assertTrue($results->contains('id', $model3->id));
+        $this->assertFalse($results->find($model1->id) !== null);
+        $this->assertTrue($results->find($model2->id) !== null);
+        $this->assertTrue($results->find($model3->id) !== null);
     }
 }

@@ -3486,7 +3486,7 @@ abstract class NodeTestBase extends TestCase
         $this->assertEquals(1, substr_count($relationQuery, ' between '));
         $this->assertEquals(9, $nodes->find($this->key(1))->descendants->count());
         $this->assertEquals(5, $nodes->find($this->key(5))->descendants->count());
-        $this->assertTrue($nodes->find($this->key(5))->descendants->contains('id', $this->key(8)));
+        $this->assertTrue($nodes->find($this->key(5))->descendants->find($this->key(8)) !== null);
     }
 
     public function testDisjointDescendantEagerLoadConstraintsAreRetained(): void
@@ -3504,7 +3504,7 @@ abstract class NodeTestBase extends TestCase
 
         $this->assertEquals(2, substr_count($relationQuery, ' between '));
         $this->assertEqualsCanonicalizing($this->keys(3, 4), $nodes->find($this->key(2))->descendants->pluck('id')->all());
-        $this->assertTrue($nodes->find($this->key(5))->descendants->contains('id', $this->key(8)));
+        $this->assertTrue($nodes->find($this->key(5))->descendants->find($this->key(8)) !== null);
     }
 
     #[DataProvider('customOrderedDescendantParents')]

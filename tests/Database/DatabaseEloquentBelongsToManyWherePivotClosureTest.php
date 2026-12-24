@@ -111,8 +111,8 @@ class DatabaseEloquentBelongsToManyWherePivotClosureTest extends TestCase
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $admin->id));
-        $this->assertTrue($results->contains('id', $active->id));
+        $this->assertTrue($results->find($admin->id) !== null);
+        $this->assertTrue($results->find($active->id) !== null);
     }
 
     public function testWherePivotClosureWithMultipleScopeConditions(): void
@@ -165,7 +165,7 @@ class DatabaseEloquentBelongsToManyWherePivotClosureTest extends TestCase
         })->detachAll();
 
         $this->assertCount(1, $project->subscribers()->get());
-        $this->assertTrue($project->subscribers()->get()->contains('id', $muted->id));
+        $this->assertTrue($project->subscribers()->get()->find($muted->id) !== null);
     }
 
     public function testWherePivotWithClosureScopesSync(): void
@@ -181,8 +181,8 @@ class DatabaseEloquentBelongsToManyWherePivotClosureTest extends TestCase
             $query->active();
         })->sync([]);
 
-        $this->assertTrue($project->subscribers()->get()->contains('id', $muted->id));
-        $this->assertFalse($project->subscribers()->get()->contains('id', $active->id));
+        $this->assertTrue($project->subscribers()->get()->find($muted->id) !== null);
+        $this->assertFalse($project->subscribers()->get()->find($active->id) !== null);
     }
 
     public function testWherePivotWithClosureScopesUpdateExistingPivot(): void

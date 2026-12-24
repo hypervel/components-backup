@@ -73,9 +73,9 @@ class AlgoliaFilteringIntegrationTest extends AlgoliaScoutIntegrationTestCase
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $first->id));
-        $this->assertTrue($results->contains('id', $third->id));
-        $this->assertFalse($results->contains('id', $second->id));
+        $this->assertTrue($results->find($first->id) !== null);
+        $this->assertTrue($results->find($third->id) !== null);
+        $this->assertFalse($results->find($second->id) !== null);
     }
 
     public function testWhereNotInExcludesSpecifiedValues(): void
@@ -95,9 +95,9 @@ class AlgoliaFilteringIntegrationTest extends AlgoliaScoutIntegrationTestCase
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $first->id));
-        $this->assertTrue($results->contains('id', $third->id));
-        $this->assertFalse($results->contains('id', $second->id));
+        $this->assertTrue($results->find($first->id) !== null);
+        $this->assertTrue($results->find($third->id) !== null);
+        $this->assertFalse($results->find($second->id) !== null);
     }
 
     public function testComparisonFiltersAndEscapedStringValuesReachAlgolia(): void

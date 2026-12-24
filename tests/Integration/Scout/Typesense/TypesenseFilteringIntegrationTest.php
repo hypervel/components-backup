@@ -58,9 +58,9 @@ class TypesenseFilteringIntegrationTest extends TypesenseScoutIntegrationTestCas
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $model1->id));
-        $this->assertTrue($results->contains('id', $model3->id));
-        $this->assertFalse($results->contains('id', $model2->id));
+        $this->assertTrue($results->find($model1->id) !== null);
+        $this->assertTrue($results->find($model3->id) !== null);
+        $this->assertFalse($results->find($model2->id) !== null);
     }
 
     public function testWhereNotInExcludesSpecifiedValues(): void
@@ -146,8 +146,8 @@ class TypesenseFilteringIntegrationTest extends TypesenseScoutIntegrationTestCas
             ->get();
 
         $this->assertCount(2, $results);
-        $this->assertTrue($results->contains('id', $model1->id));
-        $this->assertTrue($results->contains('id', $model2->id));
+        $this->assertTrue($results->find($model1->id) !== null);
+        $this->assertTrue($results->find($model2->id) !== null);
     }
 
     public function testComparisonFiltersReachTypesense(): void
