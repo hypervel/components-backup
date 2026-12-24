@@ -71,6 +71,11 @@ class ActivityLogger
 
         $model = $this->causerResolver->resolve($modelOrId);
 
+        // A custom resolver can answer that the given causer is anonymous.
+        if ($model === null) {
+            return $this->causedByAnonymous();
+        }
+
         $this->getActivity()->causer()->associate($model);
         $this->causerResolved = true;
 

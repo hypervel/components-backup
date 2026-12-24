@@ -318,6 +318,21 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->{$method}(str_contains($method, 'Many') ? [$unsaved] : $unsaved);
     }
 
+    #[TestWith(['findMany', null])]
+    #[TestWith(['findManyOrFail', false])]
+    #[TestWith(['whereKey', null])]
+    #[TestWith(['whereKey', true])]
+    #[TestWith(['whereKeyNot', false])]
+    public function testKeyListsRejectNullAndBool(string $method, ?bool $key): void
+    {
+        $builder = (new Builder($this->useInMemoryConnection()->query()))->setModel(new Stub);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A list of keys cannot contain null or a bool.');
+
+        $builder->{$method}([1, $key]);
+    }
+
     public function testFirstMethod(): void
     {
         $connection = $this->newConnection();
@@ -1766,6 +1781,31 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder = ModelFarRelatedStub::whereAttachedTo(new Collection([$model1, $model2]), 'roles');
 
         $this->assertSame('select * from "model_far_related_stubs" where exists (select * from "model_parent_stubs" inner join "user_role" on "model_parent_stubs"."id" = "user_role"."self_id" where ("model_far_related_stubs"."id" = "user_role"."related_id") and ("model_parent_stubs"."id" in (3, 4)))', $builder->toSql());
+    }
+
+    public function testRelationshipFiltersRejectAModelWithoutItsKey(): void
+    {
+        $model = new ModelParentStub;
+        $this->mockConnectionForModel($model, '');
+
+        $belongsTo = $this->getBuilder();
+        $belongsTo->allows('from')->with('where_belongs_to_stubs');
+        $belongsTo->setModel(new WhereBelongsToStub);
+
+        $filters = [
+            'whereBelongsTo' => fn () => $belongsTo->whereBelongsTo(new WhereBelongsToStub, 'parent'),
+            'whereAttachedTo' => fn () => ModelParentStub::whereAttachedTo(new ModelFarRelatedStub, 'roles'),
+            'whereMorphedTo' => fn () => $model->whereMorphedTo('morph', new ModelCloseRelatedStub),
+        ];
+
+        foreach ($filters as $method => $filter) {
+            try {
+                $filter();
+                $this->fail("{$method}() accepted a model without its key.");
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('Save it first.', $exception->getMessage(), $method);
+            }
+        }
     }
 
     // REMOVED: testDeleteOverride - Hypervel has no onDelete(); delete() soft deletes whenever the model does.

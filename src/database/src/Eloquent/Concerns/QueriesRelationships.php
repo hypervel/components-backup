@@ -611,7 +611,7 @@ trait QueriesRelationships
         $owner = $models->first();
         $name ??= $owner->getKeyName();
 
-        return $owner->prepareKeysForQuery($name, array_map(static fn (Model $model): mixed => $model->getAttribute($name), $models->all()));
+        return $owner->prepareKeysForQuery($name, array_map(static fn (Model $model): mixed => $model->getRequiredIdentifier($name), $models->all()));
     }
 
     /**
@@ -703,7 +703,7 @@ trait QueriesRelationships
         $this->has(
             $relationshipName,
             boolean: $boolean,
-            callback: fn (Builder $query) => $query->whereKey($relatedCollection->pluck($related->getKeyName())),
+            callback: fn (Builder $query) => $query->whereKey($relatedCollection),
         );
 
         return $this;

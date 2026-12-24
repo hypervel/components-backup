@@ -1989,6 +1989,21 @@ trait HasAttributes
     }
 
     /**
+     * Get a key for a caller that was given the model in place of that key.
+     *
+     * A model without the key would otherwise be queried or written as null.
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException
+     */
+    public function getRequiredIdentifier(string $key): mixed
+    {
+        return $this->getIdentifier($key)
+            ?? throw new InvalidArgumentException(sprintf('The [%s] model has no [%s] value, so it cannot be used in place of its key. Save it first.', static::class, $key));
+    }
+
+    /**
      * Get a plain attribute (not a relationship).
      */
     public function getAttributeValue(string $key): mixed

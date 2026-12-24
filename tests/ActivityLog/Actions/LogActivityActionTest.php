@@ -38,7 +38,7 @@ class LogActivityActionTest extends TestCase
             }
         };
         $subject->steps = $steps;
-        $subject->setAttribute('name', 'subject name');
+        $subject->forceFill(['id' => 1, 'name' => 'subject name']);
 
         $activity = new Activity;
         $activity->setAttribute('event', 'created');

@@ -153,19 +153,7 @@ class DatabaseEloquentMorphToTest extends TestCase
         $this->assertSame($associate, $parent->getRelation('relation'));
     }
 
-    public function testAssociateMethodIgnoresNullValue(): void
-    {
-        $relation = $this->getRelationWithRealQuery();
-        $relation->getParent()->setAttribute('foreign_key', 5);
-        $relation->getParent()->setAttribute('morph_type', 'type_1');
-        $relation->getParent()->setRelation('relation', new RelatedStub);
-
-        $parent = $relation->associate(null);
-
-        $this->assertNull($parent->getAttribute('foreign_key'));
-        $this->assertNull($parent->getAttribute('morph_type'));
-        $this->assertNull($parent->getRelation('relation'));
-    }
+    // REMOVED: testAssociateMethodIgnoresNullValue - associate() does not take null in Hypervel. Use dissociate().
 
     public function testAssociateMethodUsesConfiguredOwnerKeyWithZeroValue(): void
     {
@@ -193,12 +181,15 @@ class DatabaseEloquentMorphToTest extends TestCase
         $this->assertSame($associate, $parent->getRelation('relation'));
     }
 
-    public function testAssociateMethodUsesConfiguredOwnerKeyWithNullValue(): void
+    public function testAssociateMethodRejectsAModelWithoutItsOwnerKeyBeforeChangingTheParent(): void
     {
         $builder = Double::for(Builder::class)->strict();
         $builder->allows('getModel')->returns(new MorphToAssociateRelatedStub);
 
-        $parent = new MorphToAssociateParentStub;
+        $parent = (new MorphToAssociateParentStub)->forceFill([
+            'foreign_key' => 'original-id',
+            'morph_type' => 'original-type',
+        ]);
         $associate = (new MorphToAssociateRelatedStub)->forceFill([
             'model_id' => 7,
             'custom_key' => null,
@@ -213,10 +204,16 @@ class DatabaseEloquentMorphToTest extends TestCase
             'relation'
         ));
 
-        $this->assertSame($parent, $relation->associate($associate));
-        $this->assertNull($parent->getAttribute('foreign_key'));
-        $this->assertSame(MorphToAssociateRelatedStub::class, $parent->getAttribute('morph_type'));
-        $this->assertSame($associate, $parent->getRelation('relation'));
+        try {
+            $relation->associate($associate);
+            $this->fail('Expected an invalid argument exception.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('model has no [custom_key] value, so it cannot be used in place of its key.', $exception->getMessage());
+        }
+
+        $this->assertSame('original-id', $parent->getAttribute('foreign_key'));
+        $this->assertSame('original-type', $parent->getAttribute('morph_type'));
+        $this->assertFalse($parent->relationLoaded('relation'));
     }
 
     public function testAssociateMethodRejectsScalarValuesBeforeChangingTheParent(): void
@@ -242,7 +239,7 @@ class DatabaseEloquentMorphToTest extends TestCase
             $relation->associate(5);
             $this->fail('Expected an invalid argument exception.');
         } catch (InvalidArgumentException $exception) {
-            $this->assertSame('MorphTo relationships may only be associated with a model instance or null.', $exception->getMessage());
+            $this->assertSame('MorphTo relationships may only be associated with a model instance.', $exception->getMessage());
         }
 
         $this->assertSame('original-id', $parent->getAttribute('foreign_key'));

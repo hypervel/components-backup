@@ -34,7 +34,7 @@ function test(
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->findMany([1]));
     assertType('App\User|null', $collection->find($user));
     assertType('App\User|null', $collection->find(1));
-    assertType('App\User|false', $collection->find(1, false));
+    // REMOVED: find() with a default - Hypervel's takes one key: find($key) ?? $default.
 
     assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->pluck('id'));
     assertType('Hypervel\Support\Collection<(int|string), non-falsy-string>', User::get()->pluck(fn (User $user) => "$user->id - $user->email", 'id'));

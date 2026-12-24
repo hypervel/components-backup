@@ -41,19 +41,17 @@ function test(
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->findMany([1]));
     assertType('App\User|null', $collection->find($user));
     assertType('App\User|null', $collection->find(1));
-    assertType('App\User|false', $collection->find(1, false));
+    // REMOVED: the find() assertions with a default - Hypervel's takes one key: find($key) ?? $default.
 
     assertType('App\TransactionCollection<int, App\Transaction>', $customEloquentCollection->findMany($items));
     assertType('App\TransactionCollection<int, App\Transaction>', $customEloquentCollection->findMany([1]));
     assertType('App\Transaction|null', $customEloquentCollection->find($user));
     assertType('App\Transaction|null', $customEloquentCollection->find(1));
-    assertType('App\Transaction|false', $customEloquentCollection->find(1, false));
 
     assertType('App\UserCollection', $secondCustomEloquentCollection->findMany($items));
     assertType('App\UserCollection', $secondCustomEloquentCollection->findMany([1]));
     assertType('App\User|null', $secondCustomEloquentCollection->find($user));
     assertType('App\User|null', $secondCustomEloquentCollection->find(1));
-    assertType('App\User|false', $secondCustomEloquentCollection->find(1, false));
 
     assertType('Hypervel\Support\Collection<int, mixed>', $collection->flatten());
     assertType('Hypervel\Support\Collection<int, mixed>', $items->flatten());

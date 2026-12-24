@@ -319,28 +319,26 @@ class MorphTo extends BelongsTo
     /**
      * Associate the model instance to the given parent.
      *
-     * @param null|TRelatedModel $model
+     * Unlike Laravel, null is not accepted, since dissociate() does that, and the model must have its owner key.
+     *
+     * @param TRelatedModel $model
      * @return TDeclaringModel
      *
      * @throws InvalidArgumentException
      */
     #[Override]
-    public function associate(Model|string|int|null $model): Model
+    public function associate(Model|string|int $model): Model
     {
-        if ($model !== null && ! $model instanceof Model) {
-            throw new InvalidArgumentException('MorphTo relationships may only be associated with a model instance or null.');
+        if (! $model instanceof Model) {
+            throw new InvalidArgumentException('MorphTo relationships may only be associated with a model instance.');
         }
 
-        $foreignKeyValue = null;
-        $morphClass = null;
+        // Read both values first: either can throw, and the parent must not be left half changed.
+        $foreignKeyValue = $model->getRequiredIdentifier($this->getDeclaredOwnerKeyName() ?? $model->getKeyName());
+        $morphClass = $model->getMorphClass();
 
-        if ($model instanceof Model) {
-            $foreignKeyValue = $model->{$this->getDeclaredOwnerKeyName() ?? $model->getKeyName()};
-            $morphClass = $model->getMorphClass();
-
-            if ($foreignKeyValue instanceof DateTimeInterface) {
-                $model->ensureDateKeyIsExact($foreignKeyValue);
-            }
+        if ($foreignKeyValue instanceof DateTimeInterface) {
+            $model->ensureDateKeyIsExact($foreignKeyValue);
         }
 
         $this->parent->setAttribute($this->foreignKey, $foreignKeyValue);

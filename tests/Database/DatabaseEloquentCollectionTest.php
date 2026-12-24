@@ -101,19 +101,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertEquals(10, $c->min('foo'));
     }
 
-    public function testContainsWithMultipleArguments(): void
-    {
-        $c = new Collection([['id' => 1], ['id' => 2]]);
-
-        $this->assertTrue($c->contains('id', 1));
-        $this->assertTrue($c->contains('id', '>=', 2));
-        $this->assertFalse($c->contains('id', '>', 2));
-
-        $this->assertFalse($c->doesntContain('id', 1));
-        $this->assertFalse($c->doesntContain('id', '>=', 2));
-        $this->assertTrue($c->doesntContain('id', '>', 2));
-    }
-
     public function testContainsIndicatesIfModelInArray(): void
     {
         $mockModel = (new CollectionModel)->forceFill(['id' => 1]);
@@ -191,19 +178,42 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertNull((new Collection([(new CollectionModel)->forceFill(['id' => 9007199254740992])]))->find('9007199254740993.0'));
     }
 
-    public function testContainsKeyAndValueIndicatesIfModelInArray(): void
+    // REMOVED: testContainsWithMultipleArguments and testContainsKeyAndValueIndicatesIfModelInArray - contains()
+    // and doesntContain() take a model or a closure on an Eloquent collection in Hypervel. An attribute is
+    // compared in a closure.
+    #[TestWith(['contains', ['name', 'Taylor']])]
+    #[TestWith(['contains', ['name', '=', 'Taylor']])]
+    #[TestWith(['doesntContain', ['name', 'Taylor']])]
+    public function testContainsRejectsAKeyAndValue(string $method, array $arguments): void
     {
-        $mockModel1 = (new CollectionModel)->forceFill(['name' => 'Taylor']);
-        $mockModel2 = (new CollectionModel)->forceFill(['name' => 'Abigail']);
-        $c = new Collection([$mockModel1, $mockModel2]);
+        $collection = new Collection([(new CollectionModel)->forceFill(['name' => 'Taylor'])]);
 
-        $this->assertTrue($c->contains('name', 'Taylor'));
-        $this->assertTrue($c->contains('name', 'Abigail'));
-        $this->assertFalse($c->contains('name', 'Dayle'));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Compare an attribute in a closure');
 
-        $this->assertFalse($c->doesntContain('name', 'Taylor'));
-        $this->assertFalse($c->doesntContain('name', 'Abigail'));
-        $this->assertTrue($c->doesntContain('name', 'Dayle'));
+        $collection->{$method}(...$arguments);
+    }
+
+    public function testContainsTakesAClosureAndNoOtherCallable(): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('take a model or a closure');
+
+        $collection->contains([$this, 'name']);
+    }
+
+    #[TestWith(['containsStrict', 'contains()'])]
+    #[TestWith(['doesntContainStrict', 'doesntContain()'])]
+    public function testStrictContainsMethodsAreNotSupported(string $method, string $replacement): void
+    {
+        $model = (new CollectionModel)->forceFill(['id' => 1]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("{$method}() is not supported on an Eloquent collection. Use {$replacement}");
+
+        (new Collection([$model]))->{$method}($model);
     }
 
     public function testContainsClosureIndicatesIfModelInArray(): void
@@ -233,7 +243,8 @@ class DatabaseEloquentCollectionTest extends TestCase
         $c = new Collection([$mockModel]);
 
         $this->assertSame($mockModel, $c->find(1));
-        $this->assertSame('taylor', $c->find(2, 'taylor'));
+        // Hypervel's find() takes no default.
+        $this->assertSame('taylor', $c->find(2) ?? 'taylor');
     }
 
     public function testFindMethodFindsManyModelsById(): void
@@ -352,19 +363,36 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $collection = new Collection([$keyless, $emptyString, $zero]);
 
-        $this->assertSame($emptyString, $collection->find('', fn () => $this->fail()));
-        $this->assertSame($zero, $collection->find(0, fn () => $this->fail()));
-        $this->assertSame([], $collection->findMany([null])->all());
+        $this->assertSame($emptyString, $collection->find(''));
+        $this->assertSame($zero, $collection->find(0));
         $this->assertSame([$emptyString], $collection->findMany([''])->values()->all());
         $this->assertSame([$zero], $collection->findMany([0])->values()->all());
 
         $this->assertSame([], (new Collection([$keyless]))->findMany([''])->all());
+    }
 
-        $empty = (new NonIncrementingModel)->setKeyType('string')->forceFill(['id' => '']);
+    public function testFindRejectsADefault(): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
 
-        $this->expectException(ModelNotFoundException::class);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('find() takes one key and no default. Use find($key) ?? $default.');
 
-        (new Collection([$empty]))->findManyOrFail(['', null]);
+        $collection->find(2, 'taylor'); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+    }
+
+    #[TestWith(['findMany', null])]
+    #[TestWith(['findMany', false])]
+    #[TestWith(['findManyOrFail', null])]
+    #[TestWith(['findManyOrFail', true])]
+    public function testFindManyRejectsNullAndBoolKeys(string $method, ?bool $key): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A list of keys cannot contain null or a bool.');
+
+        $collection->{$method}([1, $key]);
     }
 
     #[TestWith(['find'])]
@@ -551,6 +579,16 @@ class DatabaseEloquentCollectionTest extends TestCase
             ['' => $emptyString],
             (new Collection([$emptyString, new CollectionModel]))->getDictionary()
         );
+    }
+
+    public function testGetDictionaryRejectsAListOfModels(): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('getDictionary() takes no arguments. Call it on a collection of the models.');
+
+        $collection->getDictionary([(new CollectionModel)->forceFill(['id' => 2])]); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testCollectionMergeSkipsNullModelKeys(): void

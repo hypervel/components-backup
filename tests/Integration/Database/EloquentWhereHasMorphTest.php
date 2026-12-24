@@ -64,7 +64,12 @@ class EloquentWhereHasMorphTest extends DatabaseTestCase
 
         foreach ($models as $model) {
             $comment = new Comment;
-            $comment->commentable()->associate($model);
+
+            // Hypervel's associate() does not take null: the comment of a deleted model has no commentable.
+            if ($model !== null) {
+                $comment->commentable()->associate($model);
+            }
+
             $comment->title = 'foo';
             $comment->save();
         }

@@ -6,7 +6,6 @@ namespace Hypervel\Database\Eloquent\Relations\Concerns;
 
 use DateTimeInterface;
 use Hypervel\Database\ConnectionInterface;
-use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
@@ -32,6 +31,7 @@ use function count;
 use function func_get_args;
 use function in_array;
 use function is_array;
+use function is_bool;
 use function is_int;
 use function is_null;
 use function is_string;
@@ -874,23 +874,33 @@ trait InteractsWithPivotTable
     /**
      * Get all of the IDs from the given models, list of IDs or single ID.
      *
+     * Unlike Laravel, a model without the related key, a null and a bool are rejected: each was written
+     * to the pivot table or matched no row without a word.
+     *
      * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $value
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
     protected function parseIds(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $value): array
     {
         if ($value instanceof Model) {
-            return [$value->getIdentifier($this->relatedKey)];
-        }
-
-        if ($value instanceof EloquentCollection) {
-            return $value->pluck($this->relatedKey)->all();
+            return [$value->getRequiredIdentifier($this->relatedKey)];
         }
 
         if ($value instanceof BaseCollection || is_array($value)) {
-            return (new BaseCollection($value))
-                ->map(fn ($item) => $item instanceof Model ? $item->getIdentifier($this->relatedKey) : $item)
-                ->all();
+            $ids = is_array($value) ? $value : $value->all();
+
+            // An array value holds the pivot attributes of the ID in its key.
+            foreach ($ids as $index => $id) {
+                if ($id instanceof Model) {
+                    $ids[$index] = $id->getRequiredIdentifier($this->relatedKey);
+                } elseif ($id === null || is_bool($id)) {
+                    throw new InvalidArgumentException('A list of IDs cannot contain null or a bool.');
+                }
+            }
+
+            return $ids;
         }
 
         // Unlike Laravel, a single enum or date stays one ID instead of becoming an array of its properties.

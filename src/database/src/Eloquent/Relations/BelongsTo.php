@@ -13,6 +13,7 @@ use Hypervel\Database\Eloquent\Relations\Concerns\ComparesRelatedModels;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Eloquent\SerializationPlan;
 use Hypervel\Support\Number;
+use InvalidArgumentException;
 use UnitEnum;
 
 use function array_key_exists;
@@ -314,12 +315,16 @@ class BelongsTo extends Relation
     /**
      * Associate the model instance to the given parent.
      *
-     * @param null|int|string|TRelatedModel $model
+     * Unlike Laravel, null is not accepted, since dissociate() does that, and a model must have its owner key.
+     *
+     * @param int|string|TRelatedModel $model
      * @return TDeclaringModel
+     *
+     * @throws InvalidArgumentException
      */
-    public function associate(Model|int|string|null $model): Model
+    public function associate(Model|int|string $model): Model
     {
-        $ownerKey = $model instanceof Model ? $model->getIdentifier($this->ownerKey) : $model;
+        $ownerKey = $model instanceof Model ? $model->getRequiredIdentifier($this->ownerKey) : $model;
 
         if ($ownerKey instanceof DateTimeInterface) {
             $this->related->ensureDateKeyIsExact($ownerKey);

@@ -14,6 +14,7 @@ use Hypervel\Database\Query\Grammars\Grammar;
 use Hypervel\Database\Query\Processors\Processor;
 use Hypervel\Tests\Database\Fixtures\Enums\Bar;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use PDO;
@@ -197,6 +198,22 @@ class DatabaseEloquentBelongsToTest extends TestCase
 
         $this->assertSame(1, $child->getAttribute('foreign_key'));
         $this->assertSame($associate, $child->getRelation('relation'));
+    }
+
+    public function testAssociateMethodRejectsAModelWithoutItsOwnerKey(): void
+    {
+        $relation = $this->getRelationWithRealQuery();
+        $relation->getChild()->setAttribute('foreign_key', 5);
+
+        try {
+            $relation->associate(new EloquentBelongsToRelatedStub);
+            $this->fail('Expected an invalid argument exception.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('model has no [id] value, so it cannot be used in place of its key.', $exception->getMessage());
+        }
+
+        $this->assertSame(5, $relation->getChild()->getAttribute('foreign_key'));
+        $this->assertFalse($relation->getChild()->relationLoaded('relation'));
     }
 
     public function testDissociateMethodUnsetsForeignKeyOnModel(): void

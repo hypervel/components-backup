@@ -387,15 +387,14 @@ class ActivityLoggerTest extends TestCase
         $this->assertNull($this->lastActivity()->causer_type);
     }
 
-    public function testPreservesAnExplicitCauserWithoutAPrimaryKey(): void
+    public function testRejectsAnExplicitCauserWithoutAPrimaryKey(): void
     {
         Auth::login(User::query()->findOrFail(1));
-        $causer = new User;
 
-        $activity = activity()->causedBy($causer)->log('unsaved causer');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('model has no [id] value, so it cannot be used in place of its key.');
 
-        $this->assertSame($causer, $activity->causer);
-        $this->assertNull($activity->causer_id);
+        activity()->causedBy(new User);
     }
 
     public function testResolvesAFreshDefaultCauserWhenReusingALoggerAfterAnonymousLogging(): void
@@ -447,6 +446,7 @@ class ActivityLoggerTest extends TestCase
                 );
             }
         };
+        $subject->forceFill(['id' => 1]);
         $logger = activity();
         Auth::login($causer);
         LogActivityAction::beforeLogging(function (Activity $activity): void {
@@ -662,7 +662,7 @@ class ActivityLoggerTest extends TestCase
         };
 
         activity()
-            ->on($model)
+            ->on($model->forceFill(['id' => 1]))
             ->log($this->activityDescription);
 
         $this->assertSame('my custom description', Activity::query()->firstOrFail()->description);

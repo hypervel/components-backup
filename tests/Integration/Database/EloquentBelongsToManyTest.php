@@ -312,6 +312,34 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertEquals([$post->id], $user->posts()->clone()->get()->modelKeys());
     }
 
+    #[TestWith(['attach'])]
+    #[TestWith(['detach'])]
+    #[TestWith(['sync'])]
+    #[TestWith(['toggle'])]
+    public function testPivotWritesRejectUnsavedModelsAndNullOrBoolIds(string $method): void
+    {
+        $post = Post::create(['title' => Str::random()]);
+        $tag = Tag::create(['name' => Str::random()]);
+        $post->tags()->attach($tag);
+
+        foreach ([new Tag, [$tag->id, null], [false]] as $ids) {
+            try {
+                $post->tags()->{$method}($ids);
+                $this->fail("{$method}() accepted an ID that is not a key.");
+            } catch (InvalidArgumentException) {
+            }
+        }
+
+        try {
+            $post->tags()->updateExistingPivot(new Tag, ['flag' => 'taylor']);
+            $this->fail('updateExistingPivot() accepted a model without its key.');
+        } catch (InvalidArgumentException) {
+        }
+
+        // sync() and toggle() reject the list before they detach anything.
+        $this->assertSame([$tag->id], $post->tags()->pluck('tags.id')->all());
+    }
+
     public function testDetachMethod(): void
     {
         $post = Post::create(['title' => Str::random()]);
@@ -1262,8 +1290,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         })->get();
 
         $this->assertCount(2, $tags);
-        $this->assertTrue($tags->contains('id', $tag1->id));
-        $this->assertTrue($tags->contains('id', $tag2->id));
+        $this->assertTrue($tags->find($tag1->id) !== null);
+        $this->assertTrue($tags->find($tag2->id) !== null);
     }
 
     public function testFirstWhere(): void

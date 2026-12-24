@@ -100,14 +100,6 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertSame(['0012'], Store::whereKeyNot([12])->pluck('code')->all());
     }
 
-    public function testFalseInAListMatchesTheKeyZero(): void
-    {
-        Store::create(['code' => 'east']);
-        Store::create(['code' => '0']);
-
-        $this->assertSame(['0'], Store::findMany([false])->modelKeys());
-    }
-
     public function testModelsCreatedWithAnIntegerKeyChangeOnlyTheirOwnRow(): void
     {
         Store::query()->whereKey('12')->forceDelete();

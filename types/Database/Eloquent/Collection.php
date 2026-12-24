@@ -17,7 +17,7 @@ assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->dupl
 assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->duplicatesStrict('name'));
 
 assertType('User|null', $collection->find(1));
-assertType("'string'|User", $collection->find(1, 'string'));
+// REMOVED: find() with a default - Hypervel's takes one key: find($key) ?? $default.
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findMany([1]));
 assertType('User', $collection->findOrFail(1));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findManyOrFail([1]));
@@ -124,7 +124,7 @@ assertType('bool', $collection->contains(function ($user) {
 
     return true;
 }));
-assertType('bool', $collection->contains('string', '=', 'string'));
+// REMOVED: contains() with a key, an operator and a value - Hypervel's takes a model or a closure.
 
 assertType('array<int|string|null>', $collection->modelKeys());
 
@@ -214,8 +214,7 @@ assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->uniq
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->uniqueStrict());
 
 assertType('array<User>', $collection->getDictionary());
-assertType('array<User>', $collection->getDictionary($collection));
-assertType('array<User>', $collection->getDictionary([new User]));
+// REMOVED: getDictionary() with a list of models - Hypervel's takes no argument.
 
 assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->pluck('string'));
 assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->pluck(['string']));

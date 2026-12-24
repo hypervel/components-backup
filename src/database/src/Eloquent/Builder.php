@@ -61,6 +61,7 @@ use function func_num_args;
 use function Hypervel\Support\enum_value;
 use function in_array;
 use function is_array;
+use function is_bool;
 use function is_int;
 use function is_iterable;
 use function is_null;
@@ -753,15 +754,29 @@ class Builder implements BuilderContract
     /**
      * Get the keys that a list of keys and models stands for.
      *
+     * Unlike Laravel, a null or a bool in the list is rejected, as it is for a single key: an integer
+     * key lookup dropped a null without a word and read false as the key 0.
+     *
      * @param iterable<array-key, mixed> $ids
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
     protected function normalizeFindIds(iterable $ids): array
     {
-        return array_map(
-            static fn (mixed $id): mixed => enum_value($id instanceof Model ? $id->getKeyForLookup() : $id),
-            is_array($ids) ? $ids : iterator_to_array($ids, false),
-        );
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
+
+        foreach ($ids as $index => $id) {
+            if ($id === null || is_bool($id)) {
+                throw new InvalidArgumentException('A list of keys cannot contain null or a bool.');
+            }
+
+            if (is_object($id)) {
+                $ids[$index] = enum_value($id instanceof Model ? $id->getKeyForLookup() : $id);
+            }
+        }
+
+        return $ids;
     }
 
     /**

@@ -33,8 +33,8 @@ use function count;
 use function explode;
 use function func_get_args;
 use function func_num_args;
-use function in_array;
 use function is_array;
+use function is_bool;
 use function is_callable;
 use function is_int;
 use function is_null;
@@ -67,20 +67,23 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Find a model in the collection by key.
      *
-     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     * Unlike Laravel, this takes one key and no default: a list of keys goes to findMany(), and a
+     * fallback is written as find($key) ?? $fallback.
      *
-     * @template TFindDefault
-     *
-     * @param TFindDefault $default
-     * @return TFindDefault|TModel
+     * @return null|TModel
      *
      * @throws InvalidArgumentException
      */
-    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $key, mixed $default = null): mixed
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $key): ?Model
     {
+        // PHP ignores extra arguments, so a default would be dropped without a word.
+        if (func_num_args() > 1) {
+            throw new InvalidArgumentException('find() takes one key and no default. Use find($key) ?? $default.');
+        }
+
         Model::ensureSingleKey($key);
 
-        return $this->findByKey($this->normalizeFindKey($key)) ?? value($default);
+        return $this->findByKey($this->normalizeFindKey($key));
     }
 
     /**
@@ -254,7 +257,7 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         // A database can match text regardless of case, so there it is enough to find as many distinct keys.
-        if ($forDatabase && $missing !== [] && ! in_array(null, $requested, true)) {
+        if ($forDatabase && $missing !== []) {
             $type = $model->getKeyType();
             $distinct = array_unique(array_map(fn (mixed $key): int|string|null => $this->identifyKey($key, $type), $requested));
 
@@ -273,6 +276,11 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     private function normalizeFindKey(mixed $key): mixed
     {
+        // A single key is never null or a bool by its type, so only a list reaches this.
+        if ($key === null || is_bool($key)) {
+            throw new InvalidArgumentException('A list of keys cannot contain null or a bool.');
+        }
+
         if ($key instanceof Model) {
             $key = $key->getKey()
                 ?? throw new InvalidArgumentException(sprintf('The [%s] model has no key, so it cannot be used to find a model in a collection.', $key::class));
@@ -350,7 +358,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $keyName
         ));
 
-        $modelsByKey = $this->getDictionary($models);
+        $modelsByKey = $models->getDictionary();
 
         $this->each(function ($item, $collectionKey) use ($modelsByKey, $attributes, $modelKeys) {
             $key = $modelKeys[$collectionKey];
@@ -582,20 +590,24 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Determine if the collection contains a model, or a model passing a truth test.
      *
-     * Unlike Laravel, a model key is not accepted: the base collection's method reads the same
-     * argument as a value. Use find($key) !== null.
+     * Unlike Laravel, this takes a model or a closure. The base collection reads a lone argument as a value,
+     * so a model key is looked up with find($key) !== null, and an attribute is compared in a closure.
      *
-     * @param (callable(TModel, TKey): bool)|string|TModel $key a model, a closure, or an attribute name followed by a value
-     * @param mixed $operator
-     * @param mixed $value
+     * @param (Closure(TModel, TKey): bool)|TModel $key
+     * @param null $operator
+     * @param null $value
      *
      * @throws InvalidArgumentException
      */
     #[Override]
     public function contains($key, $operator = null, $value = null): bool
     {
-        if (func_num_args() > 1 || $this->useAsCallable($key)) {
-            return parent::contains(...func_get_args());
+        if (func_num_args() > 1) {
+            throw new InvalidArgumentException('contains() and doesntContain() take a model or a closure on an Eloquent collection. Compare an attribute in a closure, as in contains(fn (User $user) => $user->name === $name).');
+        }
+
+        if ($key instanceof Closure) {
+            return parent::contains($key);
         }
 
         if ($key instanceof Model) {
@@ -608,9 +620,9 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Determine if the collection does not contain a model, or a model passing a truth test.
      *
-     * @param (callable(TModel, TKey): bool)|string|TModel $key a model, a closure, or an attribute name followed by a value
-     * @param mixed $operator
-     * @param mixed $value
+     * @param (Closure(TModel, TKey): bool)|TModel $key
+     * @param null $operator
+     * @param null $value
      *
      * @throws InvalidArgumentException
      */
@@ -618,6 +630,32 @@ class Collection extends BaseCollection implements QueueableCollection
     public function doesntContain($key, $operator = null, $value = null): bool
     {
         return ! $this->contains(...func_get_args());
+    }
+
+    /**
+     * Reject the call: the base method compares models by identity and reads any other value as an item.
+     *
+     * A model key would silently never match, and a fresh copy of a model in the collection would not either.
+     *
+     * @throws LogicException
+     */
+    #[Override]
+    #[Unsupported('Use contains() with a model, or with a closure to compare by identity.')]
+    public function containsStrict(mixed $key, mixed $value = null): never
+    {
+        throw new LogicException('containsStrict() is not supported on an Eloquent collection. Use contains() with a model, or with a closure to compare by identity.');
+    }
+
+    /**
+     * Reject the call, as containsStrict() does.
+     *
+     * @throws LogicException
+     */
+    #[Override]
+    #[Unsupported('Use doesntContain() with a model, or with a closure to compare by identity.')]
+    public function doesntContainStrict(mixed $key, mixed $operator = null, mixed $value = null): never
+    {
+        throw new LogicException('doesntContainStrict() is not supported on an Eloquent collection. Use doesntContain() with a model, or with a closure to compare by identity.');
     }
 
     /**
@@ -929,12 +967,20 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Get a dictionary keyed by primary keys.
      *
-     * @param null|iterable<array-key, TModel> $items
+     * Unlike Laravel, there is no $items argument: it built the dictionary of another list and ignored this one.
+     *
      * @return array<array-key, TModel>
+     *
+     * @throws InvalidArgumentException
      */
-    public function getDictionary(?iterable $items = null): array
+    public function getDictionary(): array
     {
-        return $this->buildDictionary($items ?? $this->items);
+        // PHP ignores extra arguments, so a list passed the old way would return this collection's dictionary.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException('getDictionary() takes no arguments. Call it on a collection of the models.');
+        }
+
+        return $this->buildDictionary($this->items);
     }
 
     /**
