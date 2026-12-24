@@ -14,6 +14,7 @@ use ReflectionClass;
 use function array_column;
 use function array_diff;
 use function array_keys;
+use function count;
 use function in_array;
 use function is_subclass_of;
 use function strtoupper;
@@ -120,13 +121,46 @@ class VerifyModelSchemaCommand extends Command
     {
         $map = $model::columnMap();
         $table = $model->getTable();
-        $columns = $model->getConnection()->getSchemaBuilder()->getColumns($table);
+        $schema = $model->getConnection()->getSchemaBuilder();
+        $columns = $schema->getColumns($table);
 
         if ($columns === []) {
             return ["The table [{$table}] does not exist."];
         }
 
         $differences = [];
+        $tableKey = null;
+        $hasNonUniquePrimary = $keyIsUnique = false;
+
+        // A key can be one column of the primary key, as on a partitioned table, or have a unique index
+        // of its own. A partial index leaves rows out, so it makes nothing unique.
+        foreach ($schema->getIndexes($table) as $index) {
+            // ClickHouse reports where its key columns sit without promising they are unique, so such a table is not judged.
+            if ($index['primary'] && ! $index['unique']) {
+                $hasNonUniquePrimary = true;
+
+                continue;
+            }
+
+            if (! $index['unique'] || $index['partial']) {
+                continue;
+            }
+
+            if ($index['primary'] && count($index['columns']) === 1) {
+                $tableKey = $index['columns'][0];
+            }
+
+            if ($index['primary'] ? in_array($map->primaryKey, $index['columns'], true) : $index['columns'] === [$map->primaryKey]) {
+                $keyIsUnique = true;
+            }
+        }
+
+        // Leaving the marker off is how a model says it has no key, so the table is checked both ways.
+        if ($map->primaryKey === null && $tableKey !== null) {
+            $differences[] = "The column [{$tableKey}] is the primary key of the table, so it needs #[PrimaryKey].";
+        } elseif ($map->primaryKey !== null && ! $hasNonUniquePrimary && ! $keyIsUnique) {
+            $differences[] = "The column [{$map->primaryKey}] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own.";
+        }
 
         foreach ($columns as $column) {
             $name = $column['name'];
@@ -170,10 +204,10 @@ class VerifyModelSchemaCommand extends Command
                 $differences[] = "The column [{$name}] is marked #[DatabaseDefault], but its table column has no default.";
             }
 
-            if ($name === $model->getKeyName() && $model->getIncrementing() !== $column['auto_increment']) {
+            if ($name === $map->primaryKey && $map->incrementing !== $column['auto_increment']) {
                 $differences[] = $column['auto_increment']
-                    ? "The key [{$name}] auto-increments in the table, but the model's \$incrementing property is false."
-                    : "The key [{$name}] does not auto-increment in the table, so the model's \$incrementing property must be false.";
+                    ? "The key [{$name}] auto-increments in the table, but it is marked #[PrimaryKey(incrementing: false)]."
+                    : "The key [{$name}] does not auto-increment in the table, so it needs #[PrimaryKey(incrementing: false)].";
             }
         }
 

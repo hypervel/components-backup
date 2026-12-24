@@ -14,10 +14,13 @@ use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Collection;
+use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
+use Hypervel\Testbench\Attributes\RequiresDatabase;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
 
 class VerifyModelSchemaCommandTest extends DatabaseTestCase
@@ -53,6 +56,14 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
         Schema::create('plain_keys', function (Blueprint $table) {
             $table->unsignedBigInteger('id');
         });
+
+        Schema::create('readings', function (Blueprint $table) {
+            $table->unsignedBigInteger('id');
+            $table->string('region');
+            $table->string('station');
+            $table->uuid('reference')->unique();
+            $table->primary(['id', 'region']);
+        });
     }
 
     public function testModelsThatMatchTheirTablesPass(): void
@@ -75,18 +86,52 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             ->expectsOutputToContain('The column [distance] is marked #[DatabaseGenerated], but the database does not generate it')
             ->expectsOutputToContain('The column [rating] is marked #[DatabaseDefault], but its table column has no default')
             ->doesntExpectOutputToContain('[votes]')
-            ->expectsOutputToContain('The key [id] auto-increments in the table, but the model\'s $incrementing property is false')
+            ->expectsOutputToContain('The key [id] auto-increments in the table, but it is marked #[PrimaryKey(incrementing: false)]')
             ->expectsOutputToContain('The table column [status] is not declared')
             ->expectsOutputToContain('The declared column [gate] is not in the table')
             ->doesntExpectOutputToContain('[reference]')
             ->assertFailed();
     }
 
-    public function testKeyThatDoesNotAutoIncrementNeedsANonIncrementingModel(): void
+    public function testKeyThatDoesNotAutoIncrementNeedsANonIncrementingMarker(): void
     {
         $this->artisan('model:verify-schema', ['model' => [IncrementingCode::class]])
-            ->expectsOutputToContain('The key [id] does not auto-increment in the table, so the model\'s $incrementing property must be false')
+            ->expectsOutputToContain('The key [id] does not auto-increment in the table, so it needs #[PrimaryKey(incrementing: false)]')
             ->assertFailed();
+    }
+
+    public function testKeyMarkerMustBeUniqueInTheTable(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [MisplacedKeyReading::class]])
+            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->assertFailed();
+
+        // A table that makes nothing unique is reported like one that makes another column unique.
+        $this->artisan('model:verify-schema', ['model' => [IncrementingCode::class]])
+            ->expectsOutputToContain("The column [id] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->assertFailed();
+
+        // Leaving the marker off says the model has no key, so a table with one is reported too.
+        $this->artisan('model:verify-schema', ['model' => [KeylessCode::class]])
+            ->expectsOutputToContain('The column [code] is the primary key of the table, so it needs #[PrimaryKey]')
+            ->assertFailed();
+    }
+
+    #[RequiresDatabase(['sqlite', 'pgsql'])]
+    public function testAPartialUniqueIndexDoesNotMakeTheKeyUnique(): void
+    {
+        DB::statement("create unique index readings_station_north_unique on readings (station) where region = 'north'");
+
+        $this->artisan('model:verify-schema', ['model' => [MisplacedKeyReading::class]])
+            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->assertFailed();
+    }
+
+    public function testKeyMarkerCanBePartOfThePrimaryKeyOrHaveItsOwnUniqueIndex(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [Reading::class, ReferencedReading::class]])
+            ->doesntExpectOutputToContain('FAIL')
+            ->assertSuccessful();
     }
 
     public function testMissingTableIsReported(): void
@@ -107,9 +152,9 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
 
     public function testModelsWithRejectedDeclarationsFailWithoutStoppingTheRest(): void
     {
-        $this->artisan('model:verify-schema', ['model' => [AbstractFlight::class, UnkeyedFlight::class, Code::class]])
+        $this->artisan('model:verify-schema', ['model' => [AbstractFlight::class, RejectedFlight::class, Code::class]])
             ->expectsOutputToContain('It is not a concrete model that declares its columns')
-            ->expectsOutputToContain('has the key [id], so [' . CodeColumns::class . '] must declare it')
+            ->expectsOutputToContain('The $timestamps property is not supported on [' . RejectedFlight::class . ']')
             ->expectsOutputToContain(Code::class)
             ->assertFailed();
     }
@@ -136,6 +181,7 @@ class FlightColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
     public string $reference;
@@ -187,21 +233,84 @@ class Flight extends Model
 
 class CodeColumns extends Columns
 {
+    #[PrimaryKey]
     public string $code;
 }
 
 #[UseColumns(CodeColumns::class)]
 class Code extends Model
 {
-    protected ?string $primaryKey = 'code';
+}
 
-    public bool $timestamps = false;
+class KeylessCodeColumns extends Columns
+{
+    public string $code;
+}
+
+#[UseColumns(KeylessCodeColumns::class)]
+class KeylessCode extends Model
+{
+    protected ?string $table = 'codes';
+}
+
+class ReadingColumns extends Columns
+{
+    #[PrimaryKey(incrementing: false)]
+    public int $id;
+
+    public string $region;
+
+    public string $station;
+
+    public string $reference;
+}
+
+#[UseColumns(ReadingColumns::class)]
+class Reading extends Model
+{
+}
+
+class ReferencedReadingColumns extends Columns
+{
+    public int $id;
+
+    public string $region;
+
+    public string $station;
+
+    #[PrimaryKey]
+    public string $reference;
+}
+
+#[UseColumns(ReferencedReadingColumns::class)]
+class ReferencedReading extends Model
+{
+    protected ?string $table = 'readings';
+}
+
+class MisplacedKeyReadingColumns extends Columns
+{
+    public int $id;
+
+    public string $region;
+
+    #[PrimaryKey]
+    public string $station;
+
+    public string $reference;
+}
+
+#[UseColumns(MisplacedKeyReadingColumns::class)]
+class MisplacedKeyReading extends Model
+{
+    protected ?string $table = 'readings';
 }
 
 class MismatchedFlightColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey(incrementing: false)]
     public int $id;
 
     public string $reference;
@@ -248,12 +357,11 @@ class MismatchedFlightColumns extends Columns
 class MismatchedFlight extends Model
 {
     protected ?string $table = 'flights';
-
-    public bool $incrementing = false;
 }
 
 class IncrementingCodeColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 }
 
@@ -261,12 +369,11 @@ class IncrementingCodeColumns extends Columns
 class IncrementingCode extends Model
 {
     protected ?string $table = 'plain_keys';
-
-    public bool $timestamps = false;
 }
 
 class UnmigratedColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 }
 
@@ -274,8 +381,6 @@ class UnmigratedColumns extends Columns
 class Unmigrated extends Model
 {
     protected ?string $table = 'unmigrated';
-
-    public bool $timestamps = false;
 }
 
 class Undeclared extends Model
@@ -288,7 +393,7 @@ abstract class AbstractFlight extends Model
 }
 
 #[UseColumns(CodeColumns::class)]
-class UnkeyedFlight extends Model
+class RejectedFlight extends Model
 {
     public bool $timestamps = false;
 }
