@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\ActivityLog;
 
 use Hypervel\ActivityLog\ActivityLogManager;
-use Hypervel\ActivityLog\Exceptions\CouldNotLogActivity;
 use Hypervel\ActivityLog\Facades\ActivityLog;
 use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
@@ -17,6 +16,7 @@ use Hypervel\Tests\ActivityLog\Models\User;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use RuntimeException;
 
 class ActivityLogManagerTest extends TestCase
 {
@@ -142,14 +142,15 @@ class ActivityLogManagerTest extends TestCase
     public function testBuilderResetsAfterAFailedLog(): void
     {
         $rejectNextSave = true;
-        Activity::saving(static function () use (&$rejectNextSave): ?bool {
+        $rejection = new RuntimeException('The activity was rejected.');
+        Activity::saving(static function () use (&$rejectNextSave, $rejection): void {
             if (! $rejectNextSave) {
-                return null;
+                return;
             }
 
             $rejectNextSave = false;
 
-            return false;
+            throw $rejection;
         });
         $logger = activity('transient log')
             ->event('transient event')
@@ -158,8 +159,8 @@ class ActivityLogManagerTest extends TestCase
         try {
             $logger->log('rejected');
             $this->fail('Expected the first activity save to be rejected.');
-        } catch (CouldNotLogActivity $exception) {
-            $this->assertSame('Could not persist the activity.', $exception->getMessage());
+        } catch (RuntimeException $exception) {
+            $this->assertSame($rejection, $exception);
         }
 
         $activity = $logger->log('persisted after failure');

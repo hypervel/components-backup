@@ -29,7 +29,6 @@ use Hypervel\Tenancy\Events\TenantEnteredMaintenance;
 use Hypervel\Tenancy\Events\TenantExitedMaintenance;
 use Hypervel\Tenancy\Events\TenantRestored;
 use Hypervel\Tenancy\Events\TenantSuspended;
-use Hypervel\Tenancy\Exceptions\TenancyException;
 use Hypervel\Tenancy\Exceptions\TenantLifecycleException;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Models\TenantPurgeRecord;
@@ -37,6 +36,7 @@ use Hypervel\Tenancy\TenancyManager;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 use function str_repeat;
 use function strtolower;
@@ -191,22 +191,23 @@ class TenantLifecycleActionsTest extends TestCase
         ];
     }
 
-    public function testVetoedActivationPreservesTheStoredStatusAndSkipsTheEvent(): void
+    public function testActivationStoppedByAListenerPreservesTheStoredStatusAndSkipsTheEvent(): void
     {
         $tenant = $this->tenant(TenantStatus::Provisioning);
-        Tenant::updating(static fn () => false);
-        $this->app->make('events')->listen(TenantActivated::class, fn () => $this->fail('Activation was vetoed.'));
+        $stop = new RuntimeException('The tenant stays as it is.');
+        Tenant::updating(static fn (): never => throw $stop);
+        $this->app->make('events')->listen(TenantActivated::class, fn () => $this->fail('Activation was stopped.'));
 
         try {
             $this->app->make(ActivateTenant::class)->handle($tenant);
-            $this->fail('Expected activation to stop on the model veto.');
-        } catch (TenancyException $exception) {
-            $this->assertStringContainsString(Tenant::class, $exception->getMessage());
+            $this->fail('Expected activation to stop on the listener exception.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
         }
         $this->assertSame(TenantStatus::Provisioning, $tenant->refresh()->status);
     }
 
-    public function testVetoedPurgeFencePreventsJobDispatch(): void
+    public function testPurgeFenceStoppedByAListenerPreventsJobDispatch(): void
     {
         config()->set([
             'queue.connections.tenancy-test' => ['driver' => 'redis', 'retry_after' => 3900],
@@ -218,13 +219,14 @@ class TenantLifecycleActionsTest extends TestCase
         $this->app->instance(Dispatcher::class, $jobs->instance());
         $action = $this->app->make(PurgeTenant::class);
         $plan = $action->plan($tenant);
-        Tenant::updating(static fn () => false);
+        $stop = new RuntimeException('The tenant stays as it is.');
+        Tenant::updating(static fn (): never => throw $stop);
 
         try {
             $action->handle($tenant, $plan);
-            $this->fail('Expected the purge fence to stop on the model veto.');
-        } catch (TenancyException $exception) {
-            $this->assertStringContainsString(Tenant::class, $exception->getMessage());
+            $this->fail('Expected the purge fence to stop on the listener exception.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
         }
         $this->assertSame(TenantStatus::Provisioning, $tenant->refresh()->status);
         $this->assertFalse(TenantPurgeRecord::query()->where('target_tenant_id', $tenant->getTenantKey())->exists());
@@ -380,7 +382,7 @@ class TenantLifecycleActionsTest extends TestCase
             'imported_manifest_hash' => str_repeat('a', 32),
         ]);
         $tenant->withLifecycleMutation(
-            static fn (): bool => $tenant->save(),
+            static fn () => $tenant->save(),
         );
 
         $this->expectException(TenantLifecycleException::class);

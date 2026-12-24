@@ -90,7 +90,7 @@ class PartitionRelationsTest extends PartitionTestCase
         $user->givePermissionTo($permissionB);
 
         $warmPivot->setAttribute('is_denied', true);
-        $this->assertTrue($warmPivot->save());
+        $warmPivot->save();
         $this->assertDatabaseHas(Config::modelHasPermissionsTable(), [
             'workspace_id' => self::PARTITION_A,
             'permission_test_id' => $permissionA->getKey(),
@@ -102,7 +102,7 @@ class PartitionRelationsTest extends PartitionTestCase
             'is_denied' => false,
         ]);
 
-        $this->assertSame(1, $warmPivot->delete());
+        $warmPivot->delete();
         $this->assertDatabaseMissing(Config::modelHasPermissionsTable(), [
             'workspace_id' => self::PARTITION_A,
             'permission_test_id' => $permissionA->getKey(),
@@ -168,7 +168,7 @@ class PartitionRelationsTest extends PartitionTestCase
         $roleB->givePermissionTo($permissionB);
         $user->assignRole($roleB);
 
-        $this->assertTrue($viaPivot->save());
+        $viaPivot->save();
         $this->assertDatabaseHas(Config::roleHasPermissionsTable(), [
             'workspace_id' => self::PARTITION_A,
             'permission_test_id' => $permissionA->getKey(),
@@ -182,7 +182,7 @@ class PartitionRelationsTest extends PartitionTestCase
             'is_denied' => false,
         ]);
 
-        $this->assertSame(1, $viaPivot->delete());
+        $viaPivot->delete();
         $this->assertDatabaseMissing(Config::roleHasPermissionsTable(), [
             'workspace_id' => self::PARTITION_A,
             'permission_test_id' => $permissionA->getKey(),

@@ -7,6 +7,7 @@ namespace Hypervel\Tests\Tenancy;
 use Hypervel\Contracts\Config\Repository;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Testing\DatabaseTruncation;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Tenancy\Contracts\DnsResolver;
@@ -357,7 +358,7 @@ class TenantDomainManagerTest extends TestCase
             'archived',
         );
         $archived->status = TenantStatus::Archived;
-        Tenant::withoutEvents(fn () => $archived->save());
+        Model::withoutEvents(fn () => $archived->save());
 
         $this->app->make(Repository::class)->set(
             'tenancy.domains.platform_domains.app.base_domain',

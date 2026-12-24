@@ -24,8 +24,6 @@ use function strtoupper;
 
 class DeviceCodeRepository implements DeviceCodeRepositoryInterface
 {
-    use PersistsTokens;
-
     /**
      * Create a new device code entity.
      *
@@ -95,7 +93,9 @@ class DeviceCodeRepository implements DeviceCodeRepositoryInterface
     protected function persistNewDeviceCode(DeviceCodeModel $code): void
     {
         try {
-            $code->newQuery()->withSavepointIfNeeded(fn () => $this->saveToken($code));
+            $code->newQuery()->withSavepointIfNeeded(function () use ($code): void {
+                $code->save();
+            });
         } catch (UniqueConstraintViolationException $exception) {
             if (! $this->isDeviceCodeCollision($code, $exception)) {
                 throw $exception;

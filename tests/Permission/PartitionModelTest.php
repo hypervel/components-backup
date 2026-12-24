@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Permission;
 
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Permission\Exceptions\PermissionPartitionNotResolved;
@@ -158,7 +159,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $this->expectException(PermissionPartitionViolation::class);
 
-        PartitionedPermission::withoutEvents(fn () => $permission->save());
+        Model::withoutEvents(fn () => $permission->save());
     }
 
     public function testStaleModelCannotBeDeletedWithoutEventsInAnotherPartition(): void
@@ -168,7 +169,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $this->expectException(PermissionPartitionViolation::class);
 
-        PartitionedRole::withoutEvents(fn () => $role->delete());
+        Model::withoutEvents(fn () => $role->delete());
     }
 
     public function testStaleModelCannotBeRefreshedInAnotherPartition(): void
@@ -254,7 +255,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $roleA = PartitionedRole::create(['name' => 'owner', 'counter' => 0]);
         $roleA->increment('counter', 2);
-        PartitionedRole::withoutEvents(fn () => $roleA->decrement('counter'));
+        Model::withoutEvents(fn () => $roleA->decrement('counter'));
 
         $this->setPartition(self::PARTITION_B);
         $roleB = PartitionedRole::create(['name' => 'owner']);
@@ -308,7 +309,7 @@ class PartitionModelTest extends PartitionTestCase
         $this->setPartition(self::PARTITION_B);
 
         try {
-            PartitionedRole::withoutEvents(fn () => $role->restore());
+            Model::withoutEvents(fn () => $role->restore());
             $this->fail('Expected a stale partition restore to fail.');
         } catch (PermissionPartitionViolation) {
             $this->assertNotNull(DB::table('roles')
@@ -318,7 +319,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $this->setPartition(self::PARTITION_A);
 
-        $this->assertTrue(PartitionedRole::withoutEvents(fn () => $role->restore()));
+        Model::withoutEvents(fn () => $role->restore());
         $this->assertFalse($role->trashed());
     }
 

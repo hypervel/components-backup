@@ -52,7 +52,6 @@ use Hypervel\Tenancy\Events\TenantEarlyPurgeAuthorized;
 use Hypervel\Tenancy\Events\TenantPurged;
 use Hypervel\Tenancy\Events\TenantPurging;
 use Hypervel\Tenancy\Exceptions\MisconfigurationException;
-use Hypervel\Tenancy\Exceptions\TenancyException;
 use Hypervel\Tenancy\Exceptions\TenantDataOperationException;
 use Hypervel\Tenancy\Exceptions\TenantImportException;
 use Hypervel\Tenancy\Exceptions\TenantLifecycleException;
@@ -1427,7 +1426,7 @@ class TenantPurgerTest extends TestCase
         $this->assertSame(2, TenantPurgeRecord::query()->findOrFail($operation)->table_stats['purge_incrementing_orders'] ?? null);
     }
 
-    public function testProgressVetoRollsBackTheDeletionChunk(): void
+    public function testProgressSaveStoppedByAListenerRollsBackTheDeletionChunk(): void
     {
         Schema::create('purge_items', static function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -1437,13 +1436,14 @@ class TenantPurgerTest extends TestCase
         $operation = (string) Str::uuid7();
         $id = (string) Str::uuid7();
         DB::table('purge_items')->insert(['id' => $id, 'tenant_id' => $tenant->getTenantKey()]);
-        TenantPurgeRecord::updating(static fn () => false);
+        $stop = new RuntimeException('The progress record stays as it is.');
+        TenantPurgeRecord::updating(static fn (): never => throw $stop);
 
         try {
             $this->purger(Double::for(TenantExternalStatePurger::class)->strict())->purge($tenant->getTenantKey(), $operation);
-            $this->fail('Expected the progress veto to stop the purge.');
-        } catch (TenancyException $exception) {
-            $this->assertStringContainsString(TenantPurgeRecord::class, $exception->getMessage());
+            $this->fail('Expected the listener exception to stop the purge.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
         }
 
         $this->assertTrue(DB::table('purge_items')->where('id', $id)->exists());

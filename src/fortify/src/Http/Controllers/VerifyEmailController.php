@@ -25,12 +25,12 @@ class VerifyEmailController extends Controller
             return app(VerifyEmailResponse::class);
         }
 
-        if ($user->markEmailAsVerified()) {
-            $this->dispatchIfListening(
-                Verified::class,
-                fn (): Verified => new Verified($user),
-            );
-        }
+        $user->markEmailAsVerified();
+
+        $this->dispatchIfListening(
+            Verified::class,
+            fn (): Verified => new Verified($user),
+        );
 
         return app(VerifyEmailResponse::class);
     }

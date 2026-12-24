@@ -7,7 +7,6 @@ namespace Hypervel\Tests\ActivityLog\Actions;
 use ArrayObject;
 use Hypervel\ActivityLog\Actions\LogActivityAction;
 use Hypervel\ActivityLog\Contracts\Activity as ActivityContract;
-use Hypervel\ActivityLog\Exceptions\CouldNotLogActivity;
 use Hypervel\ActivityLog\Exceptions\InvalidConfiguration;
 use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
@@ -67,17 +66,7 @@ class LogActivityActionTest extends TestCase
         ], $steps->getArrayCopy());
     }
 
-    public function testImmediateFalseSaveFailsClosed(): void
-    {
-        $activity = new FalseSavingActivity;
-        $activity->setAttribute('attribute_changes', collect());
-        $activity->setAttribute('properties', collect());
-
-        $this->expectException(CouldNotLogActivity::class);
-        $this->expectExceptionMessage('Could not persist the activity.');
-
-        $this->action()->execute($activity, 'not persisted');
-    }
+    // REMOVED: testImmediateFalseSaveFailsClosed - save() returns nothing and throws when the write fails.
 
     public function testBuildsAFreshUnboundConfiguredAction(): void
     {
@@ -161,17 +150,6 @@ class RecordingLogActivityAction extends LogActivityAction
     protected function save(ActivityContract&Model $activity): void
     {
         $this->steps[] = 'save';
-    }
-}
-
-class FalseSavingActivity extends Activity
-{
-    /**
-     * Reject persistence.
-     */
-    public function save(array $options = []): bool
-    {
-        return false;
     }
 }
 

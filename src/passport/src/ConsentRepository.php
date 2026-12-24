@@ -7,7 +7,6 @@ namespace Hypervel\Passport;
 use DateInterval;
 use Hypervel\Passport\Bridge\TokenIssuance;
 use Hypervel\Support\Facades\Date;
-use RuntimeException;
 
 use function array_diff;
 use function array_unique;
@@ -48,10 +47,6 @@ class ConsentRepository
 
         $consent = $exists ? (clone $query)->where($identity)->first() : null;
         $consent ??= $query->createOrFirst($identity, ['scopes' => null, 'permissions' => [], 'remembered_until' => Date::now()]);
-
-        if (! $consent->exists) {
-            throw new RuntimeException('Consent persistence was canceled.');
-        }
 
         return $consent;
     }
@@ -95,13 +90,11 @@ class ConsentRepository
             }
         }
 
-        if (! $consent->forceFill([
+        $consent->forceFill([
             'scopes' => $scopes,
             'permissions' => $permissions,
             'remembered_until' => $duration === null ? null : Date::now()->add($duration),
-        ])->save()) {
-            throw new RuntimeException('Consent persistence was canceled.');
-        }
+        ])->save();
     }
 
     /**

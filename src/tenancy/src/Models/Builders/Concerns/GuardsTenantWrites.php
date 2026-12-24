@@ -15,10 +15,12 @@ use Hypervel\Tenancy\Exceptions\TenancyException;
 use Hypervel\Tenancy\Exceptions\TenantContextMissingException;
 use Hypervel\Tenancy\Exceptions\TenantMismatchException;
 use Hypervel\Tenancy\Support\TenantColumn;
+use InvalidArgumentException;
 
 use function array_key_exists;
 use function array_keys;
 use function array_map;
+use function func_num_args;
 use function in_array;
 use function is_array;
 use function is_callable;
@@ -351,12 +353,16 @@ trait GuardsTenantWrites
     /**
      * Touch tenant-owned rows.
      */
-    public function touch(array|string|null $column = null): false|int
+    public function touch(): int
     {
-        $this->guardBulkWrite();
-        $this->rejectOwnershipColumnName($column);
+        // PHP drops an argument given to this override before the parent could reject it.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException("touch() takes no arguments. Use update(['column' => now()]).");
+        }
 
-        return parent::touch($column);
+        $this->guardBulkWrite();
+
+        return parent::touch();
     }
 
     /**
@@ -480,9 +486,9 @@ trait GuardsTenantWrites
     /**
      * Reject assignments to the physical ownership column, including qualified names.
      *
-     * @param null|array<int, array-key>|string $column
+     * @param array<int, array-key>|string $column
      */
-    protected function rejectOwnershipColumnName(array|string|null $column): void
+    protected function rejectOwnershipColumnName(array|string $column): void
     {
         foreach (Arr::wrap($column) as $name) {
             if (! is_string($name)) {

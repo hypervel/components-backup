@@ -139,7 +139,9 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
         }
 
         if ($this->token) {
-            return $this->token->revoke();
+            $this->token->revoke();
+
+            return true;
         }
 
         $token = Passport::token();

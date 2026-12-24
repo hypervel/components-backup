@@ -73,8 +73,8 @@ class ActivityLogRefreshLockingTest extends TestCase
             $subject->setConnection($primaryName);
             $subject->setTable($table);
             $subject->setAttribute('name', 'initial value');
-            RefreshLockingArticle::withoutEvents(
-                static fn (): bool => $subject->save(),
+            Model::withoutEvents(
+                static fn () => $subject->save(),
             );
 
             $statementCompleted = new Channel(1);

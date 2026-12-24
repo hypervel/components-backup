@@ -437,7 +437,7 @@ trait LogsActivity
             $subject = $this;
 
             /** @var null|static $current */
-            $current = static::withoutEvents(static fn (): ?Model => $subject->fresh());
+            $current = Model::withoutEvents(static fn (): ?Model => $subject->fresh());
 
             return $current ?? throw CouldNotLogActivity::subjectCouldNotBeRefreshed($this);
         }

@@ -22,7 +22,6 @@ use Hypervel\Tenancy\Events\DomainVerified;
 use Hypervel\Tenancy\Exceptions\InvalidDomainException;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Models\TenantDomain;
-use Hypervel\Tenancy\Support\ModelPersistence;
 
 class CustomDomainChecker
 {
@@ -362,7 +361,7 @@ class CustomDomainChecker
                 }
             }
 
-            ModelPersistence::save($locked);
+            $locked->save();
 
             $becameVerified = ! $wasVerified && $locked->is_verified;
             $becameValidated = ! $wasValidated && $locked->is_validated;

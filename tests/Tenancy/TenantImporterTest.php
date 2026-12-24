@@ -74,7 +74,6 @@ use Hypervel\Tenancy\Enums\TenantStatus;
 use Hypervel\Tenancy\Events\TenantImported;
 use Hypervel\Tenancy\Events\TenantImporting;
 use Hypervel\Tenancy\Exceptions\MisconfigurationException;
-use Hypervel\Tenancy\Exceptions\TenancyException;
 use Hypervel\Tenancy\Exceptions\TenantArchiveFileReadException;
 use Hypervel\Tenancy\Exceptions\TenantDataOperationException;
 use Hypervel\Tenancy\Exceptions\TenantImportException;
@@ -1928,17 +1927,19 @@ class TenantImporterTest extends TestCase
         // RefreshDatabase wraps the test in an outer transaction (level 1); finalization did not open a nested one.
         $this->assertSame(DB::transactionLevel(), $observed[0]['txLevel']);
 
-        $veto = true;
-        Tenant::updating(static function (Tenant $tenant) use (&$veto): bool {
-            return ! $veto || ! $tenant->isDirty('import_finalization');
+        $stop = true;
+        Tenant::updating(static function (Tenant $tenant) use (&$stop): void {
+            if ($stop && $tenant->isDirty('import_finalization')) {
+                throw new RuntimeException('The finalization save was stopped.');
+            }
         });
         $this->assertThrows(
             fn () => $importer->import($manifest->tenantKey, $operationUuid, $manifest->hash(), 'tenancy-export', $path, $cursor),
-            TenancyException::class,
-            'cancelled the save',
+            RuntimeException::class,
+            'The finalization save was stopped.',
         );
         $this->assertNull(Tenant::findOrFail($manifest->tenantKey)->import_finalization);
-        $veto = false;
+        $stop = false;
 
         $result = $importer->import(
             tenantKey: $manifest->tenantKey,

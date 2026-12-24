@@ -21,7 +21,9 @@ class VerifyEmailController extends Controller
             return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');
         }
 
-        if ($request->user()->markEmailAsVerified() && Event::hasListeners(Verified::class)) {
+        $request->user()->markEmailAsVerified();
+
+        if (Event::hasListeners(Verified::class)) {
             event(new Verified($request->user()));
         }
 

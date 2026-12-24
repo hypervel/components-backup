@@ -683,7 +683,7 @@ class TenantRepositoryTest extends TestCase
 
         try {
             $tenant->binding_code = 'new-code';
-            $this->assertTrue($tenant->save());
+            $tenant->save();
         } finally {
             $connection->rollBack();
         }

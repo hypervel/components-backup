@@ -133,7 +133,7 @@ class DetectsChangesRegressionTest extends TestCase
         $this->expectException(CouldNotLogActivity::class);
         $this->expectExceptionMessage(
             'Refreshing [' . $article::class . '] before activity logging requires an active transaction. '
-            . 'Use saveOrFail() for saves, or wrap the write, including restore(), in DB::transaction().',
+            . 'Wrap the write, including restore(), in DB::transaction().',
         );
 
         $article->save();
@@ -167,7 +167,7 @@ class DetectsChangesRegressionTest extends TestCase
         $connection->enableQueryLog();
 
         try {
-            $connection->transaction(static fn (): bool => $article->save());
+            $connection->transaction(static fn () => $article->save());
             $queries = $connection->getQueryLog();
         } finally {
             $connection->disableQueryLog();
@@ -852,7 +852,7 @@ class DetectsChangesRegressionTest extends TestCase
         $article->setAttribute('text', 'restored');
         $article->refreshActivity = true;
 
-        $article->getConnection()->transaction(static fn (): bool => $article->restore());
+        $article->getConnection()->transaction(static fn () => $article->restore());
 
         $this->assertSame(1, Activity::query()->count());
         $this->assertSame(ActivityEvent::Restored->value, $this->getLastActivity()?->event);
@@ -904,7 +904,7 @@ class DetectsChangesRegressionTest extends TestCase
                 return LogOptions::defaults()->logOnly(['name']);
             }
         };
-        $article = $articleClass::withoutEvents(
+        $article = Model::withoutEvents(
             static fn () => $articleClass::query()->create(['name' => 'subject']),
         );
 
@@ -945,7 +945,7 @@ class DetectsChangesRegressionTest extends TestCase
         $refreshed = new $articleClass;
         $refreshed->refreshActivity = true;
         $refreshed->setAttribute('name', 'refreshed snapshot');
-        $refreshed->getConnection()->transaction(static fn (): bool => $refreshed->save());
+        $refreshed->getConnection()->transaction(static fn () => $refreshed->save());
 
         $this->assertNotNull($eventSnapshot->getKey());
         $this->assertSame(
@@ -986,7 +986,7 @@ class DetectsChangesRegressionTest extends TestCase
             ->findOrFail($stored->getKey());
         $article->refreshActivity = true;
         $article->setAttribute('name', 'updated');
-        $article->getConnection()->transaction(static fn (): bool => $article->save());
+        $article->getConnection()->transaction(static fn () => $article->save());
         $changes = $this->getLastActivity()?->attribute_changes?->toArray();
 
         $this->assertSame(

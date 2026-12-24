@@ -30,5 +30,6 @@
 - `AccessToken` has no `__get()`, `__isset()` or `__call()`: forwarding unknown names to the stored token let a property read run a query. Read the validated claims with `id()`, `clientId()`, `userId()`, `scopes()` and `audiences()`, and the stored token's columns and relations through `token()`. Its constructor takes an optional stored token, which `Passport::actingAs()` supplies in place of the upstream `user_id` attribute.
 - `HasApiTokens::token()` is removed. Use `currentAccessToken()`, the name the `OAuthenticatable` contract and Sanctum use.
 - Token and client relations return `TokenRelation` and `ClientRelation`, subclasses of their upstream relation types. `personalAccessClient()` filters grant types in SQL; override that repository method if a custom model stores grant types differently.
+- `Client::revoke()`, `Token::revoke()`, `RefreshToken::revoke()`, `Consent::forget()`, `Consent::revoke()` and `ClientRepository::regenerateSecret()` return nothing and throw when the write fails. Upstream returns the result of the save, which in Hypervel returns nothing.
 
 See the [Passport porting guide](https://hypervel.org/docs/porting-from-laravel#passport) for migration guidance.

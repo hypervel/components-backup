@@ -133,7 +133,7 @@ class AuthorizationFinalizerTest extends PassportTestCase
 
     #[TestWith(['creating'])]
     #[TestWith(['updating'])]
-    public function testCanceledConsentPersistenceCannotIssueCredentials(string $event): void
+    public function testFailedConsentPersistenceCannotIssueCredentials(string $event): void
     {
         [$authorization, $pending, $user] = $this->authorization();
         $consent = $event === 'updating' ? Consent::factory()->create([
@@ -141,9 +141,9 @@ class AuthorizationFinalizerTest extends PassportTestCase
             'scopes' => ['other'],
         ]) : null;
         $original = $consent?->fresh()->getRawOriginal();
-        Consent::{$event}(static fn (): bool => false);
+        Consent::{$event}(static fn (): never => throw new RuntimeException('Consent persistence failed.'));
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Consent persistence was canceled.');
+        $this->expectExceptionMessage('Consent persistence failed.');
 
         try {
             $this->app->make(AuthorizationFinalizer::class)->approve(

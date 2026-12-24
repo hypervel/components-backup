@@ -120,15 +120,15 @@ class NestedSetIntegrationTest extends TestCase
         $globexRows = $this->rows('tenant_categories', $globex);
 
         $this->tenancy()->forTenant($acme, function () use ($nodes): void {
-            $this->assertTrue($nodes['Laptops']->appendNode(
+            $nodes['Laptops']->appendNode(
                 new SoftDeletingCategory(['name' => 'Ultrabooks']),
-            ));
-            $this->assertTrue($nodes['Android']->appendToNode($nodes['Laptops'])->save());
+            );
+            $nodes['Android']->appendToNode($nodes['Laptops'])->save();
 
             $nodes['Laptops']->name = 'Computers';
-            $this->assertTrue($nodes['Laptops']->save());
+            $nodes['Laptops']->save();
 
-            $this->assertTrue($nodes['Laptops']->delete());
+            $nodes['Laptops']->delete();
         });
 
         // A restore that also cascaded across tenants would hide an unscoped delete.
@@ -144,8 +144,8 @@ class NestedSetIntegrationTest extends TestCase
         $this->assertEquals($globexRows, $this->rows('tenant_categories', $globex));
 
         $this->tenancy()->forTenant($acme, function () use ($nodes): void {
-            $this->assertTrue($nodes['Laptops']->restore());
-            $this->assertTrue($nodes['Phones']->forceDelete());
+            $nodes['Laptops']->restore();
+            $nodes['Phones']->forceDelete();
             $this->assertFalse(SoftDeletingCategory::scoped([])->isBroken());
         });
 

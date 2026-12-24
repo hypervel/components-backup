@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Permission\Traits;
 
 use Hypervel\Database\Eloquent\MissingAttributeException;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Permission\Contracts\Permission;
@@ -516,7 +515,7 @@ class HasRolesTest extends TestCase
             ->where('email', $this->testUser->email)
             ->firstOrFail();
 
-        $this->assertTrue($keylessUser->save());
+        $keylessUser->save();
         $this->assertTrue($keylessUser->exists);
         $this->assertArrayNotHasKey($keylessUser->getKeyName(), $keylessUser->getAttributes());
     }

@@ -337,13 +337,13 @@ class Tenant extends Model implements TenantContract
      *
      * @param Builder<static> $query
      */
-    protected function performInsert(Builder $query): bool
+    protected function performInsert(Builder $query): void
     {
         if ($query instanceof TenantRootBuilder) {
             $query->allowInstancePersistence($this);
         }
 
-        return parent::performInsert($query);
+        parent::performInsert($query);
     }
 
     /**
@@ -371,13 +371,13 @@ class Tenant extends Model implements TenantContract
      *
      * @param Builder<static> $query
      */
-    protected function performUpdate(Builder $query): bool
+    protected function performUpdate(Builder $query): void
     {
         if ($query instanceof TenantRootBuilder) {
             $query->allowInstancePersistence($this);
         }
 
-        return parent::performUpdate($query);
+        parent::performUpdate($query);
     }
 
     /**

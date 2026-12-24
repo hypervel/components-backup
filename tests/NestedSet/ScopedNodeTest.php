@@ -47,7 +47,7 @@ class ScopedNodeTest extends ScopedNodeTestBase
     {
         $node = new NullableMenuItem(['menu_id' => null, 'title' => 'null scope']);
 
-        $this->assertTrue($node->save());
+        $node->save();
         $this->assertNull($node->menu_id);
         $this->assertSame(0, $node->getDepth());
     }

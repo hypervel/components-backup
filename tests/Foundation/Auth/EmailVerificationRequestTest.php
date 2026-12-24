@@ -86,7 +86,7 @@ class EmailVerificationRequestTest extends TestCase
         $user->allows('getAuthIdentifier')->returns(123);
         $user->allows('getEmailForVerification')->returns('user@example.com');
         $user->expects('hasVerifiedEmail')->returns(false);
-        $user->expects('markEmailAsVerified')->returns(true);
+        $user->expects('markEmailAsVerified');
 
         $this->assertNotInstanceOf(MustVerifyEmail::class, $user);
 

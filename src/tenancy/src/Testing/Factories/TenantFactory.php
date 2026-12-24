@@ -43,9 +43,9 @@ class TenantFactory extends Factory
             $tenant->status = TenantStatus::Suspended;
             $tenant->archived_at = null;
             $tenant->purge_eligible_at = null;
-            $tenant->withLifecycleMutation(
-                static fn (): bool => $tenant->save(),
-            );
+            $tenant->withLifecycleMutation(static function () use ($tenant): void {
+                $tenant->save();
+            });
         });
     }
 
@@ -65,9 +65,9 @@ class TenantFactory extends Factory
             $tenant->status = TenantStatus::Archived;
             $tenant->archived_at = $now;
             $tenant->purge_eligible_at = $now->addDays($graceDays);
-            $tenant->withLifecycleMutation(
-                static fn (): bool => $tenant->save(),
-            );
+            $tenant->withLifecycleMutation(static function () use ($tenant): void {
+                $tenant->save();
+            });
         });
     }
 

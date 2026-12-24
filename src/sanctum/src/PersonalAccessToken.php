@@ -239,15 +239,8 @@ class PersonalAccessToken extends Model implements HasAbilities
         $connection = $this->getConnection();
         // A successful internal audit write should not change the application's sticky read routing.
         $hasModifiedRecords = $connection->hasModifiedRecords();
-        $previousLastUsedAt = $this->getOriginal('last_used_at');
 
-        $saved = $this->forceFill(['last_used_at' => $now])->save();
-
-        if (! $saved) {
-            $this->setAttribute('last_used_at', $previousLastUsedAt);
-
-            return;
-        }
+        $this->forceFill(['last_used_at' => $now])->save();
 
         $connection->setRecordModificationState($hasModifiedRecords);
     }

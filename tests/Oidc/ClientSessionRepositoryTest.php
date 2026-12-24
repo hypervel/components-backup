@@ -23,7 +23,6 @@ use Hypervel\Tests\Oidc\Fixtures\User;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
-use RuntimeException;
 
 use function str_repeat;
 
@@ -73,18 +72,7 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         $this->app->make(ClientSessionRepository::class)->ensureActive(new Token(['client_id' => $session->client_id, 'oidc' => ['client_session_id' => $session->id]]));
     }
 
-    public function testCanceledCreationCannotBeMistakenForRecordedParticipation(): void
-    {
-        ClientSession::creating(static fn (): bool => false);
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('OIDC client session persistence was canceled.');
-        $this->app->make(ClientSessionRepository::class)->record(
-            ['id' => str_repeat('b', 64), 'provider' => 'users', 'user_id' => '42', 'expires_at' => Date::now()->addDay()->unix()],
-            'web',
-            new Client(['id' => 'client']),
-            ['sid' => str_repeat('s', 43), 'iss' => 'https://issuer.example', 'aud' => 'client', 'sub' => 'subject'],
-        );
-    }
+    // REMOVED: testCanceledCreationCannotBeMistakenForRecordedParticipation - a listener stops a save by throwing, so there is no canceled save to mistake for a recorded one.
 
     public function testLogoutEndsOnlyTheSelectedBrowserAndExpiryUsesTheSameDeliveryPath(): void
     {

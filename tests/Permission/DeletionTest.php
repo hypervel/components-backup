@@ -13,6 +13,7 @@ use Hypervel\Permission\Traits\HasPermissions;
 use Hypervel\Permission\Traits\HasRoles;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Tests\Permission\Fixtures\Models\HasPermissionsOnlyUser;
+use RuntimeException;
 use UnitEnum;
 
 use function array_filter;
@@ -140,7 +141,7 @@ class DeletionTest extends TestCase
         $this->assertTrue($cleanupObservedAfterRecordDeletion);
     }
 
-    public function testDeleteVetoInsideTransactionPreservesRoleAndAssignments(): void
+    public function testDeleteStoppedByAListenerInsideTransactionPreservesRoleAndAssignments(): void
     {
         $role = StandaloneRole::query()->create([
             'name' => 'vetoed-role',
@@ -158,9 +159,16 @@ class DeletionTest extends TestCase
             'is_denied' => false,
         ]);
 
-        StandaloneRole::deleting(static fn (): bool => false);
+        $stop = new RuntimeException('The role stays.');
+        StandaloneRole::deleting(static fn (): never => throw $stop);
 
-        $this->assertFalse(DB::transaction(fn (): int|bool|null => $role->delete()));
+        try {
+            DB::transaction(fn () => $role->delete());
+            $this->fail('Expected the listener exception to propagate.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
+        }
+
         $this->assertDatabaseHas(Config::rolesTable(), [$role->getKeyName() => $role->getKey()]);
         $this->assertSame(1, DB::table(Config::modelHasRolesTable())
             ->where(app('config')->get('permission.column_names.role_pivot_key'), $role->getKey())

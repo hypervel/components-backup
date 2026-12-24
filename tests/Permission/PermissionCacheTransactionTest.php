@@ -731,13 +731,13 @@ class PermissionCacheTransactionTest extends TestCase
         $user->exists = false;
         $user->setAttribute($user->getKeyName(), null);
 
-        $subjectConnection->transaction(fn (): bool => $user->save());
+        $subjectConnection->transaction(fn () => $user->save());
 
         $this->assertSame(1, $permissionConnection->table('model_has_roles')->count());
         $this->assertTrue($user->hasRole($role));
     }
 
-    public function testVetoedStandaloneRoleDeletePreservesRecordAndAssignments(): void
+    public function testStandaloneRoleDeleteStoppedByAListenerPreservesRecordAndAssignments(): void
     {
         [, $permissionConnection] = $this->setUpAliasedPermissionStorage();
         [$user, $role] = $this->createAliasedPermissionFixtures();
@@ -745,9 +745,16 @@ class PermissionCacheTransactionTest extends TestCase
         $user->assignRole($role);
         $role->givePermissionTo($permission);
 
-        AliasedPermissionRole::deleting(static fn (): bool => false);
+        $stop = new RuntimeException('The role stays.');
+        AliasedPermissionRole::deleting(static fn (): never => throw $stop);
 
-        $this->assertFalse($role->delete());
+        try {
+            $role->delete();
+            $this->fail('Expected the listener exception to propagate.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
+        }
+
         $this->assertSame(0, $permissionConnection->transactionLevel());
         $this->assertSame(1, $permissionConnection->table('roles')->where('id', $role->getKey())->count());
         $this->assertSame(1, $permissionConnection->table('model_has_roles')->count());

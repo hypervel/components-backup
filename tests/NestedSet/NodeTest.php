@@ -26,7 +26,6 @@ use function array_filter;
 use function array_keys;
 use function array_values;
 use function count;
-use function sprintf;
 use function str_contains;
 
 class NodeTest extends NodeTestBase
@@ -114,7 +113,7 @@ class NodeTest extends NodeTestBase
 
         unset($node->id);
 
-        $this->assertTrue($node->save());
+        $node->save();
         $this->assertSame(5, $node->getParentId());
         $this->assertTreeNotBroken();
     }
@@ -145,41 +144,41 @@ class NodeTest extends NodeTestBase
     /**
      * @param Closure(EventedCategoryModel): mixed $delete
      */
-    #[DataProvider('vetoedEventedDeletions')]
-    public function testEventedDescendantDeletionVetoRollsBackEarlierDeletes(Closure $delete): void
+    #[DataProvider('stoppedEventedDeletions')]
+    public function testEventedDescendantDeletionStoppedByAListenerRollsBackEarlierDeletes(Closure $delete): void
     {
-        EventedCategoryModel::deleting(
-            fn (EventedCategoryModel $model): ?bool => $model->getKey() === 8 ? false : null,
-        );
+        $stop = new LogicException('The descendant stays.');
+
+        EventedCategoryModel::deleting(function (EventedCategoryModel $model) use ($stop): void {
+            if ($model->getKey() === 8) {
+                throw $stop;
+            }
+        });
         $before = $this->persistedRows();
 
         try {
             $delete(EventedCategoryModel::findOrFail(5));
-            $this->fail('Expected the descendant deletion veto to propagate.');
+            $this->fail('Expected the listener exception to propagate.');
         } catch (LogicException $exception) {
-            $this->assertSame(
-                sprintf(
-                    'Deleting nested set descendant [%s] with key [8] was vetoed.',
-                    EventedCategoryModel::class,
-                ),
-                $exception->getMessage(),
-            );
+            $this->assertSame($stop, $exception);
         }
 
         $this->assertSame($before, $this->persistedRows());
     }
 
     /**
-     * Provide transactional deletions whose veto follows earlier descendant deletes.
+     * Provide transactional deletions whose stopped descendant follows earlier descendant deletes.
      *
      * @return array<string, array{Closure(EventedCategoryModel): mixed}>
      */
-    public static function vetoedEventedDeletions(): array
+    public static function stoppedEventedDeletions(): array
     {
         return [
-            'soft delete' => [static fn (EventedCategoryModel $node): mixed => $node->deleteOrFail()],
+            'soft delete' => [
+                static fn (EventedCategoryModel $node): mixed => DB::transaction(fn () => $node->delete()),
+            ],
             'force delete' => [
-                static fn (EventedCategoryModel $node): mixed => DB::transaction(fn (): mixed => $node->forceDelete()),
+                static fn (EventedCategoryModel $node): mixed => DB::transaction(fn () => $node->forceDelete()),
             ],
         ];
     }
@@ -216,25 +215,23 @@ class NodeTest extends NodeTestBase
         $this->assertSame([7, 8], EventedCategoryModel::onlyTrashed()->orderBy('id')->pluck('id')->all());
     }
 
-    public function testEventedDescendantRestorationVetoRollsBackEarlierRestores(): void
+    public function testEventedDescendantRestorationStoppedByAListenerRollsBackEarlierRestores(): void
     {
         EventedCategoryModel::findOrFail(5)->delete();
-        EventedCategoryModel::restoring(
-            fn (EventedCategoryModel $model): ?bool => $model->getKey() === 8 ? false : null,
-        );
+        $stop = new LogicException('The descendant stays deleted.');
+
+        EventedCategoryModel::restoring(function (EventedCategoryModel $model) use ($stop): void {
+            if ($model->getKey() === 8) {
+                throw $stop;
+            }
+        });
         $before = $this->persistedRows();
 
         try {
-            DB::transaction(fn (): bool => EventedCategoryModel::withTrashed()->findOrFail(5)->restore());
-            $this->fail('Expected the descendant restoration veto to propagate.');
+            DB::transaction(fn () => EventedCategoryModel::withTrashed()->findOrFail(5)->restore());
+            $this->fail('Expected the listener exception to propagate.');
         } catch (LogicException $exception) {
-            $this->assertSame(
-                sprintf(
-                    'Restoring nested set descendant [%s] with key [8] was vetoed.',
-                    EventedCategoryModel::class,
-                ),
-                $exception->getMessage(),
-            );
+            $this->assertSame($stop, $exception);
         }
 
         $this->assertSame($before, $this->persistedRows());
@@ -260,12 +257,24 @@ class NodeTest extends NodeTestBase
         }
     }
 
-    public function testDeletingVetoRegisteredAfterBootLeavesTheSubtreeUnchanged(): void
+    public function testDeletingListenerRegisteredAfterBootStopsTheDeleteBeforeTheSubtreeChanges(): void
     {
-        Category::deleting(fn (Category $model): ?bool => $model->getKey() === 5 ? false : null);
+        $stop = new LogicException('The node stays.');
+
+        Category::deleting(function (Category $model) use ($stop): void {
+            if ($model->getKey() === 5) {
+                throw $stop;
+            }
+        });
         $before = $this->persistedRows();
 
-        $this->assertFalse(Category::findOrFail(5)->forceDelete());
+        try {
+            Category::findOrFail(5)->forceDelete();
+            $this->fail('Expected the listener exception to propagate.');
+        } catch (LogicException $exception) {
+            $this->assertSame($stop, $exception);
+        }
+
         $this->assertSame($before, $this->persistedRows());
     }
 
@@ -330,7 +339,7 @@ class NodeTest extends NodeTestBase
         $before = $this->persistedRows('constrained_categories');
 
         try {
-            $branch->deleteOrFail();
+            DB::transaction(fn () => $branch->delete());
             $this->fail('Expected the referenced node to be kept.');
         } catch (QueryException) {
             $this->assertSame($before, $this->persistedRows('constrained_categories'));
@@ -356,10 +365,10 @@ class NodeTest extends NodeTestBase
         $this->assertNotNull(Category::find(8));
     }
 
-    public function testCustomModelEventResultsDoNotSkipTreeMaintenance(): void
+    public function testCustomModelEventsDoNotSkipTreeMaintenance(): void
     {
-        // A non-null custom event result skips the model's ordinary listeners.
-        Event::listen(CategoryLifecycleEvent::class, static fn (): bool => true);
+        Event::listen(CategoryLifecycleEvent::class, static function (): void {
+        });
 
         $node = new CustomEventCategoryModel(['name' => 'custom']);
         $node->appendToNode(CustomEventCategoryModel::findOrFail(5))->save();
@@ -465,7 +474,7 @@ class NodeTest extends NodeTestBase
         CustomColumnCategoryModel::create(['name' => 'assigned', 'ancestor_id' => $second->getKey()]);
 
         $this->assertTrue($second->up());
-        $this->assertTrue($first->delete());
+        $first->delete();
 
         $expected = [
             'root' => [1, 6, 0, null],

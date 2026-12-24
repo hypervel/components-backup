@@ -349,12 +349,14 @@ class TokenExtensionsTest extends PassportTestCase
             $events[] = $event;
         });
         $exception = new RuntimeException('The response extension failed.');
-        $cancelSave = $failure === 'persistence';
+        $failSave = $failure === 'persistence';
 
-        if ($cancelSave) {
+        if ($failSave) {
             ($grant === 'client_credentials' ? Passport::tokenModel() : Passport::refreshTokenModel())::creating(
-                static function () use (&$cancelSave): bool {
-                    return ! $cancelSave;
+                static function () use (&$failSave): void {
+                    if ($failSave) {
+                        throw new RuntimeException('Credential persistence failed.');
+                    }
                 }
             );
         } elseif ($failure === 'signing') {
@@ -372,7 +374,7 @@ class TokenExtensionsTest extends PassportTestCase
             if ($failure === 'response') {
                 $this->assertSame($exception, $caught);
             } else {
-                $this->assertSame($failure === 'signing' ? 'Signing failed.' : 'Credential persistence was canceled.', $caught->getMessage());
+                $this->assertSame($failure === 'signing' ? 'Signing failed.' : 'Credential persistence failed.', $caught->getMessage());
             }
         }
 
@@ -385,7 +387,7 @@ class TokenExtensionsTest extends PassportTestCase
             $this->assertFalse($credential->fresh()->revoked);
         }
 
-        $cancelSave = false;
+        $failSave = false;
         $responseFailure = null;
         Passport::useAccessTokenEntity(AccessToken::class);
 
@@ -409,7 +411,7 @@ class TokenExtensionsTest extends PassportTestCase
 
     #[TestWith([false])]
     #[TestWith([true])]
-    public function testFailedPersonalAccessIssuanceLeavesNoTokenOrCreationEvent(bool $cancelSave): void
+    public function testFailedPersonalAccessIssuanceLeavesNoTokenOrCreationEvent(bool $failSave): void
     {
         ClientFactory::new()->asPersonalAccessTokenClient()->create();
         $events = [];
@@ -418,9 +420,11 @@ class TokenExtensionsTest extends PassportTestCase
         });
         $exception = new RuntimeException('The custom claims failed.');
 
-        if ($cancelSave) {
-            Token::creating(static function () use (&$cancelSave): bool {
-                return ! $cancelSave;
+        if ($failSave) {
+            Token::creating(static function () use (&$failSave): void {
+                if ($failSave) {
+                    throw new RuntimeException('Credential persistence failed.');
+                }
             });
         } else {
             Passport::accessTokenClaimsUsing(static fn (): never => throw $exception);
@@ -430,8 +434,8 @@ class TokenExtensionsTest extends PassportTestCase
             $this->user->createToken('Example', ['read']);
             $this->fail('The failed issuance must not return a token.');
         } catch (RuntimeException $caught) {
-            if ($cancelSave) {
-                $this->assertSame('Credential persistence was canceled.', $caught->getMessage());
+            if ($failSave) {
+                $this->assertSame('Credential persistence failed.', $caught->getMessage());
             } else {
                 $this->assertSame($exception, $caught);
             }
@@ -439,7 +443,7 @@ class TokenExtensionsTest extends PassportTestCase
 
         $this->assertDatabaseCount('oauth_access_tokens', 0);
         $this->assertSame([], $events);
-        $cancelSave = false;
+        $failSave = false;
         Passport::accessTokenClaimsUsing(static fn (): array => []);
 
         $result = $this->user->createToken('Example', ['read']);

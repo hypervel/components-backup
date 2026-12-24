@@ -16,7 +16,6 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Testbench\TestCase;
 use League\OAuth2\Server\Exception\UniqueTokenIdentifierConstraintViolationException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 
 use function array_replace;
 
@@ -146,14 +145,7 @@ class TokenPersistenceTest extends TestCase
         $this->assertSame(1, $family->newQuery()->count());
     }
 
-    public function testObserverCancellationFailsPersistence(): void
-    {
-        PersistenceToken::creating(static fn (): bool => false);
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Credential persistence was canceled.');
-        $this->writer()->persistCode($this->token());
-    }
+    // REMOVED: testObserverCancellationFailsPersistence - an observer stops a save by throwing, so persistence has no canceled save to turn into an exception.
 
     /**
      * Build a credential with independently unique values.

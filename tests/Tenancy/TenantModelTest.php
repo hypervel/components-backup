@@ -391,7 +391,7 @@ class TenantModelTest extends TestCase
         $tenant->name = 'Changed';
 
         $this->assertWriteOperationsRejected(
-            ['root instance update' => fn (): bool => $tenant->save()],
+            ['root instance update' => fn () => $tenant->save()],
             TenantLifecycleException::class,
             'incomplete import shell',
         );
@@ -441,7 +441,7 @@ class TenantModelTest extends TestCase
         }
 
         try {
-            Tenant::withoutEvents(function () use ($tenant): void {
+            Model::withoutEvents(function () use ($tenant): void {
                 Tenant::query()
                     ->whereKey($tenant->id)
                     ->update(['name' => 'Changed']);
@@ -471,14 +471,14 @@ class TenantModelTest extends TestCase
             $this->assertDatabaseHas('tenants', ['id' => $tenant->id]);
         }
 
-        $this->assertTrue(Tenant::withoutEvents(fn () => $tenant->delete()));
+        Model::withoutEvents(fn () => $tenant->delete());
         $this->assertDatabaseMissing('tenants', ['id' => $tenant->id]);
     }
 
     /**
-     * Assert root array-form touches remain protected bulk operations.
+     * Assert root touches remain protected bulk operations.
      */
-    public function testTenantRootRejectsArrayTouch(): void
+    public function testTenantRootRejectsTouch(): void
     {
         $tenant = $this->tenant('acme');
 
@@ -487,7 +487,7 @@ class TenantModelTest extends TestCase
 
         Tenant::query()
             ->whereKey($tenant->id)
-            ->touch(['created_at', 'updated_at']);
+            ->touch();
     }
 
     /**
@@ -913,7 +913,7 @@ class TenantModelTest extends TestCase
 
         $record = $this->app->make(TenancyManager::class)->forTenant(
             $tenant,
-            fn () => TenantGeneratedRecord::withoutEvents(fn () => TenantGeneratedRecord::query()->create(['name' => 'Quiet'])),
+            fn () => Model::withoutEvents(fn () => TenantGeneratedRecord::query()->create(['name' => 'Quiet'])),
         );
 
         $this->assertSame(5, $record->quota);
@@ -975,7 +975,7 @@ class TenantModelTest extends TestCase
         string $method,
     ): void {
         if ($model === Tenant::class) {
-            $created = Tenant::withoutEvents(fn (): Model => Tenant::query()->{$method}([
+            $created = Model::withoutEvents(fn (): Model => Tenant::query()->{$method}([
                 'name' => 'Quiet Root',
                 'slug' => 'quiet-root',
                 'status' => TenantStatus::Active,
@@ -990,7 +990,7 @@ class TenantModelTest extends TestCase
         $tenant = $this->tenant('acme');
         $created = $this->app->make(TenancyManager::class)
             ->withoutTenantScope(
-                fn (): Model => TenantOwnedRecord::withoutEvents(fn (): Model => TenantOwnedRecord::query()->{$method}([
+                fn (): Model => Model::withoutEvents(fn (): Model => TenantOwnedRecord::query()->{$method}([
                     'tenant_id' => $tenant->id,
                     'name' => 'Quiet Owned',
                 ])),
@@ -1027,9 +1027,9 @@ class TenantModelTest extends TestCase
     }
 
     /**
-     * Assert array-form touches remain scoped to the current tenant.
+     * Assert touches remain scoped to the current tenant.
      */
-    public function testScopedArrayTouchUpdatesOnlyCurrentTenant(): void
+    public function testScopedTouchUpdatesOnlyCurrentTenant(): void
     {
         $tenant = $this->tenant('acme');
         $other = $this->tenant('other');
@@ -1044,8 +1044,7 @@ class TenantModelTest extends TestCase
 
         $affected = $this->app->make(TenancyManager::class)->forTenant(
             $tenant,
-            fn (): false|int => TenantOwnedRecord::query()
-                ->touch(['created_at', 'updated_at']),
+            fn (): int => TenantOwnedRecord::query()->touch(),
         );
 
         $this->assertSame(1, $affected);
@@ -1109,48 +1108,16 @@ class TenantModelTest extends TestCase
         };
     }
 
-    /**
-     * Assert array-form touches reject the ownership column before SQL.
-     */
-    public function testScopedArrayTouchRejectsOwnershipColumnBeforeSql(): void
+    // REMOVED: testScopedArrayTouchRejectsOwnershipColumnBeforeSql and testScopedArrayTouchRejectsAssociativeOwnershipColumn - touch() takes no column, so it cannot name the ownership column.
+
+    public function testScopedTouchRejectsAColumnArgument(): void
     {
-        $tenant = $this->tenant('acme');
-        $this->app->make(TenancyManager::class)->setTenant($tenant);
+        $this->app->make(TenancyManager::class)->setTenant($this->tenant('acme'));
 
-        DB::flushQueryLog();
-        DB::enableQueryLog();
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('touch() takes no arguments.');
 
-        try {
-            TenantOwnedRecord::query()->touch([
-                'updated_at',
-                'tenant_id',
-            ]);
-
-            $this->fail('The ownership-column touch should have thrown.');
-        } catch (TenantMismatchException $exception) {
-            $this->assertStringContainsString(
-                'ownership column [tenant_id]',
-                $exception->getMessage(),
-            );
-        }
-
-        $this->assertSame([], DB::getQueryLog());
-    }
-
-    /**
-     * Assert array-form touches inspect values just as Eloquent does.
-     */
-    public function testScopedArrayTouchRejectsAssociativeOwnershipColumn(): void
-    {
-        $tenant = $this->tenant('acme');
-        $this->app->make(TenancyManager::class)->setTenant($tenant);
-
-        $this->expectException(TenantMismatchException::class);
-        $this->expectExceptionMessage('ownership column [tenant_id]');
-
-        TenantOwnedRecord::query()->touch([
-            'ignored-key' => 'tenant_id',
-        ]);
+        TenantOwnedRecord::query()->touch('tenant_id'); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     /**
@@ -1338,10 +1305,10 @@ class TenantModelTest extends TestCase
         $record->name = 'Changed';
 
         $this->assertWriteOperationsRejected([
-            'root instance update' => fn (): bool => $tenant->save(),
+            'root instance update' => fn () => $tenant->save(),
             'child create' => fn (): TenantOwnedRecord => TenantOwnedRecord::create(['name' => 'Frozen']),
-            'child instance update' => fn (): bool => $record->save(),
-            'child instance delete' => fn (): ?bool => $record->delete(),
+            'child instance update' => fn () => $record->save(),
+            'child instance delete' => fn () => $record->delete(),
             'child bulk update' => fn (): int => TenantOwnedRecord::query()
                 ->whereKey($record->id)
                 ->update(['name' => 'Bulk']),
@@ -1416,8 +1383,8 @@ class TenantModelTest extends TestCase
 
         $this->assertWriteOperationsRejected([
             'child create' => fn (): TenantOwnedRecord => TenantOwnedRecord::create(['name' => 'Frozen']),
-            'child instance update' => fn (): bool => $record->save(),
-            'child instance delete' => fn (): ?bool => $record->delete(),
+            'child instance update' => fn () => $record->save(),
+            'child instance delete' => fn () => $record->delete(),
             'child bulk update' => fn (): int => TenantOwnedRecord::query()
                 ->whereKey($record->id)
                 ->update(['name' => 'Bulk']),

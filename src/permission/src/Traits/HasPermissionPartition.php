@@ -6,7 +6,6 @@ namespace Hypervel\Permission\Traits;
 
 use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Permission\Exceptions\PermissionPartitionViolation;
 use Hypervel\Permission\PermissionRegistrar;
 use Hypervel\Permission\Scopes\PermissionPartitionScope;
@@ -108,11 +107,11 @@ trait HasPermissionPartition
     /**
      * Populate the permission partition before model creation events run.
      */
-    protected function performInsert(Builder $query): bool
+    protected function performInsert(Builder $query): void
     {
         $this->setPermissionPartitionForInsert();
 
-        return parent::performInsert($query);
+        parent::performInsert($query);
     }
 
     /**

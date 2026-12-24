@@ -10,7 +10,9 @@ use Hypervel\Tenancy\Enums\TenantStatus;
 use Hypervel\Tenancy\Exceptions\TenantArchivedException;
 use Hypervel\Tenancy\Exceptions\TenantLifecycleException;
 use Hypervel\Tenancy\Models\Tenant;
+use InvalidArgumentException;
 
+use function func_num_args;
 use function in_array;
 
 /**
@@ -169,11 +171,16 @@ class TenantRootBuilder extends Builder
     /**
      * Touch tenant-root timestamps.
      */
-    public function touch(array|string|null $column = null): false|int
+    public function touch(): int
     {
+        // PHP drops an argument given to this override before the parent could reject it.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException("touch() takes no arguments. Use update(['column' => now()]).");
+        }
+
         $this->tenantForWrite('touch');
 
-        return parent::touch($column);
+        return parent::touch();
     }
 
     /**

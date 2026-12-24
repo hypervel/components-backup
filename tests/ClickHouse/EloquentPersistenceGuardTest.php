@@ -26,35 +26,7 @@ class EloquentPersistenceGuardTest extends TestCase
 {
     use VerifiesDoubles;
 
-    #[DataProvider('transactionalHelpers')]
-    public function testTransactionalModelHelpersRejectBeforeOpening(string $method, bool $exists, array $arguments): void
-    {
-        $this->connection();
-        $model = new GuardedPersistenceClickHouseModel(['id' => 'event']);
-        $model->exists = $exists;
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('Database driver [clickhouse] does not support transactions.');
-        $model->{$method}(...$arguments);
-    }
-
-    public static function transactionalHelpers(): iterable
-    {
-        yield 'new save' => ['saveOrFail', false, []];
-        yield 'existing save' => ['saveOrFail', true, []];
-        yield 'update' => ['updateOrFail', true, [['name' => 'updated']]];
-        yield 'delete' => ['deleteOrFail', true, []];
-    }
-
-    public function testUnsavedTransactionalUpdateAndDeleteRetainTheirNoOpResults(): void
-    {
-        $this->connection();
-        $model = new GuardedPersistenceClickHouseModel(['id' => 'event']);
-
-        $this->assertFalse($model->updateOrFail(['name' => 'unused']));
-        $this->assertFalse($model->deleteOrFail());
-        $this->assertNull($model->name);
-    }
+    // REMOVED: testTransactionalModelHelpersRejectBeforeOpening and testUnsavedTransactionalUpdateAndDeleteRetainTheirNoOpResults - saveOrFail(), updateOrFail() and deleteOrFail() are not supported.
 
     #[DataProvider('keyModes')]
     public function testSaveOrIgnoreRejectsUniquenessSemanticsForBothKeyModes(bool $incrementing): void

@@ -434,9 +434,9 @@ class ClientRepository
     /**
      * Regenerate the client secret.
      */
-    public function regenerateSecret(Client $client): bool
+    public function regenerateSecret(Client $client): void
     {
-        return $client->forceFill([
+        $client->forceFill([
             'secret' => Str::random(40),
         ])->save();
     }

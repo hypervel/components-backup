@@ -432,10 +432,10 @@ class PermissionIntegrationTest extends TestCase
             },
             'role save without events' => static function () use ($role): void {
                 $role->name = 'quiet-rename';
-                Role::withoutEvents(fn () => $role->save());
+                Model::withoutEvents(fn () => $role->save());
             },
             'role delete' => static fn () => $role->delete(),
-            'role delete without events' => static fn () => Role::withoutEvents(fn () => $role->delete()),
+            'role delete without events' => static fn () => Model::withoutEvents(fn () => $role->delete()),
             'assignRole' => static fn () => $user->assignRole($otherRole),
             'removeRole' => static fn () => $user->removeRole($role),
             'syncRoles' => static fn () => $user->syncRoles([$otherRole]),
@@ -492,7 +492,7 @@ class PermissionIntegrationTest extends TestCase
             $admin = new PermissionTenantUser(['name' => 'Admin']);
             $admin->assignRole(Role::create(['name' => 'admin']));
             $admin->givePermissionTo(Permission::create(['name' => 'users.manage']));
-            $admin->saveOrFail();
+            $admin->save();
 
             $this->assertTrue($admin->hasRole('admin'));
             $this->assertTrue($admin->hasDirectPermission('users.manage'));
