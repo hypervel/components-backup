@@ -60,7 +60,9 @@ if (! function_exists('data_has')) {
                 $target = $target[$segment];
             } elseif ($target instanceof ArrayAccess && Arr::exists($target, $segment)) {
                 $target = $target[$segment];
-            } elseif (is_object($target) && property_exists($target, (string) $segment)) {
+            } elseif (is_object($target) && (isset($target->{$segment}) || array_key_exists($segment, get_object_vars($target)))) {
+                // isset() finds a property the object provides through __isset(), as data_get() does. Unlike
+                // upstream's property_exists(), get_object_vars() leaves out properties that cannot be read from here.
                 $target = $target->{$segment};
             } else {
                 return false;
@@ -220,11 +222,14 @@ if (! function_exists('data_set')) {
             }
         } elseif (is_object($target)) {
             if ($segments) {
-                if (! isset($target->{$segment})) {
-                    $target->{$segment} = [];
-                }
+                // A property an object provides through __get(), such as a model attribute, is read by value.
+                $inner = isset($target->{$segment}) ? $target->{$segment} : [];
+                data_set($inner, $segments, $value, $overwrite);
 
-                data_set($target->{$segment}, $segments, $value, $overwrite);
+                // Objects mutate in place; assigning a model relation back would create an attribute.
+                if (! is_object($inner)) {
+                    $target->{$segment} = $inner;
+                }
             } elseif ($overwrite || ! isset($target->{$segment})) {
                 $target->{$segment} = $value;
             }
@@ -289,7 +294,12 @@ if (! function_exists('data_forget')) {
             }
         } elseif (is_object($target)) {
             if ($segments && isset($target->{$segment})) {
-                data_forget($target->{$segment}, $segments);
+                $inner = $target->{$segment};
+                data_forget($inner, $segments);
+
+                if (is_array($inner)) {
+                    $target->{$segment} = $inner;
+                }
             } elseif (! $segments) {
                 // Unlike upstream, this does not check isset(), so null properties are removed too.
                 unset($target->{$segment});

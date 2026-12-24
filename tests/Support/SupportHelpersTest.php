@@ -357,6 +357,35 @@ class SupportHelpersTest extends TestCase
         $this->assertFalse(data_has($plainArray, null));
     }
 
+    public function testDataHasIgnoresPropertiesItCannotRead(): void
+    {
+        $object = new class {
+            public ?string $name = null;
+
+            public string $uninitialized;
+
+            protected string $secret = 'hidden';
+        };
+
+        $this->assertTrue(data_has($object, 'name'));
+        $this->assertFalse(data_has($object, 'uninitialized'));
+        $this->assertFalse(data_has($object, 'secret'));
+
+        // A model's settings are protected properties, not attributes.
+        $model = new class extends Model {
+            protected ?string $table = 'users';
+        };
+        $model->forceFill(['name' => 'Taylor']);
+
+        $this->assertTrue(data_has($model, 'name'));
+        $this->assertFalse(data_has($model, 'table'));
+
+        $retrieved = $model->newFromBuilder(['name' => 'Taylor']);
+
+        $this->assertTrue(data_has($retrieved, 'name'));
+        $this->assertFalse(data_has($retrieved, 'table'));
+    }
+
     public function testDataGet(): void
     {
         $object = (object) ['users' => ['name' => ['Taylor', 'Otwell']]];
