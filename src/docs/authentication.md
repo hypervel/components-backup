@@ -635,7 +635,7 @@ use Hypervel\Database\Eloquent\Builder;
 if (Auth::attempt([
     'email' => $email,
     'password' => $password,
-    fn (Builder $query) => $query->has('activeSubscription'),
+    fn (Builder $query) => $query->whereHas('activeSubscription'),
 ])) {
     // Authentication was successful...
 }

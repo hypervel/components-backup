@@ -1508,7 +1508,7 @@ A model's default `$with` and `$withCount` eager loads are checked the same way.
 <a name="model-columns"></a>
 ### Model Columns
 
-Eloquent methods that accept a column, such as `where`, `firstWhere`, `value`, `pluck`, `create`, `update` and `fill`, are checked against the model's [properties](#model-properties) when the name you pass is statically known. The same applies to queries made through a relationship and to the attributes given to a factory:
+Eloquent methods that accept a column, such as `where`, `value`, `pluck`, `create`, `update` and `fill`, are checked against the model's [properties](#model-properties) when the name you pass is statically known. The same applies to queries made through a relationship and to the attributes given to a factory:
 
 ```php
 // Parameter #1 $attributes of static method ...::create() expects array<model property of App\Models\User, mixed>...

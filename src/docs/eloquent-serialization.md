@@ -63,12 +63,6 @@ return $user->toJson();
 return $user->toJson(JSON_PRETTY_PRINT);
 ```
 
-As a convenience, the `toPrettyJson` method may be used to convert a model to pretty-printed JSON:
-
-```php
-return $user->toPrettyJson();
-```
-
 You may also return Eloquent objects directly from your application's routes or controllers. Hypervel will automatically serialize your Eloquent models and collections to JSON when they are returned from routes or controllers:
 
 ```php

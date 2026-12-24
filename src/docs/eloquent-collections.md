@@ -63,6 +63,16 @@ $users = $users->reject(fn (User $user) => in_array($user->id, [1, 2, 3], true))
 $firstTwo = $users->toBase()->only([0, 1]);
 ```
 
+The `merge` method is not available on an Eloquent collection either. To add models to a collection, use the `concat` method. To keep one model for each primary key, call `unique` afterward:
+
+```php
+$users = $admins->concat($editors);
+
+$users = $admins->concat($editors)->unique();
+```
+
+The `diff`, `intersect`, and `unique` methods compare models by their primary keys, so every model must have a key value. A model that has not been saved throws an `InvalidArgumentException`.
+
 <style>
     .collection-method-list > p {
         columns: 14.4em 1; -moz-columns: 14.4em 1; -webkit-columns: 14.4em 1;

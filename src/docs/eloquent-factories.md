@@ -266,7 +266,7 @@ $users = User::factory()->makeMany([
 The `raw` and `rawMany` methods work the same way, returning the attributes of one model or of a list of models as arrays.
 
 > [!NOTE]
-> A factory with a count builds a collection, so calling `make`, `create`, `createQuietly`, `raw`, or `lazy` on it throws an exception. The `makeMany`, `createMany`, `createManyQuietly`, and `rawMany` methods need either a count or a list of attributes, and throw when given neither or both.
+> A factory with a count builds a collection, so calling `make`, `create`, or `raw` on it throws an exception. The `makeMany`, `createMany`, and `rawMany` methods need either a count or a list of attributes, and throw when given neither or both.
 
 <a name="applying-states"></a>
 #### Applying States

@@ -700,7 +700,7 @@ return Destination::orderByDesc(
 <a name="retrieving-single-models"></a>
 ## Retrieving Single Models / Aggregates
 
-In addition to retrieving all of the records matching a given query, you may also retrieve single records using the `find`, `first`, or `firstWhere` methods. Instead of returning a collection of models, these methods return a single model instance:
+In addition to retrieving all of the records matching a given query, you may also retrieve single records using the `find` or `first` methods. Instead of returning a collection of models, these methods return a single model instance:
 
 ```php
 use App\Models\Flight;
@@ -710,9 +710,6 @@ $flight = Flight::find(1);
 
 // Retrieve the first model matching the query constraints...
 $flight = Flight::where('active', 1)->first();
-
-// Alternative to retrieving the first model matching the query constraints...
-$flight = Flight::firstWhere('active', 1);
 ```
 
 The `find` method accepts a single primary key. To retrieve several models by their primary keys, use the `findMany` method, which returns a collection:
@@ -945,7 +942,7 @@ $flight->decrementEach([
 ]);
 ```
 
-These methods dispatch the model's `updating` and `updated` events. To perform the same updates without dispatching model events, use `incrementEachQuietly` or `decrementEachQuietly`.
+These methods dispatch the model's `updating` and `updated` events. To perform the same updates without dispatching model events, call them inside [`withoutEvents`](#muting-events).
 
 When calling `increment`, `decrement`, or their `Each` variants on a saved model, load the counter first. This also applies just after creating a model. You may supply an initial value to `create` or `firstOrCreate`, call `refresh`, or use the [`$refreshes` property](#refreshing-attributes-after-writes) to retrieve a database default. A counter containing `null` stays `null`.
 
@@ -2164,22 +2161,22 @@ In Hypervel, `withoutEvents` only mutes model events for the current coroutine. 
 <a name="saving-a-single-model-without-events"></a>
 #### Saving a Single Model Without Events
 
-Sometimes you may wish to "save" a given model without dispatching any events. You may accomplish this using the `saveQuietly` method:
+Sometimes you may wish to "save" a given model without dispatching any events. Models have no "quiet" methods such as `saveQuietly`. Instead, wrap the write in `withoutEvents`:
 
 ```php
 $user = User::findOrFail(1);
 
 $user->name = 'Victoria Faith';
 
-$user->saveQuietly();
+User::withoutEvents(fn () => $user->save());
 ```
 
-You may also "update", "delete", "soft delete", "restore", and "replicate" a given model without dispatching any events:
+The same closure may "update", "delete", "restore", or "replicate" a model, create models through a relationship or a factory, or perform several writes at once:
 
 ```php
-$user->updateQuietly(['name' => 'Victoria Faith']);
-$user->deleteQuietly();
-$user->forceDeleteQuietly();
-$user->restoreQuietly();
-$user->replicateQuietly();
+User::withoutEvents(function () use ($user) {
+    $user->update(['name' => 'Victoria Faith']);
+
+    $user->posts()->create(['title' => 'Post title.']);
+});
 ```

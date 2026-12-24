@@ -1673,20 +1673,23 @@ $posts = $user->posts()->get();
 <a name="querying-relationship-existence"></a>
 ### Querying Relationship Existence
 
-When retrieving model records, you may wish to limit your results based on the existence of a relationship. For example, imagine you want to retrieve all blog posts that have at least one comment. To do so, you may pass the name of the relationship to the `has` and `orHas` methods:
+When retrieving model records, you may wish to limit your results based on the existence of a relationship. For example, imagine you want to retrieve all blog posts that have at least one comment. To do so, you may pass the name of the relationship to the `whereHas` and `orWhereHas` methods:
 
 ```php
 use App\Models\Post;
 
 // Retrieve all posts that have at least one comment...
-$posts = Post::has('comments')->get();
+$posts = Post::whereHas('comments')->get();
 ```
 
 You may also specify an operator and count value to further customize the query:
 
 ```php
 // Retrieve all posts that have three or more comments...
-$posts = Post::has('comments', '>=', 3)->get();
+$posts = Post::whereHas('comments', count: 3)->get();
+
+// Retrieve all posts that have fewer than three comments...
+$posts = Post::whereHas('comments', operator: '<', count: 3)->get();
 ```
 
 You may pass a raw expression as the count to compare against another column:
@@ -1694,17 +1697,17 @@ You may pass a raw expression as the count to compare against another column:
 ```php
 use Hypervel\Support\Facades\DB;
 
-$posts = Post::has('comments', '>=', DB::raw('posts.required_comments'))->get();
+$posts = Post::whereHas('comments', count: DB::raw('posts.required_comments'))->get();
 ```
 
-Nested `has` statements may be constructed using "dot" notation. For example, you may retrieve all posts that have at least one comment that has at least one image:
+Nested relationships may be queried using "dot" notation. For example, you may retrieve all posts that have at least one comment that has at least one image:
 
 ```php
 // Retrieve posts that have at least one comment with images...
-$posts = Post::has('comments.images')->get();
+$posts = Post::whereHas('comments.images')->get();
 ```
 
-If you need even more power, you may use the `whereHas` and `orWhereHas` methods to define additional query constraints on your `has` queries, such as inspecting the content of a comment:
+If you need even more power, you may pass a closure to the `whereHas` and `orWhereHas` methods to define additional query constraints, such as inspecting the content of a comment:
 
 ```php
 use Hypervel\Database\Eloquent\Builder;
@@ -1717,8 +1720,11 @@ $posts = Post::whereHas('comments', function (Builder $query) {
 // Retrieve posts with at least ten comments containing words like code%...
 $posts = Post::whereHas('comments', function (Builder $query) {
     $query->where('content', 'like', 'code%');
-}, '>=', 10)->get();
+}, count: 10)->get();
 ```
+
+> [!NOTE]
+> Hypervel has no `has`, `orHas`, `doesntHave`, or `orDoesntHave` methods, and no `hasMorph` family. Every relationship filter starts with `where`.
 
 > [!WARNING]
 > Eloquent does not currently support querying for relationship existence across databases. The relationships must exist within the same database.
@@ -1743,15 +1749,15 @@ $posts = Post::whereAttachedTo($tags)->get();
 <a name="querying-relationship-absence"></a>
 ### Querying Relationship Absence
 
-When retrieving model records, you may wish to limit your results based on the absence of a relationship. For example, imagine you want to retrieve all blog posts that **don't** have any comments. To do so, you may pass the name of the relationship to the `doesntHave` and `orDoesntHave` methods:
+When retrieving model records, you may wish to limit your results based on the absence of a relationship. For example, imagine you want to retrieve all blog posts that **don't** have any comments. To do so, you may pass the name of the relationship to the `whereDoesntHave` and `orWhereDoesntHave` methods:
 
 ```php
 use App\Models\Post;
 
-$posts = Post::doesntHave('comments')->get();
+$posts = Post::whereDoesntHave('comments')->get();
 ```
 
-If you need even more power, you may use the `whereDoesntHave` and `orWhereDoesntHave` methods to add additional query constraints to your `doesntHave` queries, such as inspecting the content of a comment:
+If you need even more power, you may pass a closure to these methods to add additional query constraints, such as inspecting the content of a comment:
 
 ```php
 use Hypervel\Database\Eloquent\Builder;
@@ -2422,22 +2428,18 @@ $post->comments()->createMany([
 ]);
 ```
 
-The `createQuietly` and `createManyQuietly` methods may be used to create a model(s) without dispatching any events:
+To create models without dispatching any events, call these methods inside [`withoutEvents`](/docs/{{version}}/eloquent#muting-events):
 
 ```php
 $user = User::find(1);
 
-$user->posts()->createQuietly([
-    'title' => 'Post title.',
-]);
-
-$user->posts()->createManyQuietly([
+Post::withoutEvents(fn () => $user->posts()->createMany([
     ['title' => 'First post.'],
     ['title' => 'Second post.'],
-]);
+]));
 ```
 
-You may also use the `findOrNew`, `firstOrNew`, `firstOrCreate`, and `updateOrCreate` methods to [create and update models on relationships](/docs/{{version}}/eloquent#upserts).
+You may also use the `firstOrNew`, `firstOrCreate`, and `updateOrCreate` methods to [create and update models on relationships](/docs/{{version}}/eloquent#upserts).
 
 For related models that use [soft deletes](/docs/{{version}}/eloquent#soft-deleting), `restoreOrCreate` finds a matching record, including deleted records, and restores it, or creates one if none exists. On many-to-many relationships, it also attaches the record to the parent:
 
@@ -2509,7 +2511,7 @@ When attaching a relationship to a model, you may also pass an array of addition
 $user->roles()->attach($roleId, ['expires' => $expires]);
 ```
 
-To create and attach a related model while bypassing mass assignment protection, use `forceCreate`. Its second argument accepts intermediate table attributes. Use `forceCreateQuietly` to also suppress model events:
+To create and attach a related model while bypassing mass assignment protection, use `forceCreate`. Its second argument accepts intermediate table attributes:
 
 ```php
 $role = $user->roles()->forceCreate(['name' => 'Editor'], ['expires' => $expires]);
@@ -2559,10 +2561,10 @@ If you would like to insert the same intermediate table values with each of the 
 $user->roles()->syncWithPivotValues([1, 2, 3], ['active' => true]);
 ```
 
-If you do not want to detach existing IDs that are missing from the given array, you may use the `syncWithoutDetaching` method:
+If you do not want to detach existing IDs that are missing from the given array, pass `detaching: false`:
 
 ```php
-$user->roles()->syncWithoutDetaching([1, 2, 3]);
+$user->roles()->sync([1, 2, 3], detaching: false);
 ```
 
 <a name="toggling-associations"></a>
@@ -2586,7 +2588,7 @@ $user->roles()->toggle([
 <a name="transactional-pivot-operations"></a>
 #### Transactional Pivot Operations
 
-Each of the pivot operations discussed above also has an `OrFail` variant (`attachOrFail`, `detachOrFail`, `syncOrFail`, `syncWithoutDetachingOrFail`, and `toggleOrFail`) that wraps the operation within a database transaction, so that all changes are automatically rolled back if an exception is thrown:
+Each of the pivot operations discussed above also has an `OrFail` variant (`attachOrFail`, `detachOrFail`, `syncOrFail`, and `toggleOrFail`) that wraps the operation within a database transaction, so that all changes are automatically rolled back if an exception is thrown:
 
 ```php
 $user->roles()->attachOrFail([1, 2, 3]);

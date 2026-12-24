@@ -514,7 +514,7 @@ The scopes accept role names, IDs, enums, `Role` models, arrays, and collections
 ```php
 $users = User::with('roles')->get();
 
-$usersWithoutRoles = User::doesntHave('roles')->get();
+$usersWithoutRoles = User::whereDoesntHave('roles')->get();
 
 $roleNames = Role::pluck('name');
 ```
@@ -1848,7 +1848,7 @@ When you hard delete a model that uses `HasRoles` or `HasPermissions`, the packa
 
 If your model defines its own `delete` method, it replaces the transaction the trait adds. Keep the model's deletion and its events inside one transaction so the row and its assignments cannot be deleted separately.
 
-The `deleteQuietly` method skips model events, including the package's checks and cleanup. The assignment tables have no foreign key to your models, so a quiet delete may leave assignment rows behind. Use the normal `delete` method when those assignments should be removed.
+Deleting a model inside `withoutEvents` skips model events, including the package's checks and cleanup. The assignment tables have no foreign key to your models, so such a delete may leave assignment rows behind. Delete the model outside `withoutEvents` when those assignments should be removed.
 
 <a name="uuid-and-ulid-keys"></a>
 ## UUID and ULID Keys
