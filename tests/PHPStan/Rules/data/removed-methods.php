@@ -172,4 +172,5 @@ function testSecondSpellings(User $user, Builder $posts, HasMany $relation): voi
     $user->saveOrFail();
     $user->updateOrFail(['name' => 'Taylor']);
     $user->deleteOrFail();
+    \Hypervel\Database\Eloquent\Casts\AsCollection::nullable();
 }

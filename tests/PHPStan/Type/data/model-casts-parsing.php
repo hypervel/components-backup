@@ -121,7 +121,6 @@ function testCasters(CastableModel $castable, MissingTableModel $missingTable, V
 function testHelpers(): void
 {
     assertType("'Hypervel\\\\Database\\\\Eloquent\\\\Casts\\\\AsEnumCollection:App\\\\Casts\\\\BackedEnumeration'", AsEnumCollection::of(BackedEnumeration::class));
-    assertType("'Hypervel\\\\Database\\\\Eloquent\\\\Casts\\\\AsCollection:,,nullable'", AsCollection::nullable(null));
     assertType("'Hypervel\\\\Database\\\\Eloquent\\\\Casts\\\\AsCollection:,App\\\\Casts\\\\BackedEnumeration@from'", AsCollection::of([BackedEnumeration::class, 'from']));
     assertType("'Hypervel\\\\Database\\\\Eloquent\\\\Casts\\\\AsCollection:,App\\\\Casts\\\\BackedEnumeration'", AsCollection::using('', BackedEnumeration::class));
     assertType('string', AsCollection::of(['not', 'callable']));
@@ -210,7 +209,7 @@ class HelperModel extends Model
             'nullable_collection' => AsCollection::using(Collection::class),
             'object' => AsCollection::using(OptionCollection::class),
             'bool' => AsCollection::using(OptionCollection::class, Dimensions::class),
-            'json' => AsArrayObject::nullable(),
+            'json' => AsArrayObject::class,
             'array' => [AsEnumCollection::class, BackedEnumeration::class],
             'string' => $cast,
         ];

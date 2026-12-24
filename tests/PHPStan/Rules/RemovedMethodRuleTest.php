@@ -102,6 +102,7 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error('App\User::saveOrFail', $orFail, 172),
             $error('App\User::updateOrFail', $orFail, 173),
             $error('App\User::deleteOrFail', $orFail, 174),
+            $error('Hypervel\Database\Eloquent\Casts\AsCollection::nullable', 'Null is always stored as SQL NULL. Name the cast without nullable().', 175),
         ]);
     }
 

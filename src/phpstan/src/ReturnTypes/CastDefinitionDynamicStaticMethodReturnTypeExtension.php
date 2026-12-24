@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\PHPStan\ReturnTypes;
 
 use Hypervel\Contracts\Database\Eloquent\Castable;
-use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
@@ -43,9 +42,8 @@ class CastDefinitionDynamicStaticMethodReturnTypeExtension implements DynamicSta
      * @var array<class-string<Castable>, list<string>>
      */
     private const array HELPERS = [
-        AsArrayObject::class => ['nullable'],
         AsBinary::class => ['of', 'ulid', 'uuid'],
-        AsCollection::class => ['nullable', 'of', 'using'],
+        AsCollection::class => ['of', 'using'],
         AsEncryptedCollection::class => ['of', 'using'],
         AsEnumArrayObject::class => ['of'],
         AsEnumCollection::class => ['of'],

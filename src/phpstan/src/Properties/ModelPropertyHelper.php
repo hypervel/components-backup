@@ -30,20 +30,14 @@ use PHPStan\PhpDoc\TypeStringResolver;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\TrinaryLogic;
-use PHPStan\Type\ArrayType;
-use PHPStan\Type\BooleanType;
-use PHPStan\Type\FloatType;
 use PHPStan\Type\IntegerType;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\NeverType;
 use PHPStan\Type\NullType;
 use PHPStan\Type\ObjectType;
-use PHPStan\Type\ObjectWithoutClassType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
-use PHPStan\Type\UnionType;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionNamedType;
@@ -323,26 +317,19 @@ class ModelPropertyHelper
             return $this->columnsClasses[$className];
         }
 
-        foreach ([$classReflection, ...$classReflection->getParents()] as $class) {
-            foreach (ReflectionHelper::classAndTraits($class) as $source) {
-                $attributes = $source->getNativeReflection()->getAttributes(UseColumns::class);
+        $attribute = ReflectionHelper::findClassAttribute($classReflection, UseColumns::class);
 
-                if ($attributes === []) {
-                    continue;
-                }
-
-                $arguments = $attributes[0]->getArgumentsExpressions();
-                $name = $this->attributeClassNames->resolve($arguments[0] ?? $arguments['class'] ?? null, $source, $classReflection);
-
-                if ($name === null || ! $this->reflectionProvider->hasClass($name)) {
-                    return $this->columnsClasses[$className] = null;
-                }
-
-                return $this->columnsClasses[$className] = $this->reflectionProvider->getClass($name);
-            }
+        if ($attribute === null) {
+            return $this->columnsClasses[$className] = null;
         }
 
-        return $this->columnsClasses[$className] = null;
+        // The name is resolved from the expression in the source, so a constant it reads becomes a dependency.
+        $arguments = $attribute[2]->getNativeReflection()->getAttributes(UseColumns::class)[0]->getArgumentsExpressions();
+        $name = $this->attributeClassNames->resolve($arguments[0] ?? $arguments['class'] ?? null, $attribute[2], $classReflection);
+
+        return $this->columnsClasses[$className] = $name !== null && $this->reflectionProvider->hasClass($name)
+            ? $this->reflectionProvider->getClass($name)
+            : null;
     }
 
     /**
@@ -373,26 +360,14 @@ class ModelPropertyHelper
         $kind = $map->kinds[$propertyName];
         $nullable = $map->nullable[$propertyName];
 
-        $writableType = match ($kind) {
-            ColumnMap::FLOAT => TypeCombinator::union($readableType, new IntegerType),
-            ColumnMap::DATETIME, ColumnMap::DATE => new ObjectType(DateTimeInterface::class),
-            // A cast's setter decides what it accepts.
-            ColumnMap::CAST => $this->modelCastHelper->getWriteableType($map->casts[$propertyName], new MixedType),
+        // A write must be of the property's type, whatever the column's cast could convert. A float also takes an int.
+        $writableType = match (true) {
+            $kind === ColumnMap::FLOAT, ($map->types[$propertyName] ?? null) === 'float' => TypeCombinator::union($readableType, new IntegerType),
+            $kind === ColumnMap::DATETIME, $kind === ColumnMap::DATE => new ObjectType(DateTimeInterface::class),
             default => $readableType,
         };
 
-        if ($nullable) {
-            $writableType = TypeCombinator::addNull($writableType);
-        } elseif ($writableType instanceof MixedType) {
-            // A column that is not nullable rejects null whatever its cast takes, and mixed accepts null
-            // however it is narrowed, so a cast that takes anything is given every other type.
-            $writableType = new UnionType([
-                new ArrayType(new MixedType, new MixedType), new BooleanType, new FloatType, new IntegerType,
-                new ObjectWithoutClassType, new StringType,
-            ]);
-        } else {
-            $writableType = TypeCombinator::removeNull($writableType);
-        }
+        $writableType = $nullable ? TypeCombinator::addNull($writableType) : TypeCombinator::removeNull($writableType);
 
         return new ModelProperty(
             $classReflection,

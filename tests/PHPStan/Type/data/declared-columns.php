@@ -6,9 +6,7 @@ namespace DeclaredColumns;
 
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
-use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
@@ -47,7 +45,6 @@ class TicketColumns extends Columns
     public array $labels;
 
     /** @var Collection<int, string> */
-    #[Cast(AsCollection::class)]
     public Collection $watchers;
 
     public int|string $owner_id;
