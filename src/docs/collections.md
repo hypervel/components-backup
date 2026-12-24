@@ -1092,7 +1092,7 @@ $filtered->all();
 For the inverse of `except`, see the [only](#method-only) method.
 
 > [!NOTE]
-> This method's behavior is modified when using [Eloquent Collections](/docs/{{version}}/eloquent-collections#method-except).
+> This method is not supported on [Eloquent Collections](/docs/{{version}}/eloquent-collections#available-methods). Use `reject` to remove models by primary key, or call `toBase` first.
 
 <a name="method-filter"></a>
 #### `filter()` {.collection-method}
@@ -2249,7 +2249,7 @@ $filtered->all();
 For the inverse of `only`, see the [except](#method-except) method.
 
 > [!NOTE]
-> This method's behavior is modified when using [Eloquent Collections](/docs/{{version}}/eloquent-collections#method-only).
+> This method is not supported on [Eloquent Collections](/docs/{{version}}/eloquent-collections#available-methods). Use `findMany` to keep models by primary key, or call `toBase` first.
 
 <a name="method-pad"></a>
 #### `pad()` {.collection-method}

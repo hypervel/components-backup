@@ -227,21 +227,20 @@ return $this->hasMany(Comment::class, 'foreign_key', 'local_key');
 <a name="automatically-hydrating-parent-models-on-children"></a>
 #### Automatically Hydrating Parent Models on Children
 
-Even when utilizing Eloquent eager loading, "N + 1" query problems can arise if you try to access the parent model from a child model while looping through the child models:
+Eager loading a post's comments does not load each comment's `post` relationship, so reading the parent from a child throws a `LazyLoadingViolationException`:
 
 ```php
 $posts = Post::with('comments')->get();
 
 foreach ($posts as $post) {
     foreach ($post->comments as $comment) {
+        // The "post" relationship is not loaded...
         echo $comment->post->title;
     }
 }
 ```
 
-In the example above, an "N + 1" query problem has been introduced because, even though comments were eager loaded for every `Post` model, Eloquent does not automatically hydrate the parent `Post` on each child `Comment` model.
-
-If you would like Eloquent to automatically hydrate parent models onto their children, you may invoke the `chaperone` method when defining a `hasMany` relationship:
+Eager loading `comments.post` would query for posts you have already retrieved. Instead, you may invoke the `inverse` method when defining a `hasMany` relationship, passing the name of the relationship on the child that points back to the parent. Eloquent will then hydrate the parent model onto each of its children:
 
 ```php
 <?php
@@ -258,18 +257,18 @@ class Post extends Model
      */
     public function comments(): HasMany
     {
-        return $this->hasMany(Comment::class)->chaperone();
+        return $this->hasMany(Comment::class)->inverse('post');
     }
 }
 ```
 
-Or, if you would like to opt-in to automatic parent hydration at run time, you may invoke the `chaperone` method when eager loading the relationship:
+Or, if you would like to opt-in to parent hydration at run time, you may invoke the `inverse` method when eager loading the relationship:
 
 ```php
 use App\Models\Post;
 
 $posts = Post::with([
-    'comments' => fn ($comments) => $comments->chaperone(),
+    'comments' => fn ($comments) => $comments->inverse('post'),
 ])->get();
 ```
 
@@ -566,10 +565,10 @@ class Mechanic extends Model
 
 The first argument passed to the `hasOneThrough` method is the name of the final model we wish to access, while the second argument is the name of the intermediate model.
 
-Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by invoking the `through` method and supplying the names of those relationships. For example, if the `Mechanic` model has a `cars` relationship and the `Car` model has an `owner` relationship, you may define a "has-one-through" relationship connecting the mechanic and the owner like so:
+Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by passing the first relationship to the `through` method and a closure that returns the second to the `has` method. For example, if the `Mechanic` model has a `cars` relationship and the `Car` model has an `owner` relationship, you may define a "has-one-through" relationship connecting the mechanic and the owner like so:
 
 ```php
-return $this->through('cars')->has('owner');
+return $this->through($this->cars())->has(fn (Car $car) => $car->owner());
 ```
 
 <a name="has-one-through-key-conventions"></a>
@@ -597,10 +596,10 @@ class Mechanic extends Model
 }
 ```
 
-Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by invoking the `through` method and supplying the names of those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
+Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-one-through" relationship by invoking the `through` and `has` methods with those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
 
 ```php
-return $this->through('cars')->has('owner');
+return $this->through($this->cars())->has(fn (Car $car) => $car->owner());
 ```
 
 <a name="has-many-through"></a>
@@ -648,10 +647,11 @@ class Application extends Model
 
 The first argument passed to the `hasManyThrough` method is the name of the final model we wish to access, while the second argument is the name of the intermediate model.
 
-Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by invoking the `through` method and supplying the names of those relationships. For example, if the `Application` model has an `environments` relationship and the `Environment` model has a `deployments` relationship, you may define a "has-many-through" relationship connecting the application and the deployments like so:
+Or, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by passing the first relationship to the `through` method and a closure that returns the second to the `has` method. For example, if the `Application` model has an `environments` relationship and the `Environment` model has a `deployments` relationship, you may define a "has-many-through" relationship connecting the application and the deployments like so:
 
 ```php
-return $this->through('environments')->has('deployments');
+return $this->through($this->environments())
+    ->has(fn (Environment $environment) => $environment->deployments());
 ```
 
 Though the `Deployment` model's table does not contain a `application_id` column, the `hasManyThrough` relation provides access to an application's deployments via `$application->deployments`. To retrieve these models, Eloquent inspects the `application_id` column on the intermediate `Environment` model's table. After finding the relevant environment IDs, they are used to query the `Deployment` model's table.
@@ -678,10 +678,11 @@ class Application extends Model
 }
 ```
 
-Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by invoking the `through` method and supplying the names of those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
+Or, as discussed earlier, if the relevant relationships have already been defined on all of the models involved in the relationship, you may fluently define a "has-many-through" relationship by invoking the `through` and `has` methods with those relationships. This approach offers the advantage of reusing the key conventions already defined on the existing relationships:
 
 ```php
-return $this->through('environments')->has('deployments');
+return $this->through($this->environments())
+    ->has(fn (Environment $environment) => $environment->deployments());
 ```
 
 <a name="scoped-relationships"></a>
@@ -960,10 +961,10 @@ The `wherePivot` adds a where clause constraint to the query, but does not add t
 
 ```php
 return $this->belongsToMany(Role::class)
-    ->withPivotValue('approved', 1);
+    ->withPivotValue(['approved' => 1]);
 ```
 
-Only named pivot columns provide default values for new records. An expression such as `DB::raw('upper(role_user.status)')` filters existing rows, so supply the actual `status` value when attaching a role.
+The `withPivotValue` method accepts an array of pivot column names and their values. To filter by anything else, such as the expression `DB::raw('upper(role_user.status)')`, use `wherePivot`.
 
 <a name="ordering-queries-via-intermediate-table-columns"></a>
 ### Ordering Queries via Intermediate Table Columns
@@ -1038,7 +1039,7 @@ class RoleUser extends Pivot
 <a name="automatically-hydrating-pivot-relationships"></a>
 #### Automatically Hydrating Pivot Relationships
 
-When a custom pivot model defines `belongsTo` relationships for the declaring and related models, you may invoke `chaperone` after `using` to automatically hydrate those relationships on each pivot model. This avoids additional queries when accessing the models through the pivot:
+When a custom pivot model defines `belongsTo` relationships for the declaring and related models, you may invoke `inverse` after `using`, passing the names of those relationships, to hydrate them on each pivot model. This lets you read the models through the pivot without loading them again:
 
 ```php
 use Hypervel\Database\Eloquent\Model;
@@ -1065,18 +1066,12 @@ class Role extends Model
     {
         return $this->belongsToMany(User::class)
             ->using(RoleUser::class)
-            ->chaperone();
+            ->inverse(declaring: 'role', related: 'user');
     }
 }
 ```
 
-Eloquent infers the relationship names from the pivot keys and model names. You may also pass the declaring and related relationship names to `chaperone` explicitly:
-
-```php
-return $this->belongsToMany(User::class)
-    ->using(RoleUser::class)
-    ->chaperone(declaring: 'role', related: 'user');
-```
+The `declaring` relationship points to the model that defines the `belongsToMany` relationship, and the `related` relationship points to the other model. You may pass either name on its own to hydrate only that relationship.
 
 <a name="polymorphic-relationships"></a>
 ## Polymorphic Relationships
@@ -1311,21 +1306,20 @@ The `commentable` relation on the `Comment` model will return either a `Post` or
 <a name="polymorphic-automatically-hydrating-parent-models-on-children"></a>
 #### Automatically Hydrating Parent Models on Children
 
-Even when utilizing Eloquent eager loading, "N + 1" query problems can arise if you try to access the parent model from a child model while looping through the child models:
+Eager loading a post's comments does not load each comment's `commentable` relationship, so reading the parent from a child throws a `LazyLoadingViolationException`:
 
 ```php
 $posts = Post::with('comments')->get();
 
 foreach ($posts as $post) {
     foreach ($post->comments as $comment) {
+        // The "commentable" relationship is not loaded...
         echo $comment->commentable->title;
     }
 }
 ```
 
-In the example above, an "N + 1" query problem has been introduced because, even though comments were eager loaded for every `Post` model, Eloquent does not automatically hydrate the parent `Post` on each child `Comment` model.
-
-If you would like Eloquent to automatically hydrate parent models onto their children, you may invoke the `chaperone` method when defining a `morphMany` relationship:
+To hydrate the parent model onto each of its children, you may invoke the `inverse` method when defining a `morphMany` relationship, passing the name of the child's `morphTo` relationship:
 
 ```php
 class Post extends Model
@@ -1335,18 +1329,18 @@ class Post extends Model
      */
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable')->chaperone();
+        return $this->morphMany(Comment::class, 'commentable')->inverse('commentable');
     }
 }
 ```
 
-Or, if you would like to opt-in to automatic parent hydration at run time, you may invoke the `chaperone` method when eager loading the relationship:
+Or, if you would like to opt-in to parent hydration at run time, you may invoke the `inverse` method when eager loading the relationship:
 
 ```php
 use App\Models\Post;
 
 $posts = Post::with([
-    'comments' => fn ($comments) => $comments->chaperone(),
+    'comments' => fn ($comments) => $comments->inverse('commentable'),
 ])->get();
 ```
 
@@ -1745,33 +1739,6 @@ $tags = Tag::whereLike('name', '%hypervel%')->get();
 
 $posts = Post::whereAttachedTo($tags)->get();
 ```
-
-<a name="inline-relationship-existence-queries"></a>
-#### Inline Relationship Existence Queries
-
-If you would like to query for a relationship's existence with a single, simple where condition attached to the relationship query, you may find it more convenient to use the `whereRelation`, `orWhereRelation`, `whereMorphRelation`, and `orWhereMorphRelation` methods. For example, we may query for all posts that have unapproved comments:
-
-```php
-use App\Models\Post;
-
-$posts = Post::whereRelation('comments', 'is_approved', false)->get();
-```
-
-Of course, like calls to the query builder's `where` method, you may also specify an operator:
-
-```php
-$posts = Post::whereRelation(
-    'comments', 'created_at', '>=', now()->minus(hours: 1)
-)->get();
-```
-
-To retrieve models that have no related records matching a condition, you may use `whereDoesntHaveRelation` or `orWhereDoesntHaveRelation`. For example, the following query retrieves posts that have no unapproved comments:
-
-```php
-$posts = Post::whereDoesntHaveRelation('comments', 'is_approved', false)->get();
-```
-
-The `whereMorphDoesntHaveRelation` and `orWhereMorphDoesntHaveRelation` methods provide the same functionality for polymorphic relationships.
 
 <a name="querying-relationship-absence"></a>
 ### Querying Relationship Absence
@@ -2318,12 +2285,6 @@ $users = User::withWhereHas('posts', function ($query) {
 
 You may also [select specific columns](#eager-loading-specific-columns) when providing a callback, such as `withWhereHas('posts:id,user_id,title', $callback)`.
 
-For a single, simple condition, you may use the `withWhereRelation` method:
-
-```php
-$users = User::withWhereRelation('posts', 'featured', true)->get();
-```
-
 <a name="lazy-eager-loading"></a>
 ### Lazy Eager Loading
 
@@ -2554,14 +2515,14 @@ To create and attach a related model while bypassing mass assignment protection,
 $role = $user->roles()->forceCreate(['name' => 'Editor'], ['expires' => $expires]);
 ```
 
-Sometimes it may be necessary to remove a role from a user. To remove a many-to-many relationship record, use the `detach` method. The `detach` method will delete the appropriate record out of the intermediate table; however, both models will remain in the database:
+Sometimes it may be necessary to remove a role from a user. To remove a many-to-many relationship record, use the `detach` method. The `detach` method will delete the appropriate record out of the intermediate table; however, both models will remain in the database. To remove every record of the relationship, use the `detachAll` method:
 
 ```php
 // Detach a single role from the user...
 $user->roles()->detach($roleId);
 
 // Detach all roles from the user...
-$user->roles()->detach();
+$user->roles()->detachAll();
 ```
 
 For convenience, `attach` and `detach` also accept arrays of IDs as input:

@@ -53,6 +53,16 @@ All Eloquent collections extend the base [Hypervel collection](/docs/{{version}}
 
 In addition, the `Hypervel\Database\Eloquent\Collection` class provides a superset of methods to aid with managing your model collections. Most methods return `Hypervel\Database\Eloquent\Collection` instances; however, some methods, like `pluck`, return a `Hypervel\Support\Collection` instance.
 
+The base collection's `only` and `except` methods select items by their collection keys, so they are not available on an Eloquent collection. To keep the models with the given primary keys, use the `findMany` method. To remove them, use the `reject` method. If you need to select items by collection key, call the `toBase` method first:
+
+```php
+$users = $users->findMany([1, 2, 3]);
+
+$users = $users->reject(fn (User $user) => in_array($user->id, [1, 2, 3], true));
+
+$firstTwo = $users->toBase()->only([0, 1]);
+```
+
 <style>
     .collection-method-list > p {
         columns: 14.4em 1; -moz-columns: 14.4em 1; -webkit-columns: 14.4em 1;
@@ -79,7 +89,6 @@ In addition, the `Hypervel\Database\Eloquent\Collection` class provides a supers
 [append](#method-append)
 [contains](#method-contains)
 [diff](#method-diff)
-[except](#method-except)
 [find](#method-find)
 [findMany](#method-find-many)
 [findManyOrFail](#method-find-many-or-fail)
@@ -89,7 +98,6 @@ In addition, the `Hypervel\Database\Eloquent\Collection` class provides a supers
 [load](#method-load)
 [loadMissing](#method-loadMissing)
 [modelKeys](#method-modelKeys)
-[only](#method-only)
 [partition](#method-partition)
 [setAppends](#method-setAppends)
 [toQuery](#method-toquery)
@@ -110,14 +118,22 @@ $users->append(['team', 'is_admin']);
 ```
 
 <a name="method-contains"></a>
-#### `contains($key, $operator = null, $value = null)` {.collection-method}
+#### `contains($model)` {.collection-method}
 
-The `contains` method may be used to determine if a given model instance is contained by the collection. This method accepts a primary key or a model instance:
+The `contains` method may be used to determine if a given model instance is contained by the collection. This method accepts a model instance or a closure:
 
 ```php
-$users->contains(1);
+$users->contains($user);
 
-$users->contains(User::find(1));
+$users->contains(fn (User $user) => $user->is_admin);
+```
+
+To check for a model by its primary key, use the `find` method:
+
+```php
+if ($users->find(1) !== null) {
+    // ...
+}
 ```
 
 <a name="method-diff"></a>
@@ -129,15 +145,6 @@ The `diff` method returns all of the models that are not present in the given co
 use App\Models\User;
 
 $users = $users->diff(User::whereIn('id', [1, 2, 3])->get());
-```
-
-<a name="method-except"></a>
-#### `except($keys)` {.collection-method}
-
-The `except` method returns all of the models that do not have the given primary keys:
-
-```php
-$users = $users->except([1, 2, 3]);
 ```
 
 <a name="method-find"></a>
@@ -239,15 +246,6 @@ The `modelKeys` method returns the primary keys for all models in the collection
 $users->modelKeys();
 
 // [1, 2, 3, 4, 5]
-```
-
-<a name="method-only"></a>
-#### `only($keys)` {.collection-method}
-
-The `only` method returns all of the models that have the given primary keys:
-
-```php
-$users = $users->only([1, 2, 3]);
 ```
 
 <a name="method-partition"></a>

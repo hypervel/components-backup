@@ -1999,6 +1999,37 @@ protected function newBroadcastableEvent(string $event): BroadcastableModelEvent
 }
 ```
 
+<a name="customizing-the-model-broadcasting-queue"></a>
+#### Customizing the Model Broadcasting Queue
+
+Model broadcast events are queued like any other broadcast event. To choose the queue connection or queue they use, or to wait for the open database transactions to commit before the broadcast job is dispatched, define the `broadcastConnection`, `broadcastQueue` and `broadcastAfterCommit` methods on your model:
+
+```php
+/**
+ * Get the queue connection that should be used to broadcast model events.
+ */
+public function broadcastConnection(): ?string
+{
+    return 'redis';
+}
+
+/**
+ * Get the queue that should be used to broadcast model events.
+ */
+public function broadcastQueue(): ?string
+{
+    return 'broadcasts';
+}
+
+/**
+ * Determine if the broadcast job should be dispatched after the open transactions are committed.
+ */
+public function broadcastAfterCommit(): bool
+{
+    return true;
+}
+```
+
 <a name="model-broadcasting-conventions"></a>
 ### Model Broadcasting Conventions
 

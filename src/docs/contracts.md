@@ -130,7 +130,6 @@ This table provides a quick reference to common Hypervel contracts and their equ
 | [Hypervel\Contracts\Pagination\Paginator](https://github.com/hypervel/contracts/blob/{{version}}/src/Pagination/Paginator.php) | &nbsp; |
 | [Hypervel\Contracts\Pipeline\Hub](https://github.com/hypervel/contracts/blob/{{version}}/src/Pipeline/Hub.php) | &nbsp; |
 | [Hypervel\Contracts\Pipeline\Pipeline](https://github.com/hypervel/contracts/blob/{{version}}/src/Pipeline/Pipeline.php) | `Pipeline` |
-| [Hypervel\Contracts\Queue\EntityResolver](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/EntityResolver.php) | &nbsp; |
 | [Hypervel\Contracts\Queue\Factory](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/Factory.php) | `Queue` |
 | [Hypervel\Contracts\Queue\Interruptible](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/Interruptible.php) | &nbsp; |
 | [Hypervel\Contracts\Queue\Job](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/Job.php) | &nbsp; |
