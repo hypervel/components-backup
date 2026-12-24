@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Hypervel\Permission\Relations;
 
+use DateTimeInterface;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Permission\Exceptions\TeamsNotEnabled;
 use Hypervel\Support\Collection;
+use Stringable;
+use UnitEnum;
 
 /**
  * The teams relation while the teams feature is disabled.
@@ -29,7 +32,7 @@ class DisabledTeamsMorphToMany extends MorphToMany
      *
      * @throws TeamsNotEnabled
      */
-    public function attach(mixed $ids, array $attributes = [], bool $touch = true): void
+    public function attach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         throw TeamsNotEnabled::create();
     }

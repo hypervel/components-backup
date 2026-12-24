@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Hypervel\Tenancy\Models\Relations\Concerns;
 
+use DateTimeInterface;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Query\JoinClause;
+use Hypervel\Support\Collection;
 use Hypervel\Tenancy\Exceptions\TenantContextMissingException;
 use Hypervel\Tenancy\Exceptions\TenantMismatchException;
 use Hypervel\Tenancy\Support\TenantColumn;
 use Hypervel\Tenancy\TenancyManager;
+use Stringable;
+use UnitEnum;
 
 use function is_string;
 use function str_contains;
@@ -34,7 +38,7 @@ trait GuardsTenantPivotWrites
     /**
      * Attach records within the captured tenant.
      */
-    public function attach(mixed $ids, array $attributes = [], bool $touch = true): void
+    public function attach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         $this->ensureWritable();
         parent::attach($ids, $attributes, $touch);
@@ -54,7 +58,7 @@ trait GuardsTenantPivotWrites
     /**
      * Update a pivot without changing its owner.
      */
-    public function updateExistingPivot(mixed $id, array $attributes, bool $touch = true): int
+    public function updateExistingPivot(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch = true): int
     {
         $this->ensureWritable();
         $this->ensureOwnership($attributes);
@@ -65,7 +69,7 @@ trait GuardsTenantPivotWrites
     /**
      * Detach records within the captured tenant.
      */
-    public function detach(mixed $ids = null, bool $touch = true): int
+    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
     {
         $this->ensureWritable();
 

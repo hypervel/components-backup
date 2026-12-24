@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Hypervel\Permission\Traits;
 
+use DateTimeInterface;
 use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Permission\Exceptions\PermissionPartitionViolation;
 use Hypervel\Permission\PermissionRegistrar;
 use Hypervel\Permission\Support\PermissionRelationContext;
 use Hypervel\Support\Collection;
+use Stringable;
+use UnitEnum;
 
 use function array_key_exists;
 use function array_replace;
@@ -91,7 +95,7 @@ trait EnforcesPermissionPartition
     /**
      * Update an existing pivot without allowing partition movement.
      */
-    public function updateExistingPivot(mixed $id, array $attributes, bool $touch = true): int
+    public function updateExistingPivot(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch = true): int
     {
         $this->ensureMutationAllowedForPivot();
         $partition = $this->permissionRelationContext->partition;
@@ -109,7 +113,7 @@ trait EnforcesPermissionPartition
     /**
      * Detach pivot records within the captured permission context.
      */
-    public function detach(mixed $ids = null, bool $touch = true): int
+    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
     {
         $this->ensureMutationAllowedForPivot();
 
