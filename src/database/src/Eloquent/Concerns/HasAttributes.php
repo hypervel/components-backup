@@ -817,14 +817,21 @@ trait HasAttributes
      * Each database reports a missing column with an error of its own, and none of them names the model.
      *
      * @param array<array-key, mixed> $attributes
+     * @param bool $timestamps whether the model filled its timestamp columns for this insert
      *
      * @throws LogicException
      */
-    private function ensureRequiredColumnsAreSet(array $attributes): void
+    private function ensureRequiredColumnsAreSet(array $attributes, bool $timestamps): void
     {
         $columns = static::$columnMaps[static::class] ?? false;
 
-        if ($columns && ($missing = array_diff_key($columns->required, $attributes)) !== []) {
+        if (! $columns) {
+            return;
+        }
+
+        $required = $timestamps ? $columns->required : $columns->required + $columns->requiredTimestamps;
+
+        if (($missing = array_diff_key($required, $attributes)) !== []) {
             throw new LogicException(sprintf(
                 'Cannot insert a [%s] model without [%s]: a column that is not nullable needs a value, a default or a marker that says where its value comes from.',
                 static::class,
@@ -851,8 +858,21 @@ trait HasAttributes
         }
 
         if (isset($columns->kinds[$key])) {
-            if ($value === null && ! $columns->nullable[$key]) {
-                throw new InvalidArgumentException(sprintf('The column [%s] on [%s] is not nullable.', $key, static::class));
+            if ($value === null) {
+                if (! $columns->nullable[$key]) {
+                    throw new InvalidArgumentException(sprintf('The column [%s] on [%s] is not nullable.', $key, static::class));
+                }
+            } elseif (($type = $columns->types[$key] ?? null) !== null && ! match ($type) {
+                'string' => is_string($value),
+                'int' => is_int($value),
+                'float' => is_float($value) || is_int($value),
+                'bool' => is_bool($value),
+                'array' => is_array($value),
+                'int|string' => is_int($value) || is_string($value),
+                default => $value instanceof $type,
+            }) {
+                // A cast converts a value of its column's declared type. It does not decide what the column accepts.
+                throw $this->declaredColumnTypeError($columns, $key, $value);
             }
 
             return;
@@ -2717,7 +2737,18 @@ trait HasAttributes
                             throw $this->declaredColumnTypeError($columns, $key, $value);
                         }
 
-                        $value = $this->asDecimal($value, $columns->scales[$key]);
+                        // The caller rounds a longer number: which way an amount rounds is the application's rule.
+                        try {
+                            $value = $this->asDecimal($value, $columns->scales[$key], RoundingMode::Unnecessary);
+                        } catch (MathException) {
+                            throw new InvalidArgumentException(sprintf(
+                                'The column [%s] on [%s] takes a number with at most %d decimal places, and [%s] was given.',
+                                $key,
+                                static::class,
+                                $columns->scales[$key],
+                                $value,
+                            ));
+                        }
 
                         break;
                     case ColumnMap::STRING_ENUM:
@@ -3183,7 +3214,7 @@ trait HasAttributes
      *
      * @throws MathException
      */
-    protected function asDecimal(float|int|string $value, int $decimals): string
+    protected function asDecimal(float|int|string $value, int $decimals, RoundingMode $rounding = RoundingMode::HalfUp): string
     {
         // A decimal column returns its values in this form already, which converts to itself.
         if (is_string($value) && preg_match(
@@ -3204,7 +3235,7 @@ trait HasAttributes
 
         try {
             // @phpstan-ignore argument.type (ensureValidDecimalScale rejects negative scales.)
-            return (string) BigDecimal::of($value)->toScale($decimals, RoundingMode::HalfUp);
+            return (string) BigDecimal::of($value)->toScale($decimals, $rounding);
         } catch (BrickMathException $e) {
             throw new MathException('Unable to cast value to a decimal.', previous: $e);
         }

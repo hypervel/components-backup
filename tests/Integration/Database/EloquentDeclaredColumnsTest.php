@@ -8,11 +8,10 @@ use Carbon\CarbonImmutable;
 use DateTime;
 use DateTimeZone;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
-use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
@@ -516,6 +515,16 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         (new Flight(['number' => 'HV100']))->saveOrIgnore();
     }
 
+    public function testAnInsertWithoutTimestampsNamesTheTimestampItLeavesOut(): void
+    {
+        $this->assertSame('opened_at', (new Logbook)->getCreatedAtColumn());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Cannot insert a [' . Logbook::class . '] model without [opened_at]');
+
+        Model::withoutTimestamps(fn () => (new Logbook)->save());
+    }
+
     public function testAQueryInsertFillsTheColumnsMarkedForAnId(): void
     {
         Ticket::query()->upsert([['subject' => 'Lost bag']], 'id');
@@ -579,7 +588,6 @@ class FlightColumns extends Columns
 
     /** @var null|Collection<int, string> */
     #[Fillable]
-    #[Cast(AsCollection::class)]
     public ?Collection $crew;
 
     #[Fillable]
@@ -655,11 +663,25 @@ class TicketColumns extends Columns
     public string $status;
 }
 
+class LogbookColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public CarbonImmutable $opened_at;
+}
+
 class SightingColumns extends Columns
 {
     public int $airline_id;
 
     public CarbonImmutable $seen_at;
+}
+
+#[UseColumns(LogbookColumns::class)]
+class Logbook extends Model
+{
 }
 
 #[UseColumns(AirlineColumns::class)]

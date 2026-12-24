@@ -6,9 +6,7 @@ namespace Hypervel\Tests\Integration\Database\VerifyModelSchemaCommandTest;
 
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
-use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
@@ -201,7 +199,6 @@ class FlightColumns extends Columns
 
     public ?array $tags;
 
-    #[Cast(AsCollection::class)]
     public Collection $crew;
 
     public ?float $rating;

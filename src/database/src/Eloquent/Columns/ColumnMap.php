@@ -11,20 +11,41 @@ use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use DateTimeInterface;
 use Hypervel\Contracts\Database\Eloquent\Castable;
+use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
+use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Contracts\Support\Arrayable;
+use Hypervel\Database\Eloquent\Casts\ArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
+use Hypervel\Database\Eloquent\Casts\AsCollection;
+use Hypervel\Database\Eloquent\Casts\AsFluent;
+use Hypervel\Database\Eloquent\Casts\AsHtmlString;
+use Hypervel\Database\Eloquent\Casts\AsStringable;
+use Hypervel\Database\Eloquent\Casts\AsUri;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Support\CarbonImmutable;
+use Hypervel\Support\Collection;
+use Hypervel\Support\Fluent;
+use Hypervel\Support\HtmlString;
+use Hypervel\Support\Stringable;
+use Hypervel\Support\Uri;
+use InvalidArgumentException;
 use LogicException;
 use ReflectionClass;
 use ReflectionEnum;
+use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionUnionType;
 
+use function class_exists;
 use function enum_exists;
+use function explode;
+use function get_parent_class;
 use function implode;
+use function interface_exists;
+use function is_a;
 use function is_subclass_of;
 use function sort;
 use function sprintf;
@@ -94,6 +115,18 @@ class ColumnMap
     ];
 
     /**
+     * The casts a property type declares by being one of these classes. A collection subclass declares its own.
+     */
+    private const array IMPLIED_CASTS = [
+        Collection::class => AsCollection::class,
+        ArrayObject::class => AsArrayObject::class,
+        Stringable::class => AsStringable::class,
+        HtmlString::class => AsHtmlString::class,
+        Uri::class => AsUri::class,
+        Fluent::class => AsFluent::class,
+    ];
+
+    /**
      * Create a new column map instance.
      *
      * @param array<string, int> $kinds the kind of every declared column
@@ -101,6 +134,7 @@ class ColumnMap
      * @param array<string, int> $scales the scale of each decimal column
      * @param array<string, class-string<BackedEnum>> $enums the class of each enum column
      * @param array<string, string> $casts the cast of every column that converts its stored value
+     * @param array<string, string> $types the declared type of every column converted by its cast
      * @param list<string> $databaseDefaults the columns the database fills when an insert leaves them out
      * @param list<string> $databaseGenerated the columns the database sets on every write
      * @param null|string $primaryKey the key column, or null when the class marks none
@@ -113,6 +147,7 @@ class ColumnMap
      * @param array<string, int> $generatedIds the columns the model fills with a UUID or ULID, and which kind
      * @param array<string, mixed> $defaults the stored value a new model starts with for each column that has a default
      * @param array<string, true> $required the columns an insert must supply a value for, as keys
+     * @param array<string, true> $requiredTimestamps the timestamp columns an insert must supply while the model's timestamps are off, as keys
      */
     public function __construct(
         public readonly array $kinds,
@@ -120,6 +155,7 @@ class ColumnMap
         public readonly array $scales,
         public readonly array $enums,
         public readonly array $casts,
+        public readonly array $types,
         public readonly array $databaseDefaults,
         public readonly array $databaseGenerated,
         public readonly ?string $primaryKey,
@@ -132,6 +168,7 @@ class ColumnMap
         public readonly array $generatedIds,
         public readonly array $defaults,
         public readonly array $required,
+        public readonly array $requiredTimestamps,
     ) {
     }
 
@@ -148,7 +185,7 @@ class ColumnMap
             throw new LogicException(sprintf('The columns class [%s] must extend [%s].', $columns, Columns::class));
         }
 
-        $kinds = $nullable = $scales = $enums = $casts = $databaseDefaults = $databaseGenerated = $fillable = $hidden = $generatedIds = $defaults = $required = [];
+        $kinds = $nullable = $scales = $enums = $casts = $types = $databaseDefaults = $databaseGenerated = $fillable = $hidden = $generatedIds = $defaults = $required = $requiredTimestamps = [];
         $primaryKey = null;
         $incrementing = false;
         $timestamps = ['CreatedAt' => null, 'UpdatedAt' => null, 'DeletedAt' => null];
@@ -186,9 +223,32 @@ class ColumnMap
                 // Cast names are matched as the model matches them, whatever their case.
                 $castName = trim(strtolower($cast->type));
 
+                // The collection cast builds the class its first argument names, which the property type must be able to hold.
+                // A class it cannot build is left for the cast to reject when it is built below.
+                $collectionClass = $cast->type === AsCollection::class
+                    ? (($cast->arguments[0] ?? '') === '' ? Collection::class : (string) $cast->arguments[0])
+                    : null;
+
+                if ($collectionClass !== null && ! (is_a($collectionClass, Collection::class, true) && (new ReflectionClass($collectionClass))->isInstantiable())) {
+                    $collectionClass = null;
+                }
+
+                if ($collectionClass !== null && ! is_a($collectionClass, $type, true)) {
+                    throw new LogicException(sprintf(
+                        'The [%s] cast on the column [%s] of [%s] builds a [%s], and the property is typed [%s].',
+                        $cast->type,
+                        $name,
+                        $columns,
+                        $collectionClass,
+                        $type,
+                    ));
+                }
+
                 if (isset(self::TYPED_CASTS[$castName])
                     || str_starts_with($castName, 'decimal:')
-                    || (enum_exists($cast->type) && ! is_subclass_of($cast->type, Castable::class))) {
+                    || (enum_exists($cast->type) && ! is_subclass_of($cast->type, Castable::class))
+                    || ($cast->type !== AsCollection::class && $cast->type === (self::IMPLIED_CASTS[$type] ?? null))
+                    || ($collectionClass === $type && ($cast->arguments[1] ?? '') === '')) {
                     throw new LogicException(sprintf(
                         'The [%s] cast on the column [%s] of [%s] is declared by the property\'s type, not by #[Cast].',
                         $cast->type,
@@ -241,6 +301,12 @@ class ColumnMap
                 }
 
                 $casts[$name] = $type;
+            } elseif (isset(self::IMPLIED_CASTS[$type])) {
+                $kinds[$name] = self::CAST;
+                $casts[$name] = self::IMPLIED_CASTS[$type];
+            } elseif (is_subclass_of($type, Collection::class) && (new ReflectionClass($type))->isInstantiable()) {
+                $kinds[$name] = self::CAST;
+                $casts[$name] = AsCollection::class . ':' . $type;
             } else {
                 throw new LogicException(sprintf(
                     'The column [%s] on [%s] needs a #[Cast] for its [%s] type. Dates are typed as [%s].',
@@ -249,6 +315,22 @@ class ColumnMap
                     $type,
                     BaseCarbonImmutable::class,
                 ));
+            }
+
+            if ($kinds[$name] === self::CAST) {
+                // A write is checked against this type, so it has to name what the column holds.
+                if (! isset(self::SCALARS[$type]) && $type !== 'array' && $type !== 'int|string' && ! class_exists($type) && ! interface_exists($type)) {
+                    throw new LogicException(sprintf(
+                        'The column [%s] on [%s] has a cast, so it must be typed as a class or as string, int, float, bool or array: [%s] does not say what it holds.',
+                        $name,
+                        $columns,
+                        $type,
+                    ));
+                }
+
+                $types[$name] = $type;
+
+                self::ensureCastReturnsType($casts[$name], $type, $name, $columns);
             }
 
             // A binary cast changes how a string is stored, not what it holds, so such a column can still be a key or receive an id.
@@ -385,8 +467,13 @@ class ColumnMap
                 }
 
                 $defaults[$name] = self::storedDefault($property->getDefaultValue(), $name, $columns, $kinds[$name], $scales[$name] ?? 0);
-            } elseif (! $nullable[$name] && ! $default && ! $generated && ! ($primaryKey === $name && $incrementing) && $marker === null && ! isset($generatedIds[$name])) {
-                $required[$name] = true;
+            } elseif (! $nullable[$name] && ! $default && ! $generated && ! ($primaryKey === $name && $incrementing) && ! isset($generatedIds[$name])) {
+                // The model fills a marked timestamp itself, unless timestamps are off for the call.
+                if ($marker === null) {
+                    $required[$name] = true;
+                } else {
+                    $requiredTimestamps[$name] = true;
+                }
             }
         }
 
@@ -396,6 +483,7 @@ class ColumnMap
             $scales,
             $enums,
             $casts,
+            $types,
             $databaseDefaults,
             $databaseGenerated,
             $primaryKey,
@@ -408,7 +496,104 @@ class ColumnMap
             $generatedIds,
             $defaults,
             $required,
+            $requiredTimestamps,
         );
+    }
+
+    /**
+     * Ensure a cast can return what its column's property type declares.
+     *
+     * Only a sure mismatch is rejected: two unrelated classes, two different scalar types, or a scalar and a class.
+     *
+     * @param class-string $columns
+     *
+     * @throws LogicException
+     */
+    private static function ensureCastReturnsType(string $cast, string $type, string $name, string $columns): void
+    {
+        [$class, $arguments] = explode(':', $cast, 2) + [1 => null];
+
+        // A built-in cast name is not a class, and an enum that only serializes to an array converts as an enum.
+        if (! class_exists($class) || (enum_exists($class) && ! is_subclass_of($class, Castable::class))) {
+            return;
+        }
+
+        // A caster is only reflected here, so nothing is constructed beyond what castUsing() builds itself.
+        try {
+            $caster = is_subclass_of($class, Castable::class)
+                ? $class::castUsing($arguments === null ? [] : explode(',', $arguments))
+                : $class;
+        } catch (InvalidArgumentException $exception) {
+            // The cast names what is wrong with its arguments, but not the column that passed them.
+            throw new LogicException(sprintf('The [%s] cast on the column [%s] of [%s] cannot be built: %s', $class, $name, $columns, $exception->getMessage()), previous: $exception);
+        }
+
+        if (is_subclass_of($caster, CastsInboundAttributes::class)) {
+            return;
+        }
+
+        if (! is_subclass_of($caster, CastsAttributes::class)) {
+            throw new LogicException(sprintf(
+                'The [%s] cast on the column [%s] of [%s] must implement [%s] or [%s].',
+                $class,
+                $name,
+                $columns,
+                CastsAttributes::class,
+                CastsInboundAttributes::class,
+            ));
+        }
+
+        $method = new ReflectionMethod($caster, 'get');
+        $return = $method->getReturnType();
+
+        foreach ($return instanceof ReflectionUnionType ? $return->getTypes() : [$return] as $member) {
+            // No declared type, or an intersection, cannot be judged.
+            if (! $member instanceof ReflectionNamedType) {
+                return;
+            }
+
+            $returned = match ($member->getName()) {
+                'null' => null,
+                'self', 'static' => $method->getDeclaringClass()->getName(),
+                'parent' => (string) get_parent_class($method->getDeclaringClass()->getName()),
+                default => $member->getName(),
+            };
+
+            if ($returned !== null && ! self::typesAreDistinct($returned, $type)) {
+                return;
+            }
+        }
+
+        throw new LogicException(sprintf(
+            'The [%s] cast on the column [%s] of [%s] returns [%s], and the property is typed [%s].',
+            $class,
+            $name,
+            $columns,
+            (string) $return,
+            $type,
+        ));
+    }
+
+    /**
+     * Determine whether no value can be of both a cast's returned type and a property's declared type.
+     */
+    private static function typesAreDistinct(string $returned, string $type): bool
+    {
+        $returnedScalar = isset(self::SCALARS[$returned]) || $returned === 'array';
+        $typeScalar = isset(self::SCALARS[$type]) || $type === 'array' || $type === 'int|string';
+
+        if ($returnedScalar && $typeScalar) {
+            return $type === 'int|string' ? $returned !== 'int' && $returned !== 'string' : $returned !== $type;
+        }
+
+        if ($returnedScalar || $typeScalar) {
+            $other = $returnedScalar ? $type : $returned;
+
+            return class_exists($other) || interface_exists($other);
+        }
+
+        // An interface can be implemented by a subclass of either side, so only two classes are compared.
+        return class_exists($returned) && class_exists($type) && ! is_a($returned, $type, true) && ! is_a($type, $returned, true);
     }
 
     /**
@@ -478,7 +663,7 @@ class ColumnMap
             self::DATETIME, self::DATE => DateTimeInterface::class,
             self::STRING_ENUM, self::INT_ENUM => $this->enums[$name],
             self::ID => 'int|string',
-            default => 'mixed',
+            default => $this->types[$name],
         };
     }
 

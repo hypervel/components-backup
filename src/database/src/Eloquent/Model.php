@@ -1922,7 +1922,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // First we'll need to create a fresh query instance and touch the creation and
         // update timestamps on this model, which are maintained by us for developer
         // convenience. After, we will just continue saving these model instances.
-        if ($this->usesTimestamps()) {
+        if ($timestamps = $this->usesTimestamps()) {
             $this->updateTimestamps();
         }
 
@@ -1931,7 +1931,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // table from the database. Not all tables have to be incrementing though.
         $attributes = $this->getDatabaseAttributesForInsert();
 
-        $this->ensureRequiredColumnsAreSet($attributes);
+        $this->ensureRequiredColumnsAreSet($attributes, $timestamps);
 
         $refreshed = false;
 
@@ -1994,13 +1994,13 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $this->fireModelEvent('creating');
 
-        if ($this->usesTimestamps()) {
+        if ($timestamps = $this->usesTimestamps()) {
             $this->updateTimestamps();
         }
 
         $attributes = $this->getDatabaseAttributesForInsert();
 
-        $this->ensureRequiredColumnsAreSet($attributes);
+        $this->ensureRequiredColumnsAreSet($attributes, $timestamps);
 
         if ($attributes === []) {
             throw new LogicException('Cannot use saveOrIgnore on a model without attributes.');

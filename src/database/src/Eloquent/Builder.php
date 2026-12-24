@@ -1810,10 +1810,12 @@ class Builder implements BuilderContract
             } else {
                 $timestamp = $this->model->freshTimestampString();
 
+                // A model that declares its columns marks this one, and a marked column is always a date
+                // stored in the form above, so only a mutator needs the model.
                 if (
                     $this->model->hasSetMutator($column)
                     || $this->model->hasAttributeSetMutator($column)
-                    || $this->model->hasCast($column)
+                    || (! $this->model::columnMap() && $this->model->hasCast($column))
                 ) {
                     // Unlike Laravel, the mutator or cast is given the date itself, as it is when the model saves.
                     $timestamp = $this->model->newInstance()

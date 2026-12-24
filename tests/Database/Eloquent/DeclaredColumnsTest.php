@@ -12,9 +12,16 @@ use DateTimeInterface;
 use Error;
 use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
+use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Casts\ArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
+use Hypervel\Database\Eloquent\Casts\AsFluent;
+use Hypervel\Database\Eloquent\Casts\AsHtmlString;
+use Hypervel\Database\Eloquent\Casts\AsStringable;
+use Hypervel\Database\Eloquent\Casts\AsUri;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Cast;
@@ -41,12 +48,16 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Support\CarbonImmutable as FrameworkCarbonImmutable;
 use Hypervel\Support\Collection;
-use Hypervel\Support\Exceptions\MathException;
+use Hypervel\Support\Fluent;
+use Hypervel\Support\HtmlString;
 use Hypervel\Support\Str;
+use Hypervel\Support\Stringable;
+use Hypervel\Support\Uri;
 use Hypervel\Tests\TestCase;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use stdClass;
 use Symfony\Component\Uid\Uuid as SymfonyUuid;
 use Symfony\Component\Uid\UuidV4;
@@ -115,7 +126,7 @@ class DeclaredColumnsTest extends TestCase
             'status' => Status::class,
             'priority' => Priority::class,
             'mood' => Mood::class,
-            'tags' => AsCollection::class . ':' . Collection::class,
+            'tags' => AsCollection::class,
             'published_at' => 'datetime',
             'reviewed_on' => 'date',
             'slug' => 'string',
@@ -136,6 +147,8 @@ class DeclaredColumnsTest extends TestCase
         $this->assertSame(Status::class, $map->acceptedType('status'));
         $this->assertSame('int|string', $map->acceptedType('subject_id'));
         $this->assertSame(DateTimeInterface::class, $map->acceptedType('reviewed_on'));
+        $this->assertSame(Collection::class, $map->acceptedType('tags'));
+        $this->assertSame(Mood::class, $map->acceptedType('mood'));
     }
 
     public function testAColumnsClassCannotBeInstantiated(): void
@@ -189,6 +202,17 @@ class DeclaredColumnsTest extends TestCase
             'cast names a type in another case' => [UppercaseCastColumns::class, 'The [DateTime] cast on the column [seen_at]'],
             'cast names an enum' => [EnumCastColumns::class, 'The [' . Status::class . '] cast on the column [status] of [' . EnumCastColumns::class . '] is declared by the property\'s type'],
             'cast names a decimal' => [DecimalCastColumns::class, 'The [decimal:2] cast on the column [price]'],
+            'cast the type implies' => [ImpliedCastColumns::class, 'The [' . AsStringable::class . '] cast on the column [title] of [' . ImpliedCastColumns::class . '] is declared by the property\'s type'],
+            'collection cast naming the property type' => [ImpliedCollectionCastColumns::class, 'The [' . AsCollection::class . '] cast on the column [labels] of [' . ImpliedCollectionCastColumns::class . '] is declared by the property\'s type'],
+            'collection cast building another class' => [OtherCollectionCastColumns::class, 'The [' . AsCollection::class . '] cast on the column [labels] of [' . OtherCollectionCastColumns::class . '] builds a [' . Collection::class . '], and the property is typed [' . LabelCollection::class . '].'],
+            'collection that cannot be built' => [AbstractCollectionColumns::class, 'needs a #[Cast] for its [' . AbstractLabelCollection::class . '] type'],
+            'collection cast naming a class that is no collection' => [NoCollectionCastColumns::class, 'The [' . AsCollection::class . '] cast on the column [labels] of [' . NoCollectionCastColumns::class . '] cannot be built: The provided class must extend [' . Collection::class . '] and be instantiable.'],
+            'collection cast naming a collection that cannot be built' => [AbstractCollectionCastColumns::class, 'The [' . AsCollection::class . '] cast on the column [labels] of [' . AbstractCollectionCastColumns::class . '] cannot be built'],
+            'implied cast given an argument' => [ImpliedCastArgumentColumns::class, 'The [' . AsArrayObject::class . '] cast on the column [settings] of [' . ImpliedCastArgumentColumns::class . '] is declared by the property\'s type'],
+            'cast returning another class' => [OtherClassCastColumns::class, 'The [' . AsStringable::class . '] cast on the column [website] of [' . OtherClassCastColumns::class . '] returns [?' . Stringable::class . '], and the property is typed [' . Uri::class . '].'],
+            'cast returning an object for a scalar' => [ObjectCastColumns::class, 'returns [?' . Stringable::class . '], and the property is typed [string].'],
+            'cast class that is no caster' => [NoCasterColumns::class, 'The [stdClass] cast on the column [name] of [' . NoCasterColumns::class . '] must implement [' . CastsAttributes::class . '] or [' . CastsInboundAttributes::class . '].'],
+            'cast column with a type that says nothing' => [MixedCastColumns::class, 'The column [name] on [' . MixedCastColumns::class . '] has a cast, so it must be typed as a class or as string, int, float, bool or array: [mixed] does not say what it holds.'],
             'decimal that is not a string' => [FloatDecimalColumns::class, 'The #[Decimal] column [price] on [' . FloatDecimalColumns::class . '] must be a string'],
             'date-only that is not a date' => [StringDateColumns::class, 'The #[DateOnly] column [born_on] on [' . StringDateColumns::class . '] must be typed as [' . CarbonImmutable::class . ']'],
             'mutable date' => [MutableDateColumns::class, 'needs a #[Cast] for its [' . Carbon::class . '] type. Dates are typed as [' . CarbonImmutable::class . ']'],
@@ -325,6 +349,8 @@ class DeclaredColumnsTest extends TestCase
             'int to decimal' => ['price', 199, 'string', 'int'],
             'backing value to enum' => ['status', 'draft', Status::class, 'string'],
             'another enum to enum' => ['status', Mood::Calm, Status::class, Mood::class],
+            'array to collection' => ['tags', ['new'], Collection::class, 'array'],
+            'backing value to an enum with its own cast' => ['mood', 'calm', Mood::class, 'string'],
         ];
     }
 
@@ -342,13 +368,16 @@ class DeclaredColumnsTest extends TestCase
         }
     }
 
-    public function testDecimalsThatAreNotNumbersAreRejected(): void
+    #[TestWith(['free'])]
+    #[TestWith(['199.505'])]
+    public function testDecimalsMustBeNumbersThatFitTheScale(string $price): void
     {
         $article = new ArticleModel;
 
-        $this->expectException(MathException::class);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The column [price] on [' . ArticleModel::class . "] takes a number with at most 2 decimal places, and [{$price}] was given.");
 
-        $article->price = 'free';
+        $article->price = $price;
     }
 
     public function testDateOnlyColumnsKeepTheCallersDay(): void
@@ -541,6 +570,51 @@ class DeclaredColumnsTest extends TestCase
         $this->assertSame(['id' => ColumnMap::UUID_V7, 'public_id' => ColumnMap::ULID, 'token' => ColumnMap::UUID_V4], $map->generatedIds);
         $this->assertSame(ColumnMap::UUID_V7, $map->keyIdKind());
         $this->assertSame(['name' => true], $map->required);
+        $this->assertSame(['created_at' => true], $map->requiredTimestamps);
+    }
+
+    public function testACastColumnTakesItsCastFromItsTypeOrItsMarker(): void
+    {
+        $map = ColumnMap::fromClass(CastColumns::class);
+
+        $this->assertSame([
+            'tags' => AsCollection::class,
+            'labels' => AsCollection::class . ':' . LabelCollection::class,
+            'settings' => AsArrayObject::class,
+            'title' => AsStringable::class,
+            'body' => AsHtmlString::class,
+            'website' => AsUri::class,
+            'meta' => AsFluent::class,
+            'grouped' => AsCollection::class . ':' . LabelCollection::class,
+            'secret' => InboundCast::class,
+        ], $map->casts);
+        $this->assertSame([
+            'tags' => Collection::class,
+            'labels' => LabelCollection::class,
+            'settings' => ArrayObject::class,
+            'title' => Stringable::class,
+            'body' => HtmlString::class,
+            'website' => Uri::class,
+            'meta' => Fluent::class,
+            'grouped' => Collection::class,
+            'secret' => 'string',
+        ], $map->types);
+    }
+
+    public function testACastColumnTakesAValueOfItsDeclaredType(): void
+    {
+        $model = new CastModel;
+        $model->labels = new LabelCollection(['new']);
+        $model->website = new Uri('https://hypervel.org');
+        $model->settings = null;
+
+        $this->assertSame(['labels' => '["new"]', 'website' => 'https://hypervel.org', 'settings' => null], $model->getAttributes());
+        $this->assertInstanceOf(LabelCollection::class, (new CastModel)->setRawAttributes(['labels' => '["new"]'])->labels);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The column [secret] on [' . CastModel::class . '] accepts [string], but [int] was given.');
+
+        $model->secret = 5;
     }
 
     public function testANewModelStartsWithItsDefaults(): void
@@ -732,7 +806,6 @@ class ArticleColumns extends BaseArticleColumns
 
     public Mood $mood;
 
-    #[Cast(AsCollection::class, Collection::class)]
     public Collection $tags;
 
     public int|string|null $subject_id;
@@ -793,6 +866,118 @@ class DefaultedColumns extends Columns
     public string $price = '0.00';
 
     public Status $status = Status::Draft;
+
+    #[CreatedAt]
+    public CarbonImmutable $created_at;
+}
+
+class LabelCollection extends Collection
+{
+}
+
+abstract class AbstractLabelCollection extends Collection
+{
+}
+
+class InboundCast implements CastsInboundAttributes
+{
+    public function set(Model $model, string $key, mixed $value, array $attributes): string
+    {
+        return strtoupper($value);
+    }
+}
+
+class CastColumns extends Columns
+{
+    public Collection $tags;
+
+    public LabelCollection $labels;
+
+    public ?ArrayObject $settings;
+
+    public Stringable $title;
+
+    public HtmlString $body;
+
+    public Uri $website;
+
+    public Fluent $meta;
+
+    #[Cast(AsCollection::class, LabelCollection::class)]
+    public Collection $grouped;
+
+    #[Cast(InboundCast::class)]
+    public string $secret;
+}
+
+#[UseColumns(CastColumns::class)]
+class CastModel extends Model
+{
+}
+
+class ImpliedCastColumns extends Columns
+{
+    #[Cast(AsStringable::class)]
+    public Stringable $title;
+}
+
+class ImpliedCollectionCastColumns extends Columns
+{
+    #[Cast(AsCollection::class, LabelCollection::class)]
+    public LabelCollection $labels;
+}
+
+class OtherCollectionCastColumns extends Columns
+{
+    #[Cast(AsCollection::class)]
+    public LabelCollection $labels;
+}
+
+class AbstractCollectionColumns extends Columns
+{
+    public AbstractLabelCollection $labels;
+}
+
+class NoCollectionCastColumns extends Columns
+{
+    #[Cast(AsCollection::class, stdClass::class)]
+    public stdClass $labels;
+}
+
+class AbstractCollectionCastColumns extends Columns
+{
+    #[Cast(AsCollection::class, AbstractLabelCollection::class)]
+    public Collection $labels;
+}
+
+class ImpliedCastArgumentColumns extends Columns
+{
+    #[Cast(AsArrayObject::class, 'nullable')]
+    public ArrayObject $settings;
+}
+
+class OtherClassCastColumns extends Columns
+{
+    #[Cast(AsStringable::class)]
+    public Uri $website;
+}
+
+class ObjectCastColumns extends Columns
+{
+    #[Cast(AsStringable::class)]
+    public string $name;
+}
+
+class NoCasterColumns extends Columns
+{
+    #[Cast(stdClass::class)]
+    public string $name;
+}
+
+class MixedCastColumns extends Columns
+{
+    #[Cast(AsStringable::class)]
+    public mixed $name;
 }
 
 class NullDefaultColumns extends Columns
