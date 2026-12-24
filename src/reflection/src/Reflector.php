@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Support;
 
 use ReflectionAttribute;
+use ReflectionClass;
 use ReflectionEnum;
 use ReflectionException;
 use ReflectionMethod;
@@ -15,6 +16,7 @@ use ReflectionUnionType;
 use function array_first;
 use function array_key_exists;
 use function array_map;
+use function array_values;
 use function class_exists;
 use function count;
 use function enum_exists;
@@ -69,6 +71,36 @@ class Reflector
         }
 
         return false;
+    }
+
+    /**
+     * Get a class followed by the traits it uses, directly or through another trait.
+     *
+     * The nearest come first and each appears once. A class-level attribute is read from these,
+     * so an attribute on a trait applies to the class however the trait is reached.
+     *
+     * @param ReflectionClass<*> $class
+     * @return list<ReflectionClass<*>>
+     */
+    public static function classAndTraits(ReflectionClass $class): array
+    {
+        $sources = [$class->getName() => $class];
+        $pending = $class->getTraits();
+
+        while ($pending !== []) {
+            $next = [];
+
+            foreach ($pending as $name => $trait) {
+                if (! isset($sources[$name])) {
+                    $sources[$name] = $trait;
+                    $next += $trait->getTraits();
+                }
+            }
+
+            $pending = $next;
+        }
+
+        return array_values($sources);
     }
 
     /**

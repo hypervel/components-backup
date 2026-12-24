@@ -177,6 +177,14 @@ class ClassMetadataCacheTest extends TestCase
         $this->assertSame(ClassMetadataCacheTraitFixture::class, $traitAttribute?->declaringClass->getName());
     }
 
+    public function testClassAttributeWalkFindsAnAttributeOnATraitUsedByATrait(): void
+    {
+        $attribute = ClassMetadataCache::getAttribute(ClassMetadataCacheNestedTraitFixture::class, ClassMetadataCacheAttribute::class);
+
+        $this->assertSame('trait', $attribute?->instance->value);
+        $this->assertSame(ClassMetadataCacheNestedTraitFixture::class, $attribute?->declaringClass->getName());
+    }
+
     public function testConcreteClassAttributePresenceDoesNotWalkParentsOrTraits(): void
     {
         $this->assertFalse(ClassMetadataCache::hasClassAttribute(ClassMetadataCacheChildFixture::class, ClassMetadataCacheAttribute::class));
@@ -320,6 +328,16 @@ trait ClassMetadataCacheTrait
 class ClassMetadataCacheTraitFixture
 {
     use ClassMetadataCacheTrait;
+}
+
+trait ClassMetadataCacheAttributedNestedTrait
+{
+    use ClassMetadataCacheTrait;
+}
+
+class ClassMetadataCacheNestedTraitFixture
+{
+    use ClassMetadataCacheAttributedNestedTrait;
 }
 
 trait ClassMetadataCacheLeafTrait

@@ -327,14 +327,8 @@ class ClassMetadataCache
 
         try {
             do {
-                $attributes = $reflection->getAttributes($attributeClass);
-
-                if ($attributes !== []) {
-                    return new CachedClassAttribute($attributes[0]->newInstance(), $reflection);
-                }
-
-                foreach ($reflection->getTraits() as $trait) {
-                    $attributes = $trait->getAttributes($attributeClass);
+                foreach (Reflector::classAndTraits($reflection) as $source) {
+                    $attributes = $source->getAttributes($attributeClass);
 
                     if ($attributes !== []) {
                         return new CachedClassAttribute($attributes[0]->newInstance(), $reflection);

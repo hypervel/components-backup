@@ -19,6 +19,8 @@ use Hypervel\Tests\Support\Fixtures\UnusedAttr;
 use Hypervel\Tests\TestCase;
 use ReflectionClass;
 
+use function array_map;
+
 class SupportReflectorTest extends TestCase
 {
     public function testGetClassName(): void
@@ -146,6 +148,36 @@ class SupportReflectorTest extends TestCase
         $this->assertSame('quick', Reflector::getClassAttribute(ChildClass::class, StrAttr::class, true)->string);
         $this->assertSame('lazy', Reflector::getClassAttribute(ParentClass::class, StrAttr::class)->string);
     }
+
+    public function testClassAndTraitsListsTheClassThenEachTraitOnceNearestFirst(): void
+    {
+        $sources = Reflector::classAndTraits(new ReflectionClass(ReflectorTraitUser::class));
+
+        $this->assertSame(
+            [ReflectorTraitUser::class, ReflectorOuterTrait::class, ReflectorDirectTrait::class, ReflectorLeafTrait::class],
+            array_map(static fn (ReflectionClass $source): string => $source->getName(), $sources),
+        );
+    }
+}
+
+trait ReflectorLeafTrait
+{
+}
+
+trait ReflectorOuterTrait
+{
+    use ReflectorLeafTrait;
+}
+
+trait ReflectorDirectTrait
+{
+    use ReflectorLeafTrait;
+}
+
+class ReflectorTraitUser
+{
+    use ReflectorOuterTrait;
+    use ReflectorDirectTrait;
 }
 
 class A
