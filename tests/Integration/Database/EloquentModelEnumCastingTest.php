@@ -197,17 +197,7 @@ class EloquentModelEnumCastingTest extends DatabaseTestCase
         $this->assertSame('["done","pending"]', $model->getAttributes()['string_status_array']);
     }
 
-    public function testUpdatingAJsonPathAfterReadingAnEnumArrayObjectPreservesOtherKeys(): void
-    {
-        $model = new EloquentModelEnumCastingTestModel;
-        $model->setRawAttributes(['string_status_array' => '{"a":"pending","b":"done"}'], true);
-
-        $this->assertSame(StringStatus::Pending, $model->string_status_array['a']);
-
-        $model->setAttribute('string_status_array->a', 'draft');
-
-        $this->assertSame(['a' => 'draft', 'b' => 'done'], $model->toArray()['string_status_array']);
-    }
+    // REMOVED: testUpdatingAJsonPathAfterReadingAnEnumArrayObjectPreservesOtherKeys - a JSON path cannot be written on a model.
 
     public function testModifiedEnumArrayObjectsAreStoredAsLists(): void
     {
@@ -238,20 +228,13 @@ class EloquentModelEnumCastingTest extends DatabaseTestCase
         $this->assertSame([], $model->toArray()['integer_status_array']);
     }
 
-    public function testEnumArrayObjectCanReplaceInvalidJsonWithAStrictDecoder(): void
+    public function testEnumArrayObjectCanReplaceInvalidJson(): void
     {
         $model = new EloquentModelEnumCastingTestModel;
         $model->setRawAttributes(['string_status_array' => '{']);
+        $model->string_status_array = new ArrayObject(['a' => StringStatus::Draft]);
 
-        Json::decodeUsing(fn ($json, $associative) => json_decode($json, $associative, flags: JSON_THROW_ON_ERROR));
-
-        try {
-            $model->string_status_array = new ArrayObject(['a' => StringStatus::Draft]);
-
-            $this->assertSame('["draft"]', $model->getAttributes()['string_status_array']);
-        } finally {
-            Json::decodeUsing(null);
-        }
+        $this->assertSame('["draft"]', $model->getAttributes()['string_status_array']);
 
         $model->setRawAttributes(['string_status_array' => '{"a":"invalid"}']);
         $model->string_status_array = new ArrayObject(['a' => StringStatus::Draft]);

@@ -504,66 +504,29 @@ class DataCollectionEloquentCastTest extends TestCase
 
     public function testCollectionDefaultUsesItsLateBoundEmptyListRepresentation(): void
     {
-        $decoded = null;
         $model = new CollectionCastModel;
         $model->setRawAttributes(['default_items' => null]);
 
-        try {
-            Json::decodeUsing(function (mixed $value) use (&$decoded): array {
-                $decoded = $value;
-
-                return [];
-            });
-
-            $this->assertInstanceOf(DataCollection::class, $model->default_items);
-            $this->assertSame([], $model->default_items->items());
-            $this->assertSame('[]', $decoded);
-        } finally {
-            Json::flushState();
-        }
+        $this->assertInstanceOf(DataCollection::class, $model->default_items);
+        $this->assertSame([], $model->default_items->items());
     }
 
-    public function testCollectionCastUsesTheConfiguredEloquentJsonCodec(): void
-    {
-        $caster = new DataCollectionEloquentCast(CollectionItemData::class);
-        $model = new CollectionCastModel;
+    // REMOVED: testCollectionCastUsesTheConfiguredEloquentJsonCodec - Json::encodeUsing() and decodeUsing() are not supported.
 
-        try {
-            Json::decodeUsing(static fn (): array => [['name' => 'decoded']]);
-            Json::encodeUsing(static fn (): string => 'encoded');
-
-            $decoded = $caster->get($model, 'items', 'ignored', []);
-
-            $this->assertEquals(new CollectionItemData('decoded'), $decoded[0]);
-            $this->assertSame(
-                'encoded',
-                $caster->set($model, 'items', [new CollectionItemData('value')], []),
-            );
-        } finally {
-            Json::flushState();
-        }
-    }
-
-    public function testCollectionCastRejectsAnEncoderFalseResult(): void
+    public function testCollectionCastRejectsAnEncodingFailure(): void
     {
         $caster = new DataCollectionEloquentCast(CollectionItemData::class);
 
-        try {
-            Json::encodeUsing(static fn (): false => false);
-
-            $this->assertThrows(
-                fn () => $caster->set(
-                    new CollectionCastModel,
-                    'items',
-                    [new CollectionItemData('value')],
-                    [],
-                ),
-                JsonEncodingException::class,
-                'Unable to encode attribute [items] for model [' . CollectionCastModel::class . ']',
-            );
-        } finally {
-            Json::flushState();
-        }
+        $this->assertThrows(
+            fn () => $caster->set(
+                new CollectionCastModel,
+                'items',
+                [new CollectionItemData("\xB1\x31")],
+                [],
+            ),
+            JsonEncodingException::class,
+            'Unable to encode attribute [items] for model [' . CollectionCastModel::class . ']',
+        );
     }
 
     public function testAbstractCollectionStoresAliasesOrClassNamesAndRoundTripsEncryption(): void

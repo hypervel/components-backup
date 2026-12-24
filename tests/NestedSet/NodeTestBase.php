@@ -1346,14 +1346,14 @@ abstract class NodeTestBase extends TestCase
 
         $node = $this->category::withDepth('level')->findOrFail($this->key(3));
 
-        $this->assertSame(7, $node['level']);
+        $this->assertSame(7, $node->level);
     }
 
     public function testWithDepthWithCustomKeyWorks(): void
     {
         $node = $this->category::whereIsRoot()->withDepth('level')->first();
 
-        $this->assertSame(0, $node['level']);
+        $this->assertSame(0, $node->level);
     }
 
     public function testWithDepthWorksAlongWithDefaultKeys(): void
@@ -1458,7 +1458,9 @@ abstract class NodeTestBase extends TestCase
 
     public function testDestroyingANodeWithItsDescendantDeletesTheSubtreeOnce(): void
     {
-        $this->category::forceDestroy([$this->key(5), $this->key(7)]);
+        foreach ($this->category::withTrashed()->findMany([$this->key(5), $this->key(7)]) as $node) {
+            $node->forceDelete();
+        }
 
         $this->assertSame(0, $this->category::withTrashed()->whereIn('id', $this->keys(5, 6, 7, 8, 9, 10))->count());
         $this->assertSame(8, $this->category::root()->getRgt());

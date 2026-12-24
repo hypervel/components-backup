@@ -538,37 +538,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals($hash, $model->password_hash);
     }
 
-    public function testArrayAccessToAttributes(): void
-    {
-        $model = new ModelStub(['attributes' => 1, 'connection' => 2, 'table' => 3]);
-        unset($model['table']);
-
-        $this->assertTrue(isset($model['attributes']));
-        $this->assertEquals(1, $model['attributes']);
-        $this->assertTrue(isset($model['connection']));
-        $this->assertEquals(2, $model['connection']);
-        $this->assertFalse(isset($model['table']));
-        $this->assertEquals(null, $model['table']);
-        $this->assertFalse(isset($model['with']));
-    }
-
-    public function testArrayAccessToIntegerOffsets(): void
-    {
-        $model = new ModelStub;
-
-        $this->assertFalse(isset($model[0]));
-        $this->assertNull($model[0]);
-
-        $model[0] = 'zero';
-        $model[1] = 'one';
-
-        $this->assertTrue(isset($model[0]));
-        $this->assertSame('zero', $model[0]);
-        $this->assertSame(['one' => 'zero'], (new Collection([$model]))->pluck([0], [1])->all());
-
-        $model->exists = true;
-        $this->assertFalse(isset($model[2]));
-    }
+    // REMOVED: testArrayAccessToAttributes and testArrayAccessToIntegerOffsets - a model is not ArrayAccess.
 
     public function testOnly(): void
     {
@@ -1155,108 +1125,7 @@ class DatabaseEloquentModelTest extends TestCase
         $model->saveOrIgnore();
     }
 
-    public function testPushNoRelations(): void
-    {
-        $this->newStubConnection();
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-
-        $this->assertTrue($model->push());
-        $this->assertEquals(1, $model->id);
-        $this->assertTrue($model->exists);
-    }
-
-    public function testPushEmptyOneRelation(): void
-    {
-        $this->newStubConnection();
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-        $model->setRelation('relationOne', null);
-
-        $this->assertTrue($model->push());
-        $this->assertEquals(1, $model->id);
-        $this->assertTrue($model->exists);
-        $this->assertNull($model->relationOne);
-    }
-
-    public function testPushOneRelation(): void
-    {
-        $this->newStubConnection();
-
-        $related1 = new ModelStub;
-        $related1->name = 'related1';
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-        $model->setRelation('relationOne', $related1);
-
-        $this->assertTrue($model->push());
-        $this->assertEquals(1, $model->id);
-        $this->assertTrue($model->exists);
-        $this->assertEquals(2, $model->relationOne->id);
-        $this->assertTrue($model->relationOne->exists);
-        $this->assertEquals(2, $related1->id);
-        $this->assertTrue($related1->exists);
-    }
-
-    public function testPushEmptyManyRelation(): void
-    {
-        $this->newStubConnection();
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-        $model->setRelation('relationMany', new Collection([]));
-
-        $this->assertTrue($model->push());
-        $this->assertEquals(1, $model->id);
-        $this->assertTrue($model->exists);
-        $this->assertCount(0, $model->relationMany);
-    }
-
-    public function testPushManyRelation(): void
-    {
-        $this->newStubConnection();
-
-        $related1 = new ModelStub;
-        $related1->name = 'related1';
-
-        $related2 = new ModelStub;
-        $related2->name = 'related2';
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-        $model->setRelation('relationMany', new Collection([$related1, $related2]));
-
-        $this->assertTrue($model->push());
-        $this->assertEquals(1, $model->id);
-        $this->assertTrue($model->exists);
-        $this->assertCount(2, $model->relationMany);
-        $this->assertEquals([2, 3], $model->relationMany->pluck('id')->all());
-    }
-
-    public function testPushCircularRelations(): void
-    {
-        $parent = new RecursiveRelationshipsStub(['id' => 1, 'parent_id' => null]);
-        $lastId = $parent->id;
-        $parent->setRelation('self', $parent);
-
-        $children = new Collection;
-        for ($count = 0; $count < 2; ++$count) {
-            $child = new RecursiveRelationshipsStub(['id' => ++$lastId, 'parent_id' => $parent->id]);
-            $child->setRelation('parent', $parent);
-            $child->setRelation('self', $child);
-            $children->push($child);
-        }
-        $parent->setRelation('children', $children);
-
-        try {
-            $this->assertTrue($parent->push());
-        } catch (RuntimeException $e) {
-            $this->fail($e->getMessage());
-        }
-    }
+    // REMOVED: testPushNoRelations, testPushEmptyOneRelation, testPushOneRelation, testPushEmptyManyRelation, testPushManyRelation and testPushCircularRelations - push() is not supported.
 
     public function testGetAndSetTableOperations(): void
     {
@@ -1547,94 +1416,20 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals(21, $model->id);
     }
 
-    public function testFillingJSONAttributes(): void
+    // REMOVED: testFillingJSONAttributes, testJsonPathWritesRequireTheStoredDocument,
+    // testJsonPathWritesCanBuildOnALoadedNullDocument, testFillingJSONAttributesKeepsUnsavedChangesOnCastObjects
+    // and testFillingJSONAttributesRefreshesObjectsCachedByAttributeAccessors - a JSON path cannot be written on a model.
+
+    public function testJsonPathWritesAreRejected(): void
     {
-        $model = new ModelStub;
-        $model->fillable(['meta->name', 'meta->price', 'meta->size->width']);
-        $model->fill(['meta->name' => 'foo', 'meta->price' => 'bar', 'meta->size->width' => 'baz']);
-        $this->assertEquals(
-            ['meta' => json_encode(['name' => 'foo', 'price' => 'bar', 'size' => ['width' => 'baz']])],
-            $model->toArray()
-        );
+        $model = (new ModelStub)->mergeCasts(['meta' => 'array'])->setRawAttributes(['meta' => '{"theme":"light"}']);
+        $model->fillable(['meta->theme']);
+        $message = 'The JSON path [meta->theme] cannot be written on [' . ModelStub::class . ']. Assign the whole value of [meta], or update the path with a query.';
 
-        $model = new ModelStub(['meta' => json_encode(['name' => 'Taylor'])]);
-        $model->fillable(['meta->name', 'meta->price', 'meta->size->width']);
-        $model->fill(['meta->name' => 'foo', 'meta->price' => 'bar', 'meta->size->width' => 'baz']);
-        $this->assertEquals(
-            ['meta' => json_encode(['name' => 'foo', 'price' => 'bar', 'size' => ['width' => 'baz']])],
-            $model->toArray()
-        );
-    }
-
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testJsonPathWritesRequireTheStoredDocument(bool $recent): void
-    {
-        $model = new ModelStub;
-        $model->exists = true;
-        $model->wasRecentlyCreated = $recent;
-
-        $this->expectExceptionObject(new MissingAttributeException($model, 'meta'));
-        $model['meta->theme'] = 'dark';
-    }
-
-    public function testJsonPathWritesCanBuildOnALoadedNullDocument(): void
-    {
-        $model = (new ModelStub)->mergeCasts(['meta' => 'array'])->setRawAttributes(['meta' => null]);
-        $model->exists = true;
-        $model['meta->theme'] = 'dark';
-        $model['meta->size->width'] = 5;
-
-        $this->assertSame(['theme' => 'dark', 'size' => ['width' => 5]], $model->meta);
-    }
-
-    public function testFillingJSONAttributesKeepsUnsavedChangesOnCastObjects(): void
-    {
-        $model = new CastingStub;
-        $model->setRawAttributes([
-            'asarrayobjectAttribute' => '{"foo":"bar"}',
-            'ascollectionAttribute' => '{"foo":"bar"}',
-            'asFluentAttribute' => '{"foo":"bar"}',
-        ]);
-
-        $model->asarrayobjectAttribute['foo'] = 'baz';
-        $model->ascollectionAttribute->put('foo', 'baz');
-        $model->asFluentAttribute->foo = 'baz';
-
-        $model->forceFill([
-            'asarrayobjectAttribute->bar' => 'qux',
-            'ascollectionAttribute->bar' => 'qux',
-            'asFluentAttribute->bar' => 'qux',
-        ]);
-
-        $this->assertSame(['foo' => 'baz', 'bar' => 'qux'], $model->asarrayobjectAttribute->getArrayCopy());
-        $this->assertSame(['foo' => 'baz', 'bar' => 'qux'], $model->ascollectionAttribute->all());
-        $this->assertSame(['foo' => 'baz', 'bar' => 'qux'], $model->asFluentAttribute->toArray());
-    }
-
-    public function testFillingJSONAttributesRefreshesObjectsCachedByAttributeAccessors(): void
-    {
-        $model = new class extends Model {
-            /**
-             * Get the settings attribute.
-             */
-            protected function settings(): Attribute
-            {
-                return Attribute::make(
-                    get: fn (string $value): Fluent => new Fluent(json_decode($value, true)),
-                    set: fn (mixed $value): string|false => json_encode($value),
-                );
-            }
-        };
-
-        $model->setRawAttributes(['settings' => '{"theme":"light"}'], true);
-
-        $this->assertSame('light', $model->settings->theme);
-
-        $model->forceFill(['settings->theme' => 'dark']);
-
-        $this->assertSame('dark', $model->settings->theme);
-        $this->assertSame(['settings' => '{"theme":"dark"}'], $model->getDirty());
+        $this->assertThrows(fn () => $model->{'meta->theme'} = 'dark', LogicException::class, $message);
+        $this->assertThrows(fn () => $model->fill(['meta->theme' => 'dark']), LogicException::class, $message);
+        $this->assertThrows(fn () => $model->forceFill(['meta->theme' => 'dark']), LogicException::class, $message);
+        $this->assertSame(['theme' => 'light'], $model->meta);
     }
 
     public function testSettingAttributesRefreshesObjectsCachedByGetOnlyAttributeAccessors(): void
@@ -2812,49 +2607,7 @@ class DatabaseEloquentModelTest extends TestCase
         SaveStub::flushEventListeners();
     }
 
-    public function testSetObservableEvents(): void
-    {
-        $class = new ModelStub;
-        $class->setObservableEvents(['foo']);
-
-        $this->assertContains('foo', $class->getObservableEvents());
-    }
-
-    public function testAddObservableEvent(): void
-    {
-        $class = new ModelStub;
-        $class->addObservableEvents('foo');
-
-        $this->assertContains('foo', $class->getObservableEvents());
-    }
-
-    public function testAddMultipleObserveableEvents(): void
-    {
-        $class = new ModelStub;
-        $class->addObservableEvents('foo', 'bar');
-
-        $this->assertContains('foo', $class->getObservableEvents());
-        $this->assertContains('bar', $class->getObservableEvents());
-    }
-
-    public function testRemoveObservableEvent(): void
-    {
-        $class = new ModelStub;
-        $class->setObservableEvents(['foo', 'bar']);
-        $class->removeObservableEvents('bar');
-
-        $this->assertNotContains('bar', $class->getObservableEvents());
-    }
-
-    public function testRemoveMultipleObservableEvents(): void
-    {
-        $class = new ModelStub;
-        $class->setObservableEvents(['foo', 'bar']);
-        $class->removeObservableEvents('foo', 'bar');
-
-        $this->assertNotContains('foo', $class->getObservableEvents());
-        $this->assertNotContains('bar', $class->getObservableEvents());
-    }
+    // REMOVED: testSetObservableEvents, testAddObservableEvent, testAddMultipleObserveableEvents, testRemoveObservableEvent and testRemoveMultipleObservableEvents - a model cannot add observable event names.
 
     // REMOVED: testGetModelAttributeMethodThrowsExceptionIfNotRelation - reading a property never calls a
     // relation method in Hypervel, so a method that returns no relation is not found out by reading it.
@@ -3344,21 +3097,7 @@ class DatabaseEloquentModelTest extends TestCase
         $model->getAttributes();
     }
 
-    public function testModelJsonPathCastingFailsOnUnencodableData(): void
-    {
-        $model = new CastingStub;
-        $model->jsonAttribute = ['theme' => 'dark'];
-
-        try {
-            $model->{'jsonAttribute->name'} = "b\xF8r";
-
-            $this->fail('JsonEncodingException was not thrown.');
-        } catch (JsonEncodingException $e) {
-            $this->assertSame('Unable to encode attribute [jsonAttribute] for model [Hypervel\Tests\Database\DatabaseEloquentModelTest\CastingStub] to JSON: Malformed UTF-8 characters, possibly incorrectly encoded.', $e->getMessage());
-        }
-
-        $this->assertSame(['theme' => 'dark'], $model->jsonAttribute);
-    }
+    // REMOVED: testModelJsonPathCastingFailsOnUnencodableData - a JSON path cannot be written on a model.
 
     public function testModelAttributeCastingFailsOnUnencodableDataWithUnicode(): void
     {
@@ -4151,23 +3890,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertNull(Model::$encrypter);
     }
 
-    public function testJsonFlushStateRestoresDefaultEncoderAndDecoder(): void
-    {
-        try {
-            Json::encodeUsing(fn () => 'encoded');
-            Json::decodeUsing(fn () => ['decoded' => true]);
-
-            $this->assertSame('encoded', Json::encode(['foo' => 'bar']));
-            $this->assertSame(['decoded' => true], Json::decode('{"foo":"bar"}'));
-
-            Json::flushState();
-
-            $this->assertSame('{"foo":"bar"}', Json::encode(['foo' => 'bar']));
-            $this->assertSame(['foo' => 'bar'], Json::decode('{"foo":"bar"}'));
-        } finally {
-            Json::flushState();
-        }
-    }
+    // REMOVED: testJsonFlushStateRestoresDefaultEncoderAndDecoder - Json::encodeUsing() and decodeUsing() are not supported.
 
     public function testThrowsWhenAccessingMissingAttributes(): void
     {
@@ -4179,7 +3902,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         foreach ([
             fn () => $model->missing,
-            fn () => $model['missing'],
             fn () => $model->getAttribute('missing'),
             fn () => $model->getAttributeValue('missing'),
         ] as $read) {

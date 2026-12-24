@@ -206,7 +206,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->expectException(ModelNotFoundException::class);
 
         $model = $this->getMockModel();
-        $model->expects('offsetExists')->with('foo')->returns(true);
+        $model->expects('getAttribute')->with('foo')->returns(1);
         $model->expects('getKeyForDatabase')->returns(1);
         $model->expects('getKeyType')->times(minimum: 1)->returns('int');
 
@@ -222,7 +222,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->expectException(ModelNotFoundException::class);
 
         $model = $this->getMockModel();
-        $model->expects('offsetExists')->with('foo')->returns(true);
+        $model->expects('getAttribute')->with('foo')->returns(1);
         $model->expects('getKeyForDatabase')->returns(1);
         $model->expects('getKeyType')->times(minimum: 1)->returns('int');
 

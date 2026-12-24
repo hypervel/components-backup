@@ -263,67 +263,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $this->assertSame(1, $model->forceDeleteQuietly());
     }
 
-    public function testForceDestroyFullyDeletesRecord(): void
-    {
-        $this->createUsers();
-        $deleted = User::forceDestroy(2);
-
-        $this->assertSame(1, $deleted);
-
-        $users = User::withTrashed()->get();
-
-        $this->assertCount(1, $users);
-        $this->assertEquals(1, $users->first()->id);
-        $this->assertNull(User::find(2));
-    }
-
-    public function testForceDestroyDeletesAlreadyDeletedRecord(): void
-    {
-        $this->createUsers();
-        $deleted = User::forceDestroy(1);
-
-        $this->assertSame(1, $deleted);
-
-        $users = User::withTrashed()->get();
-
-        $this->assertCount(1, $users);
-        $this->assertEquals(2, $users->first()->id);
-        $this->assertNull(User::find(1));
-    }
-
-    public function testForceDestroyDeletesMultipleRecords(): void
-    {
-        $this->createUsers();
-        $deleted = User::forceDestroy([1, 2]);
-
-        $this->assertSame(2, $deleted);
-
-        $this->assertTrue(User::withTrashed()->get()->isEmpty());
-    }
-
-    public function testForceDestroyDeletesRecordsFromCollection(): void
-    {
-        $this->createUsers();
-        $deleted = User::forceDestroy(collect([1, 2]));
-
-        $this->assertSame(2, $deleted);
-
-        $this->assertTrue(User::withTrashed()->get()->isEmpty());
-    }
-
-    public function testForceDestroyDeletesRecordsFromEloquentCollection(): void
-    {
-        $this->createUsers();
-        $deleted = User::forceDestroy(User::all());
-
-        $this->assertSame(1, $deleted);
-
-        $users = User::withTrashed()->get();
-
-        $this->assertCount(1, $users);
-        $this->assertEquals(1, $users->first()->id);
-        $this->assertNull(User::find(2));
-    }
+    // REMOVED: testForceDestroyFullyDeletesRecord, testForceDestroyDeletesAlreadyDeletedRecord, testForceDestroyDeletesMultipleRecords, testForceDestroyDeletesRecordsFromCollection and testForceDestroyDeletesRecordsFromEloquentCollection - forceDestroy() is not supported.
 
     public function testDeleteSetsTheDeletedAtAndUpdatedAtColumnsAndLeavesTheModelClean(): void
     {

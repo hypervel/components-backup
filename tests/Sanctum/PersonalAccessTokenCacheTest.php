@@ -1201,7 +1201,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $token = $this->createToken();
         $this->assertInstanceOf(NamespacedPersonalAccessToken::class, $token);
         $this->assertSame(1, $token->getKey());
-        $this->assertFalse($token->offsetExists('id'));
+        $this->assertFalse(isset($token->id));
         $this->assertNull($this->cacheRepository()->getRaw('custom-sanctum:1'));
 
         $foundToken = NamespacedPersonalAccessToken::findToken('1|secret');

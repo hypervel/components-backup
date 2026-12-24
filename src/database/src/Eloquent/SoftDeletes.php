@@ -6,14 +6,10 @@ namespace Hypervel\Database\Eloquent;
 
 use Hypervel\Events\QueuedClosure;
 use Hypervel\Support\Attributes\BootOnly;
-use Hypervel\Support\Collection as BaseCollection;
 
 use function array_key_exists;
 use function array_keys;
-use function array_map;
 use function defined;
-use function func_get_args;
-use function is_array;
 use function is_null;
 
 /**
@@ -88,44 +84,6 @@ trait SoftDeletes
     public function forceDeleteQuietly(): int|bool|null
     {
         return static::withoutEvents(fn () => $this->forceDelete());
-    }
-
-    /**
-     * Destroy the models for the given IDs.
-     *
-     * @param array<int, mixed>|BaseCollection<array-key, mixed>|Collection<array-key, *>|int|string $ids
-     */
-    public static function forceDestroy(Collection|BaseCollection|array|int|string $ids): int
-    {
-        if ($ids instanceof Collection) {
-            $ids = array_map(static fn (Model $model) => $model->getKeyForDatabase(), $ids->all());
-        }
-
-        if ($ids instanceof BaseCollection) {
-            $ids = $ids->all();
-        }
-
-        $ids = is_array($ids) ? $ids : func_get_args();
-
-        if ($ids === []) {
-            return 0;
-        }
-
-        // We will actually pull the models from the database table and call delete on
-        // each of them individually so that their events get fired properly with a
-        // correct set of attributes in case the developers wants to check these.
-        $key = ($instance = new static)->getKeyName();
-
-        $count = 0;
-
-        // Forward through the existing instance; a static call would construct another model first.
-        foreach ($instance->withTrashed()->whereIn($key, $instance->prepareKeysForQuery($key, $ids))->get() as $model) {
-            if ($model->forceDelete()) {
-                ++$count;
-            }
-        }
-
-        return $count;
     }
 
     /**

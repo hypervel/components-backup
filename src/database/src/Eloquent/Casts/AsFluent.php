@@ -12,7 +12,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Fluent;
 
 use function is_array;
-use function is_object;
 use function json_last_error_msg;
 
 class AsFluent implements Castable
@@ -38,8 +37,7 @@ class AsFluent implements Castable
 
                 $data = Json::decode($value);
 
-                // Custom decoders may return objects, which Fluent supports alongside arrays.
-                return is_array($data) || is_object($data) ? new Fluent($data) : null;
+                return is_array($data) ? new Fluent($data) : null;
             }
 
             /**

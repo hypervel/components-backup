@@ -11,7 +11,6 @@ use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Schema;
-use PHPUnit\Framework\Attributes\TestWith;
 
 class EloquentStrictLoadingTest extends DatabaseTestCase
 {
@@ -115,20 +114,13 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $this->assertCount(1, EloquentStrictLoadingTestModel1::with('modelTwos')->find($model->id)->modelTwos);
     }
 
-    #[TestWith(['isset'])]
-    #[TestWith(['offsetExists'])]
-    #[TestWith(['offsetGet'])]
-    public function testCheckingOrReadingARelationThatIsNotLoadedThroughArrayAccessThrows(string $read): void
+    public function testCheckingARelationThatIsNotLoadedThrows(): void
     {
         $model = EloquentStrictLoadingTestModel1::find(EloquentStrictLoadingTestModel1::create()->id);
 
         $this->expectExceptionObject(new LazyLoadingViolationException($model, 'modelTwos'));
 
-        match ($read) {
-            'isset' => isset($model->modelTwos),
-            'offsetExists' => isset($model['modelTwos']),
-            'offsetGet' => $model['modelTwos'],
-        };
+        isset($model->modelTwos);
     }
 
     public function testStrictModeThrowsAnExceptionOnLazyLoadingInRelations(): void

@@ -115,35 +115,7 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
         ]);
     }
 
-    public function testJsonAttributeIsCastable(): void
-    {
-        $this->encrypter->expects('encrypt')
-            ->with('{"key1":"value1"}', false)
-            ->returns('encrypted-secret-json-string');
-        $this->encrypter->expects('decrypt')
-            ->with('encrypted-secret-json-string', false)
-            ->returns('{"key1":"value1"}');
-        $this->encrypter->expects('encrypt')
-            ->with('{"key1":"value1","key2":"value2"}', false)
-            ->returns('encrypted-secret-json-string2');
-        $this->encrypter->expects('decrypt')
-            ->with('encrypted-secret-json-string2', false)
-            ->returns('{"key1":"value1","key2":"value2"}');
-
-        $subject = new EncryptedCast([
-            'secret_json' => ['key1' => 'value1'],
-        ]);
-        $subject->fill([
-            'secret_json->key2' => 'value2',
-        ]);
-        $subject->save();
-
-        $this->assertSame(['key1' => 'value1', 'key2' => 'value2'], $subject->secret_json);
-        $this->assertDatabaseHas('encrypted_casts', [
-            'id' => $subject->id,
-            'secret_json' => 'encrypted-secret-json-string2',
-        ]);
-    }
+    // REMOVED: testJsonAttributeIsCastable - a JSON path cannot be written on a model.
 
     public function testObjectIsCastable(): void
     {
@@ -348,69 +320,10 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
         $this->assertNull($subject->fresh()->secret_array);
     }
 
-    public function testAsEncryptedArrayObjectJsonAttributeIsCastable(): void
-    {
-        $this->encrypter->allows('encryptString')
-            ->with('{"key1":"value1"}')
-            ->returns('encrypted-secret-array-string-1');
-        $this->encrypter->allows('decryptString')
-            ->with('encrypted-secret-array-string-1')
-            ->returns('{"key1":"value1"}');
-        $this->encrypter->allows('encryptString')
-            ->with('{"key1":"value1","key2":"value2"}')
-            ->returns('encrypted-secret-array-string-2');
-        $this->encrypter->allows('decryptString')
-            ->with('encrypted-secret-array-string-2')
-            ->returns('{"key1":"value1","key2":"value2"}');
+    // REMOVED: testAsEncryptedArrayObjectJsonAttributeIsCastable - a JSON path cannot be written on a model.
 
-        $subject = new EncryptedCast;
+    // REMOVED: testAsEncryptedCollectionJsonAttributeIsCastable - a JSON path cannot be written on a model.
 
-        $subject->mergeCasts(['secret_array' => AsEncryptedArrayObject::class]);
-
-        $subject->secret_array = ['key1' => 'value1'];
-        $subject->fill(['secret_array->key2' => 'value2']);
-        $subject->save();
-
-        $this->assertSame(['key1' => 'value1', 'key2' => 'value2'], $subject->secret_array->getArrayCopy());
-        $this->assertDatabaseHas('encrypted_casts', [
-            'id' => $subject->id,
-            'secret_array' => 'encrypted-secret-array-string-2',
-        ]);
-    }
-
-    public function testAsEncryptedCollectionJsonAttributeIsCastable(): void
-    {
-        $this->encrypter->allows('encryptString')
-            ->with('{"key1":"value1"}')
-            ->returns('encrypted-secret-collection-string-1');
-        $this->encrypter->allows('decryptString')
-            ->with('encrypted-secret-collection-string-1')
-            ->returns('{"key1":"value1"}');
-        $this->encrypter->allows('encryptString')
-            ->with('{"key1":"value1","key2":"value2"}')
-            ->returns('encrypted-secret-collection-string-2');
-        $this->encrypter->allows('decryptString')
-            ->with('encrypted-secret-collection-string-2')
-            ->returns('{"key1":"value1","key2":"value2"}');
-
-        $subject = new EncryptedCast;
-
-        $subject->mergeCasts(['secret_collection' => AsEncryptedCollection::class]);
-
-        $subject->secret_collection = new Collection(['key1' => 'value1']);
-        $subject->fill(['secret_collection->key2' => 'value2']);
-        $subject->save();
-
-        $this->assertSame(['key1' => 'value1', 'key2' => 'value2'], $subject->secret_collection->all());
-        $this->assertDatabaseHas('encrypted_casts', [
-            'id' => $subject->id,
-            'secret_collection' => 'encrypted-secret-collection-string-2',
-        ]);
-    }
-
-    /**
-     * @param class-string<EncryptedCast> $model
-     */
     #[DataProvider('encryptedCastModels')]
     public function testChangedEncryptedArrayObjectMatchesStoredValueAtUpdatedEvent(string $model): void
     {
@@ -547,7 +460,7 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
 
         $this->assertSame($rotatingKey, $subject->isDirty('secret_array'));
 
-        $subject->fill(['secret_array->key2' => 'value2']);
+        $subject->secret_array = ['key1' => 'value1', 'key2' => 'value2'];
         $subject->save();
 
         $this->assertSame(

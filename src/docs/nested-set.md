@@ -438,10 +438,12 @@ Deleting a node also deletes all of its descendants, and removing their rows clo
 $electronics->delete();
 ```
 
-You may delete several nodes at once using `destroy`, even when some of them are descendants of others:
+You may delete several nodes one after another, even when some of them are descendants of others:
 
 ```php
-Category::destroy([$computers->id, $laptops->id]);
+foreach (Category::query()->findMany([$computers->id, $laptops->id]) as $category) {
+    $category->delete();
+}
 ```
 
 > [!WARNING]

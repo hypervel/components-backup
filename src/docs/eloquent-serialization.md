@@ -69,13 +69,7 @@ As a convenience, the `toPrettyJson` method may be used to convert a model to pr
 return $user->toPrettyJson();
 ```
 
-Alternatively, you may cast a model or collection to a string, which will automatically call the `toJson` method on the model or collection:
-
-```php
-return (string) User::find(1);
-```
-
-Since models and collections are converted to JSON when cast to a string, you can return Eloquent objects directly from your application's routes or controllers. Hypervel will automatically serialize your Eloquent models and collections to JSON when they are returned from routes or controllers:
+You may also return Eloquent objects directly from your application's routes or controllers. Hypervel will automatically serialize your Eloquent models and collections to JSON when they are returned from routes or controllers:
 
 ```php
 Route::get('/users', function () {

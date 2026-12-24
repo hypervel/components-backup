@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent;
 
-use ArrayAccess;
 use Brick\Math\BigInteger;
 use Brick\Math\Exception\MathException;
 use Brick\Math\NumberSyntax;
@@ -20,7 +19,6 @@ use Hypervel\Contracts\Queue\QueueableCollection;
 use Hypervel\Contracts\Queue\QueueableEntity;
 use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Support\Arrayable;
-use Hypervel\Contracts\Support\CanBeEscapedWhenCastToString;
 use Hypervel\Contracts\Support\Jsonable;
 use Hypervel\Coroutine\Mutex;
 use Hypervel\Database\BinaryParameter;
@@ -33,7 +31,6 @@ use Hypervel\Database\Eloquent\Attributes\Initialize;
 use Hypervel\Database\Eloquent\Attributes\RouteKey;
 use Hypervel\Database\Eloquent\Attributes\Scope as LocalScope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
-use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Concerns\HasUniqueStringIds;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
@@ -117,9 +114,8 @@ use function ucfirst;
 
 /**
  * @implements Arrayable<array<array-key, mixed>>
- * @implements ArrayAccess<string, mixed>
  */
-abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToString, HasBroadcastChannel, Jsonable, JsonSerializable, QueueableEntity, Stringable, Transient, UrlRoutable
+abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSerializable, QueueableEntity, Transient, UrlRoutable
 {
     use Concerns\HasAttributes;
     use Concerns\HasEvents;
@@ -222,6 +218,7 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     protected const array UNSUPPORTED_PROPERTIES = [
         'visible' => 'List the attributes to leave out in the $hidden property, or return the model through an API resource.',
         'preventsLazyLoading' => 'Reading a relation that is not loaded always throws. Load it with with(), load() or loadMissing().',
+        'observables' => 'Dispatch a custom event class from a model hook or an observer.',
     ];
 
     /**
@@ -284,11 +281,6 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * Indicates if the model was inserted during the object's lifecycle.
      */
     public bool $wasRecentlyCreated = false;
-
-    /**
-     * Indicates that the object's string representation should be escaped when __toString is invoked.
-     */
-    protected bool $escapeWhenCastingToString = false;
 
     /**
      * Indicates whether the model has been initialized. Initializers must preserve
@@ -1740,42 +1732,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         }
     }
 
-    /**
-     * Save the model and all of its relationships.
-     */
-    public function push(): bool
-    {
-        return $this->withoutRecursion(function () {
-            if (! $this->save()) {
-                return false;
-            }
-
-            // To sync all of the relationships to the database, we will simply spin through
-            // the relationships and save each model via this "push" method, which allows
-            // us to recurse into all of these nested relations for the model instance.
-            foreach ($this->relations as $models) {
-                $models = $models instanceof Collection
-                    ? $models->all()
-                    : [$models];
-
-                foreach (array_filter($models) as $model) {
-                    if (! $model->push()) {
-                        return false;
-                    }
-                }
-            }
-
-            return true;
-        }, true);
-    }
-
-    /**
-     * Save the model and all of its relationships without raising any events to the parent model.
-     */
-    public function pushQuietly(): bool
-    {
-        return static::withoutEvents(fn () => $this->push());
-    }
+    // Unlike Laravel, there is no push() or pushQuietly(): they saved every loaded relation in turn with
+    // no transaction, so a failure partway left some rows written. Save each model inside DB::transaction().
 
     /**
      * Save the model to the database without raising any events.
@@ -2237,42 +2195,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->setRawAttributes(array_replace($this->attributes, (array) $row));
     }
 
-    /**
-     * Destroy the models for the given IDs.
-     *
-     * @param array<int, mixed>|BaseCollection<array-key, mixed>|Collection<array-key, *>|int|string $ids
-     */
-    public static function destroy(Collection|BaseCollection|array|int|string $ids): int
-    {
-        if ($ids instanceof EloquentCollection) {
-            $ids = array_map(static fn (Model $model) => $model->getKeyForDatabase(), $ids->all());
-        }
-
-        if ($ids instanceof BaseCollection) {
-            $ids = $ids->all();
-        }
-
-        $ids = is_array($ids) ? $ids : func_get_args();
-
-        if ($ids === []) {
-            return 0;
-        }
-
-        // We will actually pull the models from the database table and call delete on
-        // each of them individually so that their events get fired properly with a
-        // correct set of attributes in case the developers wants to check these.
-        $key = ($instance = new static)->getKeyName();
-
-        $count = 0;
-
-        foreach ($instance->whereIn($key, $instance->prepareKeysForQuery($key, $ids))->get() as $model) {
-            if ($model->delete()) {
-                ++$count;
-            }
-        }
-
-        return $count;
-    }
+    // Unlike Laravel, there is no destroy() or forceDestroy(): they hid a query and one delete per row
+    // behind a loosely typed argument. Delete through a query, or fetch the models and delete each.
 
     /**
      * Delete the model from the database.
@@ -2338,25 +2262,14 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
-     * Force a hard delete on a soft deleted model.
+     * Delete the model permanently.
      *
-     * This method protects developers from running forceDelete when the trait is missing.
+     * A model without soft deletes is always deleted permanently, so code that handles any
+     * model can call this whether or not the model soft deletes.
      */
     public function forceDelete(): int|bool|null
     {
         return $this->delete();
-    }
-
-    /**
-     * Force a hard destroy on a soft deleted model.
-     *
-     * This method protects developers from running forceDestroy when the trait is missing.
-     *
-     * @param array<int, mixed>|BaseCollection<array-key, mixed>|Collection<array-key, *>|int|string $ids
-     */
-    public static function forceDestroy(Collection|BaseCollection|array|int|string $ids): int
-    {
-        return static::destroy($ids);
     }
 
     /**
@@ -3779,17 +3692,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         return $this->perPage;
     }
 
-    /**
-     * Set the number of models to return per page.
-     *
-     * @return $this
-     */
-    public function setPerPage(int $perPage): static
-    {
-        $this->perPage = $perPage;
-
-        return $this;
-    }
+    // Unlike Laravel, there is no setPerPage(): the page size is a fact about the class.
+    // Pass a different size to paginate().
 
     /**
      * Determine if the model is soft deletable.
@@ -3949,37 +3853,33 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $this->setAttribute($key, $value);
     }
 
-    /**
-     * Determine if the given attribute exists.
-     *
-     * @param mixed $offset
-     */
-    public function offsetExists($offset): bool
-    {
-        // getAttribute() takes a string. An integer offset names the attribute its string form does, as an array key would.
-        if (is_int($offset)) {
-            $offset = (string) $offset;
-        }
+    // Unlike Laravel, a model is not ArrayAccess: $model['name'] was a second way to read and write
+    // an attribute, and one the analyzer types less well. Use $model->name.
 
+    /**
+     * Determine if an attribute or relation exists on the model.
+     */
+    public function __isset(string $key): bool
+    {
         // A declared column that has not been set or loaded has no value, and is not a missing attribute.
         // An accessor still decides its own value.
         if (($columns = static::$columnMaps[static::class] ?? false)
-            && isset($columns->kinds[$offset])
-            && ! array_key_exists($offset, $this->attributes)
+            && isset($columns->kinds[$key])
+            && ! array_key_exists($key, $this->attributes)
             && (! $this->exists || $this->wasRecentlyCreated)
-            && ! $this->hasAnyGetMutator($offset)) {
+            && ! $this->hasAnyGetMutator($key)) {
             return false;
         }
 
         // Stored attributes and direct relation reads cannot report this name as missing.
-        if (array_key_exists($offset, $this->attributes)
+        if (array_key_exists($key, $this->attributes)
             || ! $this->exists
             || $this->wasRecentlyCreated
-            || (array_key_exists($offset, $this->relations)
-                && (static::$directRelations[static::class][$offset] ?? $this->readsRelationDirectly($offset))
-                && ! array_key_exists($offset, $this->casts)
-                && $offset !== $this->primaryKey)) {
-            return $this->getAttribute($offset) !== null;
+            || (array_key_exists($key, $this->relations)
+                && (static::$directRelations[static::class][$key] ?? $this->readsRelationDirectly($key))
+                && ! array_key_exists($key, $this->casts)
+                && $key !== $this->primaryKey)) {
+            return $this->getAttribute($key) !== null;
         }
 
         $check = CoroutineContext::get(self::EXISTENCE_CHECK_CONTEXT_KEY)
@@ -3987,10 +3887,10 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         $previousModel = $check->model;
         $previousKey = $check->key;
         $check->model = $this;
-        $check->key = $offset;
+        $check->key = $key;
 
         try {
-            return $this->getAttribute($offset) !== null;
+            return $this->getAttribute($key) !== null;
         } finally {
             $check->model = $previousModel;
             $check->key = $previousKey;
@@ -3998,63 +3898,24 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     }
 
     /**
-     * Get the value for a given offset.
-     *
-     * @param mixed $offset
-     */
-    public function offsetGet($offset): mixed
-    {
-        return $this->getAttribute(is_int($offset) ? (string) $offset : $offset);
-    }
-
-    /**
-     * Set the value for a given offset.
-     *
-     * @param mixed $offset
-     * @param mixed $value
-     */
-    public function offsetSet($offset, $value): void
-    {
-        $this->setAttribute($offset, $value);
-    }
-
-    /**
-     * Unset the value for a given offset.
-     *
-     * @param mixed $offset
-     */
-    public function offsetUnset($offset): void
-    {
-        unset($this->attributes[$offset]);
-
-        // Unsetting a key on an empty array allocates a table. Each cast cache owns its stored values.
-        if ($this->relations !== []) {
-            unset($this->relations[$offset]);
-        }
-
-        if ($this->attributeCastCache !== []) {
-            unset($this->attributeCastCache[$offset], $this->attributeCastStoredValues[$offset]);
-        }
-
-        if ($this->classCastCache !== []) {
-            unset($this->classCastCache[$offset], $this->classCastStoredValues[$offset]);
-        }
-    }
-
-    /**
-     * Determine if an attribute or relation exists on the model.
-     */
-    public function __isset(string $key): bool
-    {
-        return $this->offsetExists($key);
-    }
-
-    /**
      * Unset an attribute on the model.
      */
     public function __unset(string $key): void
     {
-        $this->offsetUnset($key);
+        unset($this->attributes[$key]);
+
+        // Unsetting a key on an empty array allocates a table. Each cast cache owns its stored values.
+        if ($this->relations !== []) {
+            unset($this->relations[$key]);
+        }
+
+        if ($this->attributeCastCache !== []) {
+            unset($this->attributeCastCache[$key], $this->attributeCastStoredValues[$key]);
+        }
+
+        if ($this->classCastCache !== []) {
+            unset($this->classCastCache[$key], $this->classCastStoredValues[$key]);
+        }
     }
 
     /**
@@ -4091,27 +3952,8 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         return (new static)->{$method}(...$parameters);
     }
 
-    /**
-     * Convert the model to its string representation.
-     */
-    public function __toString(): string
-    {
-        return $this->escapeWhenCastingToString
-            ? e($this->toJson())
-            : $this->toJson();
-    }
-
-    /**
-     * Indicate that the object's string representation should be escaped when __toString is invoked.
-     *
-     * @return $this
-     */
-    public function escapeWhenCastingToString(bool $escape = true): static
-    {
-        $this->escapeWhenCastingToString = $escape;
-
-        return $this;
-    }
+    // Unlike Laravel, a model has no __toString(): used as a string it silently became its JSON,
+    // so "User: $user" wrote every visible attribute into a log line. Call toJson(), or use @json in a view.
 
     /**
      * Prepare the object for serialization.

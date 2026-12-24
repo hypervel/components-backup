@@ -434,48 +434,22 @@ class DataEloquentCastTest extends TestCase
         $this->assertFalse(StoredOverrideData::$context->mapPropertyNames);
     }
 
-    public function testDataCastUsesTheConfiguredEloquentJsonCodec(): void
-    {
-        $caster = new DataEloquentCast(StoredSimpleData::class);
-        $model = new DataCastModel;
+    // REMOVED: testDataCastUsesTheConfiguredEloquentJsonCodec - Json::encodeUsing() and decodeUsing() are not supported.
 
-        try {
-            Json::decodeUsing(static fn (): array => ['name' => 'decoded']);
-            Json::encodeUsing(static fn (): string => 'encoded');
-
-            $this->assertEquals(
-                new StoredSimpleData('decoded'),
-                $caster->get($model, 'data', 'ignored', []),
-            );
-            $this->assertSame(
-                'encoded',
-                $caster->set($model, 'data', new StoredSimpleData('value'), []),
-            );
-        } finally {
-            Json::flushState();
-        }
-    }
-
-    public function testDataCastRejectsAnEncoderFalseResult(): void
+    public function testDataCastRejectsAnEncodingFailure(): void
     {
         $caster = new DataEloquentCast(StoredSimpleData::class);
 
-        try {
-            Json::encodeUsing(static fn (): false => false);
-
-            $this->assertThrows(
-                fn () => $caster->set(
-                    new DataCastModel,
-                    'data',
-                    new StoredSimpleData('value'),
-                    [],
-                ),
-                JsonEncodingException::class,
-                'Unable to encode attribute [data] for model [' . DataCastModel::class . ']',
-            );
-        } finally {
-            Json::flushState();
-        }
+        $this->assertThrows(
+            fn () => $caster->set(
+                new DataCastModel,
+                'data',
+                new StoredSimpleData("\xB1\x31"),
+                [],
+            ),
+            JsonEncodingException::class,
+            'Unable to encode attribute [data] for model [' . DataCastModel::class . ']',
+        );
     }
 
     public function testAbstractDataRejectsStoredTypesOutsideTheDeclaredClass(): void

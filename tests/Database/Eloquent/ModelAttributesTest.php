@@ -97,7 +97,7 @@ class ModelAttributesTest extends TestCase
         $this->assertSame(12, $metric->getOriginal()['2024']);
         $this->assertFalse($metric->isDirty());
 
-        $metric[0] = ['published'];
+        $metric->{'0'} = ['published'];
         $metric->fill(['2024' => 15]);
         $this->assertTrue($metric->isDirty());
         $this->assertSame(['2024' => 15, '0' => '["published"]'], $metric->getDirty());

@@ -90,6 +90,9 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'preventsLazyLoading' => [static fn () => new class extends Model {
                 public bool $preventsLazyLoading = false;
             }, 'The $preventsLazyLoading property'],
+            'observables' => [static fn () => new class extends Model {
+                protected array $observables = ['archived'];
+            }, 'The $observables property'],
             'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'],
             'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'],
             'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'],

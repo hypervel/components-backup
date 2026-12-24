@@ -57,7 +57,7 @@ class AvatarTest extends FeatureTestCase
                 'entry' => [
                     'content' => [
                         'user' => [
-                            'avatar' => 'https://www.gravatar.com/avatar/' . md5(Str::lower($user['email'])) . '?s=200',
+                            'avatar' => 'https://www.gravatar.com/avatar/' . md5(Str::lower($user->email)) . '?s=200',
                         ],
                     ],
                 ],

@@ -119,7 +119,7 @@ abstract class AuditedModel extends Model
 
 class Invoice extends AuditedModel
 {
-    protected array $observables = ['archived'];
+    protected ?string $table = 'invoices';
 }
 
 class BaseObserver
@@ -140,9 +140,9 @@ class AuditObserver extends BaseObserver
     public static bool $archived = false;
 
     /**
-     * Handle the model's custom archived event.
+     * Handle the model's restoration.
      */
-    public function archived(): void
+    public function restored(): void
     {
         static::$archived = true;
     }

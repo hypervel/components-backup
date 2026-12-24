@@ -113,7 +113,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
 
     public function testModelsCreatedWithAnIntegerKeyChangeOnlyTheirOwnRow(): void
     {
-        Store::forceDestroy('12');
+        Store::query()->whereKey('12')->forceDelete();
 
         $store = Store::create(['code' => 12]);
         $store->update(['name' => 'South']);
@@ -126,13 +126,11 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertSame(['0012'], Store::pluck('code')->all());
     }
 
-    #[TestWith(['destroy', 12])]
-    #[TestWith(['forceDestroy', 12])]
-    #[TestWith(['destroy', [Code::Twelve]])]
-    #[TestWith(['forceDestroy', [Code::Twelve]])]
-    public function testDestroyingAnIntegerIdDeletesOnlyTheMatchingModel(string $method, int|array $ids): void
+    #[TestWith([12])]
+    #[TestWith([[Code::Twelve]])]
+    public function testDeletingByAnIntegerIdDeletesOnlyTheMatchingModel(int|array $ids): void
     {
-        $this->assertSame(1, Store::{$method}($ids));
+        $this->assertSame(1, Store::query()->whereKey($ids)->forceDelete());
         $this->assertSame(['0012'], Store::pluck('code')->all());
     }
 
@@ -159,7 +157,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
 
     public function testAnIntegerAssignedToATextKeyIdentifiesTheSameModel(): void
     {
-        Store::forceDestroy('12');
+        Store::query()->whereKey('12')->forceDelete();
 
         $store = Store::create(['code' => 12]);
         $other = Store::find('0012');

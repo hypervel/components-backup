@@ -2465,26 +2465,6 @@ $post->refresh();
 $post->comments;
 ```
 
-<a name="the-push-method"></a>
-#### Recursively Saving Models and Relationships
-
-If you would like to `save` your model and all of its associated relationships, you may use the `push` method. In this example, the `Post` model will be saved as well as its comments and the comment's authors:
-
-```php
-$post = Post::with('comments.author')->find(1);
-
-$post->comments[0]->message = 'Message';
-$post->comments[0]->author->name = 'Author Name';
-
-$post->push();
-```
-
-The `pushQuietly` method may be used to save a model and its associated relationships without raising any events:
-
-```php
-$post->pushQuietly();
-```
-
 <a name="the-create-method"></a>
 ### The `create` Method
 

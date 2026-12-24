@@ -112,8 +112,9 @@ class DatabaseEngineHybridTest extends TestCase
     {
         Paginator::currentPageResolver(fn (string $pageName): int => $pageName === 'documents' ? 2 : 1);
 
-        $model = new DatabaseHybridModel;
-        $model->setPerPage(2);
+        $model = new class extends DatabaseHybridModel {
+            protected int $perPage = 2;
+        };
         $engine = new class extends DatabaseEngine {
             /**
              * Use hybrid search without a database connection.

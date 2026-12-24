@@ -108,7 +108,7 @@ function direct(User $user, ChildModel $child): void
     $user->newQuery()->active();
     User::all();
     User::with('posts');
-    User::destroy(1);
+    $user->refresh();
     $user->save();
     $user->delete();
     $user->increment('id');

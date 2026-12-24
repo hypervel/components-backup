@@ -126,11 +126,11 @@ class KeyNamedMember extends Member
     }
 }
 
-class OffsetMember extends Member
+class IssetMember extends Member
 {
-    public function offsetGet($offset): mixed
+    public function __isset(string $key): bool
     {
-        return parent::offsetGet($offset);
+        return parent::__isset($key);
     }
 }
 
@@ -165,7 +165,7 @@ function collectionCalls(Member $member, Builder $query, string $column, int $li
     DB::table('users')->pluck('email')->isEmpty();
     CollectionTraitMember::all()->count();
     KeyNamedMember::all()->pluck('id');
-    OffsetMember::all()->modelKeys();
+    IssetMember::all()->modelKeys();
 
     Member::query()->limit(0)->get()->first();
     Member::query()->limit($limit)->get()->first();
@@ -201,7 +201,7 @@ function collectionCalls(Member $member, Builder $query, string $column, int $li
     EmptyMember::all()->isNotEmpty();
     ChildCountedMember::all()->count();
     KeyNamedMember::all()->modelKeys();
-    OffsetMember::all()->pluck('id');
+    IssetMember::all()->pluck('id');
     MagicMember::all()->modelKeys();
     User::query()->get()->count();
     $member->newQuery()->get()->count();

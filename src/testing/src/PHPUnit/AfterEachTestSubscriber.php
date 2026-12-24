@@ -208,7 +208,6 @@ class AfterEachTestSubscriber implements FinishedSubscriber
         $this->callIfLoaded(\Hypervel\Database\Console\WipeCommand::class);
         $this->callIfLoaded(\Hypervel\Database\DatabaseManager::class);
         $this->callIfLoaded(\Hypervel\Database\Eloquent\Builder::class);
-        $this->callIfLoaded(\Hypervel\Database\Eloquent\Casts\Json::class);
         $this->callIfLoaded(\Hypervel\Database\Eloquent\Collection::class);
         $this->callIfLoaded(\Hypervel\Database\Eloquent\Factories\Factory::class);
         $this->callIfLoaded(\Hypervel\Database\Eloquent\Model::class);

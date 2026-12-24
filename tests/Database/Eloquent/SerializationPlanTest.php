@@ -11,7 +11,6 @@ use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Database\Capsule\Manager;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\Attribute;
-use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
@@ -449,18 +448,22 @@ class SerializationPlanTest extends TestCase
 
     public function testCustomDecodingRunsInCastOrderAndConvertsArrayableResults(): void
     {
-        $calls = [];
-        Json::decodeUsing(function (string $value, bool $associative) use (&$calls): BaseCollection {
-            $calls[] = $value;
+        $model = new class extends Comment {
+            public array $calls = [];
 
-            return new BaseCollection([$associative]);
-        });
+            public function fromJson(string|int|float|null $value, bool $asObject = false): mixed
+            {
+                $this->calls[] = $value;
 
-        $model = (new Comment)->mergeCasts(['first' => 'json', 'second' => 'object', 'third' => 'array'])
+                return new BaseCollection([! $asObject]);
+            }
+        };
+
+        $model->mergeCasts(['first' => 'json', 'second' => 'object', 'third' => 'array'])
             ->setRawAttributes(['second' => '{}', 'third' => null, 'first' => '[]']);
 
         $this->assertSame(['second' => [false], 'third' => null, 'first' => [true]], $model->toArray());
-        $this->assertSame(['[]', '{}'], $calls);
+        $this->assertSame(['[]', '{}'], $model->calls);
     }
 
     public function testPivotsInOneCollectionUseTheirOwnTimestampColumns(): void

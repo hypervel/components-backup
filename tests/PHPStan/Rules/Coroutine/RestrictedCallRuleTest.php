@@ -89,7 +89,7 @@ class RestrictedCallRuleTest extends RuleTestCase
             new RestrictedCallCollector($this->createReflectionProvider(), $helper, $this->getFacadeHelper()),
             new WorkerStateWriteCollector($helper),
             new WorkerStateCallCollector($this->createReflectionProvider(), $helper),
-            new WorkerStateClassCollector($this->createReflectionProvider(), $helper, self::getContainer()->getByType(RuntimeInputs::class)),
+            new WorkerStateClassCollector($this->createReflectionProvider(), $helper),
             new WorkerStateParameterCollector($helper),
             new WorkerStateConfigOffsetCollector($helper),
             new WorkerStateGlobalWriteCollector($helper),

@@ -20,12 +20,8 @@ use Hypervel\Support\Collection;
 use InvalidArgumentException;
 use ReflectionClass;
 
-use function array_diff;
 use function array_filter;
-use function array_merge;
-use function array_unique;
 use function class_exists;
-use function func_get_args;
 use function get_parent_class;
 use function is_array;
 use function is_null;
@@ -43,15 +39,6 @@ trait HasEvents
      * @var array<string, class-string>
      */
     protected array $dispatchesEvents = [];
-
-    /**
-     * User exposed observable events.
-     *
-     * These are extra user-defined events observers may subscribe to.
-     *
-     * @var string[]
-     */
-    protected array $observables = [];
 
     /**
      * Boot the has event trait for a model.
@@ -165,53 +152,13 @@ trait HasEvents
      */
     public function getObservableEvents(): array
     {
-        return array_merge(
-            [
-                'retrieved', 'creating', 'created', 'updating', 'updated',
-                'saving', 'saved', 'restoring', 'restored', 'replicating',
-                'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
-            ],
-            $this->observables
-        );
-    }
-
-    /**
-     * Set the observable event names.
-     *
-     * @param string[] $observables
-     * @return $this
-     */
-    public function setObservableEvents(array $observables): static
-    {
-        $this->observables = $observables;
-
-        return $this;
-    }
-
-    /**
-     * Add an observable event name.
-     *
-     * @param string|string[] $observables
-     */
-    public function addObservableEvents(array|string $observables): void
-    {
-        $this->observables = array_unique(array_merge(
-            $this->observables,
-            is_array($observables) ? $observables : func_get_args()
-        ));
-    }
-
-    /**
-     * Remove an observable event name.
-     *
-     * @param string|string[] $observables
-     */
-    public function removeObservableEvents(array|string $observables): void
-    {
-        $this->observables = array_diff(
-            $this->observables,
-            is_array($observables) ? $observables : func_get_args()
-        );
+        // Unlike Laravel, a model cannot add event names through $observables. A custom event is a real
+        // event class, dispatched from a model hook or an observer.
+        return [
+            'retrieved', 'creating', 'created', 'updating', 'updated',
+            'saving', 'saved', 'restoring', 'restored', 'replicating',
+            'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
+        ];
     }
 
     /**

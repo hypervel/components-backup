@@ -331,7 +331,7 @@ class TenantNotificationTest extends TestCase
         $this->assertInstanceOf(CustomTenantDatabaseNotification::class, $loaded->first());
         $this->assertInstanceOf(CustomTenantDatabaseNotification::class, DatabaseNotification::query()->first());
 
-        // DatabaseNotification::destroy() forwards to the configured model's primary key, stays tenant-scoped, and fires delete events.
+        // Deleting through DatabaseNotification's query uses the configured model's primary key, stays tenant-scoped, and fires delete events.
         Schema::create('custom_key_notifications', static function (Blueprint $table): void {
             $table->uuid('notice_uuid')->primary();
             $table->tenantUuid();
@@ -365,9 +365,15 @@ class TenantNotificationTest extends TestCase
             $tenantAId = $createCustomKey($tenant, 'tenant-a');
             $tenantBId = $createCustomKey($tenantB, 'tenant-b');
 
-            // Put tenant B's ID first so processing the second variadic argument is exercised while B remains protected.
+            // Tenant B's ID is in the list, and its row stays out of tenant A's query.
             $tenancy->setTenant($tenant);
-            $this->assertSame(1, DatabaseNotification::destroy($tenantBId, $tenantAId));
+            $notifications = DatabaseNotification::query()->findMany([$tenantBId, $tenantAId]);
+            $this->assertCount(1, $notifications);
+
+            foreach ($notifications as $notification) {
+                $notification->delete();
+            }
+
             $this->assertSame([$tenantAId], $deletedKeys);
             $this->assertSame(0, CustomKeyTenantDatabaseNotification::query()->count());
 

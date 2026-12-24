@@ -1148,20 +1148,6 @@ If you already have a model instance, you may use the `fill` method to populate 
 $flight->fill(['name' => 'Amsterdam to Frankfurt']);
 ```
 
-<a name="mass-assignment-json-columns"></a>
-#### Mass Assignment and JSON Columns
-
-To allow mass assignment of a nested JSON key, list its full path in `$fillable`.
-
-```php
-class Flight extends Model
-{
-    protected array $fillable = ['options->enabled'];
-}
-```
-
-To update `options->enabled` on a saved model, first load the `options` column so Eloquent can preserve the other keys. The `enabled` key may be absent. If the column contains `null`, Eloquent starts a new JSON document.
-
 <a name="allowing-mass-assignment"></a>
 #### Allowing Mass Assignment
 
@@ -1230,26 +1216,15 @@ $flight->deleteOrFail();
 <a name="deleting-an-existing-model-by-its-primary-key"></a>
 #### Deleting an Existing Model by its Primary Key
 
-In the example above, we are retrieving the model from the database before calling the `delete` method. However, if you know the primary key of the model, you may delete the model without explicitly retrieving it by calling the `destroy` method. In addition to accepting the single primary key, the `destroy` method will accept multiple primary keys, an array of primary keys, or a [collection](/docs/{{version}}/collections) of primary keys:
+If you know the primary keys of the models you want to delete, retrieve the models and call the `delete` method on each one so that the `deleting` and `deleted` events are dispatched for each model:
 
 ```php
-Flight::destroy(1);
-
-Flight::destroy(1, 2, 3);
-
-Flight::destroy([1, 2, 3]);
-
-Flight::destroy(collect([1, 2, 3]));
+foreach (Flight::query()->findMany([1, 2, 3]) as $flight) {
+    $flight->delete();
+}
 ```
 
-If you are utilizing [soft deleting models](#soft-deleting), you may permanently delete models via the `forceDestroy` method:
-
-```php
-Flight::forceDestroy(1);
-```
-
-> [!NOTE]
-> The `destroy` method loads each model individually and calls the `delete` method so that the `deleting` and `deleted` events are properly dispatched for each model.
+If you do not need model events, you may [delete the models using a query](#deleting-models-using-queries) without retrieving them.
 
 <a name="deleting-models-using-queries"></a>
 #### Deleting Models Using Queries

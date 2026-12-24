@@ -473,9 +473,9 @@ class DatabaseEloquentAsBinaryIntegrationTest extends TestCase
         $this->assertSame(0, $models->loadCount('identifier')->sole()->identifier_count);
         $this->assertModelExists($model);
         $this->assertNotSoftDeleted($model);
-        $this->assertSame(1, SoftDeletingAsBinaryPrimaryKeyModel::destroy($models));
+        $models->sole()->delete();
         $this->assertSoftDeleted($model);
-        $this->assertSame(1, SoftDeletingAsBinaryPrimaryKeyModel::forceDestroy($models));
+        $models->sole()->forceDelete();
         $this->assertModelMissing($model);
     }
 

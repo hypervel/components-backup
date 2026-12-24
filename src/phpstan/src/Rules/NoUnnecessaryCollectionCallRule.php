@@ -185,7 +185,7 @@ class NoUnnecessaryCollectionCallRule implements Rule
     /**
      * The model methods a collection's pluck() reads attributes through, with data_get().
      */
-    private const array PLUCK_METHODS = ['offsetExists', 'offsetGet', '__isset'];
+    private const array PLUCK_METHODS = ['__isset', '__get'];
 
     /**
      * The model methods that name and read a model's key, which a collection's modelKeys() reads from each fetched

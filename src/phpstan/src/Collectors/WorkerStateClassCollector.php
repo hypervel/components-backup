@@ -11,7 +11,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Rules\Coroutine\WorkerStateHelper;
-use Hypervel\PHPStan\Support\RuntimeInputs;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Variable;
 use PHPStan\Analyser\DependencyTracker;
@@ -23,10 +22,8 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 
 use function array_all;
-use function array_is_list;
 use function array_keys;
 use function array_walk_recursive;
-use function is_array;
 use function is_string;
 
 /**
@@ -62,7 +59,6 @@ class WorkerStateClassCollector implements Collector
     public function __construct(
         private ReflectionProvider $reflectionProvider,
         private WorkerStateHelper $helper,
-        private RuntimeInputs $runtimeInputs,
     ) {
     }
 
@@ -175,15 +171,6 @@ class WorkerStateClassCollector implements Collector
             return [[], []];
         }
 
-        // Property defaults are not declarations, so their files are tracked.
-        $this->runtimeInputs->trackSources($scope, $model->getName(), Model::class);
-
-        $observables = $model->getNativeReflection()->getProperty('observables')->getDefaultValue();
-
-        if (! is_array($observables) || ! array_is_list($observables) || ! array_all($observables, static fn (mixed $event): bool => is_string($event))) {
-            return [[], []];
-        }
-
-        return [array_keys($observers), [...self::MODEL_EVENTS, ...$observables]];
+        return [array_keys($observers), self::MODEL_EVENTS];
     }
 }

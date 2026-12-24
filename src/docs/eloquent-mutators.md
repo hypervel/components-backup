@@ -418,12 +418,10 @@ $user->options = $options;
 $user->save();
 ```
 
-To update a single field of a JSON attribute with a more terse syntax, you may [make the attribute mass assignable](/docs/{{version}}/eloquent#mass-assignment-json-columns) and use the `->` operator when calling the `update` method:
+A model does not accept a JSON path such as `options->key` as an attribute name. To change a single field without loading the model, use the `->` operator in a query's `update` method and the database will update the document in place:
 
 ```php
-$user = User::find(1);
-
-$user->update(['options->key' => 'value']);
+User::query()->whereKey(1)->update(['options->key' => 'value']);
 ```
 
 <a name="json-and-unicode"></a>

@@ -70,9 +70,7 @@ trait Prunable
     {
         $this->pruning();
 
-        return static::isSoftDeletable()
-            ? $this->forceDelete()
-            : $this->delete();
+        return $this->forceDelete();
     }
 
     /**
