@@ -19,8 +19,6 @@ use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Container\SelfBuilding;
 use Hypervel\Contracts\Container\Transient;
 use Hypervel\Contracts\Queue\ShouldQueue;
-use Hypervel\Contracts\Routing\UrlRoutable;
-use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Bus\Dispatchable;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\Request;
@@ -460,7 +458,7 @@ class ReportController
 {
     private int $shown = 0;
 
-    public function show(ReportService $report, RoutableService $routable, BoundRoutable $boundRoutable, ConfigRepository $config, ?DefaultedService $defaulted = null): string
+    public function show(ReportService $report, ConfigRepository $config, ?DefaultedService $defaulted = null): string
     {
         $this->shown++;
         $config->set('app.timezone', 'UTC');
@@ -507,59 +505,7 @@ class ReportService
     }
 }
 
-class RoutableService implements UrlRoutable
-{
-    private ?Request $request = null;
-
-    public function remember(Request $request): void
-    {
-        $this->request = $request;
-    }
-
-    public function getRouteKey(): mixed
-    {
-        return 1;
-    }
-
-    public function getRouteKeyName(): string
-    {
-        return 'id';
-    }
-
-    public function resolveRouteBinding(mixed $value, ?string $field = null): ?Model
-    {
-        return null;
-    }
-
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): ?Model
-    {
-        return null;
-    }
-}
-
-class BoundRoutable extends RoutableService
-{
-}
-
 class DefaultedService
-{
-    private ?Request $request = null;
-
-    public function remember(Request $request): void
-    {
-        $this->request = $request;
-    }
-}
-
-class BinderController
-{
-    public function show(BinderService $service): string
-    {
-        return '';
-    }
-}
-
-class BinderService
 {
     private ?Request $request = null;
 

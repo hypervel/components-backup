@@ -67,3 +67,17 @@ class CountsArguments
         return \func_get_args();
     }
 }
+
+/**
+ * @param Builder<Post> $posts
+ */
+function testForwardedMethods(User $user, Builder $posts): void
+{
+    $user->posts()->with('user', 'comments');
+    $user->posts()->withCount('comments', 'tags');
+    Post::withCount('comments', 'tags');
+    $posts->orWhere('title', '=', 'First', 'extra');
+
+    // Forwarded to a method that reads its extra arguments.
+    $user->posts()->select('title', 'body');
+}

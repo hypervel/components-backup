@@ -6,7 +6,6 @@ namespace Hypervel\PHPStan\Methods;
 
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\PHPStan\Reflection\ForwardedModelMethodReflection;
-use Hypervel\PHPStan\Reflection\MacroRegistrationMethodReflection;
 use LogicException;
 use PHPStan\Analyser\OutOfClassScope;
 use PHPStan\DependencyInjection\AutowiredService;
@@ -102,7 +101,9 @@ class ForwardedModelMethodExtension implements MethodsClassReflectionExtension
         if (in_array($methodName, self::MODEL_CALL_FORWARDED_METHODS, true) && $classReflection->hasNativeMethod($methodName)) {
             $method = new ForwardedModelMethodReflection($classReflection, $classReflection->getNativeMethod($methodName));
         } elseif (! $this->builderHelper->hasNativeOrDocumentedMethod($classReflection, $methodName)
-            // Model::__call() runs dynamic relations and through{Relation}() before forwarding to the builder.
+            // The builder registers macros through static calls only, so a model cannot reach macro() or mixin().
+            && ! in_array($methodName, ['macro', 'mixin'], true)
+            // Model::__call() runs dynamic relations before forwarding to the builder.
             && ! $this->dynamicRelations->hasMethod($classReflection, $methodName)) {
             // Keep static, so PHPStan binds it to the called model.
             $builderType = $this->builderHelper->determineBuilderClass($classReflection->getName(), new StaticType($classReflection));
@@ -113,7 +114,7 @@ class ForwardedModelMethodExtension implements MethodsClassReflectionExtension
 
             $scopeMethod = $this->scopeMethods->resolve($classReflection, $methodName);
 
-            // Native builder methods and local and global macros run before named scopes.
+            // Native builder methods and macros run before named scopes.
             if (($scopeMethod === null
                     || $this->builderMethodTakesPrecedence($builderType, $methodName)
                     || $this->builderMacros->hasMacro($classReflection, $methodName))
@@ -122,14 +123,7 @@ class ForwardedModelMethodExtension implements MethodsClassReflectionExtension
 
                 // Model::__call() cannot reach a protected builder method: the builder's own __call() runs and throws.
                 if ($builderMethod->isPublic()) {
-                    // Model::__call() makes an instance call, so the builder's mixin() reaches the query's and returns it.
-                    $method = new ForwardedModelMethodReflection(
-                        $classReflection,
-                        $builderMethod,
-                        $methodName === 'mixin' && $builderMethod->getPrototype() instanceof MacroRegistrationMethodReflection
-                            ? $builderType
-                            : null,
-                    );
+                    $method = new ForwardedModelMethodReflection($classReflection, $builderMethod);
                 }
             }
         }

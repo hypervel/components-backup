@@ -8,6 +8,7 @@ rules:
     # Test code calls the framework like any other code, so the removed and rejected forms are reported here too.
     - Hypervel\PHPStan\Rules\ExtraArgumentsRule
     - Hypervel\PHPStan\Rules\RemovedMethodRule
+    - Hypervel\PHPStan\Rules\RouteModelParameterRule
     - Hypervel\PHPStan\Rules\SoftDeleteMethodRule
 
 services:
@@ -26,6 +27,7 @@ services:
                 - hypervel.implicitDoubleMode
                 - hypervel.extraArguments
                 - hypervel.removedMethod
+                - hypervel.routeModelParameter
                 - hypervel.softDeleteMethod
                 - hypervel.objectOffsetAccess
                 - hypervel.unsupportedCall

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Contracts\Routing\Registrar;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
@@ -13,19 +15,30 @@ use Hypervel\Database\Eloquent\PendingHasThroughRelationship;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder as QueryBuilder;
+use Hypervel\Foundation\Auth\Access\AuthorizesRequests;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\RedirectResponse;
+use Hypervel\Http\Resources\Json\JsonResource;
 use Hypervel\Mail\Mailable;
 use Hypervel\Passport\HasApiTokens;
+use Hypervel\Routing\PendingResourceRegistration;
+use Hypervel\Routing\Route;
+use Hypervel\Routing\Router;
+use Hypervel\Routing\RouteRegistrar;
+use Hypervel\Support\Facades\App;
+use Hypervel\Support\Facades\Route as RouteFacade;
 use Hypervel\View\View;
 use PhpParser\Node;
 use PhpParser\Node\Expr\CallLike;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
 use PHPStan\DependencyInjection\RegisteredRule;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -40,10 +53,10 @@ use function strlen;
 use function strtolower;
 
 /**
- * Report a call to a Laravel method that Hypervel removed, with what to use instead.
+ * Report a call to a Laravel method or helper function that Hypervel removed, with what to use instead.
  *
- * PHPStan reports such a call as an undefined method, which does not say what replaces it. A method the
- * class does have, such as a macro or a scope of the same name, is never reported.
+ * PHPStan reports such a call as undefined, which does not say what replaces it. A method the class does
+ * have, such as a macro or a scope of the same name, is never reported, and neither is a function that exists.
  *
  * @implements Rule<CallLike>
  */
@@ -155,7 +168,33 @@ class RemovedMethodRule implements Rule
         [[Json::class], ['encodeusing', 'decodeusing'], 'Use a custom cast on the column that needs its own encoding.'],
         [[HasApiTokens::class], ['token'], 'Use currentAccessToken().'],
         [[FormRequest::class], ['model', 'modelorfail', 'models'], 'Query for the model with the validated input.'],
+        [[Application::class, App::class], ['abort'], 'Call the abort() helper.'],
+        [
+            [Router::class, Registrar::class, RouteRegistrar::class, RouteFacade::class],
+            ['bind', 'model', 'getbindingcallback', 'substitutebindings', 'substituteimplicitbindingsusing', 'softdeletableresources'],
+            self::ROUTE_BINDING_REPLACEMENT,
+        ],
+        [
+            [Router::class, RouteRegistrar::class, RouteFacade::class, Route::class, PendingResourceRegistration::class],
+            [
+                'scopebindings', 'withoutscopedbindings', 'enforcesscopedbindings', 'preventsscopedbindings', 'scoped',
+                'missing', 'getmissing', 'withtrashed', 'allowstrashedbindings',
+                'bindingfieldfor', 'bindingfields', 'setbindingfields', 'parentofparameter',
+            ],
+            self::ROUTE_BINDING_REPLACEMENT,
+        ],
+        [
+            [Model::class, JsonResource::class],
+            [
+                'getroutekey', 'getroutekeyname', 'resolveroutebinding', 'resolvechildroutebinding',
+                'resolvesoftdeletableroutebinding', 'resolvesoftdeletablechildroutebinding', 'resolveroutebindingquery',
+            ],
+            'There is no route model binding. Query by the column in the controller, and pass the value to route(), as in route(\'posts.show\', $post->id).',
+        ],
+        [[AuthorizesRequests::class], ['authorizeresource'], 'Authorize a fetched model in the controller action or in the form request.'],
     ];
+
+    private const string ROUTE_BINDING_REPLACEMENT = 'There is no route model binding. Take the route value in the controller and query for the model, as in Post::query()->find($id) ?? abort(404).';
 
     private const string THROUGH_REPLACEMENT = 'Dynamic through and has methods are not supported. Pass the relationships, as in through($this->cars())->has(fn (Car $car) => $car->owner()).';
 
@@ -181,10 +220,21 @@ class RemovedMethodRule implements Rule
     ];
 
     /**
+     * The removed helper functions, by their names in lowercase, and the replacement.
+     *
+     * @var array<string, string>
+     */
+    private const array FUNCTIONS = [
+        'abort_if' => 'Write the condition as an if statement that calls abort().',
+        'abort_unless' => 'Write the condition as an if statement that calls abort().',
+    ];
+
+    /**
      * Create a new removed method rule instance.
      */
     public function __construct(
         private ModelRuleHelper $modelRuleHelper,
+        private ReflectionProvider $reflectionProvider,
     ) {
     }
 
@@ -205,6 +255,10 @@ class RemovedMethodRule implements Rule
      */
     public function processNode(Node $node, Scope $scope): array
     {
+        if ($node instanceof FuncCall) {
+            return $this->processFunctionCall($node, $scope);
+        }
+
         if (! ($node instanceof MethodCall || $node instanceof StaticCall) || ! $node->name instanceof Identifier) {
             return [];
         }
@@ -241,6 +295,32 @@ class RemovedMethodRule implements Rule
         }
 
         return array_values($errors);
+    }
+
+    /**
+     * Report the call when its function is one Hypervel removed and nothing else defines.
+     *
+     * @return list<IdentifierRuleError>
+     */
+    private function processFunctionCall(FuncCall $node, Scope $scope): array
+    {
+        if (! $node->name instanceof Name) {
+            return [];
+        }
+
+        $replacement = self::FUNCTIONS[$node->name->toLowerString()] ?? null;
+
+        if ($replacement === null || $this->reflectionProvider->hasFunction($node->name, $scope)) {
+            return [];
+        }
+
+        return [
+            RuleErrorBuilder::message(sprintf(
+                "%s() is a Laravel function that Hypervel does not have.\n%s",
+                $node->name->toString(),
+                $replacement,
+            ))->identifier('hypervel.removedMethod')->build(),
+        ];
     }
 
     /**

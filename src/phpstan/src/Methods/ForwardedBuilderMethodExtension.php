@@ -136,7 +136,7 @@ class ForwardedBuilderMethodExtension implements MethodsClassReflectionExtension
         string $methodName,
         Type $signatureModelType,
     ): ?MethodReflection {
-        // Builder::__call() and __callStatic() register a local or global macro before any other dispatch.
+        // Builder::__callStatic() registers a macro before any other dispatch, and __call() rejects an instance call.
         if ($methodName === 'macro') {
             return new MacroRegistrationMethodReflection(
                 $classReflection,
@@ -146,7 +146,7 @@ class ForwardedBuilderMethodExtension implements MethodsClassReflectionExtension
 
         $modelType = $this->builderHelper->templateType($classReflection, EloquentBuilder::class, 'TModel');
 
-        // Local macros run before named scopes in Builder::__call().
+        // The macros a model's traits register run before named scopes in Builder::__call().
         $macro = $this->builderMacros->resolve($classReflection, $modelType, $signatureModelType, $methodName);
 
         if ($macro !== null) {

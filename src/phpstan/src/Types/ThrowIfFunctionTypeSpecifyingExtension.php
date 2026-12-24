@@ -13,21 +13,15 @@ use PHPStan\Analyser\TypeSpecifierContext;
 use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Type\FunctionTypeSpecifyingExtension;
 
-use function count;
-use function str_starts_with;
-
-class AbortIfFunctionTypeSpecifyingExtension implements FunctionTypeSpecifyingExtension, TypeSpecifierAwareExtension
+class ThrowIfFunctionTypeSpecifyingExtension implements FunctionTypeSpecifyingExtension, TypeSpecifierAwareExtension
 {
     private TypeSpecifier $typeSpecifier;
 
-    private string $methodName;
-
     /**
-     * Create an extension for the "_if" or negated "_unless" form of the given helper.
+     * Create an extension for throw_if(), or for throw_unless() when negated.
      */
-    public function __construct(private bool $negate, string $methodName)
+    public function __construct(private bool $negate)
     {
-        $this->methodName = $methodName . '_' . ($negate === false ? 'if' : 'unless');
     }
 
     /**
@@ -38,7 +32,7 @@ class AbortIfFunctionTypeSpecifyingExtension implements FunctionTypeSpecifyingEx
         FuncCall $node,
         TypeSpecifierContext $context,
     ): bool {
-        return $functionReflection->getName() === $this->methodName && $context->null();
+        return $functionReflection->getName() === ($this->negate ? 'throw_unless' : 'throw_if') && $context->null();
     }
 
     /**
@@ -57,11 +51,7 @@ class AbortIfFunctionTypeSpecifyingExtension implements FunctionTypeSpecifyingEx
             return new SpecifiedTypes;
         }
 
-        if (! str_starts_with($this->methodName, 'throw') && count($node->args) < 2) {
-            return new SpecifiedTypes;
-        }
-
-        $context = $this->negate === false ? TypeSpecifierContext::createFalsey() : TypeSpecifierContext::createTruthy();
+        $context = $this->negate ? TypeSpecifierContext::createTruthy() : TypeSpecifierContext::createFalsey();
 
         return $this->typeSpecifier->specifyTypesInCondition($scope, $args[0]->value, $context);
     }

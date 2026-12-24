@@ -466,7 +466,7 @@ class NoUnnecessaryCollectionCallRule implements Rule
             return $builder->getNativeMethod($name)->isPublic() && $this->isListedLink($name);
         }
 
-        // A plain model's query has no local macros, and a global macro or named scope runs before the query's method.
+        // A macro or named scope runs before the query's method.
         return ! EloquentBuilder::hasGlobalMacro($name)
             && $this->modelScopeMethodResolver->resolve($model, $name) === null
             && $this->isQueryLink($name);

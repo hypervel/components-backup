@@ -35,6 +35,10 @@ class ExtraArgumentsRuleTest extends RuleTestCase
             $error('Hypervel\Database\Eloquent\Factories\Factory::recycle', 2, 1, 27),
             $error('Hypervel\Database\Query\Builder::orWhere', 4, 3, 28),
             $error('ExtraArguments\CountsArguments::wasGiven', 2, 1, 50),
+            $error('Hypervel\Database\Eloquent\Relations\BelongsToMany::with', 2, 1, 76),
+            $error('Hypervel\Database\Eloquent\Relations\BelongsToMany::withCount', 2, 1, 77),
+            $error('App\Post::withCount', 2, 1, 78),
+            $error('Hypervel\Database\Eloquent\Builder::orWhere', 4, 3, 79),
         ]);
     }
 

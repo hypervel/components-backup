@@ -25,7 +25,6 @@ use Hypervel\Contracts\Container\Transient;
 use Hypervel\Contracts\Http\Kernel;
 use Hypervel\Contracts\Queue\ShouldBeUnique;
 use Hypervel\Contracts\Queue\ShouldQueue;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Validation\Factory as ValidationFactory;
 use Hypervel\Core\Events\OnClose;
 use Hypervel\Core\Events\OnConnect;
@@ -72,7 +71,6 @@ use ReflectionParameter;
 use function array_all;
 use function array_any;
 use function array_filter;
-use function array_intersect;
 use function array_key_exists;
 use function array_keys;
 use function array_pop;
@@ -514,7 +512,7 @@ class WorkerLifetimes
                     $middleware[] = $name;
                 }
 
-                $this->discoverRoute($route, $router);
+                $this->discoverRoute($route);
             }
         }
 
@@ -553,7 +551,7 @@ class WorkerLifetimes
     /**
      * Discover a route's controller and the dependencies its action receives.
      */
-    private function discoverRoute(Route $route, Router $router): void
+    private function discoverRoute(Route $route): void
     {
         $uses = $route->getAction('uses');
 
@@ -582,23 +580,14 @@ class WorkerLifetimes
             return;
         }
 
-        $names = $route->parameterNames();
-
-        // An explicit route binder can return an object of any class.
-        $bound = array_any($names, static fn (string $name): bool => $router->getBindingCallback($name) !== null);
-
         foreach ($parameters as $parameter) {
             $class = $this->getParameterClass($parameter);
 
-            // ResolvesRouteDependencies::transformDependency() skips a class a route binding may supply,
-            // and never resolves a parameter with a default. ImplicitRouteBinding only binds a
-            // UrlRoutable parameter named like a route parameter, or its snake case.
+            // ResolvesRouteDependencies never resolves a parameter with a default. There is no route
+            // model binding, so every other class parameter comes from the container.
             $injected = $class === null
                 || $this->getContextualAttribute($parameter) !== null
                 || $parameter->isDefaultValueAvailable()
-                || $bound
-                || ($this->getClass($class)?->is(UrlRoutable::class) === true
-                    && array_intersect([$parameter->getName(), Str::snake($parameter->getName())], $names) !== [])
                 ? null
                 : $class;
 

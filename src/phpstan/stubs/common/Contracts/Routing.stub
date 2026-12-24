@@ -1,6 +1,0 @@
-<?php
-
-namespace Hypervel\Contracts\Routing;
-
-interface UrlRoutable
-{}

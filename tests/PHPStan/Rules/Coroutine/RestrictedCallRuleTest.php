@@ -156,10 +156,10 @@ class RestrictedCallRuleTest extends RuleTestCase
             $configure(207),
             self::configurationMutationError(210),
             self::configurationMutationError(211),
-            $configure(251, self::JOB),
-            $configure(299, self::JOB),
-            $configure(310, self::JOB),
-            $configure(331, self::JOB),
+            $configure(246, self::JOB),
+            $configure(294, self::JOB),
+            $configure(305, self::JOB),
+            $configure(326, self::JOB),
         ]);
     }
 
@@ -262,12 +262,8 @@ class RestrictedCallRuleTest extends RuleTestCase
         $router->get('/framework', [ReportController::class, 'framework']);
         $events->listen(OnReceive::class, ReceiveListener::class);
 
-        // Another route running the same action through a route binder leaves its injection unknown.
-        $router->bind('report', static fn (string $value): Registry => new Registry);
         $router->get('/receivers', [ReceiverController::class, 'index']);
         $router->get('/receivers/replace', [ReceiverController::class, 'replace']);
-        $router->get('/receivers/{report}', [ReceiverController::class, 'show']);
-        $router->get('/receivers/show', [ReceiverController::class, 'show']);
         $router->get('/config', [ContextualConfigController::class, 'update']);
         $events->listen('restricted.recorded', QueuedRegistryListener::class . '@record');
         $events->listen('restricted.inherited', InheritedRegistryListener::class . '@record');

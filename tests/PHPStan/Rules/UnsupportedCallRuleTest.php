@@ -6,6 +6,7 @@ namespace Hypervel\Tests\PHPStan\Rules;
 
 use Hypervel\ApiClient\PendingRequest;
 use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Schema\ColumnDefinition;
 use Hypervel\PHPStan\Rules\UnsupportedCallRule;
 use Hypervel\PHPStan\Support\FacadeHelper;
@@ -50,6 +51,16 @@ class UnsupportedCallRuleTest extends RuleTestCase
             [sprintf(self::MESSAGE, ColumnDefinition::class, 'whereNotNull') . "\nChain it onto an index: \$table->index(...)->whereNotNull(...).", 184],
             [$guided, 185],
             [sprintf(self::MESSAGE, ForwardingFacade::class, 'retired'), 197],
+        ]);
+    }
+
+    public function testAnInstanceCallCannotRegisterABuilderMacro(): void
+    {
+        $message = 'Call ' . Builder::class . '::%s() statically. A macro cannot be registered on one builder instance.';
+
+        $this->analyse([__DIR__ . '/data/unsupported-builder-macros.php'], [
+            [sprintf($message, 'macro'), 16],
+            [sprintf($message, 'mixin'), 17],
         ]);
     }
 

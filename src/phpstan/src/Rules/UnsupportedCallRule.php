@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\PHPStan\Reflection\MacroRegistrationMethodReflection;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Support\FacadeHelper;
 use Hypervel\Support\Attributes\Unsupported;
@@ -27,7 +28,8 @@ use function count;
 use function sprintf;
 
 /**
- * Reports calls that reach a method marked #[Unsupported], which always throws.
+ * Reports calls that reach a method marked #[Unsupported], which always throws, and an instance call
+ * to an Eloquent builder's macro() or mixin(), which throws too.
  *
  * The attribute's message goes in the error message rather than a tip, because several output
  * formats drop tips.
@@ -76,6 +78,16 @@ class UnsupportedCallRule implements Rule
         foreach ($this->facadeHelper->getCalledMethods($node, $node->name->toString(), $scope) as $method) {
             $attribute = $this->findUnsupported($method->getAttributes());
             $declaration = $method->getDeclaringClass()->getName() . '::' . $method->getName();
+
+            // An Eloquent builder registers macros through static calls only, and its __call() throws this message.
+            if ($node instanceof MethodCall && $method->getPrototype() instanceof MacroRegistrationMethodReflection) {
+                $errors[$declaration] = RuleErrorBuilder::message(sprintf(
+                    'Call %s() statically. A macro cannot be registered on one builder instance.',
+                    $declaration,
+                ))->identifier('hypervel.unsupportedCall')->build();
+
+                continue;
+            }
 
             if ($attribute === null || isset($errors[$declaration])) {
                 continue;

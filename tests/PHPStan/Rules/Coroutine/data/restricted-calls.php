@@ -217,11 +217,6 @@ class ReceiverController
         $registry->configure([]);
     }
 
-    public function show(Registry $registry): void
-    {
-        $registry->configure([]);
-    }
-
     private static function swap(Registry &$registry): void
     {
         $registry = new Registry;

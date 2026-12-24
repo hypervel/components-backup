@@ -6,6 +6,7 @@ namespace RemovedMethods;
 
 use App\Post;
 use App\User;
+use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Collection;
@@ -16,6 +17,7 @@ use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Passport\HasApiTokens;
+use Hypervel\Support\Facades\App;
 use Hypervel\View\View;
 
 /**
@@ -140,4 +142,12 @@ function testFormRequestModels(FormRequest $request): void
 function testFactoryAttributes(): void
 {
     User::factory()->set('name', 'Taylor');
+}
+
+function testAbortForms(Application $app, ?User $user): void
+{
+    abort_if($user === null, 404);
+    \abort_unless($user !== null, 404);
+    $app->abort(404);
+    App::abort(404);
 }

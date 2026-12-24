@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\PHPStan\Reflection\ForwardedMethodReflection;
 use Hypervel\PHPStan\Support\FacadeHelper;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -14,7 +15,7 @@ use PhpParser\Node\Identifier;
 use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\DependencyInjection\RegisteredRule;
-use PHPStan\Reflection\ExtendedMethodReflection;
+use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ParameterReflection;
 use PHPStan\Reflection\ParametersAcceptor;
 use PHPStan\Reflection\ParametersAcceptorSelector;
@@ -129,8 +130,13 @@ class ExtraArgumentsRule implements Rule
      *
      * A method whose source cannot be read is taken to read them.
      */
-    private function readsExtraArguments(ExtendedMethodReflection $method): bool
+    private function readsExtraArguments(MethodReflection $method): bool
     {
+        // A forwarded method names the class the call was made on, which does not declare it.
+        while (($prototype = $method->getPrototype()) instanceof ForwardedMethodReflection) {
+            $method = $prototype->getForwardedMethod();
+        }
+
         $class = $method->getDeclaringClass();
 
         return $this->readsExtraArguments[$class->getName() . '::' . $method->getName()] ??= (function () use ($class, $method): bool {
@@ -145,13 +151,15 @@ class ExtraArgumentsRule implements Rule
             $start = $reflection->getStartLine();
             $end = $reflection->getEndLine();
 
-            if ($file === false || $start === false || $end === false) {
+            $lines = $file === false ? false : file($file);
+
+            if ($lines === false || $start === false || $end === false) {
                 return true;
             }
 
             // Tokens, not text, so a comment that mentions the functions does not count as a call.
             return array_any(
-                PhpToken::tokenize('<?php ' . implode('', array_slice(file($file), $start - 1, $end - $start + 1))),
+                PhpToken::tokenize('<?php ' . implode('', array_slice($lines, $start - 1, $end - $start + 1))),
                 static fn (PhpToken $token): bool => $token->is([T_STRING, T_NAME_FULLY_QUALIFIED])
                     && in_array(strtolower(ltrim($token->text, '\\')), ['func_get_args', 'func_get_arg'], true),
             );

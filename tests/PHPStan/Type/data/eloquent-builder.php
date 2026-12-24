@@ -254,8 +254,8 @@ function test(
     );
     assertType('int', User::query()->increment('counter'));
     assertType('int', User::query()->decrement('counter'));
-    // Unlike upstream, registering a local macro returns null, as Builder::__call() does.
-    assertType('null', $userBuilder->macro('customMacro', function () {
+    // Unlike upstream, registering a macro is a static call that returns null.
+    assertType('null', Builder::macro('customMacro', function () {
     }));
     assertType('string', $userBuilder->globalCustomMacro('foo'));
     assertType('App\User', User::with('accounts')

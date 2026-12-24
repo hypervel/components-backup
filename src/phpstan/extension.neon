@@ -160,36 +160,19 @@ parametersSchema:
 
 services:
     # Upstream's ContainerArrayAccessDynamicMethodReturnTypeExtension entries are omitted: the container has no ArrayAccess.
+    # abort_if() and abort_unless() are not supported, so only the throw helpers narrow their condition.
     -
-        class: Hypervel\PHPStan\Types\AbortIfFunctionTypeSpecifyingExtension
+        class: Hypervel\PHPStan\Types\ThrowIfFunctionTypeSpecifyingExtension
         tags:
             - phpstan.typeSpecifier.functionTypeSpecifyingExtension
         arguments:
-            methodName: 'abort'
             negate: false
 
     -
-        class: Hypervel\PHPStan\Types\AbortIfFunctionTypeSpecifyingExtension
+        class: Hypervel\PHPStan\Types\ThrowIfFunctionTypeSpecifyingExtension
         tags:
             - phpstan.typeSpecifier.functionTypeSpecifyingExtension
         arguments:
-            methodName: 'abort'
-            negate: true
-
-    -
-        class: Hypervel\PHPStan\Types\AbortIfFunctionTypeSpecifyingExtension
-        tags:
-            - phpstan.typeSpecifier.functionTypeSpecifyingExtension
-        arguments:
-            methodName: throw
-            negate: false
-
-    -
-        class: Hypervel\PHPStan\Types\AbortIfFunctionTypeSpecifyingExtension
-        tags:
-            - phpstan.typeSpecifier.functionTypeSpecifyingExtension
-        arguments:
-            methodName: throw
             negate: true
 
     # The contract also covers the concrete application, so upstream's second entry is omitted.

@@ -93,7 +93,7 @@ class BuilderMacroResolver
         foreach ($this->macros as $trait => $interface) {
             $interfaceClass = $this->reflectionProvider->getClass($interface);
 
-            // Builder::hasMacro() matches local macro names exactly.
+            // Builder::hasGlobalMacro() matches macro names exactly.
             if (! $interfaceClass->hasNativeMethod($methodName)
                 || $interfaceClass->getNativeMethod($methodName)->getName() !== $methodName) {
                 continue;

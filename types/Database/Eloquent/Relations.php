@@ -142,9 +142,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\Part>', $user->parts()->getRelationExistenceQuery(Part::query(), User::query()));
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\Part>', $user->parts()->getRelationExistenceCountQuery(Part::query(), User::query()));
 
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\User>', $user->resolveRouteBindingQuery($user, 1));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\Post>', $user->resolveRouteBindingQuery($post, 1));
-    assertType('Hypervel\Database\Eloquent\Relations\HasMany<Hypervel\Types\Relations\Post, Hypervel\Types\Relations\User>', $user->resolveRouteBindingQuery($user->posts(), 1));
+    // REMOVED: the resolveRouteBindingQuery() assertions - Hypervel has no route model binding.
     $user->parts()->chunk(1, function ($parts, $page) {
         assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>', $parts);
         assertType('int', $page);

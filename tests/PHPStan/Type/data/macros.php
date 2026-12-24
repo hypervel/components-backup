@@ -220,9 +220,9 @@ function enumDefaultValue(): void
     assertType('string', Builder::macroWithEnumDefaultValue());
 }
 
-// Hypervel: Builder::__callStatic() binds a global macro to the builder and registers a mixin's methods, returning
-// null. Builder::__call() calls a local macro unbound, and an instance mixin() reaches the query's, as a model's does.
-function builderRegistration(Post $post): void
+// Hypervel: Builder::__callStatic() binds a macro to the builder and registers a mixin's methods, returning null.
+// An instance call throws, so a builder instance and a model have no macro() or mixin().
+function builderRegistration(): void
 {
     Builder::macro('globalRegistration', function () {
         assertType('Hypervel\Database\Eloquent\Builder', $this);
@@ -233,24 +233,6 @@ function builderRegistration(Post $post): void
     });
 
     assertType('null', Builder::mixin(new stdClass));
-    assertType('App\PostBuilder<App\Post>', Post::query()->mixin(new stdClass));
-    assertType('App\PostBuilder<App\Post>', Post::mixin(new stdClass));
-    assertType('App\PostBuilder<App\Post>', $post->mixin(new stdClass));
-}
-
-class LocalMacroProvider
-{
-    /**
-     * Register a local macro, which keeps this provider as its $this.
-     *
-     * @param Builder<User> $query
-     */
-    public function register(Builder $query): void
-    {
-        $query->macro('localRegistration', function (Builder $builder) {
-            assertType('$this(Macros\LocalMacroProvider)', $this);
-        });
-    }
 }
 
 // Hypervel: @method tags type Request's macros, and MacroThrowTypeExtension adds the macros' exceptions.
