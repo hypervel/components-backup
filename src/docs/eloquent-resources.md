@@ -93,15 +93,17 @@ Note that we can access model properties directly from the `$this` variable. Thi
 use App\Http\Resources\UserResource;
 use App\Models\User;
 
-Route::get('/user/{id}', function (string $id) {
-    return new UserResource(User::findOrFail($id));
+Route::get('/user/{id}', function (int $id) {
+    $user = User::query()->find($id) ?? abort(404);
+
+    return new UserResource($user);
 });
 ```
 
 For convenience, you may use the model's `toResource` method, which will use framework conventions to automatically discover the model's underlying resource:
 
 ```php
-return User::findOrFail($id)->toResource();
+return $user->toResource();
 ```
 
 When invoking the `toResource` method, Hypervel will attempt to locate a resource that matches the model's name and is optionally suffixed with `Resource` within the `Http\Resources` namespace closest to the model's namespace.
@@ -129,7 +131,7 @@ If a model subclass does not declare its own `UseResource` attribute and no matc
 Alternatively, you may specify the resource class by passing it to the `toResource` method:
 
 ```php
-return User::findOrFail($id)->toResource(CustomUserResource::class);
+return $user->toResource(CustomUserResource::class);
 ```
 
 <a name="resource-collections"></a>
@@ -333,8 +335,10 @@ Once a resource has been defined, it may be returned directly from a route or co
 ```php
 use App\Models\User;
 
-Route::get('/user/{id}', function (string $id) {
-    return User::findOrFail($id)->toResource();
+Route::get('/user/{id}', function (int $id) {
+    $user = User::query()->find($id) ?? abort(404);
+
+    return $user->toResource();
 });
 ```
 
@@ -979,7 +983,9 @@ JSON:API resources may be returned from routes and controllers just like standar
 use App\Http\Resources\PostResource;
 use App\Models\Post;
 
-Route::get('/api/posts/{post}', function (Post $post) {
+Route::get('/api/posts/{id}', function (int $id) {
+    $post = Post::query()->find($id) ?? abort(404);
+
     return new PostResource($post);
 });
 ```
@@ -987,7 +993,9 @@ Route::get('/api/posts/{post}', function (Post $post) {
 Or, for convenience, you may use the model's `toResource` method:
 
 ```php
-Route::get('/api/posts/{post}', function (Post $post) {
+Route::get('/api/posts/{id}', function (int $id) {
+    $post = Post::query()->find($id) ?? abort(404);
+
     return $post->toResource();
 });
 ```
@@ -1368,8 +1376,10 @@ As you have already read, resources may be returned directly from routes and con
 ```php
 use App\Models\User;
 
-Route::get('/user/{id}', function (string $id) {
-    return User::findOrFail($id)->toResource();
+Route::get('/user/{id}', function (int $id) {
+    $user = User::query()->find($id) ?? abort(404);
+
+    return $user->toResource();
 });
 ```
 

@@ -410,7 +410,7 @@ class User extends Model
 
 Eloquent reads the row back using its primary key. Models without a primary key must override `setKeysForSelectQuery`.
 
-When you create a model on PostgreSQL, MariaDB, or SQLite, Eloquent may receive these values from the insert itself instead of running another query. They do not include changes made by `AFTER INSERT` triggers, so call the `refresh` method after creating the model if a trigger changes its row.
+When you create a model on PostgreSQL, MariaDB, or SQLite, including with the `saveOrIgnore` method, Eloquent may receive these values from the insert itself instead of running another query. They do not include changes made by `AFTER INSERT` triggers, so call the `refresh` method after creating the model if a trigger changes its row.
 
 <a name="eloquent-strictness"></a>
 ### Eloquent Strictness
@@ -753,7 +753,7 @@ $name = Flight::where('number', 'FR 900')->soleValue('name');
 <a name="not-found-exceptions"></a>
 #### Not Found Exceptions
 
-Sometimes you may wish to throw an exception if a model is not found. This is particularly useful in routes or controllers. The `findOrFail` and `firstOrFail` methods will retrieve the first result of the query; however, if no result is found, a `Hypervel\Database\Eloquent\ModelNotFoundException` will be thrown:
+Sometimes your code needs a model to exist, such as a model whose ID was stored by an earlier step of the same process. The `findOrFail` and `firstOrFail` methods will retrieve the first result of the query; however, if no result is found, a `Hypervel\Database\Eloquent\ModelNotFoundException` will be thrown:
 
 ```php
 $flight = Flight::findOrFail(1);
@@ -767,13 +767,13 @@ The `findManyOrFail` method retrieves the models for a list of primary keys. If 
 $flights = Flight::findManyOrFail([1, 2, 3]);
 ```
 
-If the `ModelNotFoundException` is not caught, a 404 HTTP response is automatically sent back to the client:
+A `ModelNotFoundException` that is not caught is reported like any other error, and the client receives a 500 HTTP response. Hypervel does not convert it into a 404 response, since a missing model your code needs is a bug that should be reported. When a request names a model that might not exist, retrieve it with `find` or `first` and write the 404 response yourself using the `abort` helper:
 
 ```php
 use App\Models\Flight;
 
-Route::get('/api/flights/{id}', function (string $id) {
-    return Flight::findOrFail($id);
+Route::get('/api/flights/{id}', function (int $id) {
+    return Flight::query()->find($id) ?? abort(404);
 });
 ```
 

@@ -677,7 +677,7 @@ return $user->uuid;
 
 Model saves, `fillAndInsert`, `fillAndInsertOrIgnore`, `fillAndInsertGetId`, and [factory inserts](/docs/{{version}}/eloquent-factories#persisting-models) apply the cast automatically. Direct query builder operations, including `where`, bulk `update`, and `upsert` calls, do not apply model casts. When those operations receive already-encoded binary strings, wrap them in a [binary parameter](/docs/{{version}}/database#binding-binary-values).
 
-A non-incrementing primary key may also use `AsBinary`. Eloquent uses the stored bytes when you save or reload a model or pass it to `find`, `whereKey`, or `whereKeyNot`. If you have the key bytes instead of the model, wrap them in a binary parameter. Eloquent does not automatically encode UUID or ULID text in lookups, route or queue model binding, or relationship queries.
+A non-incrementing primary key may also use `AsBinary`. Eloquent uses the stored bytes when you save or reload a model or pass it to `find`, `whereKey`, or `whereKeyNot`. If you have the key bytes instead of the model, wrap them in a binary parameter. Eloquent does not automatically encode UUID or ULID text in lookups, queued model restoration, or relationship queries.
 
 <a name="date-casting"></a>
 ### Date Casting

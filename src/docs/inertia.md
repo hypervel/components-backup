@@ -449,15 +449,17 @@ use Hypervel\Inertia\Inertia;
 
 class EventsController extends Controller
 {
-    public function show(Event $event)
+    public function show(int $id)
     {
+        $event = Event::query()->find($id) ?? abort(404);
+
         return Inertia::render('Event/Show', [
-            'event' => $event->only(
+            'event' => $event->only([
                 'id',
                 'title',
                 'start_date',
                 'description',
-            ),
+            ]),
         ]);
     }
 }
@@ -1244,10 +1246,10 @@ use Hypervel\Inertia\Inertia;
 
 class UserController extends Controller
 {
-    public function show(User $user)
+    public function show(int $id)
     {
         return Inertia::render('User/Show', [
-            'user' => $user
+            'user' => User::query()->find($id) ?? abort(404),
         ]);
     }
 }
@@ -1292,25 +1294,27 @@ use Hypervel\Inertia\Inertia;
 
 class EventsController extends Controller
 {
-    public function show(Event $event)
+    public function show(int $id)
     {
+        $event = Event::query()->find($id) ?? abort(404);
+
         return Inertia::render('Event/Show', [
-            'event' => $event->only(
+            'event' => $event->only([
                 'id',
                 'title',
                 'start_date',
-                'description'
-            ),
+                'description',
+            ]),
         ]);
 
         // Alternatively, you can use the inertia() helper...
         return inertia('Event/Show', [
-            'event' => $event->only(
+            'event' => $event->only([
                 'id',
                 'title',
                 'start_date',
-                'description'
-            ),
+                'description',
+            ]),
         ]);
     }
 }
@@ -1689,7 +1693,7 @@ class UsersController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'edit_url' => route('users.edit', $user),
+                'edit_url' => route('users.edit', $user->id),
             ]),
             'create_url' => route('users.create'),
         ]);

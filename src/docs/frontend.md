@@ -80,10 +80,10 @@ class UserController extends Controller
     /**
      * Show the profile for a given user.
      */
-    public function show(string $id): Response
+    public function show(int $id): Response
     {
         return Inertia::render('users/show', [
-            'user' => User::findOrFail($id)
+            'user' => User::query()->find($id) ?? abort(404),
         ]);
     }
 }

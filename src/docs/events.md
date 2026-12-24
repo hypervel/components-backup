@@ -1095,7 +1095,7 @@ class OrderShipmentController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $order = Order::findOrFail($request->order_id);
+        $order = Order::query()->find($request->integer('order_id')) ?? abort(404);
 
         // Order shipment logic...
 

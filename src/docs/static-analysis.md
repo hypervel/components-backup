@@ -66,6 +66,7 @@
     - [Model Columns](#model-columns)
     - [Model Declarations](#model-declarations)
     - [Soft Delete Methods](#soft-delete-methods)
+    - [Model Route Parameters](#model-route-parameters)
     - [Model Scopes and Accessors](#model-scopes-and-accessors)
     - [Model Observers](#model-observers)
     - [Appended Attributes](#appended-attributes)
@@ -122,7 +123,7 @@ You should load the extension whenever you analyze Hypervel code. Without it, PH
 <a name="analyzing-tests"></a>
 ### Analyzing Tests
 
-Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, [array access on an object](#array-access-on-objects), and a call to an [unsupported method](#unsupported-methods). To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
+Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, a [model-typed route parameter](#model-route-parameters), [array access on an object](#array-access-on-objects), and a call to an [unsupported method](#unsupported-methods). To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
 
 ```neon
 includes:
@@ -865,6 +866,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Model Columns](#model-columns) | `argument.type` for column names |
 | [Model Declarations](#model-declarations) | `hypervel.modelDeclaration` |
 | [Soft Delete Methods](#soft-delete-methods) | `hypervel.softDeleteMethod` |
+| [Model Route Parameters](#model-route-parameters) | `hypervel.routeModelParameter` |
 | [Model Scopes and Accessors](#model-scopes-and-accessors) | `hypervel.legacyModelScope`, `hypervel.noPublicModelScopeMethod`, `hypervel.noPublicModelAccessorMethod` |
 | [Model Observers](#model-observers) | `hypervel.observerAttribute` |
 | [Appended Attributes](#appended-attributes) | `hypervel.modelAppends` |
@@ -1375,10 +1377,12 @@ $client->callAsync('refresh');
 
 Calls through facades are checked too. When a facade forwards calls with its own `__callStatic` method, the calls it forwards to its root are not checked, but its own marked methods still are. The call is judged by the method it reaches, so a call through an interface or base class whose method is not marked is not reported. Neither is a call inside another marked method, since an unsupported method may throw by calling another one.
 
+Registering a macro on one Eloquent builder instance is reported under the same identifier, since `$query->macro()` and `$query->mixin()` always throw. Register the macro once for every query with `Builder::macro()`.
+
 <a name="removed-laravel-methods"></a>
 ### Removed Laravel Methods
 
-Hypervel leaves out Laravel methods that only add a second or looser way of doing something. PHPStan reports a call to one of them as an undefined method, and this diagnostic adds what to use instead:
+Hypervel leaves out Laravel methods and helper functions that only add a second or looser way of doing something. PHPStan reports a call to one of them as undefined, and this diagnostic adds what to use instead:
 
 ```php
 // App\Models\User::makeHidden() is a Laravel method that Hypervel does not have.
@@ -1390,7 +1394,7 @@ $user->makeHidden('email');
 $user = User::query()->whereEmail($email)->first();
 ```
 
-A method the class does have, such as a macro or a scope with the same name, is not reported. The [Laravel porting guide](/docs/{{version}}/porting-from-laravel) describes each difference.
+A method the class does have, such as a macro or a scope with the same name, is not reported, and neither is a function your application defines. The [Laravel porting guide](/docs/{{version}}/porting-from-laravel) describes each difference.
 
 <a name="extra-arguments"></a>
 ### Extra Arguments
@@ -1546,6 +1550,26 @@ $posts = Post::query()->withTrashed()->get();
 ```
 
 Calls on a relationship are checked against its related model. A query for an abstract model or the base `Model` class is not checked, since the model queried may be a subclass that soft deletes. Neither is a `morphTo` relationship, which decides for each model it loads, or a class that defines one of these methods itself.
+
+<a name="model-route-parameters"></a>
+### Model Route Parameters
+
+Hypervel has no route model binding, so a route action receives the values in the URL and queries for the models it needs. The router rejects an action that type-hints a model, and a broadcast channel callback is rejected the same way for every parameter after the user. Both are reported with the message the exception would carry:
+
+```php
+// Route model binding is not supported, so [App\Http\Controllers\PostController::show()] cannot take the model
+// [App\Models\Post] as $post. Take the route value and query for the model, as in Post::query()->find($id) ?? abort(404).
+Route::get('/posts/{post}', [PostController::class, 'show']);
+
+public function show(int $id): PostResource
+{
+    $post = Post::query()->find($id) ?? abort(404);
+
+    return new PostResource($post);
+}
+```
+
+The action is read where the route is registered: a closure, `[PostController::class, 'show']`, `'PostController@show'`, an invokable controller, or the controller given to `resource`, `apiResource`, `singleton` and `apiSingleton`. A resource controller is checked for every standard action it defines. A method named by a plain string inside a `Route::controller` group is not followed, and a channel is checked only when its name is a string literal. A route action's parameter with a contextual attribute, such as `#[CurrentUser] User $user`, is not reported.
 
 <a name="model-scopes-and-accessors"></a>
 ### Model Scopes and Accessors

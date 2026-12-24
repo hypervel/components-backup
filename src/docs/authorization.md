@@ -102,8 +102,10 @@ class PostController extends Controller
     /**
      * Update the given post.
      */
-    public function update(Request $request, Post $post): RedirectResponse
+    public function update(Request $request, int $id): RedirectResponse
     {
+        $post = Post::query()->find($id) ?? abort(404);
+
         if (! Gate::allows('update-post', $post)) {
             abort(403);
         }
@@ -854,8 +856,10 @@ class PostController extends Controller
     /**
      * Update the given post.
      */
-    public function update(Request $request, Post $post): RedirectResponse
+    public function update(Request $request, int $id): RedirectResponse
     {
+        $post = Post::query()->find($id) ?? abort(404);
+
         if ($request->user()->cannot('update', $post)) {
             abort(403);
         }
@@ -931,8 +935,10 @@ class PostController extends Controller
      *
      * @throws \Hypervel\Auth\Access\AuthorizationException
      */
-    public function update(Request $request, Post $post): RedirectResponse
+    public function update(Request $request, int $id): RedirectResponse
     {
+        $post = Post::query()->find($id) ?? abort(404);
+
         Gate::authorize('update', $post);
 
         // The current user can update the blog post...
@@ -971,66 +977,9 @@ public function create(Request $request): RedirectResponse
 <a name="via-middleware"></a>
 ### Via Middleware
 
-Hypervel includes a middleware that can authorize actions before the incoming request even reaches your routes or controllers. By default, the `Hypervel\Auth\Middleware\Authorize` middleware may be attached to a route using the `can` [middleware alias](/docs/{{version}}/middleware#middleware-aliases), which is automatically registered by Hypervel. Let's explore an example of using the `can` middleware to authorize that a user can update a post:
+Hypervel includes a middleware that can authorize actions before the incoming request even reaches your routes or controllers. By default, the `Hypervel\Auth\Middleware\Authorize` middleware may be attached to a route using the `can` [middleware alias](/docs/{{version}}/middleware#middleware-aliases), which is automatically registered by Hypervel.
 
-```php
-use App\Models\Post;
-
-Route::put('/post/{post}', function (Post $post) {
-    // The current user may update the post...
-})->middleware('can:update,post');
-```
-
-In this example, we're passing the `can` middleware two arguments. The first is the name of the action we wish to authorize and the second is the route parameter we wish to pass to the policy method. In this case, since we are using [implicit model binding](/docs/{{version}}/routing#implicit-binding), an `App\Models\Post` model will be passed to the policy method. If the user is not authorized to perform the given action, an HTTP response with a 403 status code will be returned by the middleware.
-
-You may also use the `Authorize::using` method to build the middleware string:
-
-```php
-use App\Models\Post;
-use Hypervel\Auth\Middleware\Authorize;
-
-Route::put('/post/{post}', function (Post $post) {
-    // The current user may update the post...
-})->middleware(Authorize::using('update', 'post'));
-```
-
-For convenience, you may also attach the `can` middleware to your route using the `can` method:
-
-```php
-use App\Models\Post;
-
-Route::put('/post/{post}', function (Post $post) {
-    // The current user may update the post...
-})->can('update', 'post');
-```
-
-The `can` method and `Authorize::using` method also accept enum cases:
-
-```php
-use App\Enums\Ability;
-use App\Models\Post;
-
-Route::put('/post/{post}', function (Post $post) {
-    // The current user may update the post...
-})->can(Ability::UpdatePost, 'post');
-```
-
-If you are using [controller middleware attributes](/docs/{{version}}/controllers#middleware-attributes), you may apply the `can` middleware via the `Authorize` attribute:
-
-```php
-use Hypervel\Routing\Attributes\Controllers\Authorize;
-
-#[Authorize('update', 'post')]
-public function update(Post $post)
-{
-    // The current user may update the post...
-}
-```
-
-<a name="middleware-actions-that-dont-require-models"></a>
-#### Actions That Don't Require Models
-
-Again, some policy methods like `create` do not require a model instance. In these situations, you may pass a class name to the middleware. The class name will be used to determine which policy to use when authorizing the action:
+The middleware authorizes policy methods like `create` that do not require a model instance. It receives the name of the action you wish to authorize and a model class name, which is used to determine which policy to use. If the user is not authorized to perform the given action, an HTTP response with a 403 status code will be returned by the middleware:
 
 ```php
 Route::post('/post', function () {
@@ -1047,6 +996,44 @@ Route::post('/post', function () {
     // The current user may create posts...
 })->can('create', Post::class);
 ```
+
+You may also use the `Authorize::using` method to build the middleware string:
+
+```php
+use App\Models\Post;
+use Hypervel\Auth\Middleware\Authorize;
+
+Route::post('/post', function () {
+    // The current user may create posts...
+})->middleware(Authorize::using('create', Post::class));
+```
+
+The `can` method and `Authorize::using` method also accept enum cases:
+
+```php
+use App\Enums\Ability;
+use App\Models\Post;
+
+Route::post('/post', function () {
+    // The current user may create posts...
+})->can(Ability::CreatePost, Post::class);
+```
+
+If you are using [controller middleware attributes](/docs/{{version}}/controllers#middleware-attributes), you may apply the `can` middleware via the `Authorize` attribute:
+
+```php
+use App\Models\Post;
+use Hypervel\Routing\Attributes\Controllers\Authorize;
+
+#[Authorize('create', Post::class)]
+public function store(Request $request)
+{
+    // The current user may create posts...
+}
+```
+
+> [!WARNING]
+> The middleware cannot authorize an action like `update` against a model instance. A route parameter is a plain value, and the model is retrieved by your route or controller. Authorize these actions [via the user model](#via-the-user-model) or [the `Gate` facade](#via-the-gate-facade) once you have retrieved the model, or in a [form request](/docs/{{version}}/validation#authorizing-form-requests). Passing a route parameter name to the middleware, as in `can:update,post`, throws an exception.
 
 <a name="via-blade-templates"></a>
 ### Via Blade Templates
@@ -1132,8 +1119,10 @@ When attempting to determine if the authenticated user can update a given post, 
  *
  * @throws \Hypervel\Auth\Access\AuthorizationException
  */
-public function update(Request $request, Post $post): RedirectResponse
+public function update(Request $request, int $id): RedirectResponse
 {
+    $post = Post::query()->find($id) ?? abort(404);
+
     Gate::authorize('update', [$post, $request->category]);
 
     // The current user can update the blog post...

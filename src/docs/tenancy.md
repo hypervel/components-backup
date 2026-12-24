@@ -745,8 +745,22 @@ domain primary preserves its redirect policy for when it ceases to be primary.
 <a name="path-resolution"></a>
 ### Path Resolution
 
-Path tenancy reads one named route parameter. The default parameter is
-`tenant`, and the default binding field is `slug`:
+Path tenancy reads one named route parameter. The
+`tenancy.resolvers.path.parameters` configuration option maps each parameter
+name to the tenant field its value holds:
+
+```php
+'path' => [
+    'parameters' => [
+        'tenant' => 'slug',
+        'tenant_id' => 'id',
+        'tenant_key' => 'short_key',
+    ],
+],
+```
+
+A route selects the field through the parameter it declares. In this example,
+`{tenant}` identifies the tenant by its slug:
 
 ```php
 Route::prefix('/{tenant}')
@@ -756,10 +770,10 @@ Route::prefix('/{tenant}')
     });
 ```
 
-The supported binding fields are `id`, `slug`, and `short_key` by default. A
-route value must use the exact form returned by the tenant model. This prevents
-database collation or numeric conversion from accepting another spelling of
-the same public identifier.
+A route may declare only one of the configured parameters. A route value must
+use the exact form returned by the tenant model. This prevents database
+collation or numeric conversion from accepting another spelling of the same
+public identifier.
 
 If the application uses one shared path-tenancy origin, set
 `tenancy.urls.origin_role` to `null`. URL generation then supplies the current
@@ -1433,8 +1447,10 @@ and ordinary `Broadcast::channel()` registrations are tenant-scoped by default:
 ```php
 use Hypervel\Support\Facades\Broadcast;
 
-Broadcast::channel('orders.{order}', function (User $user, Order $order) {
-    return $user->can('view', $order);
+Broadcast::channel('orders.{orderId}', function (User $user, int $orderId) {
+    $order = Order::query()->find($orderId);
+
+    return $order !== null && $user->can('view', $order);
 });
 ```
 
@@ -2883,8 +2899,8 @@ use Hypervel\Passport\Passport;
 Passport::sharedServerRoutes(role: 'oauth');
 ```
 
-`sharedServerRoutes()` uses `passport.path` and your configured
-`tenancy.resolvers.path.parameter` by default, and registers the central
+`sharedServerRoutes()` uses `passport.path` and the first parameter in
+`tenancy.resolvers.path.parameters` by default, and registers the central
 `passport.clients.register` endpoint only when dynamic client registration is
 enabled in shared-client mode. Pass `path` or `tenantPrefix` to override those
 prefixes.
@@ -3183,7 +3199,7 @@ Route::prefix('{tenant}')
 
 `Oidc::routes()` keeps the same discovery, UserInfo, logout locking, frame
 protection, and guard-aware `tenancy.session` middleware as the stock routes.
-Use the resolver's tenant parameter name. Discovery must be served at the selected
+Use one of the resolver's tenant parameter names. Discovery must be served at the selected
 issuer's canonical URL. Keep each issuer's canonical UserInfo URL in that server's
 resource catalog when using resource indicators.
 
@@ -3381,7 +3397,7 @@ global, activity records are tenant-owned automatically:
   not define their own key strategy) automatically generates UUIDv7 primary keys
   for both immediate and buffered writes.
 - **Scoping and lifecycle guards:** `activity()`, `LogsActivity`,
-  `CausesActivity`, `Activity::query()`, route model binding, and direct saves
+  `CausesActivity`, `Activity::query()`, and direct saves
   automatically stamp and filter by the current tenant and reject writes on
   archived tenants and import shells while allowing reads. `activity()` and
   `ActivityBuffer` always require a current tenant, even inside central

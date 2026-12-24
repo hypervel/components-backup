@@ -50,6 +50,7 @@
     - [Tenancy](#tenancy)
     - [JSON Schema](#json-schema)
     - [Validation](#validation)
+    - [Routing and Authorization](#routing-and-authorization)
     - [Request and Input Data](#request-and-input-data)
     - [Dynamic Methods](#dynamic-methods)
     - [Data Objects](#data-objects)
@@ -241,7 +242,7 @@ class Post extends Model
 
 Check the [model settings](#database) on each class in the hierarchy. A child property replaces its parent's entire value. When porting lists such as `$hidden` or `$fillable`, include the inherited entries you need.
 
-If a route-bound model uses a string primary key, declare its [key type](/docs/{{version}}/eloquent#primary-keys). Hypervel checks integer route keys even when auto-incrementing is disabled.
+If a model uses a string primary key, declare its [key type](/docs/{{version}}/eloquent#primary-keys). Under the default integer key type, `find` and `whereKey` read their value as an integer, so a text key matches no row.
 
 On Hypervel [commands](/docs/{{version}}/artisan#writing-commands), replace `#[Signature]`, `#[Description]`, `#[Aliases]`, `#[Help]` and `#[Hidden]` with `$signature`, `$description`, `$aliases`, `$help` and `$hidden`. Remove Symfony's `#[AsCommand]` too. Lazy discovery reads the `$signature` or `$name` and `$aliases` defaults.
 
@@ -794,6 +795,21 @@ On [form requests](/docs/{{version}}/validation#form-request-validation), replac
 `FailOnUnknownFields` accepts the contents of `array` fields without child rules. Add child rules or allowed keys (`array:name,email`) when those contents must be restricted. See [unknown fields](/docs/{{version}}/validation#request-failing-on-unknown-fields).
 
 Laravel's deprecated `InvokableRule` contract is not available. Change rules that implement it to implement `Hypervel\Contracts\Validation\ValidationRule` and rename their `__invoke` method to `validate`; code that calls such a rule object directly must call `validate` or keep its own `__invoke` method. See [rule objects](/docs/{{version}}/validation#using-rule-objects).
+
+<a name="routing-and-authorization"></a>
+### Routing and Authorization
+
+Hypervel has no route model binding. A route action receives the values in its URL and [queries for the models it needs](/docs/{{version}}/routing#fetching-models). Replace each model-typed parameter on a route closure, controller method or broadcast channel callback with the route value and a query, such as `$post = Post::query()->find($id) ?? abort(404)`. The router rejects an action that type-hints a model, and [static analysis](/docs/{{version}}/static-analysis#model-route-parameters) reports it. Remove `Route::model`, `Route::bind`, field segments such as `{post:slug}`, `scopeBindings`, `withoutScopedBindings`, `scoped`, `softDeletableResources`, and `withTrashed` and `missing` on routes and resources. On models, remove `getRouteKeyName`, `getRouteKey`, the `resolveRouteBinding` methods and `#[RouteKey]`. Query for the slug column, fetch a child through its parent's relationship, and add `withTrashed` to the query instead. [Enum route parameters](/docs/{{version}}/routing#implicit-enum-binding) work as they do in Laravel.
+
+Pass values, not models, when generating URLs: replace `route('posts.show', $post)` with `route('posts.show', $post->id)`. The `route`, `url`, `action` and redirect helpers throw when given a model.
+
+A route parameter typed `int` receives an integer, and a URL segment that is not a plain whole number returns a 404 response. See [integer parameters](/docs/{{version}}/routing#parameters-integer-parameters).
+
+The `can` middleware, the route `can` method and the `Authorize` attribute take model class names only, as in `can:create,App\Models\Post`. Replace `can:update,post` and `authorizeResource` with a `Gate::authorize` call in the controller once the model is fetched, or with the form request's `authorize` method. See [authorizing actions via middleware](/docs/{{version}}/authorization#via-middleware).
+
+An uncaught `ModelNotFoundException`, `RecordNotFoundException` or `RecordsNotFoundException` is reported and returns a 500 response. Hypervel does not convert these into a 404 response. Where a request names a row that might not exist, replace `findOrFail($id)` with `find($id) ?? abort(404)` and `firstOrFail()` with `first() ?? abort(404)`. Keep `findOrFail`, `firstOrFail` and `sole` for rows your code needs to exist. See [not found exceptions](/docs/{{version}}/eloquent#not-found-exceptions).
+
+Replace `abort_if($condition, 403)` and `abort_unless($condition, 403)` with an `if` statement that calls `abort(403)`. The [`abort` helper](/docs/{{version}}/helpers#method-abort) takes an error status from 400 to 599: replace `abort($response)` with `throw new HttpResponseException($response)`, and `App::abort` with the helper.
 
 <a name="request-and-input-data"></a>
 ### Request and Input Data

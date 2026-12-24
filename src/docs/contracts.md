@@ -140,11 +140,9 @@ This table provides a quick reference to common Hypervel contracts and their equ
 | [Hypervel\Contracts\Queue\QueueableEntity](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/QueueableEntity.php) | &nbsp; |
 | [Hypervel\Contracts\Queue\ShouldQueue](https://github.com/hypervel/contracts/blob/{{version}}/src/Queue/ShouldQueue.php) | &nbsp; |
 | [Hypervel\Contracts\Redis\Factory](https://github.com/hypervel/contracts/blob/{{version}}/src/Redis/Factory.php) | `Redis` |
-| [Hypervel\Contracts\Routing\BindingRegistrar](https://github.com/hypervel/contracts/blob/{{version}}/src/Routing/BindingRegistrar.php) | `Route` |
 | [Hypervel\Contracts\Routing\Registrar](https://github.com/hypervel/contracts/blob/{{version}}/src/Routing/Registrar.php) | `Route` |
 | [Hypervel\Contracts\Routing\ResponseFactory](https://github.com/hypervel/contracts/blob/{{version}}/src/Routing/ResponseFactory.php) | `Response` |
 | [Hypervel\Contracts\Routing\UrlGenerator](https://github.com/hypervel/contracts/blob/{{version}}/src/Routing/UrlGenerator.php) | `URL` |
-| [Hypervel\Contracts\Routing\UrlRoutable](https://github.com/hypervel/contracts/blob/{{version}}/src/Routing/UrlRoutable.php) | &nbsp; |
 | [Hypervel\Contracts\Session\Session](https://github.com/hypervel/contracts/blob/{{version}}/src/Session/Session.php) | `Session::driver()` |
 | [Hypervel\Contracts\Support\Arrayable](https://github.com/hypervel/contracts/blob/{{version}}/src/Support/Arrayable.php) | &nbsp; |
 | [Hypervel\Contracts\Support\Htmlable](https://github.com/hypervel/contracts/blob/{{version}}/src/Support/Htmlable.php) | &nbsp; |

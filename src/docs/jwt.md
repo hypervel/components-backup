@@ -591,7 +591,9 @@ Route::post('/token/refresh', function () {
         abort(401, 'Token cannot be refreshed.');
     }
 
-    abort_if($token === null, 401, 'No token provided.');
+    if ($token === null) {
+        abort(401, 'No token provided.');
+    }
 
     return response()->json(['token' => $token]);
 });

@@ -73,8 +73,8 @@ You may also return [Eloquent ORM](/docs/{{version}}/eloquent) models and collec
 ```php
 use App\Models\User;
 
-Route::get('/user/{user}', function (User $user) {
-    return $user;
+Route::get('/user/{id}', function (int $id) {
+    return User::query()->find($id) ?? abort(404);
 });
 ```
 
@@ -264,24 +264,12 @@ return redirect()->route('profile', ['id' => 1]);
 <a name="populating-parameters-via-eloquent-models"></a>
 #### Populating Parameters via Eloquent Models
 
-If you are redirecting to a route with an "ID" parameter that is being populated from an Eloquent model, you may pass the model itself. The ID will be extracted automatically:
+If you are redirecting to a route with an "ID" parameter that is being populated from an Eloquent model, pass the value the URL should contain. An Eloquent model is not accepted as a route parameter:
 
 ```php
 // For a route with the following URI: /profile/{id}
 
-return redirect()->route('profile', [$user]);
-```
-
-If you would like to customize the value that is placed in the route parameter, you can specify the column in the route parameter definition (`/profile/{id:slug}`) or you can override the `getRouteKey` method on your Eloquent model:
-
-```php
-/**
- * Get the value of the model's route key.
- */
-public function getRouteKey(): mixed
-{
-    return $this->slug;
-}
+return redirect()->route('profile', ['id' => $user->id]);
 ```
 
 <a name="redirecting-controller-actions"></a>

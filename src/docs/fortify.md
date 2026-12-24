@@ -824,7 +824,7 @@ Passkeys use a polymorphic `user` relation by default, backed by `user_type` and
 
 Passwordless passkey login is scoped to the selected guard provider's Eloquent model. A passkey registered to an `Admin` model cannot authenticate a `User` guard, even if the credential ID exists.
 
-The `{passkey}` route binding is scoped to the currently authenticated passkey owner. An authenticated user receives the same not-found response for another user's passkey as for an identifier that does not exist. This owner scope also applies to application routes that use a `{passkey}` parameter; administrative routes that manage another user's passkeys should use a different parameter name and query that passkey explicitly.
+The passkey deletion route looks up the `{passkey}` parameter among the currently authenticated user's own passkeys. An authenticated user receives the same not-found response for another user's passkey as for an identifier that does not exist.
 
 The default migration uses Hypervel's configured morph key type. Applications using UUID or ULID owner keys should configure the framework morph key type before running the passkeys migration, and every owner model sharing the `passkeys` table must use that same key type. A custom migration must store at least 1,364 case-sensitive characters in `credential_id` and preserve its unique index.
 

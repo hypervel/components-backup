@@ -242,10 +242,13 @@ Repeatable properties, such as `ogImage`, `preload`, `feed`, `schema`, `icon`, a
 When a value isn't known until a request arrives, such as the title of a post being viewed, you may set it at runtime:
 
 ```php
+use App\Models\Post;
 use Hypervel\Head\Facades\Head;
 
-public function __invoke(Post $post): Response
+public function __invoke(int $id): Response
 {
+    $post = Post::query()->find($id) ?? abort(404);
+
     Head::title($post->title);
 
     // ...
@@ -258,8 +261,10 @@ Runtime calls made via the `Head` facade override route metadata for request-dep
 use App\Models\Post;
 use Hypervel\Head\Facades\Head;
 
-public function show(Post $post)
+public function show(int $id)
 {
+    $post = Post::query()->find($id) ?? abort(404);
+
     Head::title($post->title)
         ->description($post->description);
 
@@ -785,7 +790,7 @@ The `question` method also accepts additional properties for the question. If th
 Schema::faq()->question(
     $faq->question,
     Schema::answer()->text($faq->answer)->dateModified($faq->updated_at),
-    ['url' => route('faqs.show', $faq)],
+    ['url' => route('faqs.show', $faq->id)],
 );
 ```
 

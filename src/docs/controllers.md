@@ -13,7 +13,6 @@
     - [Nested Resources](#restful-nested-resources)
     - [Naming Resource Routes](#restful-naming-resource-routes)
     - [Naming Resource Route Parameters](#restful-naming-resource-route-parameters)
-    - [Scoping Resource Routes](#restful-scoping-resource-routes)
     - [Localizing Resource URIs](#restful-localizing-resource-uris)
     - [Supplementing Resource Controllers](#restful-supplementing-resource-controllers)
     - [Singleton Resource Controllers](#singleton-resource-controllers)
@@ -52,10 +51,10 @@ class UserController extends Controller
     /**
      * Show the profile for a given user.
      */
-    public function show(string $id): View
+    public function show(int $id): View
     {
         return view('user.profile', [
-            'user' => User::findOrFail($id)
+            'user' => User::query()->find($id) ?? abort(404),
         ]);
     }
 }
@@ -282,26 +281,19 @@ If you are authorizing controller actions via policies, you may use the `Authori
 namespace App\Http\Controllers;
 
 use App\Models\Comment;
-use App\Models\Post;
 use Hypervel\Routing\Attributes\Controllers\Authorize;
 
 class CommentController
 {
-    #[Authorize('create', [Comment::class, 'post'])]
-    public function store(Post $post)
-    {
-        // ...
-    }
-
-    #[Authorize('delete', 'comment')]
-    public function destroy(Comment $comment)
+    #[Authorize('create', Comment::class)]
+    public function store(int $postId)
     {
         // ...
     }
 }
 ```
 
-The first argument is the ability you wish to authorize. The second argument is the model class, route parameter, or parameters that should be passed to the policy.
+The first argument is the ability you wish to authorize. The second argument is the model class or classes that should be passed to the policy. The attribute cannot authorize an action against a model instance, since a route parameter is a plain value. To authorize a model the controller has retrieved, [authorize the action](/docs/{{version}}/authorization#via-the-gate-facade) in the controller method or in the request's [form request](/docs/{{version}}/validation#authorizing-form-requests).
 
 <a name="resource-controllers"></a>
 ## Resource Controllers
@@ -333,15 +325,6 @@ Route::resources([
 ]);
 ```
 
-The `softDeletableResources` method registers many resource controllers that all use the `withTrashed` method:
-
-```php
-Route::softDeletableResources([
-    'photos' => PhotoController::class,
-    'posts' => PostController::class,
-]);
-```
-
 <a name="actions-handled-by-resource-controllers"></a>
 #### Actions Handled by Resource Controllers
 
@@ -359,47 +342,30 @@ Route::softDeletableResources([
 
 </div>
 
-<a name="customizing-missing-model-behavior"></a>
-#### Customizing Missing Model Behavior
-
-Typically, a 404 HTTP response will be generated if an implicitly bound resource model is not found. However, you may customize this behavior by calling the `missing` method when defining your resource route. The `missing` method accepts a closure that will be invoked if an implicitly bound model cannot be found for any of the resource's routes:
-
-```php
-use App\Http\Controllers\PhotoController;
-use Hypervel\Http\Request;
-use Hypervel\Support\Facades\Redirect;
-
-Route::resource('photos', PhotoController::class)
-    ->missing(function (Request $request) {
-        return Redirect::route('photos.index');
-    });
-```
-
-<a name="soft-deleted-models"></a>
-#### Soft Deleted Models
-
-Typically, implicit model binding will not retrieve models that have been [soft deleted](/docs/{{version}}/eloquent#soft-deleting), and will instead return a 404 HTTP response. However, you can instruct the framework to allow soft deleted models by invoking the `withTrashed` method when defining your resource route:
-
-```php
-use App\Http\Controllers\PhotoController;
-
-Route::resource('photos', PhotoController::class)->withTrashed();
-```
-
-Calling `withTrashed` with no arguments will allow soft deleted models for the `show`, `edit`, and `update` resource routes. You may specify a subset of these routes by passing an array to the `withTrashed` method:
-
-```php
-Route::resource('photos', PhotoController::class)->withTrashed(['show']);
-```
-
 <a name="specifying-the-resource-model"></a>
 #### Specifying the Resource Model
 
-If you are using [route model binding](/docs/{{version}}/routing#route-model-binding) and would like the resource controller's methods to type-hint a model instance, you may use the `--model` option when generating the controller:
+Resource route parameters such as `{photo}` are plain values, so each controller method [queries for the model](/docs/{{version}}/routing#fetching-models) it needs. If you would like the generated controller's methods to already contain that query, you may use the `--model` option when generating the controller:
 
 ```shell
 php artisan make:controller PhotoController --model=Photo --resource
 ```
+
+The generated methods retrieve the model and return a 404 HTTP response when it does not exist:
+
+```php
+/**
+ * Display the specified resource.
+ */
+public function show(string $id)
+{
+    $photo = Photo::query()->find($id) ?? abort(404);
+
+    // ...
+}
+```
+
+Since the query is part of the controller, it is also where you eager load relationships, include [soft deleted](/docs/{{version}}/eloquent#soft-deleting) models using `withTrashed`, or respond to a missing model in some other way.
 
 <a name="generating-form-requests"></a>
 #### Generating Form Requests
@@ -476,7 +442,20 @@ This route will register a nested resource that may be accessed with URIs like t
 <a name="scoping-nested-resources"></a>
 #### Scoping Nested Resources
 
-Hypervel's [implicit model binding](/docs/{{version}}/routing#implicit-model-binding-scoping) feature can automatically scope nested bindings such that the resolved child model is confirmed to belong to the parent model. By using the `scoped` method when defining your nested resource, you may enable automatic scoping as well as instruct Hypervel which field the child resource should be retrieved by. For more information on how to accomplish this, please see the documentation on [scoping resource routes](#restful-scoping-resource-routes).
+A nested resource's controller methods receive both route values. To confirm that the child model belongs to the parent model, [retrieve the child through the parent's relationship](/docs/{{version}}/routing#fetching-nested-models):
+
+```php
+/**
+ * Display the specified resource.
+ */
+public function show(int $photoId, int $id)
+{
+    $photo = Photo::query()->find($photoId) ?? abort(404);
+    $comment = $photo->comments()->find($id) ?? abort(404);
+
+    // ...
+}
+```
 
 <a name="shallow-nesting"></a>
 #### Shallow Nesting
@@ -536,27 +515,6 @@ The example above generates the following URI for the resource's `show` route:
 ```text
 /users/{admin_user}
 ```
-
-<a name="restful-scoping-resource-routes"></a>
-### Scoping Resource Routes
-
-Hypervel's [scoped implicit model binding](/docs/{{version}}/routing#implicit-model-binding-scoping) feature can automatically scope nested bindings such that the resolved child model is confirmed to belong to the parent model. By using the `scoped` method when defining your nested resource, you may enable automatic scoping as well as instruct Hypervel which field the child resource should be retrieved by:
-
-```php
-use App\Http\Controllers\PhotoCommentController;
-
-Route::resource('photos.comments', PhotoCommentController::class)->scoped([
-    'comment' => 'slug',
-]);
-```
-
-This route will register a scoped nested resource that may be accessed with URIs like the following:
-
-```text
-/photos/{photo}/comments/{comment:slug}
-```
-
-When using a custom keyed implicit binding as a nested route parameter, Hypervel will automatically scope the query to retrieve the nested model by its parent using conventions to guess the relationship name on the parent. In this case, it will be assumed that the `Photo` model has a relationship named `comments` (the plural of the route parameter name) which can be used to retrieve the `Comment` model.
 
 <a name="restful-localizing-resource-uris"></a>
 ### Localizing Resource URIs

@@ -173,8 +173,6 @@ Hypervel includes a variety of global "helper" PHP functions. Many of these func
 <div class="collection-method-list" markdown="1">
 
 [abort](#method-abort)
-[abort_if](#method-abort-if)
-[abort_unless](#method-abort-unless)
 [app](#method-app)
 [auth](#method-auth)
 [back](#method-back)
@@ -2386,27 +2384,21 @@ You may also provide the exception's message and custom HTTP response headers th
 abort(403, 'Unauthorized.', $headers);
 ```
 
-<a name="method-abort-if"></a>
-#### `abort_if()` {.collection-method}
-
-The `abort_if` function throws an HTTP exception if a given boolean expression evaluates to `true`:
+The status code must be an error status from 400 to 599. Since `abort` never returns, you may call it inside a condition, or after `??` when a value might be missing:
 
 ```php
-abort_if(! Auth::user()->isAdmin(), 403);
+if (! Auth::user()->isAdmin()) {
+    abort(403);
+}
+
+$flight = Flight::query()->find($id) ?? abort(404);
 ```
 
-Like the `abort` method, you may also provide the exception's response text as the third argument and an array of custom response headers as the fourth argument to the function.
-
-<a name="method-abort-unless"></a>
-#### `abort_unless()` {.collection-method}
-
-The `abort_unless` function throws an HTTP exception if a given boolean expression evaluates to `false`:
+To stop the request with a response you have already built, throw a `Hypervel\Http\Exceptions\HttpResponseException`:
 
 ```php
-abort_unless(Auth::user()->isAdmin(), 403);
+throw new HttpResponseException($response);
 ```
-
-Like the `abort` method, you may also provide the exception's response text as the third argument and an array of custom response headers as the fourth argument to the function.
 
 <a name="method-app"></a>
 #### `app()` {.collection-method}

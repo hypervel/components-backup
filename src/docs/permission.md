@@ -915,21 +915,6 @@ Route::get('/api/admin', [AdminController::class, 'index'])
     ->middleware('role:manager,api');
 ```
 
-If a route returns a 404 response where you expect a 403, route model binding may be running before the permission check. You may [sort the middleware](/docs/{{version}}/middleware#sorting-middleware) so the package's middleware runs before `SubstituteBindings`:
-
-```php
-use Hypervel\Foundation\Configuration\Middleware;
-use Hypervel\Permission\Middleware\PermissionMiddleware;
-use Hypervel\Routing\Middleware\SubstituteBindings;
-
-->withMiddleware(function (Middleware $middleware): void {
-    $middleware->prependToPriorityList(
-        before: SubstituteBindings::class,
-        prepend: PermissionMiddleware::class,
-    );
-})
-```
-
 <a name="controller-middleware"></a>
 ### Controller Middleware
 
@@ -1515,7 +1500,7 @@ class SetPermissionsTeam
 }
 ```
 
-Add the middleware to the `web` group, and [sort it](/docs/{{version}}/middleware#sorting-middleware) before `SubstituteBindings` so the team is set before route model binding and authorization middleware run:
+Add the middleware to the `web` group, and [sort it](/docs/{{version}}/middleware#sorting-middleware) before `SubstituteBindings` so the team is set before authorization middleware runs:
 
 ```php
 use App\Http\Middleware\SetPermissionsTeam;

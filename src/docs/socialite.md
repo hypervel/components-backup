@@ -214,22 +214,26 @@ If your application resolves provider credentials at runtime, you may use the `s
 use App\Models\Tenant;
 use Hypervel\Socialite\Socialite;
 
-Route::get('/{tenant}/auth/github/redirect', function (Tenant $tenant) {
+Route::get('/{tenant}/auth/github/redirect', function (string $slug) {
+    $tenant = Tenant::query()->where('slug', $slug)->first() ?? abort(404);
+
     return Socialite::driver('github')
         ->setConfig([
             'client_id' => $tenant->github_client_id,
             'client_secret' => $tenant->github_client_secret,
-            'redirect' => route('github.callback', ['tenant' => $tenant]),
+            'redirect' => route('github.callback', ['tenant' => $tenant->slug]),
         ])
         ->redirect();
 })->name('github.redirect');
 
-Route::get('/{tenant}/auth/github/callback', function (Tenant $tenant) {
+Route::get('/{tenant}/auth/github/callback', function (string $slug) {
+    $tenant = Tenant::query()->where('slug', $slug)->first() ?? abort(404);
+
     $user = Socialite::driver('github')
         ->setConfig([
             'client_id' => $tenant->github_client_id,
             'client_secret' => $tenant->github_client_secret,
-            'redirect' => route('github.callback', ['tenant' => $tenant]),
+            'redirect' => route('github.callback', ['tenant' => $tenant->slug]),
         ])
         ->user();
 
@@ -263,7 +267,7 @@ If you only need to override the callback URL for the current request, you may u
 
 ```php
 return Socialite::driver('github')
-    ->redirectUrl(route('github.callback', ['tenant' => $tenant]))
+    ->redirectUrl(route('github.callback', ['tenant' => $tenant->slug]))
     ->redirect();
 ```
 

@@ -875,7 +875,7 @@ Broadcaster::authorizeChannelsUsing(function (Request $request, string $channel)
 });
 ```
 
-If the callback returns `null`, the authorization request will be denied. Otherwise, Hypervel will use the returned name to find the matching `Broadcast::channel` definition. If you return a string, Hypervel searches every registration. You may instead return an `AuthorizedChannel` instance to search only registrations made without the `global` option, or pass `global: true` to search only those made with `['global' => true]`. Its optional `authorizeUser` callback receives the authenticated user and may deny the request before model binding and your channel callback run. The `private-` and `presence-` prefixes have already been removed before the callback is invoked. The original channel name is still used to sign the authorization response.
+If the callback returns `null`, the authorization request will be denied. Otherwise, Hypervel will use the returned name to find the matching `Broadcast::channel` definition. If you return a string, Hypervel searches every registration. You may instead return an `AuthorizedChannel` instance to search only registrations made without the `global` option, or pass `global: true` to search only those made with `['global' => true]`. Its optional `authorizeUser` callback receives the authenticated user and may deny the request before your channel callback runs. The `private-` and `presence-` prefixes have already been removed before the callback is invoked. The original channel name is still used to sign the authorization response.
 
 You should register the callback in the `boot` method of a service provider. The callback is shared by every broadcaster for the lifetime of the worker. During tests, you may remove it by passing `null` to the `authorizeChannelsUsing` method.
 
@@ -1169,22 +1169,12 @@ You may view a list of your application's broadcast authorization callbacks usin
 php artisan channel:list
 ```
 
-<a name="authorization-callback-model-binding"></a>
-#### Authorization Callback Model Binding
+<a name="authorization-callback-parameters"></a>
+#### Authorization Callback Parameters
 
-Just like HTTP routes, channel routes may also take advantage of implicit and explicit [route model binding](/docs/{{version}}/routing#route-model-binding). For example, instead of receiving a string or numeric order ID, you may request an actual `Order` model instance:
+Wildcard parameters are passed to the callback as strings. When the callback types a parameter as `int`, as the `$orderId` parameter above does, Hypervel passes an integer and denies authorization when the value is not a whole number.
 
-```php
-use App\Models\Order;
-use App\Models\User;
-
-Broadcast::channel('orders.{order}', function (User $user, Order $order) {
-    return $user->id === $order->user_id;
-});
-```
-
-> [!WARNING]
-> Unlike HTTP route model binding, channel model binding does not support automatic [implicit model binding scoping](/docs/{{version}}/routing#implicit-model-binding-scoping). However, this is rarely a problem because most channels can be scoped based on a single model's unique, primary key.
+Hypervel does not have [route model binding](/docs/{{version}}/routing#fetching-models), so an authorization callback may not type-hint an Eloquent model after the user. Instead, the callback should receive the wildcard value and query for the model it needs.
 
 <a name="authorization-callback-authentication"></a>
 #### Authorization Callback Authentication
@@ -1211,10 +1201,10 @@ Next, register your channel in your `routes/channels.php` file:
 ```php
 use App\Broadcasting\OrderChannel;
 
-Broadcast::channel('orders.{order}', OrderChannel::class);
+Broadcast::channel('orders.{orderId}', OrderChannel::class);
 ```
 
-Finally, you may place the authorization logic for your channel in the channel class' `join` method. This `join` method will house the same logic you would have typically placed in your channel authorization closure. You may also take advantage of channel model binding:
+Finally, you may place the authorization logic for your channel in the channel class' `join` method. This `join` method will house the same logic you would have typically placed in your channel authorization closure:
 
 ```php
 <?php
@@ -1234,9 +1224,9 @@ class OrderChannel
     /**
      * Authenticate the user's access to the channel.
      */
-    public function join(User $user, Order $order): array|bool
+    public function join(User $user, int $orderId): array|bool
     {
-        return $user->id === $order->user_id;
+        return $user->id === Order::query()->find($orderId)?->user_id;
     }
 }
 ```

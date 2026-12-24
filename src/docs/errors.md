@@ -508,6 +508,12 @@ Some exceptions describe HTTP error codes from the server. For example, this may
 abort(404);
 ```
 
+The `abort` helper is also how a route responds to a request for a model that does not exist. Hypervel does not convert a `ModelNotFoundException` or `RecordNotFoundException` into a 404 response. These exceptions are reported like any other error, so a request that names a model should [retrieve it and abort](/docs/{{version}}/routing#fetching-models) when it is missing:
+
+```php
+$post = Post::query()->find($id) ?? abort(404);
+```
+
 <a name="custom-http-error-pages"></a>
 ### Custom HTTP Error Pages
 

@@ -252,12 +252,12 @@ class UserController extends Controller
     /**
      * Show the profile for the given user.
      */
-    public function show(string $id): View
+    public function show(int $id): View
     {
         Log::info('Showing the user profile for user: {id}', ['id' => $id]);
 
         return view('user.profile', [
-            'user' => User::findOrFail($id)
+            'user' => User::query()->find($id) ?? abort(404),
         ]);
     }
 }

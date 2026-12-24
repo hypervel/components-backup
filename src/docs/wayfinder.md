@@ -74,12 +74,6 @@ php artisan wayfinder:generate --skip-actions
 php artisan wayfinder:generate --skip-routes
 ```
 
-The `--skip-database` option skips the database schema when typing route model bindings and reads the model's `@property` docblocks instead. Use it when the database is unreachable at build time. Eloquent casts are still used, and bindings without a matching cast or `@property` tag fall back to `string | number | boolean`:
-
-```shell
-php artisan wayfinder:generate --skip-database
-```
-
 When the Vite plugin regenerates Wayfinder output during every build, the generated directories may be added to your application's `.gitignore` file. If your deployment does not install Composer dependencies or run the generator, commit the generated files instead and regenerate them whenever your routes or controllers change.
 
 <a name="deploying-with-cached-routes"></a>
@@ -138,21 +132,9 @@ show({ post: 1 });
 
 update([1, 2]);
 update({ post: 1, author: 2 });
-update({ post: { id: 1 }, author: { id: 2 } });
 ```
 
-When a route uses a custom binding key, Wayfinder accepts either the key value or an object containing that key:
-
-```php
-Route::get('/posts/{post:slug}', [PostController::class, 'show']);
-```
-
-```ts
-show('my-first-post');
-show({ slug: 'my-first-post' });
-```
-
-Wayfinder reads supported Eloquent casts, database column metadata, and model PHPDoc to generate the parameter's TypeScript type. Boolean path and query values are rendered as `1` and `0`, matching Hypervel's URL generator.
+Wayfinder generates each parameter's TypeScript type from the controller method parameter that receives the route value. An `int` or `float` parameter becomes `number`, `string` becomes `string`, and `bool` becomes `boolean`. Any other parameter accepts `string | number | boolean`. Boolean path and query values are rendered as `1` and `0`, matching Hypervel's URL generator.
 
 Optional trailing route parameters may be omitted using `undefined` or `null`. Earlier optional segments may not be skipped when a later segment is supplied, because doing so would change the segment's position:
 

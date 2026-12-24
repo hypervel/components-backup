@@ -190,7 +190,7 @@ Register the resolver only during application boot. The registration is shared b
 The `route` helper may be used to generate URLs to [named routes](/docs/{{version}}/routing#named-routes). Named routes allow you to generate URLs without being coupled to the actual URL defined on the route. Therefore, if the route's URL changes, no changes need to be made to your calls to the `route` function. For example, imagine your application contains a route defined like the following:
 
 ```php
-Route::get('/post/{post}', function (Post $post) {
+Route::get('/post/{post}', function (int $postId) {
     // ...
 })->name('post.show');
 ```
@@ -206,7 +206,7 @@ echo route('post.show', ['post' => 1]);
 Of course, the `route` helper may also be used to generate URLs for routes with multiple parameters:
 
 ```php
-Route::get('/post/{post}/comment/{comment}', function (Post $post, Comment $comment) {
+Route::get('/post/{post}/comment/{comment}', function (int $postId, int $commentId) {
     // ...
 })->name('comment.show');
 
@@ -236,10 +236,10 @@ echo route('post.show', ['post' => new EncodedParameter('hello%20world')]);
 <a name="eloquent-models"></a>
 #### Eloquent Models
 
-You will often be generating URLs using the route key (typically the primary key) of [Eloquent models](/docs/{{version}}/eloquent). For this reason, you may pass Eloquent models as parameter values. The `route` helper will automatically extract the model's route key:
+You will often be generating URLs using the primary key of [Eloquent models](/docs/{{version}}/eloquent). Pass the value the URL should contain, not the model. The `route` helper throws an exception when it is given an Eloquent model:
 
 ```php
-echo route('post.show', ['post' => $post]);
+echo route('post.show', ['post' => $post->id]);
 ```
 
 <a name="signed-urls"></a>
@@ -516,7 +516,7 @@ During a request, `URL::defaults` merges values for that request. Outside a requ
 <a name="url-defaults-middleware-priority"></a>
 #### URL Defaults and Middleware Priority
 
-Setting URL default values can interfere with Hypervel's handling of implicit model bindings. Therefore, you should [prioritize your middleware](/docs/{{version}}/middleware#sorting-middleware) that set URL defaults to be executed before Hypervel's own `SubstituteBindings` middleware. You can accomplish this using the `priority` middleware method in your application's `bootstrap/app.php` file:
+Setting URL default values can interfere with Hypervel's handling of [implicit enum bindings](/docs/{{version}}/routing#implicit-enum-binding). Therefore, you should [prioritize your middleware](/docs/{{version}}/middleware#sorting-middleware) that set URL defaults to be executed before Hypervel's own `SubstituteBindings` middleware. You can accomplish this using the `priority` middleware method in your application's `bootstrap/app.php` file:
 
 ```php
 ->withMiddleware(function (Middleware $middleware): void {

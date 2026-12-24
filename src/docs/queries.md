@@ -105,7 +105,7 @@ $user = DB::table('users')->where('name', 'John')->first();
 return $user->email;
 ```
 
-If you would like to retrieve a single row from a database table, but throw a `Hypervel\Database\RecordNotFoundException` if no matching row is found, you may use the `firstOrFail` method. If the `RecordNotFoundException` is not caught, a 404 HTTP response is automatically sent back to the client:
+If you would like to retrieve a single row from a database table, but throw a `Hypervel\Database\RecordNotFoundException` if no matching row is found, you may use the `firstOrFail` method. Use it for a row your code needs to exist: the exception is reported like any other error and is not converted into a 404 HTTP response. For a row named by the request, use `first() ?? abort(404)`:
 
 ```php
 $user = DB::table('users')->where('name', 'John')->firstOrFail();

@@ -849,9 +849,9 @@ The `status` property contains a `Hypervel\Ai\Enums\MessageStatus` instance. A t
 Before continuing a conversation via an ID provided by your application's frontend, you should verify that the conversation was stored for the given participant:
 
 ```php
-abort_unless($store->conversationBelongsTo(
-    $conversationId, $user->getMorphClass(), $user->getKey()
-), 403);
+if (! $store->conversationBelongsTo($conversationId, $user->getMorphClass(), $user->getKey())) {
+    abort(403);
+}
 ```
 
 If the most recent turn is paused awaiting [tool approval](#human-tool-approval), you may render its pending tool calls after a page reload without resuming the run:
@@ -2909,7 +2909,9 @@ use Hypervel\Support\Facades\Gate;
 use Hypervel\Support\Facades\Route;
 use Hypervel\Validation\Rule;
 
-Route::post('/chat/{conversation}', function (Request $request, Conversation $conversation) {
+Route::post('/chat/{conversation}', function (Request $request, string $id) {
+    $conversation = Conversation::query()->find($id) ?? abort(404);
+
     Gate::authorize('view', $conversation);
 
     $validated = $request->validate([

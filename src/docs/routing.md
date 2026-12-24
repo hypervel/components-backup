@@ -9,6 +9,7 @@
 - [Route Parameters](#route-parameters)
     - [Required Parameters](#required-parameters)
     - [Optional Parameters](#parameters-optional-parameters)
+    - [Integer Parameters](#parameters-integer-parameters)
     - [Regular Expression Constraints](#parameters-regular-expression-constraints)
 - [Named Routes](#named-routes)
 - [Route Metadata](#route-metadata)
@@ -19,10 +20,10 @@
     - [Port Routing](#route-group-port-routing)
     - [Route Prefixes](#route-group-prefixes)
     - [Route Name Prefixes](#route-group-name-prefixes)
-- [Route Model Binding](#route-model-binding)
-    - [Implicit Binding](#implicit-binding)
-    - [Implicit Enum Binding](#implicit-enum-binding)
-    - [Explicit Binding](#explicit-binding)
+- [Fetching Models](#fetching-models)
+    - [Nested Models](#fetching-nested-models)
+    - [Soft Deleted Models](#fetching-soft-deleted-models)
+- [Implicit Enum Binding](#implicit-enum-binding)
 - [Fallback Routes](#fallback-routes)
 - [Rate Limiting](#rate-limiting)
     - [Defining Rate Limiters](#defining-rate-limiters)
@@ -202,7 +203,7 @@ The `route:list` Artisan command can easily provide an overview of all of the ro
 php artisan route:list
 ```
 
-The output includes custom binding fields such as `{post:slug}` and the file and line where each closure route is defined.
+The output includes the file and line where each closure route is defined.
 
 By default, the route middleware that are assigned to each route will not be displayed in the `route:list` output; however, you can instruct Hypervel to display the route middleware and middleware group names by adding the `-v` option to the command:
 
@@ -344,6 +345,19 @@ Route::get('/user/{name?}', function (?string $name = 'John') {
     return $name;
 });
 ```
+
+<a name="parameters-integer-parameters"></a>
+### Integer Parameters
+
+Route parameters are strings. When a route callback or controller method types a parameter as `int`, Hypervel passes the value as an integer and returns a 404 HTTP response when the URI segment is not a whole number:
+
+```php
+Route::get('/user/{id}', function (int $id) {
+    return 'User '.$id;
+});
+```
+
+Only the plain form of a number is accepted, so `/user/7` reaches the route while `/user/07`, `/user/+7`, `/user/7.0` and a number too large for a PHP integer all receive a 404 response.
 
 <a name="parameters-regular-expression-constraints"></a>
 ### Regular Expression Constraints
@@ -654,147 +668,90 @@ Route::name('admin.')->group(function () {
 });
 ```
 
-<a name="route-model-binding"></a>
-## Route Model Binding
+<a name="fetching-models"></a>
+## Fetching Models
 
-When injecting a model ID to a route or controller action, you will often query the database to retrieve the model that corresponds to that ID. Hypervel route model binding provides a convenient way to automatically inject the model instances directly into your routes. For example, instead of injecting a user's ID, you can inject the entire `User` model instance that matches the given ID.
+Hypervel does not have route model binding. A route receives the values in its URI, and the route callback or controller method queries for the models it needs. Since the query is part of your own code, you choose which relationships to eager load, which columns to select, and what happens when no model matches.
 
-<a name="implicit-binding"></a>
-### Implicit Binding
-
-Hypervel automatically resolves Eloquent models defined in routes or controller actions whose type-hinted variable names match a route segment name. For example:
+To return a 404 HTTP response when the URI names a model that does not exist, combine the `find` or `first` method with the `abort` helper:
 
 ```php
 use App\Models\User;
 
-Route::get('/users/{user}', function (User $user) {
+Route::get('/users/{id}', function (int $id) {
+    $user = User::query()->find($id) ?? abort(404);
+
     return $user->email;
 });
 ```
 
-Since the `$user` variable is type-hinted as the `App\Models\User` Eloquent model and the variable name matches the `{user}` URI segment, Hypervel will automatically inject the model instance that has an ID matching the corresponding value from the request URI. If a matching model instance is not found in the database, a 404 HTTP response will automatically be generated.
-
-Of course, implicit binding is also possible when using controller methods. Again, note the `{user}` URI segment matches the `$user` variable in the controller which contains an `App\Models\User` type-hint:
+Of course, the same approach is used in controller methods:
 
 ```php
 use App\Http\Controllers\UserController;
 use App\Models\User;
 
 // Route definition...
-Route::get('/users/{user}', [UserController::class, 'show']);
+Route::get('/users/{id}', [UserController::class, 'show']);
 
 // Controller method definition...
-public function show(User $user)
+public function show(int $id)
 {
+    $user = User::query()->with('profile')->find($id) ?? abort(404);
+
     return view('user.profile', ['user' => $user]);
 }
 ```
 
-<a name="implicit-soft-deleted-models"></a>
-#### Soft Deleted Models
+To retrieve a model using a column other than its primary key, query for that column:
 
-Typically, implicit model binding will not retrieve models that have been [soft deleted](/docs/{{version}}/eloquent#soft-deleting). However, you may instruct the implicit binding to retrieve these models by chaining the `withTrashed` method onto your route's definition:
+```php
+use App\Models\Post;
+
+Route::get('/posts/{slug}', function (string $slug) {
+    return Post::query()->where('slug', $slug)->first() ?? abort(404);
+});
+```
+
+Since the lookup is your own code, you are free to respond to a missing model in any way you like, such as redirecting to another route instead of returning a 404 response.
+
+> [!WARNING]
+> A route callback or controller method may not type-hint an Eloquent model. Hypervel rejects the route with an error that names the parameter, and [static analysis](/docs/{{version}}/static-analysis#model-route-parameters) reports the same mistake. The `findOrFail`, `firstOrFail`, and `sole` methods are intended for a model your code needs to exist: their exception is [not converted into a 404 response](/docs/{{version}}/eloquent#not-found-exceptions).
+
+The `find` method never matches a value that cannot be one of the model's keys. A value that is not a number does not match an integer key, and a malformed UUID or ULID does not match a model using the `HasUuids` or `HasUlids` trait, so you may pass a string route parameter to `find` as it is.
+
+<a name="fetching-nested-models"></a>
+### Nested Models
+
+When a URI names a parent model and one of its children, fetch the child through the parent's relationship. A child that belongs to another parent is then not found:
 
 ```php
 use App\Models\User;
 
-Route::get('/users/{user}', function (User $user) {
+Route::get('/users/{userId}/posts/{slug}', function (int $userId, string $slug) {
+    $user = User::query()->find($userId) ?? abort(404);
+
+    return $user->posts()->where('slug', $slug)->first() ?? abort(404);
+});
+```
+
+<a name="fetching-soft-deleted-models"></a>
+### Soft Deleted Models
+
+Queries do not retrieve models that have been [soft deleted](/docs/{{version}}/eloquent#soft-deleting). If a route should retrieve these models, add the `withTrashed` method to its query:
+
+```php
+use App\Models\User;
+
+Route::get('/users/{id}', function (int $id) {
+    $user = User::query()->withTrashed()->find($id) ?? abort(404);
+
     return $user->email;
-})->withTrashed();
-```
-
-<a name="customizing-the-default-key-name"></a>
-#### Customizing the Key
-
-Sometimes you may wish to resolve Eloquent models using a column other than `id`. To do so, you may specify the column in the route parameter definition:
-
-```php
-use App\Models\Post;
-
-Route::get('/posts/{post:slug}', function (Post $post) {
-    return $post;
 });
 ```
-
-If you would like model binding to always use a database column other than `id` when retrieving a given model class, you may apply the `RouteKey` attribute to the Eloquent model:
-
-```php
-use Hypervel\Database\Eloquent\Attributes\RouteKey;
-use Hypervel\Database\Eloquent\Model;
-
-#[RouteKey('slug')]
-class Post extends Model
-{
-    // ...
-}
-```
-
-<a name="implicit-model-binding-scoping"></a>
-#### Custom Keys and Scoping
-
-When implicitly binding multiple Eloquent models in a single route definition, you may wish to scope the second Eloquent model such that it must be a child of the previous Eloquent model. For example, consider this route definition that retrieves a blog post by slug for a specific user:
-
-```php
-use App\Models\Post;
-use App\Models\User;
-
-Route::get('/users/{user}/posts/{post:slug}', function (User $user, Post $post) {
-    return $post;
-});
-```
-
-When using a custom keyed implicit binding as a nested route parameter, Hypervel will automatically scope the query to retrieve the nested model by its parent using conventions to guess the relationship name on the parent. In this case, it will be assumed that the `User` model has a relationship named `posts` (the plural form of the route parameter name) which can be used to retrieve the `Post` model.
-
-If you wish, you may instruct Hypervel to scope "child" bindings even when a custom key is not provided. To do so, you may invoke the `scopeBindings` method when defining your route:
-
-```php
-use App\Models\Post;
-use App\Models\User;
-
-Route::get('/users/{user}/posts/{post}', function (User $user, Post $post) {
-    return $post;
-})->scopeBindings();
-```
-
-Or, you may instruct an entire group of route definitions to use scoped bindings:
-
-```php
-Route::scopeBindings()->group(function () {
-    Route::get('/users/{user}/posts/{post}', function (User $user, Post $post) {
-        return $post;
-    });
-});
-```
-
-Similarly, you may explicitly instruct Hypervel to not scope bindings by invoking the `withoutScopedBindings` method:
-
-```php
-Route::get('/users/{user}/posts/{post:slug}', function (User $user, Post $post) {
-    return $post;
-})->withoutScopedBindings();
-```
-
-<a name="customizing-missing-model-behavior"></a>
-#### Customizing Missing Model Behavior
-
-Typically, a 404 HTTP response will be generated if an implicitly bound model is not found. However, you may customize this behavior by calling the `missing` method when defining your route. The `missing` method accepts a closure that will be invoked if an implicitly bound model cannot be found:
-
-```php
-use App\Http\Controllers\LocationsController;
-use Hypervel\Http\Request;
-use Hypervel\Support\Facades\Redirect;
-
-Route::get('/locations/{location:slug}', [LocationsController::class, 'show'])
-    ->name('locations.view')
-    ->missing(function (Request $request) {
-        return Redirect::route('locations.index');
-    });
-```
-
-When a model declares an integer primary key, a malformed integer or a value outside PHP's integer range does not match that key. A custom route binding may still look up the value using another field, such as a slug.
 
 <a name="implicit-enum-binding"></a>
-### Implicit Enum Binding
+## Implicit Enum Binding
 
 PHP 8.1 introduced support for [Enums](https://www.php.net/manual/en/language.enumerations.backed.php). To complement this feature, Hypervel allows you to type-hint a [string-backed Enum](https://www.php.net/manual/en/language.enumerations.backed.php) on your route definition and Hypervel will only invoke the route if that route segment corresponds to a valid Enum value. Otherwise, a 404 HTTP response will be returned automatically. For example, given the following Enum:
 
@@ -819,82 +776,6 @@ use Hypervel\Support\Facades\Route;
 Route::get('/categories/{category}', function (Category $category) {
     return $category->value;
 });
-```
-
-<a name="explicit-binding"></a>
-### Explicit Binding
-
-You are not required to use Hypervel's implicit, convention based model resolution in order to use model binding. You can also explicitly define how route parameters correspond to models. To register an explicit binding, use the router's `model` method to specify the class for a given parameter. You should define your explicit model bindings at the beginning of the `boot` method of your `AppServiceProvider` class:
-
-```php
-use App\Models\User;
-use Hypervel\Support\Facades\Route;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Route::model('user', User::class);
-}
-```
-
-Next, define a route that contains a `{user}` parameter:
-
-```php
-use App\Models\User;
-
-Route::get('/users/{user}', function (User $user) {
-    // ...
-});
-```
-
-Since we have bound all `{user}` parameters to the `App\Models\User` model, an instance of that class will be injected into the route. So, for example, a request to `users/1` will inject the `User` instance from the database which has an ID of `1`.
-
-If a matching model instance is not found in the database, a 404 HTTP response will be automatically generated.
-
-<a name="customizing-the-resolution-logic"></a>
-#### Customizing the Resolution Logic
-
-If you wish to define your own model binding resolution logic, you may use the `Route::bind` method. The closure you pass to the `bind` method will receive the value of the URI segment and should return the instance of the class that should be injected into the route. Again, this customization should take place in the `boot` method of your application's `AppServiceProvider`:
-
-```php
-use App\Models\User;
-use Hypervel\Support\Facades\Route;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    Route::bind('user', function (string $value) {
-        return User::where('name', $value)->firstOrFail();
-    });
-}
-```
-
-Alternatively, you may override the `resolveRouteBinding` method on your Eloquent model. This method will receive the value of the URI segment and should return the instance of the class that should be injected into the route:
-
-```php
-/**
- * Retrieve the model for a bound value.
- */
-public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-{
-    return $this->where('name', $value)->firstOrFail();
-}
-```
-
-If a route is utilizing [implicit binding scoping](#implicit-model-binding-scoping), the `resolveChildRouteBinding` method will be used to resolve the child binding of the parent model:
-
-```php
-/**
- * Retrieve the child model for a bound value.
- */
-public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-{
-    return parent::resolveChildRouteBinding($childType, $value, $field);
-}
 ```
 
 <a name="fallback-routes"></a>
