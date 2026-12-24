@@ -17,6 +17,7 @@ use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\Hashed;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Eloquent\MissingAttributeException;
@@ -35,6 +36,7 @@ use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Carbon;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\DB;
+use Hypervel\Support\Facades\Hash;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
@@ -539,6 +541,22 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
 
         (new Airline)->latestSighting();
     }
+
+    public function testAHashedColumnStoresAHashOfWhatIsWritten(): void
+    {
+        $account = new Account;
+        $account->password = 'secret';
+
+        $hash = $account->getAttributes()['password'];
+
+        $this->assertTrue(Hash::check('secret', $hash));
+        $this->assertSame($hash, $account->password);
+
+        // A value that is already a hash is stored as it is, which is how a factory gives many models one hash.
+        $account->password = $existing = Hash::make('other');
+
+        $this->assertSame($existing, $account->getAttributes()['password']);
+    }
 }
 
 enum FlightStatus: string
@@ -677,6 +695,17 @@ class SightingColumns extends Columns
     public int $airline_id;
 
     public CarbonImmutable $seen_at;
+}
+
+class AccountColumns extends Columns
+{
+    #[Hashed]
+    public string $password;
+}
+
+#[UseColumns(AccountColumns::class)]
+class Account extends Model
+{
 }
 
 #[UseColumns(LogbookColumns::class)]

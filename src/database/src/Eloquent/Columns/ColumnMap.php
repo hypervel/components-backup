@@ -18,6 +18,8 @@ use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
 use Hypervel\Database\Eloquent\Casts\AsFluent;
 use Hypervel\Database\Eloquent\Casts\AsHtmlString;
 use Hypervel\Database\Eloquent\Casts\AsStringable;
@@ -39,7 +41,9 @@ use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionUnionType;
 
+use function array_filter;
 use function class_exists;
+use function count;
 use function enum_exists;
 use function explode;
 use function get_parent_class;
@@ -47,6 +51,7 @@ use function implode;
 use function interface_exists;
 use function is_a;
 use function is_subclass_of;
+use function preg_match;
 use function sort;
 use function sprintf;
 use function str_starts_with;
@@ -207,19 +212,40 @@ class ColumnMap
                 ));
             }
 
+            // PHP ignores an attribute it cannot resolve, so a marker without its use line, or misspelled, would do nothing.
+            foreach ($property->getAttributes() as $attribute) {
+                if (! class_exists($attribute->getName())) {
+                    throw new LogicException(sprintf(
+                        'The attribute #[%s] on the column [%s] of [%s] names a class that does not exist. Check its use line and its spelling.',
+                        $attribute->getName(),
+                        $name,
+                        $columns,
+                    ));
+                }
+            }
+
             [$type, $nullable[$name]] = self::declaredType($property, $columns);
 
-            $cast = $property->getAttributes(Cast::class)[0] ?? null;
+            $cast = ($property->getAttributes(Cast::class)[0] ?? null)?->newInstance();
             $decimal = $property->getAttributes(Decimal::class)[0] ?? null;
             $dateOnly = $property->getAttributes(DateOnly::class) !== [];
+            $encrypted = $property->getAttributes(Encrypted::class) !== [];
+            $hashed = $property->getAttributes(Hashed::class) !== [];
             $isDate = $type === BaseCarbonImmutable::class || $type === CarbonImmutable::class;
 
-            if (($cast !== null ? 1 : 0) + ($decimal !== null ? 1 : 0) + ($dateOnly ? 1 : 0) > 1) {
-                throw new LogicException(sprintf('The column [%s] on [%s] can have only one of #[Cast], #[Decimal] and #[DateOnly].', $name, $columns));
+            // A collection cast says how a collection is built, so it is the one cast encryption can sit beside.
+            $encryptedCollection = $encrypted && $cast?->type === AsCollection::class;
+
+            if (count(array_filter([$cast !== null && ! $encryptedCollection, $decimal !== null, $dateOnly, $encrypted, $hashed])) > 1) {
+                throw new LogicException(sprintf(
+                    'The column [%s] on [%s] can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted] and #[Hashed]. An #[Encrypted] column can have a #[Cast] of [%s].',
+                    $name,
+                    $columns,
+                    AsCollection::class,
+                ));
             }
 
             if ($cast !== null) {
-                $cast = $cast->newInstance();
                 // Cast names are matched as the model matches them, whatever their case.
                 $castName = trim(strtolower($cast->type));
 
@@ -257,8 +283,38 @@ class ColumnMap
                     ));
                 }
 
+                if (! class_exists($cast->type)) {
+                    throw new LogicException(sprintf(
+                        'The #[Cast] on the column [%s] of [%s] names [%s], which is not a cast class. %s',
+                        $name,
+                        $columns,
+                        $cast->type,
+                        match (true) {
+                            $castName === 'encrypted', str_starts_with($castName, 'encrypted:') => 'Mark the column #[Encrypted] beside its real type.',
+                            $castName === 'hashed' => 'Mark the column #[Hashed].',
+                            $castName === 'collection' => sprintf('Type the column as [%s].', Collection::class),
+                            $castName === 'object' => sprintf('Type the column as array, [%s] or [%s].', ArrayObject::class, Fluent::class),
+                            $castName === 'timestamp' => sprintf('Type the column as [%s] and read getTimestamp().', BaseCarbonImmutable::class),
+                            $castName === 'json:unicode' => 'A column that needs its own JSON encoding uses a cast class.',
+                            preg_match('/^(immutable_)?(date|datetime):/', $castName) === 1 => sprintf('Type the column as [%s]. A format belongs where the value is output.', BaseCarbonImmutable::class),
+                            default => "A cast's arguments go after its class name, as in #[Cast(Money::class, 'usd')].",
+                        },
+                    ));
+                }
+
+                if ($cast->type === AsEncryptedCollection::class || $cast->type === AsEncryptedArrayObject::class) {
+                    throw new LogicException(sprintf(
+                        'The [%s] cast on the column [%s] of [%s] is declared by #[Encrypted] beside the property\'s type, not by #[Cast].%s',
+                        $cast->type,
+                        $name,
+                        $columns,
+                        $cast->type === AsEncryptedCollection::class ? sprintf(' A collection that maps its items adds a #[Cast] of [%s] with the same arguments.', AsCollection::class) : '',
+                    ));
+                }
+
                 $kinds[$name] = self::CAST;
-                $casts[$name] = $cast->arguments === [] ? $cast->type : $cast->type . ':' . implode(',', $cast->arguments);
+                $casts[$name] = ($encryptedCollection ? AsEncryptedCollection::class : $cast->type)
+                    . ($cast->arguments === [] ? '' : ':' . implode(',', $cast->arguments));
             } elseif ($decimal !== null) {
                 $scale = $decimal->newInstance()->scale;
 
@@ -276,6 +332,30 @@ class ColumnMap
 
                 $kinds[$name] = self::DATE;
                 $casts[$name] = 'date';
+            } elseif ($encrypted) {
+                $kinds[$name] = self::CAST;
+                // The object types take the class casts, so an encrypted collection is cached and saved like a plain one.
+                $casts[$name] = match (true) {
+                    $type === 'string' => 'encrypted',
+                    $type === 'array' => 'encrypted:array',
+                    $type === ArrayObject::class => AsEncryptedArrayObject::class,
+                    $type === Collection::class => AsEncryptedCollection::class,
+                    is_subclass_of($type, Collection::class) && (new ReflectionClass($type))->isInstantiable() => AsEncryptedCollection::class . ':' . $type,
+                    default => throw new LogicException(sprintf(
+                        'The #[Encrypted] column [%s] on [%s] must be typed as string, array, [%s], or [%s] or a subclass of it that can be built.',
+                        $name,
+                        $columns,
+                        ArrayObject::class,
+                        Collection::class,
+                    )),
+                };
+            } elseif ($hashed) {
+                if ($type !== 'string') {
+                    throw new LogicException(sprintf('The #[Hashed] column [%s] on [%s] must be typed as string.', $name, $columns));
+                }
+
+                $kinds[$name] = self::CAST;
+                $casts[$name] = 'hashed';
             } elseif (isset(self::SCALARS[$type])) {
                 $kinds[$name] = self::SCALARS[$type];
                 $casts[$name] = $type;
@@ -343,6 +423,15 @@ class ColumnMap
                 throw new LogicException(sprintf('The column [%s] on [%s] can have only one of #[DatabaseDefault] and #[DatabaseGenerated].', $name, $columns));
             }
 
+            if (($encrypted || $hashed) && ($default || $generated)) {
+                throw new LogicException(sprintf(
+                    'The #[%s] column [%s] on [%s] cannot be #[DatabaseDefault] or #[DatabaseGenerated]: the database cannot produce its stored value.',
+                    $encrypted ? 'Encrypted' : 'Hashed',
+                    $name,
+                    $columns,
+                ));
+            }
+
             if ($default) {
                 $databaseDefaults[] = $name;
             } elseif ($generated) {
@@ -356,7 +445,11 @@ class ColumnMap
 
                 // Checked by kind, so a decimal, an enum, an int|string identifier and every cast but a binary string are rejected.
                 if ($nullable[$name] || ($kinds[$name] !== self::INT && $kinds[$name] !== self::STRING && $binaryFormat === null)) {
-                    throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable.', $name, $columns));
+                    throw new LogicException(sprintf(
+                        'The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable and is stored as it is: no #[Decimal], #[Encrypted] or #[Hashed], and no #[Cast] other than a binary one.',
+                        $name,
+                        $columns,
+                    ));
                 }
 
                 if ($default || $generated) {
@@ -440,7 +533,7 @@ class ColumnMap
 
                 if ($type !== 'string' || $nullable[$name] || ($kinds[$name] !== self::STRING && $binaryFormat !== strtolower($idMarker))) {
                     throw new LogicException(sprintf(
-                        'The #[%s] column [%s] on [%s] must be a string that is not nullable, stored as text or with #[Cast(AsBinary::class, \'%s\')].',
+                        'The #[%s] column [%s] on [%s] must be a string that is not nullable, stored as it is or with #[Cast(AsBinary::class, \'%s\')].',
                         $idMarker,
                         $name,
                         $columns,
@@ -529,17 +622,21 @@ class ColumnMap
         }
 
         if (is_subclass_of($caster, CastsInboundAttributes::class)) {
-            return;
+            throw new LogicException(sprintf(
+                'The [%s] cast on the column [%s] of [%s] only converts writes, so a read would return the stored value whatever the column\'s type. Use Attribute::set() on the model, #[Hashed], or a cast that also reads.',
+                $class,
+                $name,
+                $columns,
+            ));
         }
 
         if (! is_subclass_of($caster, CastsAttributes::class)) {
             throw new LogicException(sprintf(
-                'The [%s] cast on the column [%s] of [%s] must implement [%s] or [%s].',
+                'The [%s] cast on the column [%s] of [%s] must implement [%s].',
                 $class,
                 $name,
                 $columns,
                 CastsAttributes::class,
-                CastsInboundAttributes::class,
             ));
         }
 
@@ -611,7 +708,7 @@ class ColumnMap
 
         switch ($kind) {
             case self::CAST:
-                throw new LogicException(sprintf('The column [%s] on [%s] has a cast, so its default cannot be stored without a model. Set it in a creating hook.', $name, $columns));
+                throw new LogicException(sprintf('The column [%s] on [%s] is stored through a cast, #[Encrypted] or #[Hashed], so its default cannot be worked out without a model. Set it in a creating hook.', $name, $columns));
             case self::FLOAT:
                 return (float) $value;
             case self::STRING_ENUM:

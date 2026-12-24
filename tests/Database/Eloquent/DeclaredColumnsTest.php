@@ -18,6 +18,8 @@ use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
 use Hypervel\Database\Eloquent\Casts\AsFluent;
 use Hypervel\Database\Eloquent\Casts\AsHtmlString;
 use Hypervel\Database\Eloquent\Casts\AsStringable;
@@ -34,7 +36,9 @@ use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\DeletedAt;
+use Hypervel\Database\Eloquent\Columns\Encrypted;
 use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\Hashed;
 use Hypervel\Database\Eloquent\Columns\Hidden;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\Ulid;
@@ -46,6 +50,7 @@ use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
+use Hypervel\Encryption\Encrypter;
 use Hypervel\Support\CarbonImmutable as FrameworkCarbonImmutable;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Fluent;
@@ -69,6 +74,7 @@ use function explode;
 use function implode;
 use function serialize;
 use function sprintf;
+use function str_repeat;
 use function strlen;
 use function strtoupper;
 use function ucwords;
@@ -182,7 +188,7 @@ class DeclaredColumnsTest extends TestCase
             'protected property' => [ProtectedColumns::class, 'The column [name] on [' . ProtectedColumns::class . '] must be a public, non-static property.'],
             'static property' => [StaticColumns::class, 'The column [name] on [' . StaticColumns::class . '] must be a public, non-static property'],
             'null default' => [NullDefaultColumns::class, 'The column [note] on [' . NullDefaultColumns::class . '] cannot default to null: a nullable column is null until it is set.'],
-            'default on a cast column' => [CastDefaultColumns::class, 'The column [mood] on [' . CastDefaultColumns::class . '] has a cast, so its default cannot be stored without a model. Set it in a creating hook.'],
+            'default on a cast column' => [CastDefaultColumns::class, 'The column [mood] on [' . CastDefaultColumns::class . '] is stored through a cast, #[Encrypted] or #[Hashed], so its default cannot be worked out without a model. Set it in a creating hook.'],
             'default on the key' => [KeyDefaultColumns::class, 'The column [code] on [' . KeyDefaultColumns::class . '] cannot have a default value'],
             'default with a database default' => [DatabaseDefaultedColumns::class, 'The column [votes] on [' . DatabaseDefaultedColumns::class . '] cannot have a default value'],
             'decimal default without its scale' => [DecimalDefaultColumns::class, 'The default of the #[Decimal] column [price] on [' . DecimalDefaultColumns::class . '] must be a number written with 2 decimal places.'],
@@ -191,13 +197,24 @@ class DeclaredColumnsTest extends TestCase
             'two id markers' => [TwoIdMarkerColumns::class, 'The column [token] on [' . TwoIdMarkerColumns::class . '] can have only one of #[Uuid] and #[Ulid].'],
             'unknown uuid version' => [UuidVersionColumns::class, 'The #[Uuid] column [token] on [' . UuidVersionColumns::class . '] can be version 7 or version 4, and [6] was given.'],
             'generated id with a database default' => [DatabaseDefaultedUuidColumns::class, 'The #[Uuid] column [token] on [' . DatabaseDefaultedUuidColumns::class . '] is filled by the model'],
-            'generated id stored as another binary format' => [MismatchedBinaryIdColumns::class, 'The #[Uuid] column [id] on [' . MismatchedBinaryIdColumns::class . '] must be a string that is not nullable, stored as text or with #[Cast(AsBinary::class, \'uuid\')].'],
+            'generated id stored as another binary format' => [MismatchedBinaryIdColumns::class, 'The #[Uuid] column [id] on [' . MismatchedBinaryIdColumns::class . '] must be a string that is not nullable, stored as it is or with #[Cast(AsBinary::class, \'uuid\')].'],
             'fillable numbered key' => [FillableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . FillableKeyColumns::class . '] is numbered by the database, so it cannot be #[Fillable].'],
             'fillable timestamp' => [FillableTimestampColumns::class, 'The #[CreatedAt] column [created_at] on [' . FillableTimestampColumns::class . '] is written by the model, so it cannot be #[Fillable].'],
             'no type' => [UntypedColumns::class, 'The column [name] on [' . UntypedColumns::class . '] must declare one type'],
             'union type' => [UnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
             'intersection in an identifier union' => [IntersectionUnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
-            'two markers' => [TwoMarkerColumns::class, 'can have only one of #[Cast], #[Decimal] and #[DateOnly].'],
+            'two markers' => [TwoMarkerColumns::class, 'can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted] and #[Hashed].'],
+            'encrypted with a cast that is not a collection' => [EncryptedCastColumns::class, 'An #[Encrypted] column can have a #[Cast] of [' . AsCollection::class . '].'],
+            'encrypted type that has no stored text' => [EncryptedIntColumns::class, 'The #[Encrypted] column [pin] on [' . EncryptedIntColumns::class . '] must be typed as string, array, [' . ArrayObject::class . '], or [' . Collection::class . '] or a subclass of it that can be built.'],
+            'encrypted column the database fills' => [EncryptedDefaultColumns::class, 'The #[Encrypted] column [token] on [' . EncryptedDefaultColumns::class . '] cannot be #[DatabaseDefault] or #[DatabaseGenerated]'],
+            'encrypted collection cast naming a collection that cannot be built' => [EncryptedAbstractCollectionColumns::class, 'The [' . AsEncryptedCollection::class . '] cast on the column [labels] of [' . EncryptedAbstractCollectionColumns::class . '] cannot be built: The provided class must extend'],
+            'hashed type that is not a string' => [HashedIntColumns::class, 'The #[Hashed] column [pin] on [' . HashedIntColumns::class . '] must be typed as string.'],
+            'cast naming a built-in cast' => [BuiltInCastColumns::class, 'The #[Cast] on the column [payload] of [' . BuiltInCastColumns::class . '] names [Encrypted:Array], which is not a cast class. Mark the column #[Encrypted] beside its real type.'],
+            'cast naming a date format' => [DateFormatCastColumns::class, 'names [datetime:Y-m-d], which is not a cast class. Type the column as [' . CarbonImmutable::class . ']. A format belongs where the value is output.'],
+            'cast naming its arguments in one string' => [ArgumentStringCastColumns::class, 'names [' . AsCollection::class . ':' . LabelCollection::class . '], which is not a cast class. A cast\'s arguments go after its class name'],
+            'cast naming an encrypted cast class' => [EncryptedClassCastColumns::class, 'The [' . AsEncryptedCollection::class . '] cast on the column [labels] of [' . EncryptedClassCastColumns::class . '] is declared by #[Encrypted] beside the property\'s type, not by #[Cast].'],
+            'cast that only converts writes' => [InboundCastColumns::class, 'The [' . InboundCast::class . '] cast on the column [secret] of [' . InboundCastColumns::class . '] only converts writes'],
+            'attribute whose class does not exist' => [UnknownAttributeColumns::class, 'The attribute #[' . __NAMESPACE__ . '\Hiden] on the column [name] of [' . UnknownAttributeColumns::class . '] names a class that does not exist. Check its use line and its spelling.'],
             'cast names a type' => [TypedCastColumns::class, 'The [int] cast on the column [votes] of [' . TypedCastColumns::class . '] is declared by the property\'s type'],
             'cast names a type in another case' => [UppercaseCastColumns::class, 'The [DateTime] cast on the column [seen_at]'],
             'cast names an enum' => [EnumCastColumns::class, 'The [' . Status::class . '] cast on the column [status] of [' . EnumCastColumns::class . '] is declared by the property\'s type'],
@@ -211,7 +228,7 @@ class DeclaredColumnsTest extends TestCase
             'implied cast given an argument' => [ImpliedCastArgumentColumns::class, 'The [' . AsArrayObject::class . '] cast on the column [settings] of [' . ImpliedCastArgumentColumns::class . '] is declared by the property\'s type'],
             'cast returning another class' => [OtherClassCastColumns::class, 'The [' . AsStringable::class . '] cast on the column [website] of [' . OtherClassCastColumns::class . '] returns [?' . Stringable::class . '], and the property is typed [' . Uri::class . '].'],
             'cast returning an object for a scalar' => [ObjectCastColumns::class, 'returns [?' . Stringable::class . '], and the property is typed [string].'],
-            'cast class that is no caster' => [NoCasterColumns::class, 'The [stdClass] cast on the column [name] of [' . NoCasterColumns::class . '] must implement [' . CastsAttributes::class . '] or [' . CastsInboundAttributes::class . '].'],
+            'cast class that is no caster' => [NoCasterColumns::class, 'The [stdClass] cast on the column [name] of [' . NoCasterColumns::class . '] must implement [' . CastsAttributes::class . '].'],
             'cast column with a type that says nothing' => [MixedCastColumns::class, 'The column [name] on [' . MixedCastColumns::class . '] has a cast, so it must be typed as a class or as string, int, float, bool or array: [mixed] does not say what it holds.'],
             'decimal that is not a string' => [FloatDecimalColumns::class, 'The #[Decimal] column [price] on [' . FloatDecimalColumns::class . '] must be a string'],
             'date-only that is not a date' => [StringDateColumns::class, 'The #[DateOnly] column [born_on] on [' . StringDateColumns::class . '] must be typed as [' . CarbonImmutable::class . ']'],
@@ -222,7 +239,7 @@ class DeclaredColumnsTest extends TestCase
             'property with a hook' => [HookedColumns::class, 'The column [name] on [' . HookedColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
             'asymmetric visibility' => [PrivateSetColumns::class, 'The column [name] on [' . PrivateSetColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
             'two keys' => [TwoKeyColumns::class, '[' . TwoKeyColumns::class . '] can mark only one column with #[PrimaryKey], and both [id] and [code] are marked.'],
-            'nullable key' => [NullableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . NullableKeyColumns::class . '] must be an int or a string that is not nullable.'],
+            'nullable key' => [NullableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . NullableKeyColumns::class . '] must be an int or a string that is not nullable and is stored as it is: no #[Decimal], #[Encrypted] or #[Hashed], and no #[Cast] other than a binary one.'],
             'identifier key' => [IdentifierKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . IdentifierKeyColumns::class . '] must be an int or a string'],
             'decimal key' => [DecimalKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DecimalKeyColumns::class . '] must be an int or a string'],
             'key with a database default' => [DefaultedKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DefaultedKeyColumns::class . '] cannot be #[DatabaseDefault] or #[DatabaseGenerated].'],
@@ -586,7 +603,7 @@ class DeclaredColumnsTest extends TestCase
             'website' => AsUri::class,
             'meta' => AsFluent::class,
             'grouped' => AsCollection::class . ':' . LabelCollection::class,
-            'secret' => InboundCast::class,
+            'secret' => 'hashed',
         ], $map->casts);
         $this->assertSame([
             'tags' => Collection::class,
@@ -615,6 +632,71 @@ class DeclaredColumnsTest extends TestCase
         $this->expectExceptionMessage('The column [secret] on [' . CastModel::class . '] accepts [string], but [int] was given.');
 
         $model->secret = 5;
+    }
+
+    public function testAnEncryptedColumnTakesItsCastFromItsType(): void
+    {
+        $map = ColumnMap::fromClass(SecretColumns::class);
+
+        $this->assertSame([
+            'token' => 'encrypted',
+            'payload' => 'encrypted:array',
+            'labels' => AsEncryptedCollection::class,
+            'sorted' => AsEncryptedCollection::class . ':' . LabelCollection::class,
+            'names' => AsEncryptedCollection::class . ':,' . Stringable::class,
+            'settings' => AsEncryptedArrayObject::class,
+        ], $map->casts);
+        $this->assertSame([
+            'token' => 'string',
+            'payload' => 'array',
+            'labels' => Collection::class,
+            'sorted' => LabelCollection::class,
+            'names' => Collection::class,
+            'settings' => ArrayObject::class,
+        ], $map->types);
+    }
+
+    public function testEncryptedColumnsAreStoredWithTheModelsEncrypter(): void
+    {
+        Model::encryptUsing($encrypter = new Encrypter(str_repeat('a', 16)));
+
+        $model = new SecretModel;
+        $model->token = 'abc';
+        $model->payload = ['plan' => 'pro'];
+        $model->labels = new Collection(['new']);
+        $model->sorted = new LabelCollection(['a']);
+        $model->names = new Collection([new Stringable('Taylor')]);
+        $model->settings = new ArrayObject(['theme' => 'dark']);
+        $model->labels->push('sale');
+
+        $stored = array_map($encrypter->decryptString(...), $model->getAttributes());
+
+        $this->assertSame([
+            'token' => 'abc',
+            'payload' => '{"plan":"pro"}',
+            'labels' => '["new","sale"]',
+            'sorted' => '["a"]',
+            'names' => '["Taylor"]',
+            'settings' => '{"theme":"dark"}',
+        ], $stored);
+
+        $read = (new SecretModel)->setRawAttributes($model->getAttributes());
+
+        $this->assertSame('abc', $read->token);
+        $this->assertSame(['plan' => 'pro'], $read->payload);
+        $this->assertSame(['new', 'sale'], $read->labels->all());
+        $this->assertInstanceOf(LabelCollection::class, $read->sorted);
+        $this->assertInstanceOf(Stringable::class, $read->names->first());
+        $this->assertSame('dark', $read->settings['theme']);
+
+        $read->payload = null;
+
+        $this->assertNull($read->getAttributes()['payload']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The column [labels] on [' . SecretModel::class . '] accepts [' . Collection::class . '], but [array] was given.');
+
+        $read->labels = ['new'];
     }
 
     public function testANewModelStartsWithItsDefaults(): void
@@ -906,13 +988,109 @@ class CastColumns extends Columns
     #[Cast(AsCollection::class, LabelCollection::class)]
     public Collection $grouped;
 
-    #[Cast(InboundCast::class)]
+    #[Hashed]
     public string $secret;
 }
 
 #[UseColumns(CastColumns::class)]
 class CastModel extends Model
 {
+}
+
+class InboundCastColumns extends Columns
+{
+    #[Cast(InboundCast::class)]
+    public string $secret;
+}
+
+class SecretColumns extends Columns
+{
+    #[Encrypted]
+    public string $token;
+
+    #[Encrypted]
+    public ?array $payload;
+
+    #[Encrypted]
+    public Collection $labels;
+
+    #[Encrypted]
+    public LabelCollection $sorted;
+
+    #[Encrypted]
+    #[Cast(AsCollection::class, '', Stringable::class)]
+    public Collection $names;
+
+    #[Encrypted]
+    public ArrayObject $settings;
+}
+
+#[UseColumns(SecretColumns::class)]
+class SecretModel extends Model
+{
+}
+
+class EncryptedCastColumns extends Columns
+{
+    #[Encrypted]
+    #[Cast(AsStringable::class)]
+    public Stringable $title;
+}
+
+class EncryptedIntColumns extends Columns
+{
+    #[Encrypted]
+    public int $pin;
+}
+
+class EncryptedDefaultColumns extends Columns
+{
+    #[Encrypted]
+    #[DatabaseDefault]
+    public string $token;
+}
+
+class EncryptedAbstractCollectionColumns extends Columns
+{
+    #[Encrypted]
+    #[Cast(AsCollection::class, AbstractLabelCollection::class)]
+    public Collection $labels;
+}
+
+class HashedIntColumns extends Columns
+{
+    #[Hashed]
+    public int $pin;
+}
+
+class BuiltInCastColumns extends Columns
+{
+    #[Cast('Encrypted:Array')]
+    public array $payload;
+}
+
+class DateFormatCastColumns extends Columns
+{
+    #[Cast('datetime:Y-m-d')]
+    public CarbonImmutable $seen_at;
+}
+
+class ArgumentStringCastColumns extends Columns
+{
+    #[Cast(AsCollection::class . ':' . LabelCollection::class)]
+    public LabelCollection $labels;
+}
+
+class EncryptedClassCastColumns extends Columns
+{
+    #[Cast(AsEncryptedCollection::class)]
+    public Collection $labels;
+}
+
+class UnknownAttributeColumns extends Columns
+{
+    #[Hiden] // @phpstan-ignore attribute.notFound (The test asserts that an attribute whose class does not exist is rejected.)
+    public string $name;
 }
 
 class ImpliedCastColumns extends Columns
@@ -1092,7 +1270,7 @@ class IntersectionUnionColumns extends Columns
 class TwoMarkerColumns extends Columns
 {
     #[Decimal(2)]
-    #[Cast('encrypted')]
+    #[Encrypted]
     public string $price;
 }
 

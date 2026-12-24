@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Hypervel\Database\Console;
 
 use Hypervel\Console\Command;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelDiscovery;
@@ -17,6 +19,7 @@ use function array_keys;
 use function count;
 use function in_array;
 use function is_subclass_of;
+use function str_starts_with;
 use function strtoupper;
 
 class VerifyModelSchemaCommand extends Command
@@ -45,7 +48,8 @@ class VerifyModelSchemaCommand extends Command
     ];
 
     /**
-     * How a difference names each kind of declared column, and the stored values that suit it. A cast column suits any.
+     * How a difference names each kind of declared column, and the stored values that suit it. A cast column suits any,
+     * unless it is marked #[Encrypted] or #[Hashed].
      */
     protected const array DECLARED_KINDS = [
         ColumnMap::INT => ['an int', ['integer']],
@@ -179,6 +183,18 @@ class VerifyModelSchemaCommand extends Command
 
                 if (! in_array($storedValue, $suitableValues, true)) {
                     $differences[] = "The column [{$name}] is declared as {$declaredAs}, but its table column is [{$column['type_name']}].";
+                }
+            } elseif ($storedValue !== null && $storedValue !== 'text') {
+                // The casts the column map gives a marked column, which stores text whatever its declared type.
+                $cast = $map->casts[$name];
+                $marker = match (true) {
+                    $cast === 'hashed' => 'Hashed',
+                    $cast === 'encrypted', $cast === 'encrypted:array', $cast === AsEncryptedArrayObject::class, str_starts_with($cast, AsEncryptedCollection::class) => 'Encrypted',
+                    default => null,
+                };
+
+                if ($marker !== null) {
+                    $differences[] = "The column [{$name}] is marked #[{$marker}], which stores text, but its table column is [{$column['type_name']}].";
                 }
             }
 
