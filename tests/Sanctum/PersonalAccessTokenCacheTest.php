@@ -12,6 +12,9 @@ use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Schema\Blueprint;
@@ -1765,6 +1768,7 @@ class StringKeyTokenColumns extends Columns
     use TimestampColumns;
     use TokenColumns;
 
+    #[PrimaryKey]
     public string $id;
 }
 
@@ -1784,6 +1788,7 @@ class NamespacedTokenColumns extends Columns
     use TimestampColumns;
     use TokenColumns;
 
+    #[PrimaryKey]
     public int $token_id;
 }
 
@@ -1791,8 +1796,6 @@ class NamespacedTokenColumns extends Columns
 class NamespacedPersonalAccessToken extends PersonalAccessToken
 {
     protected ?string $table = 'namespaced_personal_access_tokens';
-
-    protected ?string $primaryKey = 'token_id';
 
     /**
      * Get cache key for token and tokenable.
@@ -1814,20 +1817,42 @@ class SoftDeletingPersonalAccessToken extends PersonalAccessToken
     use SoftDeletes;
 }
 
-class TimestampDisabledPersonalAccessToken extends PersonalAccessToken
+class TimestampDisabledTokenColumns extends Columns
 {
-    public bool $timestamps = false;
+    use TokenColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    public ?CarbonImmutable $created_at;
+
+    public ?CarbonImmutable $updated_at;
 }
 
-class CustomTimestampTokenColumns extends PersonalAccessTokenColumns
+#[UseColumns(TimestampDisabledTokenColumns::class)]
+class TimestampDisabledPersonalAccessToken extends PersonalAccessToken
 {
+}
+
+class CustomTimestampTokenColumns extends Columns
+{
+    use TokenColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    public ?CarbonImmutable $updated_at;
+
+    #[UpdatedAt]
     public ?CarbonImmutable $modified_at;
 }
 
 #[UseColumns(CustomTimestampTokenColumns::class)]
 class CustomTimestampPersonalAccessToken extends PersonalAccessToken
 {
-    public const ?string UPDATED_AT = 'modified_at';
 }
 
 class SecondaryConnectionPersonalAccessToken extends PersonalAccessToken

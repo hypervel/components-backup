@@ -30,27 +30,6 @@ class PersonalAccessToken extends Model implements HasAbilities
 {
     protected ?string $table = 'personal_access_tokens';
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
-    protected array $fillable = [
-        'name',
-        'token',
-        'abilities',
-        'expires_at',
-    ];
-
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
-     */
-    protected array $hidden = [
-        'token',
-    ];
-
     protected static function boot(): void
     {
         parent::boot();
