@@ -6,7 +6,10 @@ namespace Hypervel\PHPStan\Properties;
 
 use Closure;
 use Error;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Support\RuntimeInputs;
 use LogicException;
@@ -16,6 +19,8 @@ use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use ReflectionException;
 
+use function array_fill_keys;
+use function array_keys;
 use function method_exists;
 
 /** @internal */
@@ -55,7 +60,7 @@ class ModelHelper
 
         $model = self::newInstanceWithoutConstructor($classReflection);
 
-        foreach (SourceFiles::forInstance($this->reflectionProvider, $classReflection, Model::class) as $file) {
+        foreach (self::sourceFiles($this->reflectionProvider, $classReflection) as $file) {
             $this->declarationDependencyTracker->trackFileDependency($classReflection, $file);
         }
 
@@ -72,6 +77,27 @@ class ModelHelper
         $this->runtimeInputs->track($classReflection);
 
         return $this->getInstance($classReflection)->relationResolver($classReflection->getName(), $name);
+    }
+
+    /**
+     * Get the files a model instance's settings come from: those of its property defaults and method bodies,
+     * and those of the class that declares its columns, which gives it its key, casts and defaults.
+     *
+     * @return list<string>
+     */
+    public static function sourceFiles(ReflectionProvider $reflectionProvider, ClassReflection $classReflection): array
+    {
+        $files = array_fill_keys(SourceFiles::forInstance($reflectionProvider, $classReflection, Model::class), true);
+        $attribute = ReflectionHelper::findClassAttribute($classReflection, UseColumns::class);
+        $columns = $attribute === null ? [] : ($attribute[0]->getArgumentTypes()['class'] ?? null)?->getConstantStrings() ?? [];
+
+        foreach ($columns as $name) {
+            if ($reflectionProvider->hasClass($name->getValue())) {
+                $files += array_fill_keys(SourceFiles::forInstance($reflectionProvider, $reflectionProvider->getClass($name->getValue()), Columns::class), true);
+            }
+        }
+
+        return array_keys($files);
     }
 
     /**

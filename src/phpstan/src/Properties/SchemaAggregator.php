@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\PHPStan\Properties;
 
 use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Migrations\Migration;
@@ -493,7 +494,7 @@ class SchemaAggregator
             return null;
         }
 
-        $this->addSources(SourceFiles::forInstance($this->reflectionProvider, $classReflection, Model::class), null);
+        $this->addSources(ModelHelper::sourceFiles($this->reflectionProvider, $classReflection), null);
 
         // Overridden getTable() or __construct() can read config or state that constructor-free
         // instantiation and MigrationCache do not observe, so keep those guards indeterminate.
@@ -3354,7 +3355,7 @@ class SchemaAggregator
                     $method === 'foreignuuidfor' => 'uuid',
                     $method === 'foreignulidfor' => 'char',
                     in_array($model->getKeyType(), ['int', 'integer'], true) => 'biginteger',
-                    isset(class_uses_recursive($model)[HasUlids::class]) => 'char',
+                    $model::columnMap()?->keyIdKind() === ColumnMap::ULID, isset(class_uses_recursive($model)[HasUlids::class]) => 'char',
                     default => 'uuid',
                 };
 
@@ -3767,13 +3768,14 @@ class SchemaAggregator
 
         $classReflection = $this->reflectionProvider->getClass($class);
 
+        // Tracked before the model is built: a model that cannot be built can be once one of these files changes.
+        $this->addSources(ModelHelper::sourceFiles($this->reflectionProvider, $classReflection), $table);
+
         try {
             $model = ModelHelper::newInstanceWithoutConstructor($classReflection);
         } catch (ReflectionException) {
             return null;
         }
-
-        $this->addSources(SourceFiles::forInstance($this->reflectionProvider, $classReflection, Model::class), $table);
 
         $columnArgument = $this->getArgument($call, 1, 'column');
         $column = $columnArgument === null || $this->isNullLiteral($columnArgument) ? '' : $this->resolveName($columnArgument, $table, $scope);

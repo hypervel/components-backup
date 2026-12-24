@@ -1535,7 +1535,7 @@ class FlightColumns extends Columns
     #[PrimaryKey]
     public int $id;
 
-    // The column [number] on [App\Models\FlightColumns] must be a public, non-static property without a default value...
+    // The column [number] on [App\Models\FlightColumns] must be a public, non-static property.
     protected string $number;
 }
 ```

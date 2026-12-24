@@ -13,9 +13,9 @@ use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\PHPStan\Methods\BuilderHelper;
 use Hypervel\PHPStan\Methods\ModelScopeMethodResolver;
 use Hypervel\PHPStan\Properties\ModelCastHelper;
+use Hypervel\PHPStan\Properties\ModelHelper;
 use Hypervel\PHPStan\Properties\ModelPropertyHelper;
 use Hypervel\PHPStan\Reflection\ReflectionHelper;
-use Hypervel\PHPStan\Reflection\SourceFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -334,7 +334,7 @@ class ModelRuleHelper
      */
     public function trackModelSources(ClassReflection $modelClass, Scope $scope): void
     {
-        foreach (SourceFiles::forInstance($this->reflectionProvider, $modelClass, Model::class) as $file) {
+        foreach (ModelHelper::sourceFiles($this->reflectionProvider, $modelClass) as $file) {
             if ($file !== $scope->getFile()) {
                 $scope->trackFileDependency($file);
             }

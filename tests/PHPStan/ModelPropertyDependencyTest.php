@@ -192,6 +192,68 @@ class ModelPropertyDependencyTest extends ResultCacheTestCase
         );
     }
 
+    public function testChangedColumnsClassOfAReferencedModelReanalyzesModelUsage(): void
+    {
+        $applicationPath = $this->copyApplication();
+
+        file_put_contents($applicationPath . '/database/migrations/2026_01_03_000000_add_ticket_to_users_table.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            use Hypervel\Database\Migrations\Migration;
+            use Hypervel\Database\Schema\Blueprint;
+            use Hypervel\Support\Facades\Schema;
+            use ModelPropertyDependency\Models\Ticket;
+
+            return new class extends Migration {
+                public function getConnection(): ?string
+                {
+                    return config('schema.connection');
+                }
+
+                public function up(): void
+                {
+                    Schema::table('users', function (Blueprint $table) {
+                        $table->foreignIdFor(Ticket::class);
+                    });
+                }
+            };
+            PHP);
+        file_put_contents($applicationPath . '/app/Models/TicketKeyUsage.php', <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            namespace ModelPropertyDependency\Models;
+
+            class TicketKeyUsage
+            {
+                public function ticket(User $user): int
+                {
+                    return $user->ticket_id;
+                }
+            }
+            PHP);
+
+        $this->assertSame(['Usage.php:14 property.notFound'], $this->diagnostics($this->analyse($applicationPath), 1));
+
+        // A model that cannot be built leaves the column unknown, and must be read again once its columns class is fixed.
+        $this->edit($applicationPath . '/app/Models/TicketColumns.php', 'public int $id', 'public ?int $id');
+
+        $this->assertSame(
+            ['Ticket.php:9 hypervel.modelDeclaration', 'TicketColumns.php:10 hypervel.modelDeclaration'],
+            $this->diagnostics($this->analyse($applicationPath), 1),
+        );
+
+        $this->edit($applicationPath . '/app/Models/TicketColumns.php', 'public ?int $id', 'public string $id');
+
+        $this->assertSame(
+            ['TicketKeyUsage.php:11 return.type', 'Usage.php:14 property.notFound'],
+            $this->diagnostics($this->analyse($applicationPath), 1),
+        );
+    }
+
     /**
      * A guard reads one table's facts to decide what happens to another, so the files those facts were
      * read from are checked for every table.

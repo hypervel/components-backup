@@ -20,7 +20,7 @@ class ModelDeclarationRuleTest extends RuleTestCase
     {
         $this->analyse([__DIR__ . '/data/model-declarations.php'], [
             [
-                'The column [subject] on [ModelColumns\ProtectedColumns] must be a public, non-static property without a default value. Default values belong in the model\'s $attributes property.',
+                'The column [subject] on [ModelColumns\ProtectedColumns] must be a public, non-static property.',
                 37,
             ],
             [
