@@ -4,7 +4,6 @@ namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
 use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\UniqueConstraintViolationException;
 

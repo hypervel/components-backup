@@ -13,6 +13,7 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Query\Builder as QueryBuilder;
+use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Passport\HasApiTokens;
 use Hypervel\View\View;
@@ -60,7 +61,7 @@ function testRemovedDynamicMethods(User $user, Builder $posts, QueryBuilder $que
     User::factory()->hasPosts(3);
     User::factory()->forAccount();
     $user->throughPosts();
-    $user->through('posts')->hasComments();
+    $user->through($user->mechanic())->hasComments();
     $view->withTitle('First');
     $redirect->withStatus('Saved');
 }
@@ -75,7 +76,7 @@ function testEverythingElse(User $user, Builder $posts, Collection $users, Query
     $posts->where('title', 'First');
     $query->whereIn('id', [1, 2]);
     $users->push($user);
-    $users->except([1]);
+    $users->toBase()->except([1]);
     User::factory()->has(Post::factory(), 'posts');
     $view->with('title', 'First');
 
@@ -105,4 +106,33 @@ function testUnions(Post|Tagged $either): void
 {
     // Tagged declares scopes() itself, so only the model that would forward it to a query is reported.
     $either->scopes(['active']);
+}
+
+/**
+ * @param Builder<Post> $posts
+ * @param HasMany<Post, User> $relation
+ */
+function testRelationShortcuts(Builder $posts, HasMany $relation): void
+{
+    $posts->whereRelation('comments', 'approved', true);
+    User::withWhereRelation('posts', 'published', true);
+    $relation->orWhereDoesntHaveRelation('comments', 'approved', true);
+    $posts->whereMorphRelation('commentable', [Post::class], 'published', true);
+    User::orWhereMorphDoesntHaveRelation('commentable', [Post::class], 'published', true);
+}
+
+/**
+ * @param HasMany<Post, User> $relation
+ */
+function testInverseNames(HasMany $relation): void
+{
+    $relation->chaperone('user');
+    $relation->withoutChaperone();
+}
+
+function testFormRequestModels(FormRequest $request): void
+{
+    $request->model('user_id', User::class);
+    $request->modelOrFail('user_id', User::class);
+    $request->models('user_ids', User::class);
 }

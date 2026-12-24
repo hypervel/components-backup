@@ -230,81 +230,8 @@ function eagerRelationships(User $user, string $relation, string $unknown): void
     assertType('App\PostBuilder<App\Post>', Post::query()->withWhereHas('comments', null));
 }
 
-/** @param 'posts'|'accounts' $relation */
-function relationShortcuts(User $user, string $relation): void
-{
-    User::whereRelation('posts', function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    });
-
-    User::query()->orWhereRelation('posts.comments', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Comment>', $query);
-    });
-
-    $user->whereDoesntHaveRelation($user->posts(), function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    });
-
-    User::query()->orWhereDoesntHaveRelation(column: function ($query) {
-        assertType('App\PostBuilder<App\Post>|Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    }, relation: $relation);
-
-    User::withWhereRelation('posts', function (Builder|Relation $query) {
-        assertType('App\PostBuilder<App\Post>|Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Post, App\User, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>', $query);
-    });
-
-    User::query()->withWhereRelation(relation: 'posts.comments', column: function ($query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Comment>|Hypervel\Database\Eloquent\Relations\MorphMany<App\Comment, App\Post>', $query);
-    });
-}
-
-function morphRelationShortcuts(PostComment $comment, ?string $operator): void
-{
-    Comment::whereMorphRelation('commentable', Post::class, function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    });
-
-    Comment::whereMorphRelation('commentable', 'post', function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    });
-
-    Comment::whereMorphRelation('commentable', Group::class, function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Role>', $query);
-    });
-
-    Comment::whereMorphRelation('commentable', '\App\Group', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Group>', $query);
-    });
-
-    Comment::whereMorphRelation('commentable', Post::class, function ($query) {
-        assertType('Hypervel\Database\Query\Builder', $query);
-    }, null);
-
-    Comment::whereMorphRelation('commentable', Post::class, function ($query) {
-        assertType('Hypervel\Database\Query\Builder', $query);
-    }, '=', 1);
-
-    Comment::whereMorphRelation('commentable', Post::class, function ($query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    }, null, null);
-
-    Comment::whereMorphRelation('commentable', Post::class, function ($query) {
-        assertType('App\PostBuilder<App\Post>|Hypervel\Database\Query\Builder', $query);
-    }, $operator, null);
-
-    Comment::query()->orWhereMorphRelation('commentable', [Post::class, Account::class], function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>|Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    $comment->whereMorphDoesntHaveRelation($comment->commentable(), '*', function (Builder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    });
-
-    PostComment::query()->orWhereMorphDoesntHaveRelation(column: function ($query) {
-        assertType('App\PostBuilder<App\Post>', $query);
-    }, types: [], relation: 'commentable');
-}
-
+// REMOVED: relationShortcuts() and morphRelationShortcuts() typed the callbacks of whereRelation(),
+// whereMorphRelation() and their siblings. Those methods are not supported.
 // REMOVED: directEagerCallbacks() typed the callback of with('accounts', function ($query) {}). The name and
 // callback pair is not supported, and eager-loading-callbacks.php covers the array form.
 function eagerCallbacksNarrowTheirDeclaredType(): void

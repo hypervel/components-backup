@@ -60,7 +60,6 @@ function columnSelections(): void
 {
     User::withWhereHas('accounts:id', static function (): void {});
     User::whereHas('accounts:id');
-    User::withWhereRelation('accounts:id', 'active', true);
 }
 
 function morphPaths(): void

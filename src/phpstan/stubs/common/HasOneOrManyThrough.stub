@@ -3,8 +3,8 @@
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
@@ -12,6 +12,8 @@ use Hypervel\Database\MultipleRecordsFoundException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Support\LazyCollection;
+use Stringable;
+use UnitEnum;
 
 /*
  * A stub's docblock replaces the source's, so the class docblock and each method's docblock repeat
@@ -157,16 +159,16 @@ abstract class HasOneOrManyThrough extends Relation
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
      * @return null|TRelatedModel
      */
-    public function find(mixed $id, array $columns = ['*']);
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']);
 
     /**
      * Find multiple related models by their primary keys.
      *
-     * @param  array<mixed>|Arrayable<array<array-key, mixed>>  $ids
+     * @param  iterable<array-key, mixed>  $ids
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
      * @return collection-of<int, TRelatedModel>
      */
-    public function findMany(Arrayable|array $ids, array $columns = ['*']);
+    public function findMany(iterable $ids, array $columns = ['*']);
 
     /**
      * Find a related model by its primary key or throw an exception.
@@ -176,18 +178,18 @@ abstract class HasOneOrManyThrough extends Relation
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOrFail(mixed $id, array $columns = ['*']);
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']);
 
     /**
      * Find multiple related models by their primary keys or throw an exception.
      *
-     * @param  array<mixed>|Arrayable<array<array-key, mixed>>  $ids
+     * @param  iterable<array-key, mixed>  $ids
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
      * @return collection-of<int, TRelatedModel>
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']);
+    public function findManyOrFail(iterable $ids, array $columns = ['*']);
 
     /**
      * Execute the query as a "select" statement.

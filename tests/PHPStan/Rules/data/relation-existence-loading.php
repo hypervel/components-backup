@@ -32,7 +32,6 @@ function loading(User $user, Collection $users, string $name): void
     User::withCount('missing as total');
     User::withSum('missing', 'id');
     User::withOnly('missing');
-    User::orWhereRelation('missing', 'id', 1);
     $user->loadCount('accounts.transactions');
     $user->loadCount('accounts  as  total');
     $user->load('accounts as total');
@@ -66,9 +65,6 @@ function otherApis(User $user): void
     User::withMin('missing', 'id');
     User::withAvg('missing', 'id');
     User::withExists('missing');
-    User::withWhereRelation('missing', 'id', 1);
-    User::whereDoesntHaveRelation('missing', 'id', 1);
-    User::orWhereDoesntHaveRelation('missing', 'id', 1);
     User::hasMorph('missing', [User::class]);
     User::orHasMorph('missing', [User::class]);
     User::doesntHaveMorph('missing', [User::class]);
@@ -77,10 +73,6 @@ function otherApis(User $user): void
     User::orWhereHasMorph('missing', [User::class]);
     User::whereDoesntHaveMorph('missing', [User::class]);
     User::orWhereDoesntHaveMorph('missing', [User::class]);
-    User::whereMorphRelation('missing', [User::class], 'id', 1);
-    User::orWhereMorphRelation('missing', [User::class], 'id', 1);
-    User::whereMorphDoesntHaveRelation('missing', [User::class], 'id', 1);
-    User::orWhereMorphDoesntHaveRelation('missing', [User::class], 'id', 1);
     $user->loadSum(column: 'id', relations: 'missing as total');
     $user->LOAD('missing');
     $user->load(['missing' => ['nested']]);

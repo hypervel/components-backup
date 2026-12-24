@@ -13,6 +13,7 @@ use Hypervel\Database\Eloquent\PendingHasThroughRelationship;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder as QueryBuilder;
+use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Mail\Mailable;
 use Hypervel\Passport\HasApiTokens;
@@ -107,11 +108,38 @@ class RemovedMethodRule implements Rule
             "Put a model's query methods on its builder class, or register a macro for every builder with the static Builder::macro().",
         ],
         [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['whererelation', 'orwhererelation'],
+            "Pass a closure to whereHas() or orWhereHas(), as in whereHas('comments', fn (\$query) => \$query->where('approved', true)).",
+        ],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['withwhererelation'],
+            "Pass a closure to withWhereHas(), as in withWhereHas('comments', fn (\$query) => \$query->where('approved', true)).",
+        ],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['wheredoesnthaverelation', 'orwheredoesnthaverelation'],
+            "Pass a closure to whereDoesntHave() or orWhereDoesntHave(), as in whereDoesntHave('comments', fn (\$query) => \$query->where('approved', true)).",
+        ],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['wheremorphrelation', 'orwheremorphrelation'],
+            "Pass a closure to whereHasMorph() or orWhereHasMorph(), as in whereHasMorph('commentable', [Post::class], fn (\$query) => \$query->where('published', true)).",
+        ],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['wheremorphdoesnthaverelation', 'orwheremorphdoesnthaverelation'],
+            "Pass a closure to whereDoesntHaveMorph() or orWhereDoesntHaveMorph(), as in whereDoesntHaveMorph('commentable', [Post::class], fn (\$query) => \$query->where('published', true)).",
+        ],
+        [
             [Relation::class],
             ['withdefault'],
             'A relationship with no related model is null. Use the null-safe operator, as in $post->author?->name.',
         ],
         [[BelongsTo::class], ['disassociate'], 'Use dissociate().'],
+        [[Relation::class], ['chaperone'], "Use inverse() with the name of the inverse relationship, as in inverse('post')."],
+        [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
         [[Factory::class], ['times'], 'Use count().'],
         [
             [Factory::class],
@@ -125,9 +153,10 @@ class RemovedMethodRule implements Rule
         ],
         [[Json::class], ['encodeusing', 'decodeusing'], 'Use a custom cast on the column that needs its own encoding.'],
         [[HasApiTokens::class], ['token'], 'Use currentAccessToken().'],
+        [[FormRequest::class], ['model', 'modelorfail', 'models'], 'Query for the model with the validated input.'],
     ];
 
-    private const string THROUGH_REPLACEMENT = "Dynamic through and has methods are not supported. Name the relationships, as in through('cars')->has('owner').";
+    private const string THROUGH_REPLACEMENT = 'Dynamic through and has methods are not supported. Pass the relationships, as in through($this->cars())->has(fn (Car $car) => $car->owner()).';
 
     /**
      * The removed families of dynamic methods: the classes they were on, their name prefixes, and the replacement.

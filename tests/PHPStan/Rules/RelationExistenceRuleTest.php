@@ -215,22 +215,6 @@ class RelationExistenceRuleTest extends RuleTestCase
                 'Relation \'bar\' is not found in App\User model.',
                 59,
             ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                61,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Group model.',
-                62,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Account model.',
-                63,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Transaction model.',
-                64,
-            ],
         ]);
     }
 
@@ -270,10 +254,10 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'missing' is not found in App\\User model.", 32],
             ["Relation 'missing' is not found in App\\User model.", 33],
             ["Relation 'missing' is not found in App\\User model.", 34],
-            ["Relation 'missing' is not found in App\\User model.", 35],
-            ["Relation 'accounts.transactions' is not found in App\\User model.", 36],
-            ["Relation 'accounts  as  total' is not found in App\\User model.", 37],
-            ["Relation 'accounts as total' is not found in App\\User model.", 38],
+            ["Relation 'accounts.transactions' is not found in App\\User model.", 35],
+            ["Relation 'accounts  as  total' is not found in App\\User model.", 36],
+            ["Relation 'accounts as total' is not found in App\\User model.", 37],
+            ["Relation 'missing' is not found in App\\User model.", 63],
             ["Relation 'missing' is not found in App\\User model.", 64],
             ["Relation 'missing' is not found in App\\User model.", 65],
             ["Relation 'missing' is not found in App\\User model.", 66],
@@ -289,17 +273,9 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'missing' is not found in App\\User model.", 76],
             ["Relation 'missing' is not found in App\\User model.", 77],
             ["Relation 'missing' is not found in App\\User model.", 78],
-            ["Relation 'missing' is not found in App\\User model.", 79],
-            ["Relation 'missing' is not found in App\\User model.", 80],
-            ["Relation 'missing' is not found in App\\User model.", 81],
-            ["Relation 'missing' is not found in App\\User model.", 82],
-            ["Relation 'missing' is not found in App\\User model.", 83],
-            ["Relation 'missing' is not found in App\\User model.", 84],
-            ["Relation 'missing' is not found in App\\User model.", 85],
-            ["Relation 'missing' is not found in App\\User model.", 86],
-            ["Relation 'save' is not found in App\\User model.", 87],
-            ["Relation 'missing' is not found in App\\User model.", 112],
-            ["Relation 'missing' is not found in App\\Comment model.", 119],
+            ["Relation 'save' is not found in App\\User model.", 79],
+            ["Relation 'missing' is not found in App\\User model.", 104],
+            ["Relation 'missing' is not found in App\\Comment model.", 111],
         ]);
     }
 
@@ -329,9 +305,8 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'missing' is not found in App\\User model.", 48],
             ["Relation 'missing' is not found in App\\Team model.", 49],
             ["Relation 'accounts:id' is not found in App\\User model.", 62],
-            ["Relation 'accounts:id' is not found in App\\User model.", 63],
-            ["Relation 'commentable.user' is not found in App\\Comment model.", 69],
-            ["Relation 'missing' is not found in App\\Post model.", 78],
+            ["Relation 'commentable.user' is not found in App\\Comment model.", 68],
+            ["Relation 'missing' is not found in App\\Post model.", 77],
         ]);
     }
 

@@ -3,8 +3,8 @@
 namespace Hypervel\Database\Eloquent;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\MultipleRecordsFoundException;
@@ -13,6 +13,7 @@ use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Support\LazyCollection;
 use RuntimeException;
 use SortDirection;
+use Stringable;
 use UnitEnum;
 
 /*
@@ -218,118 +219,6 @@ class Builder
     public function orWhereDoesntHaveMorph(MorphTo|string $relation, string|array $types, ?Closure $callback = null): static;
 
     /**
-     * Add a basic where clause to a relationship query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  array<mixed>|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function whereRelation(Relation|string $relation, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add an "or where" clause to a relationship query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  array<mixed>|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function orWhereRelation(Relation|string $relation, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a basic count / exists condition to a relationship query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  array<mixed>|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function whereDoesntHaveRelation(Relation|string $relation, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add an "or where" clause to a relationship query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  array<mixed>|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function orWhereDoesntHaveRelation(Relation|string $relation, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a polymorphic relationship condition to the query with a where clause.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  array<mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function whereMorphRelation(MorphTo|string $relation, string|array $types, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a polymorphic relationship condition to the query with an "or where" clause.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  array<mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function orWhereMorphRelation(MorphTo|string $relation, string|array $types, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a polymorphic relationship condition to the query with a doesn't have clause.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  array<mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function whereMorphDoesntHaveRelation(MorphTo|string $relation, string|array $types, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a polymorphic relationship condition to the query with an "or doesn't have" clause.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  array<mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function orWhereMorphDoesntHaveRelation(MorphTo|string $relation, string|array $types, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
      * Add a relationship count / exists condition to the query with where clauses.
      *
      * Also load the relationship with the same condition.
@@ -341,17 +230,6 @@ class Builder
      * @return $this
      */
     public function withWhereHas(string $relation, ?Closure $callback = null, string $operator = '>=', Expression|int $count = 1): static;
-
-    /**
-     * Add a basic where clause to a relationship query and eager-load the relationship with the same conditions.
-     *
-     * @template TRelation of string
-     *
-     * @param  TRelation  $relation
-     * @param  array<mixed>|(Closure(($relation is literal-string ? model-query-of<TModel, TRelation> : Builder<*>)|relation-of<TModel, TRelation>): mixed)|Expression|string  $column
-     * @return $this
-     */
-    public function withWhereRelation(string $relation, Closure|string|array|Expression $column, mixed $operator = null, mixed $value = null): static;
 
     /**
      * Specify relationships that should be eager loaded.
@@ -420,16 +298,16 @@ class Builder
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
      * @return null|TModel
      */
-    public function find(mixed $id, array|string $columns = ['*']);
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']);
 
     /**
      * Find multiple models by their primary keys.
      *
-     * @param  Arrayable|array<mixed>  $ids
+     * @param  iterable<array-key, mixed>  $ids
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
      * @return collection-of<int, TModel>
      */
-    public function findMany(Arrayable|array $ids, array|string $columns = ['*']);
+    public function findMany(iterable $ids, array|string $columns = ['*']);
 
     /**
      * Find a model by its primary key or throw an exception.
@@ -439,18 +317,18 @@ class Builder
      *
      * @throws ModelNotFoundException<TModel>
      */
-    public function findOrFail(mixed $id, array|string $columns = ['*']);
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']);
 
     /**
      * Find multiple models by their primary keys or throw an exception.
      *
-     * @param  Arrayable|array<mixed>  $ids
+     * @param  iterable<array-key, mixed>  $ids
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
      * @return collection-of<int, TModel>
      *
      * @throws ModelNotFoundException<TModel>
      */
-    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']);
+    public function findManyOrFail(iterable $ids, array|string $columns = ['*']);
 
     /**
      * Execute the query and get the first result.
@@ -656,10 +534,10 @@ class Builder
      *
      * The given key / value pairs will also be added as where conditions to the query.
      *
-     * @param  array<model-property-key<TModel>, mixed>|model-property<TModel>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
      * @return $this
      */
-    public function withAttributes(array|string $attributes, mixed $value = null, bool $asConditions = true): static;
+    public function withAttributes(array $attributes, bool $asConditions = true): static;
 
     /**
      * Add an "order by" clause for a timestamp to the query.

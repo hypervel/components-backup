@@ -45,11 +45,6 @@ class RelationExistenceRule implements Rule
         'orwherehas',
         'wheredoesnthave',
         'orwheredoesnthave',
-        'whererelation',
-        'orwhererelation',
-        'withwhererelation',
-        'wheredoesnthaverelation',
-        'orwheredoesnthaverelation',
     ];
 
     // These also get the relation by its name directly, so a dotted name is not a path.
@@ -62,10 +57,6 @@ class RelationExistenceRule implements Rule
         'orwherehasmorph',
         'wheredoesnthavemorph',
         'orwheredoesnthavemorph',
-        'wheremorphrelation',
-        'orwheremorphrelation',
-        'wheremorphdoesnthaverelation',
-        'orwheremorphdoesnthaverelation',
     ];
 
     /**

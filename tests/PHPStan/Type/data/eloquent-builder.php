@@ -141,7 +141,7 @@ function test(
     Post::query()->where(static function (PostBuilder $query) {
         assertType('App\PostBuilder<App\Post>', $query
             ->orWhere('bar', 'LIKE', '%foo%')
-            ->orWhereRelation('users', 'name', 'LIKE', '%foo%'));
+            ->orWhereHas('users', fn ($query) => $query->where('name', 'LIKE', '%foo%')));
     });
 
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::where([

@@ -33,7 +33,7 @@ use function strtolower;
 /**
  * Narrow Eloquent query callback builder types on short-form where helpers.
  *
- * Stub conditional types cannot tell an omitted operator from an explicit null in two- or four-argument
+ * Stub conditional types cannot tell an omitted operator from an explicit null in two-argument
  * short-form calls, so those stubs keep both builders open when operator and value are null and this
  * extension resolves the exact builder from the call arguments.
  */
@@ -41,19 +41,15 @@ use function strtolower;
 class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtension, StaticMethodParameterClosureTypeExtension
 {
     /**
-     * Short-form where methods mapped to their column parameter index and declaring owners.
+     * Short-form where methods mapped to the classes that declare them. The column is their first parameter.
      *
-     * @var array<string, array{int, list<class-string>}>
+     * @var array<string, list<class-string>>
      */
     private const array SHORT_FORM_METHODS = [
-        'orwhere' => [0, [Builder::class]],
-        'wherenot' => [0, [Builder::class]],
-        'orwherenot' => [0, [Builder::class]],
-        'firstwhere' => [0, [BelongsToMany::class, HasOneOrManyThrough::class]],
-        'wheremorphrelation' => [2, [Builder::class]],
-        'orwheremorphrelation' => [2, [Builder::class]],
-        'wheremorphdoesnthaverelation' => [2, [Builder::class]],
-        'orwheremorphdoesnthaverelation' => [2, [Builder::class]],
+        'orwhere' => [Builder::class],
+        'wherenot' => [Builder::class],
+        'orwherenot' => [Builder::class],
+        'firstwhere' => [BelongsToMany::class, HasOneOrManyThrough::class],
     ];
 
     /**
@@ -62,7 +58,7 @@ class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtens
     public function isMethodSupported(MethodReflection $methodReflection, ParameterReflection $parameter): bool
     {
         return $parameter->getName() === 'column'
-            && $this->shortFormColumnPosition($methodReflection) !== null;
+            && $this->isShortFormMethod($methodReflection);
     }
 
     /**
@@ -90,27 +86,21 @@ class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtens
     }
 
     /**
-     * Return the column parameter index for a short-form where method name, or null if unrelated.
+     * Determine whether a method name is that of a short-form where helper.
      */
-    public function shortFormColumnPositionByName(string $methodName): ?int
+    public function isShortFormMethodName(string $methodName): bool
     {
-        return self::SHORT_FORM_METHODS[strtolower($methodName)][0] ?? null;
+        return isset(self::SHORT_FORM_METHODS[strtolower($methodName)]);
     }
 
     /**
-     * Return the column parameter index when the resolved method is a framework short-form where helper.
+     * Determine whether the resolved method is a framework short-form where helper.
      */
-    public function shortFormColumnPosition(MethodReflection $methodReflection): ?int
+    public function isShortFormMethod(MethodReflection $methodReflection): bool
     {
-        $definition = self::SHORT_FORM_METHODS[strtolower($methodReflection->getName())] ?? null;
+        $owners = self::SHORT_FORM_METHODS[strtolower($methodReflection->getName())] ?? [];
 
-        if ($definition === null) {
-            return null;
-        }
-
-        $owner = $this->unwrapForwardedMethod($methodReflection)->getDeclaringClass()->getName();
-
-        return in_array($owner, $definition[1], true) ? $definition[0] : null;
+        return in_array($this->unwrapForwardedMethod($methodReflection)->getDeclaringClass()->getName(), $owners, true);
     }
 
     /**
@@ -120,9 +110,7 @@ class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtens
      */
     public function resolveCallbackExpectation(MethodReflection $methodReflection, MethodCall|StaticCall $call, ParameterReflection $parameter, Scope $scope): ?array
     {
-        $columnPosition = self::SHORT_FORM_METHODS[strtolower($methodReflection->getName())][0] ?? null;
-
-        if ($columnPosition === null) {
+        if (! $this->isShortFormMethodName($methodReflection->getName())) {
             return null;
         }
 
@@ -137,7 +125,7 @@ class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtens
             $arguments[$argument->name?->toString() ?? $position] = $argument->value;
         }
 
-        $mode = $this->shortFormMode($arguments, $columnPosition + 1, $scope);
+        $mode = $this->shortFormMode($arguments, $scope);
         $parameterType = TypeUtils::resolveLateResolvableTypes($parameter->getType());
         $queryBuilderType = new ObjectType(QueryBuilder::class);
         $builderSuperType = TypeCombinator::union(
@@ -201,15 +189,15 @@ class EloquentQueryCallbackExtension implements MethodParameterClosureTypeExtens
      * @param array<int|string, Expr> $arguments
      * @return 'both'|'eloquent'|'subquery'
      */
-    private function shortFormMode(array $arguments, int $operatorPosition, Scope $scope): string
+    private function shortFormMode(array $arguments, Scope $scope): string
     {
-        $operatorArgument = $arguments['operator'] ?? $arguments[$operatorPosition] ?? null;
-        $valueArgument = $arguments['value'] ?? $arguments[$operatorPosition + 1] ?? null;
+        $operatorArgument = $arguments['operator'] ?? $arguments[1] ?? null;
+        $valueArgument = $arguments['value'] ?? $arguments[2] ?? null;
         $hasLaterArgument = $valueArgument !== null
             || isset($arguments['boolean'])
-            || isset($arguments[$operatorPosition + 2]);
+            || isset($arguments[3]);
 
-        // A two- or four-argument call rewrites [$value, $operator] = [$operator, '='], so the callback always receives QueryBuilder.
+        // A two-argument call rewrites [$value, $operator] = [$operator, '='], so the callback always receives QueryBuilder.
         if ($operatorArgument !== null && ! $hasLaterArgument) {
             return 'subquery';
         }

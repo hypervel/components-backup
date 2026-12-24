@@ -266,8 +266,9 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase pivot table methods of a many-to-many relation that write the pivot table.
      */
     private const array PIVOT_METHODS = [
-        'attach' => true, 'attachorfail' => true, 'detach' => true, 'detachorfail' => true, 'sync' => true,
-        'syncorfail' => true, 'syncwithoutdetaching' => true, 'syncwithoutdetachingorfail' => true,
+        'attach' => true, 'attachorfail' => true, 'detach' => true, 'detachorfail' => true, 'detachall' => true,
+        'detachallorfail' => true, 'sync' => true, 'syncorfail' => true, 'syncwithoutdetaching' => true,
+        'syncwithoutdetachingorfail' => true,
         'syncwithpivotvalues' => true, 'syncwithpivotvaluesorfail' => true, 'toggle' => true, 'toggleorfail' => true,
         'updateexistingpivot' => true, 'updateexistingpivotorfail' => true,
     ];

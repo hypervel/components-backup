@@ -195,25 +195,14 @@ class IntegrationTest extends PHPStanTestCase
         yield [
             __DIR__ . '/data/relationship-query-callbacks.php',
             [
-                74 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(int): void given.'],
-                75 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder, int): void given.'],
-                76 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\User>, string): mixed)|null, Closure(App\PostBuilder): void given.'],
-                96 => ['Parameter #2 $callback of static method App\User::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
-                97 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Relations\Relation): void given.'],
-                135 => ['Parameter #2 $column of static method App\User::whereRelation() expects array<mixed>|(Closure(Hypervel\Database\Eloquent\Builder<App\Account>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(App\PostBuilder): void given.'],
-                136 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>|Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(int): void given.'],
-                137 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>|Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(App\PostBuilder, string): void given.'],
-                138 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Query\Builder): void given.'],
-                139 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(App\PostBuilder): void given.'],
-                140 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Query\Builder): void given.'],
-                141 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(App\PostBuilder): void given.'],
-                142 => ['Parameter #2 $column of static method App\User::withWhereRelation() expects array<mixed>|(Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
-                158 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
-                169 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
-                170 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Role>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
-                171 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>|Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
-                172 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Query\Builder): void given.'],
-                173 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(Hypervel\Database\Eloquent\Builder<App\Role>|Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
+                73 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(int): void given.'],
+                74 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder, int): void given.'],
+                75 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\User>, string): mixed)|null, Closure(App\PostBuilder): void given.'],
+                95 => ['Parameter #2 $callback of static method App\User::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
+                96 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Relations\Relation): void given.'],
+                115 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
+                122 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
+                123 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Role>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
             ],
         ];
 
@@ -427,20 +416,16 @@ class IntegrationTest extends PHPStanTestCase
         yield 'with-attributes' => [
             __DIR__ . '/data/model-property-with-attributes.php',
             [
-                6 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, array<string, string> given.'],
-                7 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, string given.'],
-                11 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
-                14 => ['Parameter #1 $attributes of static method App\User::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, array<string, string> given.'],
-                18 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::withAttributes() expects array<model property of App\Account, mixed>|model property of App\Account, array<string, string> given.'],
-                19 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::withAttributes() expects array<model property of App\Account, mixed>|model property of App\Account, string given.'],
+                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
+                11 => ['Parameter #1 $attributes of static method App\User::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
+                15 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::withAttributes() expects array<model property of App\Account, mixed>, array<string, string> given.'],
             ],
         ];
 
         yield 'with-attributes-as-conditions' => [
             __DIR__ . '/data/model-property-with-attributes-as-conditions.php',
             [
-                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, array<string, string> given.'],
-                6 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>|model property of App\User, string given.'],
+                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
             ],
         ];
 

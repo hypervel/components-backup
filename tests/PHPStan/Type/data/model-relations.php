@@ -184,11 +184,10 @@ function test(
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazyById());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->cursor());
-    // Unlike upstream, through() with a relation name also names the local relationship.
-    assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, App\User, Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, App\User, *>>', $user->through('mechanic'));
-    // Hypervel: through{Relation}() and has{Relation}() are not supported, so only the named forms exist.
+    // REMOVED: the through('mechanic') case - through() takes a relationship, not its name.
+    // Hypervel: through{Relation}() and has{Relation}() are not supported.
     assertType('*ERROR*', $user->throughMechanic());
-    assertType('*ERROR*', $user->through('mechanic')->hasParts());
+    assertType('*ERROR*', $user->through($user->mechanic())->hasParts());
 
     // Hypervel: a relation resolveRelationUsing() registers is typed by its resolver's declared return.
     assertType('Hypervel\Database\Eloquent\Relations\HasMany', $user->dynamicAccounts());
@@ -268,12 +267,8 @@ class RelationCreateExample extends Model
         return $this->relation()->create([]);
     }
 
-    public function throughForms(): void
-    {
-        // Hypervel: inside the model, the named forms keep $this.
-        assertType('Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample), *>>', $this->through('relation'));
-        assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>|Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(ModelRelations\RelationCreateExample)>', $this->through('relation')->has('posts'));
-    }
+    // REMOVED: throughForms() typed through('relation') and has('relation'). through() takes a relationship and
+    // has() a closure, not the names of relationship methods.
 }
 
 class ModelWithoutPropertyAnnotation extends Model

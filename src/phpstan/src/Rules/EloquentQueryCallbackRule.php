@@ -68,13 +68,12 @@ class EloquentQueryCallbackRule implements Rule
         }
 
         $methodName = $node->name->toString();
-        $columnPosition = $this->callbackExtension->shortFormColumnPositionByName($methodName);
 
-        if ($columnPosition === null) {
+        if (! $this->callbackExtension->isShortFormMethodName($methodName)) {
             return [];
         }
 
-        $columnArgument = $node->getArg('column', $columnPosition);
+        $columnArgument = $node->getArg('column', 0);
 
         if ($columnArgument === null) {
             return [];
@@ -90,7 +89,7 @@ class EloquentQueryCallbackRule implements Rule
         $callerType = $this->modelRuleHelper->callerType($node, $scope);
         $methodReflection = $scope->getMethodReflection($callerType, $methodName);
 
-        if ($methodReflection === null || $this->callbackExtension->shortFormColumnPosition($methodReflection) === null) {
+        if ($methodReflection === null || ! $this->callbackExtension->isShortFormMethod($methodReflection)) {
             return [];
         }
 
@@ -99,7 +98,7 @@ class EloquentQueryCallbackRule implements Rule
             $node->getArgs(),
             $methodReflection->getVariants(),
         );
-        $parameter = $parametersAcceptor->getParameters()[$columnPosition] ?? null;
+        $parameter = $parametersAcceptor->getParameters()[0] ?? null;
 
         if ($parameter === null) {
             return [];
@@ -129,7 +128,7 @@ class EloquentQueryCallbackRule implements Rule
         $verbosity = VerbosityLevel::getRecommendedLevelByType($expected['parameterType'], $givenType);
         $parameterDescription = $columnArgument->name !== null
             ? sprintf('Parameter $%s', $columnArgument->name->toString())
-            : sprintf('Parameter #%d $%s', $columnPosition + 1, $parameter->getName());
+            : sprintf('Parameter #1 $%s', $parameter->getName());
         $builderDescription = $expected['builderType']->describe(VerbosityLevel::typeOnly());
 
         $tip = match ($expected['mode']) {

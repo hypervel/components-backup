@@ -13,7 +13,6 @@ use Closure;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Relation;
-use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\Query\Expression;
 
 function ordinaryCallbacks(User $user): void
@@ -95,55 +94,14 @@ function eagerCallbacks(): void
 
     User::withWhereHas('accounts', function (Builder $query) {});
     User::query()->withWhereHas('accounts', function (Relation $query) {});
-}
 
-function shortcutCallbacks(User $user, Comment $comment): void
-{
-    User::whereRelation('posts', fn (PostBuilder $query) => $query->whereKey(1));
-    User::query()->orWhereRelation($user->posts(), fn (PostBuilder $query) => $query->whereKey(1));
-    User::whereDoesntHaveRelation('posts', fn (PostBuilder $query) => $query->whereKey(1));
-    User::orWhereDoesntHaveRelation('posts', fn (PostBuilder $query) => $query->whereKey(1));
-
-    Comment::whereMorphRelation('commentable', Post::class, fn (PostBuilder $query) => $query->whereKey(1));
-    Comment::whereMorphRelation('commentable', 'post', fn (PostBuilder $query) => $query->whereKey(1));
-    Comment::whereMorphRelation('commentable', ['post'], fn (PostBuilder $query) => $query->whereKey(1));
-    Comment::whereMorphRelation('commentable', Post::class, fn (QueryBuilder $query) => $query->selectRaw('COUNT(*)')->from('posts'), null);
-    Comment::whereMorphRelation('commentable', Post::class, fn (QueryBuilder $query) => $query->selectRaw('COUNT(*)')->from('posts'), '=', 1);
-    Comment::query()->orWhereMorphRelation('commentable', [Post::class], fn (PostBuilder $query) => $query->whereKey(1));
-    Comment::whereMorphDoesntHaveRelation('commentable', Post::class, fn (PostBuilder $query) => $query->whereKey(1));
-    Comment::orWhereMorphDoesntHaveRelation($comment->commentable(), Post::class, fn (PostBuilder $query) => $query->whereKey(1));
-
-    User::withWhereRelation('posts', fn (PostBuilder|Relation $query) => $query->whereKey(1));
     User::withWhereHas('posts', fn (PostBuilder|Relation $query) => $query->whereKey(1));
     User::withWhereHas('posts:id');
-    // REMOVED: with('accounts', fn (Relation $query) => ...) - the name and callback pair is not supported.
-
-    User::whereRelation('accounts', 'id', 1);
-    User::orWhereRelation('accounts', ['id' => 1]);
-    User::whereDoesntHaveRelation('accounts', new Expression('id'), '=', 1);
-    User::orWhereDoesntHaveRelation('accounts', 'id', '>', 1);
-    User::withWhereRelation('accounts', 'id', 1);
-    Comment::whereMorphRelation('commentable', Post::class, 'id', 1);
-    Comment::orWhereMorphRelation('commentable', Post::class, ['id' => 1]);
-    Comment::whereMorphDoesntHaveRelation('commentable', Post::class, new Expression('id'), '=', 1);
-    Comment::orWhereMorphDoesntHaveRelation('commentable', Post::class, 'id', '>', 1);
-    // REMOVED: with('accounts', 'posts') - several names go in one array.
-}
-
-function invalidShortcutCallbacks(): void
-{
-    User::whereRelation('accounts', function (PostBuilder $query) {});
-    Comment::whereMorphRelation('commentable', Post::class, function (int $query) {});
-    Comment::whereMorphRelation('commentable', Post::class, function (PostBuilder $query, string $type) {});
-    Comment::whereMorphRelation('commentable', Post::class, function (QueryBuilder $query) {});
-    Comment::whereMorphRelation('commentable', Post::class, function (PostBuilder $query) {}, null);
-    Comment::whereMorphRelation('commentable', Post::class, function (QueryBuilder $query) {}, null, null);
-    Comment::whereMorphRelation('commentable', Post::class, function (PostBuilder $query) {}, '=', 1);
-    User::withWhereRelation('accounts', function (Builder $query) {});
-    // REMOVED: with('accounts', function (Builder $query) {}) - the name and callback pair is not supported.
-
     User::withWhereHas('accounts', function (Builder|\Hypervel\Database\Eloquent\Relations\HasMany $query) {});
-    User::withWhereRelation('accounts', function (Builder|\Hypervel\Database\Eloquent\Relations\HasMany $query) {});
+    // REMOVED: with('accounts', fn (Relation $query) => ...) - the name and callback pair is not supported.
+    // REMOVED: with('accounts', 'posts') - several names go in one array.
+    // REMOVED: the whereRelation(), whereMorphRelation() and withWhereRelation() cases, with their siblings -
+    // those methods are not supported. A closure passed to whereHas() or whereHasMorph() is checked above and below.
 }
 
 /**
@@ -151,9 +109,8 @@ function invalidShortcutCallbacks(): void
  * @param Closure(PostBuilder<Post>): void $postCallback
  * @param Closure(Builder<Role>): void $roleCallback
  * @param Closure(Builder<Group>): void $groupCallback
- * @param Closure(QueryBuilder): void $subquery
  */
-function typedMorphCallbacks(Closure $userCallback, Closure $postCallback, Closure $roleCallback, Closure $groupCallback, Closure $subquery): void
+function typedMorphCallbacks(Closure $userCallback, Closure $postCallback, Closure $roleCallback, Closure $groupCallback): void
 {
     Comment::whereHasMorph('commentable', Post::class, $userCallback);
     Comment::whereHasMorph('commentable', Post::class, $postCallback);
@@ -161,16 +118,9 @@ function typedMorphCallbacks(Closure $userCallback, Closure $postCallback, Closu
     Comment::whereHasMorph('commentable', ['post'], $postCallback);
     Comment::whereHasMorph('commentable', Group::class, $roleCallback);
     Comment::whereHasMorph('commentable', '\App\Group', $groupCallback);
-    Comment::whereMorphRelation('commentable', 'post', $postCallback);
-    Comment::whereMorphRelation('commentable', ['post'], $postCallback);
-    Comment::whereMorphRelation('commentable', Group::class, $roleCallback);
-    Comment::whereMorphRelation('commentable', '\App\Group', $groupCallback);
 
     Comment::whereHasMorph('commentable', 'post', $userCallback);
     Comment::whereHasMorph('commentable', Group::class, $groupCallback);
-    Comment::whereMorphRelation('commentable', 'post', $userCallback);
-    Comment::whereMorphRelation('commentable', 'post', $subquery);
-    Comment::whereMorphRelation('commentable', Group::class, $groupCallback);
 }
 
 /**
@@ -186,11 +136,8 @@ function genericMorphCallbacks(string $postType, Closure $postCallback, string $
 {
     Comment::whereHasMorph('commentable', $postType, $postCallback);
     Comment::whereHasMorph('commentable', $postType, static fn ($query) => $postCallback($query));
-    Comment::whereMorphRelation('commentable', $postType, $postCallback);
-    Comment::whereMorphRelation('commentable', $postType, static fn ($query) => $postCallback($query));
 
     Comment::whereHasMorph('commentable', $modelType, $modelCallback);
-    Comment::whereMorphRelation('commentable', $modelType, $modelCallback);
 }
 
 /**
