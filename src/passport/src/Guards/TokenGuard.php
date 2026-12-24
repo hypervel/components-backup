@@ -236,7 +236,7 @@ class TokenGuard implements Guard
         $token = AccessToken::fromPsrRequest($psr);
 
         // Machine tokens have no user provider; a user's identifier may equal the client's ID.
-        if ($token->provider !== $this->provider->getProviderName()) {
+        if ($token->token()?->provider !== $this->provider->getProviderName()) {
             return null;
         }
 

@@ -168,7 +168,7 @@ class PassportTenantServersTest extends PassportTestCase
 
                 return [
                     $guard->user()?->getAuthIdentifier(),
-                    $guard->token()?->getAttribute('tenant_id'),
+                    $guard->token()?->token()?->getAttribute('tenant_id'),
                     $servers->entry()->settings->issuer,
                     $servers->entry()->signingKey(CarbonImmutable::now())->getKeyId(),
                 ];

@@ -25,6 +25,7 @@ use Hypervel\Mcp\Server\ServerContext;
 use Hypervel\Mcp\Server\Tool;
 use Hypervel\Mcp\Transport\JsonRpcRequest;
 use Hypervel\Mcp\Transport\JsonRpcResponse;
+use Hypervel\Passport\AccessToken;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Tests\Mcp\Fixtures\ArrayTransport;
 use Hypervel\Tests\Mcp\Fixtures\ExampleServer;
@@ -34,7 +35,6 @@ use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
-use stdClass;
 use Swoole\Coroutine\CanceledException;
 
 use function array_column;
@@ -1495,9 +1495,9 @@ class ElicitationTest extends TestCase
             /**
              * Return the OAuth token carrying the client identifier.
              */
-            public function token(): stdClass
+            public function token(): AccessToken
             {
-                return (object) ['client_id' => $this->client];
+                return new AccessToken(['oauth_client_id' => $this->client]);
             }
         };
 

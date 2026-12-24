@@ -226,7 +226,7 @@ class DpopIssuanceTest extends PassportTestCase
             return [
                 'user' => $request->user()->getAuthIdentifier(),
                 'client' => $guard->client()->getKey(),
-                'token' => $guard->token()->getKey(),
+                'token' => $guard->token()->id(),
                 'valid' => $guard->validate(['request' => $request]),
             ];
         })->middleware('auth:passport');
@@ -438,7 +438,7 @@ class DpopIssuanceTest extends PassportTestCase
         Route::get('/cached-proof', function (): array {
             $guard = auth('passport');
 
-            return ['client' => $guard->client()->id, 'token' => $guard->token()->getKey()];
+            return ['client' => $guard->client()->id, 'token' => $guard->token()->id()];
         })->middleware([CheckToken::using('read'), CheckToken::using('read')]);
         $client = ClientFactory::new()->asClientCredentials()->create();
         $key = $proofBound ? JsonWebKeyPair::generate() : null;

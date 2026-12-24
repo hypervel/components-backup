@@ -364,11 +364,17 @@ class TenancyIntegration
      */
     public function validateRegistration(ClientMetadataValidated $event): void
     {
-        if ($event->token?->user_id === null || $this->tenancy->tenantKey() !== null) {
+        if ($this->tenancy->tenantKey() !== null) {
             return;
         }
 
-        $model = $this->config->nullableString('auth.providers.' . $event->token->provider . '.model', null);
+        $token = $event->token?->token();
+
+        if ($token?->user_id === null) {
+            return;
+        }
+
+        $model = $this->config->nullableString('auth.providers.' . $token->provider . '.model', null);
 
         if ($model !== null && isset(class_uses_recursive($model)[TenantScoped::class])) {
             throw InvalidClientMetadataException::invalidClientMetadata('Register with this user through a tenant-resolved endpoint.');
@@ -763,7 +769,7 @@ class TenancyIntegration
         }
 
         $tokenId = $source instanceof AccessToken
-            ? ($source->toArray()['oauth_access_token_id'] ?? null)
+            ? $source->id()
             : $source->getAttribute('oauth_access_token_id');
 
         if (! is_string($tokenId) || $tokenId === '') {

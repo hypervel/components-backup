@@ -88,11 +88,9 @@ class TokenTenantSourcesTest extends TestCase
 
     public function testPassportSourceReturnsTokenTenantKeyForPassportGuard(): void
     {
-        $accessToken = new StaticPassportAccessToken(
-            (new Token)->forceFill([
-                'tenant_id' => '019bf7ad-4dbc-7a5c-b971-ea427aa542d9',
-            ]),
-        );
+        $accessToken = new AccessToken([], (new Token)->forceFill([
+            'tenant_id' => '019bf7ad-4dbc-7a5c-b971-ea427aa542d9',
+        ]));
 
         $this->assertSame(
             '019bf7ad-4dbc-7a5c-b971-ea427aa542d9',
@@ -117,9 +115,7 @@ class TokenTenantSourcesTest extends TestCase
         $this->assertNull($this->passportSource()->tenantKeyFromRequest($request));
 
         foreach ([null, '', 123] as $tenantKey) {
-            $accessToken = new StaticPassportAccessToken(
-                (new Token)->forceFill(['tenant_id' => $tenantKey]),
-            );
+            $accessToken = new AccessToken([], (new Token)->forceFill(['tenant_id' => $tenantKey]));
 
             $this->assertNull($this->passportSource($accessToken)->tenantKeyFromRequest($request));
         }
@@ -166,17 +162,4 @@ class SanctumTokenSourceUser extends Model implements AuthenticatableContract
 class SanctumTokenSourceUserWithoutTokens extends Model implements AuthenticatableContract
 {
     use Authenticatable;
-}
-
-class StaticPassportAccessToken extends AccessToken
-{
-    public function __construct(protected Token $resolvedToken)
-    {
-        parent::__construct();
-    }
-
-    protected function getToken(): ?Token
-    {
-        return $this->resolvedToken;
-    }
 }

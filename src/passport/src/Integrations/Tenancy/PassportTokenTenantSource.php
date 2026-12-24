@@ -31,7 +31,7 @@ class PassportTokenTenantSource implements TokenTenantSource
             return null;
         }
 
-        $tenantKey = $guard->token()?->getAttribute('tenant_id');
+        $tenantKey = $guard->token()?->token()?->getAttribute('tenant_id');
 
         return is_string($tenantKey) && $tenantKey !== ''
             ? $tenantKey

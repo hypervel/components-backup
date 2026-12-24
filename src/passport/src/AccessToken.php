@@ -10,11 +10,9 @@ use Hypervel\Contracts\Support\Jsonable;
 use Hypervel\Passport\Contracts\ScopeAuthorizable;
 use Hypervel\Passport\Events\AccessTokenRevoked;
 use Hypervel\Support\Facades\Event;
-use Hypervel\Support\Traits\ForwardsCalls;
 use JsonSerializable;
 use Psr\Http\Message\ServerRequestInterface;
 
-use function array_key_exists;
 use function in_array;
 use function json_encode;
 
@@ -22,24 +20,10 @@ use function json_encode;
  * @template-covariant TValue = mixed
  *
  * @implements Arrayable<array<string, TValue>>
- *
- * @mixin Token
- *
- * @property string $oauth_access_token_id
- * @property string $oauth_client_id
- * @property list<string> $oauth_audiences
- * @property string $oauth_user_id
- * @property string[] $oauth_scopes
  */
 class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSerializable, Transient
 {
     use ResolvesInheritedScopes;
-    use ForwardsCalls;
-
-    /**
-     * The token instance.
-     */
-    protected ?Token $token = null;
 
     /**
      * All the attributes set on the access token instance.
@@ -52,8 +36,9 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
      * Create a new access token instance.
      *
      * @param array<string, TValue> $attributes
+     * @param null|Token $token the stored token to use when the claims carry no token ID, as in tests
      */
-    public function __construct(array $attributes = [])
+    public function __construct(array $attributes = [], protected ?Token $token = null)
     {
         foreach ($attributes as $key => $value) {
             $this->attributes[$key] = $value;
@@ -66,6 +51,53 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
     public static function fromPsrRequest(ServerRequestInterface $request): static
     {
         return new static($request->getAttributes());
+    }
+
+    // Unlike upstream, unknown properties and methods are not forwarded to the stored token, since that let
+    // a property read run a query. The validated claims have methods, and token() returns the stored token.
+
+    /**
+     * Get the ID of the access token.
+     */
+    public function id(): ?string
+    {
+        return $this->attributes['oauth_access_token_id'] ?? null;
+    }
+
+    /**
+     * Get the ID of the client the token was issued to.
+     */
+    public function clientId(): int|string|null
+    {
+        return $this->attributes['oauth_client_id'] ?? null;
+    }
+
+    /**
+     * Get the ID of the user the token was issued for.
+     */
+    public function userId(): int|string|null
+    {
+        return $this->attributes['oauth_user_id'] ?? null;
+    }
+
+    /**
+     * Get the scopes granted to the token.
+     *
+     * @return list<string>
+     */
+    public function scopes(): array
+    {
+        return $this->attributes['oauth_scopes'] ?? [];
+    }
+
+    /**
+     * Get the resources the token is intended for.
+     *
+     * @return list<string>
+     */
+    public function audiences(): array
+    {
+        return $this->attributes['oauth_audiences'] ?? [];
     }
 
     /**
@@ -102,41 +134,41 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
      */
     public function revoke(): bool
     {
+        if (! isset($this->attributes['oauth_access_token_id'])) {
+            return false;
+        }
+
         if ($this->token) {
             return $this->token->revoke();
         }
 
-        if (isset($this->attributes['oauth_access_token_id'])) {
-            $token = Passport::token();
-            $tokenId = $this->attributes['oauth_access_token_id'];
-            $revoked = (bool) $token->newQuery()->whereKey($tokenId)->where('revoked', false)->update(['revoked' => true]);
+        $token = Passport::token();
+        $tokenId = $this->attributes['oauth_access_token_id'];
+        $revoked = (bool) $token->newQuery()->whereKey($tokenId)->where('revoked', false)->update(['revoked' => true]);
 
-            if ($revoked) {
-                $token::clearTokenCache($tokenId);
-                $token->getConnection()->afterCommitOrNow(static function () use ($tokenId): void {
-                    if (Event::hasListeners(AccessTokenRevoked::class)) {
-                        Event::dispatch(new AccessTokenRevoked($tokenId));
-                    }
-                });
-            }
-
-            return $revoked;
+        if ($revoked) {
+            $token::clearTokenCache($tokenId);
+            $token->getConnection()->afterCommitOrNow(static function () use ($tokenId): void {
+                if (Event::hasListeners(AccessTokenRevoked::class)) {
+                    Event::dispatch(new AccessTokenRevoked($tokenId));
+                }
+            });
         }
 
-        return false;
+        return $revoked;
     }
 
     /**
-     * Get the token instance.
+     * Get the stored token.
      */
-    protected function getToken(): ?Token
+    public function token(): ?Token
     {
         if (isset($this->attributes['oauth_access_token_id'])) {
             // The model lookup owns memo invalidation and bypasses caches inside transactions.
             return $this->token = Passport::tokenModel()::findToken($this->attributes['oauth_access_token_id']);
         }
 
-        return null;
+        return $this->token;
     }
 
     /**
@@ -165,35 +197,5 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
     public function toJson(int $options = 0): string
     {
         return json_encode($this->jsonSerialize(), $options);
-    }
-
-    /**
-     * Dynamically determine if an attribute is set.
-     */
-    public function __isset(string $key): bool
-    {
-        return isset($this->attributes[$key]) || isset($this->getToken()->{$key});
-    }
-
-    /**
-     * Dynamically retrieve the value of an attribute.
-     */
-    public function __get(string $key): mixed
-    {
-        if (array_key_exists($key, $this->attributes)) {
-            return $this->attributes[$key];
-        }
-
-        return $this->getToken()?->{$key};
-    }
-
-    /**
-     * Pass dynamic methods onto the token instance.
-     *
-     * @param array<array-key, mixed> $parameters
-     */
-    public function __call(string $method, array $parameters): mixed
-    {
-        return $this->forwardCallTo($this->getToken(), $method, $parameters);
     }
 }

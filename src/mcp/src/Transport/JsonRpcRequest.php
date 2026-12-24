@@ -14,6 +14,7 @@ use Hypervel\Mcp\Exceptions\JsonRpcException;
 use Hypervel\Mcp\Request;
 use Hypervel\Mcp\Server\Elicitations\ElicitResponse;
 use Hypervel\Mcp\Support\ValidationMessages;
+use Hypervel\Passport\AccessToken;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Facades\Validator;
 use Hypervel\Validation\ValidationException;
@@ -439,6 +440,7 @@ class JsonRpcRequest
         }
 
         $user = (new Request)->user();
+        $token = $user instanceof Authenticatable && method_exists($user, 'token') ? $user->token() : null;
         $decoded = $this->decodedSource();
 
         if ($decoded !== null && ($decoded->params ?? null) instanceof stdClass && property_exists($decoded->params, 'arguments')) {
@@ -459,7 +461,7 @@ class JsonRpcRequest
             $this->get('uri'),
             self::canonicalize($arguments),
             $user?->getAuthIdentifier(),
-            $user instanceof Authenticatable && method_exists($user, 'token') ? data_get($user->token(), 'client_id') : null,
+            $token instanceof AccessToken ? $token->clientId() : null,
             static::$stateScopeResolver !== null ? (static::$stateScopeResolver)() : null,
         ], JSON_THROW_ON_ERROR));
     }

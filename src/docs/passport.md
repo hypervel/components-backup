@@ -1942,7 +1942,7 @@ Passport::bindCookiesUsing(
 
 The cookie's binding must match the value returned for the incoming request. A null value matches null. This is separate from the cookie's provider binding and CSRF validation.
 
-The Passport guard's `token()` method returns the validated bearer token, including for client-credentials requests where no user exists. It returns null for cookie authentication. You may read stored attributes, such as `$token->organization_id`, directly from the returned token without another database lookup.
+The Passport guard's `token()` method returns the validated bearer token, including for client-credentials requests where no user exists. It returns null for cookie authentication. The token's `id`, `clientId`, `userId`, `scopes` and `audiences` methods return its validated claims. Its `token` method returns the stored token model, which Passport has already loaded to authenticate the request, so you may read stored attributes such as `$token->token()?->organization_id` without another database lookup.
 
 <a name="building-on-passport"></a>
 ## Building on Passport

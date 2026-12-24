@@ -44,19 +44,19 @@ class UserInfoController
         try {
             $access = AccessToken::fromPsrRequest($this->servers->validateAuthenticatedRequest($request));
 
-            if (! in_array('openid', $access->oauth_scopes, true)) {
+            if (! in_array('openid', $access->scopes(), true)) {
                 return new JsonResponse(['error' => 'insufficient_scope'], 403, [
                     'Cache-Control' => 'no-store',
                     'WWW-Authenticate' => $this->challenges->header($request, 'insufficient_scope', ['openid']),
                 ]);
             }
 
-            if ($access->oauth_audiences !== [$access->oauth_client_id]
-                && ! in_array($this->urls->route('oidc.userinfo'), $access->oauth_audiences, true)) {
+            if ($access->audiences() !== [$access->clientId()]
+                && ! in_array($this->urls->route('oidc.userinfo'), $access->audiences(), true)) {
                 throw new IdentityUnavailableException('The access token does not authorize UserInfo.');
             }
 
-            $token = Passport::tokenModel()::findToken($access->oauth_access_token_id);
+            $token = Passport::tokenModel()::findToken($access->id());
 
             if ($token === null || ($identity = $token->getAttribute('oidc')) === null) {
                 throw new IdentityUnavailableException('The access token has no OpenID identity.');

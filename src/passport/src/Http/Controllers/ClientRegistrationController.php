@@ -137,13 +137,13 @@ class ClientRegistrationController
 
         $token = AccessToken::fromPsrRequest($validated);
 
-        if ($token->oauth_audiences !== [$token->oauth_client_id]
-            && ! in_array(url()->current(), $token->oauth_audiences, true)) {
+        if ($token->audiences() !== [$token->clientId()]
+            && ! in_array(url()->current(), $token->audiences(), true)) {
             throw $this->bearerChallenge($request, 'invalid_token');
         }
 
         // Wildcard scopes and browser cookies are not provisioning credentials.
-        if (! in_array(Passport::REGISTRATION_SCOPE, $token->oauth_scopes, true)) {
+        if (! in_array(Passport::REGISTRATION_SCOPE, $token->scopes(), true)) {
             throw $this->bearerChallenge($request, 'insufficient_scope');
         }
 
@@ -186,10 +186,12 @@ class ClientRegistrationController
             'third_party' => true,
         ];
 
-        if ($token?->user_id !== null) {
+        $storedToken = $token?->token();
+
+        if ($storedToken?->user_id !== null) {
             // Use the credential's provider, never the default guard or the client-ID JWT subject of machine tokens.
-            $provider = $token->provider;
-            $owner = $provider === null ? null : $this->auth->createUserProvider($provider)?->retrieveById($token->user_id);
+            $provider = $storedToken->provider;
+            $owner = $provider === null ? null : $this->auth->createUserProvider($provider)?->retrieveById($storedToken->user_id);
 
             if (! $owner instanceof OAuthenticatable) {
                 throw $this->bearerChallenge($request, 'invalid_token');

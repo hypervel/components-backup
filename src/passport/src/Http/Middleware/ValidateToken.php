@@ -60,7 +60,7 @@ abstract class ValidateToken
             $scopes = null;
 
             if ($exception instanceof MissingScopeException) {
-                $granted = ($token ?? null) instanceof AccessToken ? $token->oauth_scopes : [];
+                $granted = ($token ?? null) instanceof AccessToken ? $token->scopes() : [];
                 // A replacement token must retain the scopes that already satisfied earlier middleware.
                 $scopes = array_values(array_unique([...$granted, ...$params]));
             }

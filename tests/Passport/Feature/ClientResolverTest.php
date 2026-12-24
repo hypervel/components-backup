@@ -67,7 +67,7 @@ class ClientResolverTest extends PassportTestCase
 
         Route::get('/foo', fn (Request $request) => [
             'token' => $request->user()->currentAccessToken()->toArray(),
-            'client' => $request->user()->currentAccessToken()->client()->getResults()->getKey(),
+            'client' => $request->user()->currentAccessToken()->token()->client()->getResults()->getKey(),
         ])->middleware('auth:passport');
 
         Once::flush();

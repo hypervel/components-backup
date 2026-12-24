@@ -687,7 +687,7 @@ class PassportCacheTest extends TestCase
         $access = new AccessToken(['oauth_access_token_id' => $token->id]);
 
         if ($path === 'loaded-wrapper') {
-            $this->assertSame('Token', $access->name);
+            $this->assertSame('Token', $access->token()->name);
         }
 
         $events = [];

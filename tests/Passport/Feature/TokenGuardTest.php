@@ -54,8 +54,8 @@ class TokenGuardTest extends PassportTestCase
 
         Route::get('/guard', fn () => [
             'user' => auth('passport')->user()?->getKey(),
-            'token' => auth('passport')->user()?->currentAccessToken()?->oauth_access_token_id,
-            'bearer_token' => auth('passport')->token()?->oauth_access_token_id,
+            'token' => auth('passport')->user()?->currentAccessToken()?->id(),
+            'bearer_token' => auth('passport')->token()?->id(),
             'client' => auth('passport')->client()?->getKey(),
         ]);
 

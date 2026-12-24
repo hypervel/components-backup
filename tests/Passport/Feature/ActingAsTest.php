@@ -25,10 +25,10 @@ class ActingAsTest extends PassportTestCase
         $router = $this->app->make(Registrar::class);
 
         $router->get('/foo', function (Request $request) {
-            $this->assertSame('client-1234', $request->user()->token()->oauth_client_id);
-            $this->assertSame(1234, $request->user()->token()->oauth_user_id);
-            $this->assertSame(1234, $request->user()->token()->user_id);
-            $this->assertSame(['admin'], $request->user()->token()->oauth_scopes);
+            $this->assertSame('client-1234', $request->user()->token()->clientId());
+            $this->assertSame(1234, $request->user()->token()->userId());
+            $this->assertSame(1234, $request->user()->token()->token()->user_id);
+            $this->assertSame(['admin'], $request->user()->token()->scopes());
 
             return 'bar';
         })->middleware('auth:passport');

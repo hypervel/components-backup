@@ -692,13 +692,17 @@ class Passport
         ?Client $client = null,
         array $resources = [],
     ): Authenticatable {
+        // The stored token is what tells a user's token from a client's own when their IDs are equal.
         $token = new AccessToken([
             'oauth_client_id' => $client?->getKey(),
             'oauth_audiences' => $resources ?: ($client === null ? [] : [(string) $client->getKey()]),
             'oauth_user_id' => $user->getAuthIdentifier(),
-            'user_id' => $user->getAuthIdentifier(),
             'oauth_scopes' => $scopes,
-        ]);
+        ], static::token()->forceFill([
+            'user_id' => $user->getAuthIdentifier(),
+            'client_id' => $client?->getKey(),
+            'scopes' => $scopes,
+        ]));
 
         $user->withAccessToken($token);
 

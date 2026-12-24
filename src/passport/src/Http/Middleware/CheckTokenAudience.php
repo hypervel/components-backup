@@ -37,7 +37,7 @@ class CheckTokenAudience extends ValidateToken
      */
     protected function validate(ScopeAuthorizable $token, string ...$params): void
     {
-        if (! $token instanceof AccessToken || array_intersect(array_map('rawurldecode', $params), $token->oauth_audiences) === []) {
+        if (! $token instanceof AccessToken || array_intersect(array_map('rawurldecode', $params), $token->audiences()) === []) {
             throw new AuthenticationException;
         }
     }

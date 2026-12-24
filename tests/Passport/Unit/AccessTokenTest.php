@@ -17,22 +17,33 @@ class AccessTokenTest extends TestCase
             'oauth_client_id' => 2,
             'oauth_access_token_id' => 'token',
             'oauth_scopes' => ['*'],
+            'oauth_audiences' => ['https://api.example.com'],
             'foo' => 'bar',
         ]);
 
         $this->assertFalse($token->transient());
 
-        $this->assertSame(1, $token->oauth_user_id);
-        $this->assertSame(2, $token->oauth_client_id);
-        $this->assertSame('token', $token->oauth_access_token_id);
-        $this->assertSame(['*'], $token->oauth_scopes);
-        $this->assertSame('bar', $token->foo);
+        // REMOVED: Hypervel does not forward unknown properties and methods to the stored token. The validated
+        // claims are read through methods.
+        $this->assertSame(1, $token->userId());
+        $this->assertSame(2, $token->clientId());
+        $this->assertSame('token', $token->id());
+        $this->assertSame(['*'], $token->scopes());
+        $this->assertSame(['https://api.example.com'], $token->audiences());
+        $this->assertSame('bar', $token->toArray()['foo']);
+    }
 
-        $this->assertTrue(isset($token->oauth_user_id));
-        $this->assertTrue(isset($token->oauth_client_id));
-        $this->assertTrue(isset($token->oauth_access_token_id));
-        $this->assertTrue(isset($token->oauth_scopes));
-        $this->assertTrue(isset($token->foo));
+    public function testClaimsMissingFromTheTokenReadAsEmpty(): void
+    {
+        $token = new AccessToken;
+
+        $this->assertNull($token->id());
+        $this->assertNull($token->clientId());
+        $this->assertNull($token->userId());
+        $this->assertSame([], $token->scopes());
+        $this->assertSame([], $token->audiences());
+        $this->assertNull($token->token());
+        $this->assertFalse($token->revoke());
     }
 
     public function testTokenCanDetermineIfItHasScopes(): void
