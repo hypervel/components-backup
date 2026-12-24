@@ -47,7 +47,6 @@ use Hypervel\Database\Schema\SQLiteBuilder;
 use Hypervel\Engine\Channel as EngineChannel;
 use Hypervel\Engine\Coroutine as EngineCoroutine;
 use Hypervel\Http\Client\PendingRequest;
-use Hypervel\PHPStan\Methods\Macros\SoftDeletingMacros;
 use Hypervel\PHPStan\Reflection\ForwardedMethodReflection;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Rules\Coroutine\CoroutineRuleHelper;
@@ -167,7 +166,7 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase query builder methods that run a query.
      */
     private const array QUERY_METHODS = [
-        'get' => true, 'first' => true, 'firstorfail' => true, 'sole' => true, 'find' => true, 'findor' => true,
+        'get' => true, 'first' => true, 'firstorfail' => true, 'sole' => true, 'find' => true,
         'value' => true, 'rawvalue' => true, 'solevalue' => true, 'pluck' => true, 'pluckwithcolumn' => true,
         'implode' => true, 'count' => true, 'min' => true, 'max' => true, 'sum' => true, 'avg' => true, 'average' => true,
         'aggregate' => true, 'numericaggregate' => true, 'exists' => true, 'existsor' => true, 'doesntexist' => true,
@@ -184,21 +183,21 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase Eloquent builder methods beyond the query builder's that run a query.
      */
     private const array ELOQUENT_METHODS = [
-        'firstwhere' => true, 'firstor' => true, 'findsole' => true, 'findorfail' => true, 'findornew' => true,
-        'findmany' => true, 'valueorfail' => true, 'getmodels' => true, 'fromquery' => true, 'fillandinsert' => true,
+        'firstwhere' => true, 'findorfail' => true, 'findmany' => true, 'findmanyorfail' => true,
+        'valueorfail' => true, 'getmodels' => true, 'fromquery' => true, 'fillandinsert' => true,
         'fillandinsertorignore' => true, 'fillandinsertgetid' => true, 'create' => true, 'createquietly' => true,
         'forcecreate' => true, 'forcecreatequietly' => true, 'firstorcreate' => true, 'firstornew' => true,
         'updateorcreate' => true, 'createorfirst' => true, 'incrementorcreate' => true, 'touch' => true,
-        'forcedelete' => true,
+        'forcedelete' => true, 'restore' => true, 'restoreorcreate' => true, 'createorrestore' => true,
     ];
 
     /**
      * The lowercase model methods that run a query, including the protected increments its __call() runs.
      */
     private const array MODEL_METHODS = [
-        'all' => true, 'destroy' => true, 'forcedestroy' => true, 'save' => true, 'savequietly' => true,
+        'all' => true, 'save' => true, 'savequietly' => true,
         'saveorfail' => true, 'saveorignore' => true, 'update' => true, 'updatequietly' => true, 'updateorfail' => true,
-        'push' => true, 'pushquietly' => true, 'delete' => true, 'deletequietly' => true, 'deleteorfail' => true,
+        'delete' => true, 'deletequietly' => true, 'deleteorfail' => true,
         'forcedelete' => true, 'refresh' => true, 'refreshforupdate' => true, 'fresh' => true, 'touch' => true,
         'touchquietly' => true, 'increment' => true, 'incrementquietly' => true, 'incrementeach' => true,
         'incrementeachquietly' => true, 'decrement' => true, 'decrementquietly' => true, 'decrementeach' => true,
@@ -221,7 +220,7 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase relation methods that find or create related models, on the relations that declare them.
      */
     private const array RELATION_CREATE_METHODS = [
-        'findornew' => true, 'firstornew' => true, 'firstorcreate' => true, 'createorfirst' => true,
+        'firstornew' => true, 'firstorcreate' => true, 'createorfirst' => true,
         'restoreorcreate' => true, 'createorrestore' => true, 'updateorcreate' => true, 'incrementorcreate' => true,
     ];
 
@@ -238,8 +237,8 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase relation methods that query related models, on the relations that declare them.
      */
     private const array RELATION_QUERY_METHODS = [
-        'find' => true, 'findsole' => true, 'findmany' => true, 'findorfail' => true, 'findor' => true,
-        'firstwhere' => true, 'first' => true, 'firstorfail' => true, 'firstor' => true, 'get' => true,
+        'find' => true, 'findmany' => true, 'findorfail' => true, 'findmanyorfail' => true,
+        'firstwhere' => true, 'first' => true, 'firstorfail' => true, 'get' => true,
         'paginate' => true, 'simplepaginate' => true, 'cursorpaginate' => true, 'chunk' => true, 'chunkmap' => true,
         'chunkbyid' => true, 'chunkbyiddesc' => true, 'each' => true, 'eachbyid' => true, 'touch' => true,
         'allrelatedids' => true,
@@ -295,10 +294,7 @@ class SwallowedCancellationCollector implements Collector
         Model::class => [self::DATABASE, self::MODEL_METHODS],
         SoftDeletes::class => [self::DATABASE, [
             'restore' => true, 'restorequietly' => true, 'forcedelete' => true, 'forcedeletequietly' => true,
-            'forcedestroy' => true,
         ]],
-        // The builder macros SoftDeletingScope adds, which BuilderMacroResolver resolves to this interface.
-        SoftDeletingMacros::class => [self::DATABASE, ['restore' => true, 'restoreorcreate' => true, 'createorrestore' => true]],
         Prunable::class => [self::DATABASE, ['prune' => true, 'pruneall' => true]],
         MassPrunable::class => [self::DATABASE, ['pruneall' => true]],
         EloquentCollection::class => [self::DATABASE, self::COLLECTION_METHODS],

@@ -16,10 +16,10 @@ function loading(User $user, Collection $users, string $name): void
     $user->load(['accounts.transactions', 'missing']);
     $user->load(['accounts' => ['missing' => static function () {}]]);
     $user->load(['missing' => static function () {}, 'accounts']);
-    $user->load('accounts:id,user_id', 'missing:id');
-    $user->loadMissing('accounts', 'missing');
+    $user->load(['accounts:id,user_id', 'missing:id']);
+    $user->loadMissing(['accounts', 'missing']);
     $user->loadCount('missing as total');
-    $user->loadCount('accounts', 'missing');
+    $user->loadCount(['accounts', 'missing']);
     $user->loadAggregate('missing AS total', 'id', 'sum');
     $user->loadMax('missing', 'id');
     $user->loadMin('missing', 'id');
@@ -51,7 +51,7 @@ function loading(User $user, Collection $users, string $name): void
     $user->loadCount([$name => static function () {}]);
     $user->loadSum($name, 'id');
     User::with(['accounts' => $name]);
-    User::with('accounts', static function () {});
+    User::with(['accounts' => static function () {}]);
 }
 
 function unknownModel(Model $model): void
@@ -90,7 +90,7 @@ function otherApis(User $user): void
     User::withSum(column: 'id', relation: 'accounts');
     $user->loadCount('accounts:id');
     $user->load(...);
-    User::withCount('accounts', static function () {});
+    User::withCount(['accounts' => static function () {}]);
 }
 
 /** @param User|\App\Post $model */

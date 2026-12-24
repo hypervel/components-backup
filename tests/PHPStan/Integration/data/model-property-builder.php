@@ -69,3 +69,8 @@ function pivotColumn(User $user): mixed
         ->wherePivot(fn (Builder $query) => $query->where('approved', 1))
         ->firstOrFail()->pivot->approved;
 }
+
+// Hypervel: the soft delete methods are builder methods, and check their keys as firstOrCreate() does.
+User::query()->restoreOrCreate(['foo' => 'bar']);
+User::query()->createOrRestore(['id' => 1], ['foo' => 'bar']);
+User::query()->restoreOrCreate(['id' => 1], ['name' => 'Taylor']);

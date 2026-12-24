@@ -20,8 +20,8 @@ function constrained(User $user, Builder $builder, Collection $users): void
     $builder->with(['accounts.transactions:id' => static function () {}]);
     $builder->with(['accounts:id.transactions' => static function () {}]);
     $builder->with(['accounts' => ['transactions:id' => static function () {}]]);
-    $builder->with('accounts:id,user_id', static function () {});
-    $builder->with(callback: static function () {}, relations: 'accounts:id,user_id');
+    // REMOVED: with('accounts:id,user_id', static function () {}) - the name and callback pair is not supported,
+    // REMOVED: nor is its named form, with(callback: ..., relations: ...).
     $builder->withOnly(['accounts:id,user_id' => static function () {}]);
     $user->load(['accounts:id,user_id' => static function () {}]);
     $user->loadMissing(['accounts:id,user_id' => static function () {}]);
@@ -41,12 +41,12 @@ function parsed(User $user, Builder $builder, Collection $users, ?\Closure $call
 {
     User::with('accounts:id,user_id');
     User::with(['accounts:id,user_id', 'group:id']);
-    $builder->with('accounts:id,user_id', 'group:id');
+    // REMOVED: with('accounts:id,user_id', 'group:id') - several names go in one array.
     $builder->with(['accounts:id' => ['transactions:id']]);
     $builder->with(['accounts:id' => ['transactions' => static function () {}]]);
     $builder->with(['accounts' => static function () {}, 'group:id']);
     $builder->withOnly(['accounts.transactions:id']);
-    $user->load('accounts:id,user_id', 'group:id');
+    $user->load(['accounts:id,user_id', 'group:id']);
     $user->loadMissing(['accounts.transactions:id']);
     $users->load(['accounts:id,user_id']);
     $builder->withWhereHas('accounts:id,user_id');

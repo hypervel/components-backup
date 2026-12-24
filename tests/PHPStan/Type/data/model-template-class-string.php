@@ -20,7 +20,7 @@ function test(string $modelClass, string $postClass, Model $model): void
 {
     assertType('TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)', $modelClass::findOrFail(1));
     assertType('TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)|null', $modelClass::find(1));
-    assertType('Hypervel\Database\Eloquent\Collection<int, TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)>', $modelClass::find([1, 2]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)>', $modelClass::findMany([1, 2]));
     assertType('TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)', $modelClass::create([]));
     assertType('TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)|null', $modelClass::where('id', 1)->first());
     assertType('Hypervel\Database\Eloquent\Collection<int, TModel of Hypervel\Database\Eloquent\Model (function ModelTemplateClassString\test(), argument)>', $modelClass::whereKey(1)->get());

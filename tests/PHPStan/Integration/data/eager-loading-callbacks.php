@@ -18,12 +18,12 @@ function callbacks(Builder $builder, User $user, Collection $users, string $dyna
     $builder->with(['accounts' => function (HasMany $relation): void {}]);
     $builder->with(['accounts' => function (Relation $relation): void {}, 'group']);
     $builder->with([$dynamic => function (Relation $relation): void {}]);
-    $builder->with('accounts', function (HasMany $relation): void {});
-    $builder->with('accounts', 'group');
+    // REMOVED: with('accounts', function (HasMany $relation) {}) - a name and its constraint go in one array.
+    // REMOVED: with('accounts', 'group') - several names go in one array.
     $builder->withOnly(['group' => function (BelongsTo $relation): void {}]);
     User::withOnly(['group' => function (BelongsTo $relation): void {}]);
     $user->load(['accounts' => function (HasMany $relation): void {}]);
-    $user->load('accounts', 'group');
+    // REMOVED: load('accounts', 'group') - several names go in one array.
     $user->loadMissing(['group' => function (BelongsTo $relation): void {}]);
     $users->load(['accounts' => function (HasMany $relation): void {}]);
     $users->loadMissing(['group' => function (BelongsTo $relation): void {}]);
@@ -36,5 +36,5 @@ function callbacks(Builder $builder, User $user, Collection $users, string $dyna
     $users->load(['accounts' => function (BelongsTo $relation): void {}]);
     $users->loadMissing(['group' => function (HasMany $relation): void {}]);
     $builder->with(['missing' => function ($relation): void {}]);
-    $builder->with('accounts', function (BelongsTo $relation): void {});
+    // REMOVED: with('accounts', function (BelongsTo $relation) {}) - the pair is not supported.
 }

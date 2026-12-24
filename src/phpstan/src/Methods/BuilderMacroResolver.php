@@ -20,7 +20,7 @@ use PHPStan\Type\Type;
 use function count;
 
 /**
- * Resolve the builder macros that model traits add through their global scopes.
+ * Resolve the builder macros that model traits register.
  *
  * Packages map each trait to an interface declaring its macros through the
  * eloquentBuilderMacros parameter. A generic interface receives the model type.

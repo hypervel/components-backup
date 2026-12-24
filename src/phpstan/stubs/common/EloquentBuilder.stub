@@ -29,7 +29,7 @@ use UnitEnum;
  *
  * Unlike the source, the polymorphic relationship queries type their callbacks from the morph aliases
  * and class strings in $types, so a callback that expects another model's query is reported. Upstream's
- * SoftDeletes stub is replaced by SoftDeletingMacros.
+ * SoftDeletes stub is not needed: the soft delete query methods are declared on the builder.
  */
 
 /**
@@ -37,10 +37,6 @@ use UnitEnum;
  * Keep toBase() and getQuery() unparameterized because raw queries return stdClass rows.
  *
  * @template TModel of Model
- *
- * @property-read $this|HigherOrderBuilderProxy $orWhere
- * @property-read $this|HigherOrderBuilderProxy $whereNot
- * @property-read $this|HigherOrderBuilderProxy $orWhereNot
  *
  * @method $this whereCan(UnitEnum|string $ability, mixed $user = null)
  * @method $this withCan(UnitEnum|string|list<UnitEnum|string> $abilities, mixed $user = null)
@@ -363,11 +359,10 @@ class Builder
      * @template TRelation of string
      * @template TRelations of array
      *
-     * @param  ($callback is Closure ? TRelation : TRelation|eager-loads<TModel, TRelations>)  $relations
-     * @param  null|(Closure(relation-of<TModel, TRelation>): mixed)|string  $callback
+     * @param  TRelation|eager-loads<TModel, TRelations>  $relations
      * @return $this
      */
-    public function with(array|string $relations, Closure|string|null $callback = null): static;
+    public function with(array|string $relations): static;
 
     /**
      * Set the relationships that should be eager loaded while removing any previously added eager loading specifications.
@@ -423,20 +418,9 @@ class Builder
      * Find a model by its primary key.
      *
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
-     * @return ($id is Model ? null|TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? collection-of<int, TModel> : null|TModel))
+     * @return null|TModel
      */
     public function find(mixed $id, array|string $columns = ['*']);
-
-    /**
-     * Find a sole model by its primary key.
-     *
-     * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
-     * @return TModel
-     *
-     * @throws ModelNotFoundException<TModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array|string $columns = ['*']): Model;
 
     /**
      * Find multiple models by their primary keys.
@@ -451,36 +435,22 @@ class Builder
      * Find a model by its primary key or throw an exception.
      *
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
-     * @return ($id is Model ? TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? collection-of<int, TModel> : TModel))
+     * @return TModel
      *
      * @throws ModelNotFoundException<TModel>
      */
     public function findOrFail(mixed $id, array|string $columns = ['*']);
 
     /**
-     * Find a model by its primary key or return fresh model instance.
+     * Find multiple models by their primary keys or throw an exception.
      *
+     * @param  Arrayable|array<mixed>  $ids
      * @param  array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
-     * @return ($id is Model ? TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? collection-of<int, TModel> : TModel))
-     */
-    public function findOrNew(mixed $id, array|string $columns = ['*']);
-
-    /**
-     * Find a model by its primary key or call a callback.
+     * @return collection-of<int, TModel>
      *
-     * @template TValue
-     *
-     * @param  (Closure(): TValue)|array<int, model-property<TModel>|Expression|'*'>|model-property<TModel>|'*'  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return (
-     *     $id is Model ? TModel|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TModel>|TValue
-     *         : TModel|TValue
-     *     )
-     * )
+     * @throws ModelNotFoundException<TModel>
      */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed;
+    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']);
 
     /**
      * Execute the query and get the first result.
@@ -519,17 +489,6 @@ class Builder
     public function firstOrFail(array|string $columns = ['*']): Model;
 
     /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param  (Closure(): TValue)|array<int, model-property<TModel>|Expression|'*'>  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return TModel|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed;
-
-    /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
      *
      * @param  array<model-property-key<TModel>, mixed>  $attributes
@@ -539,6 +498,24 @@ class Builder
      * @throws UniqueConstraintViolationException
      */
     public function createOrFirst(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Get the first record matching the attributes or create it, restoring it if it was soft deleted.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function restoreOrCreate(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Create a record matching the attributes or get the first one, restoring it if it was soft deleted.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function createOrRestore(array $attributes = [], Closure|array $values = []): Model;
 
     /**
      * Create or update a record matching the attributes, and fill it with values.
@@ -801,17 +778,19 @@ class Builder
      * Increment a column's value by a given amount.
      *
      * @param  model-property<TModel>  $column
+     * @param  float|int|numeric-string  $amount
      * @param  array<model-property-key<TModel>, mixed>  $extra
      */
-    public function increment(string $column, mixed $amount = 1, array $extra = []): int;
+    public function increment(string $column, float|int|string $amount = 1, array $extra = []): int;
 
     /**
      * Decrement a column's value by a given amount.
      *
      * @param  model-property<TModel>  $column
+     * @param  float|int|numeric-string  $amount
      * @param  array<model-property-key<TModel>, mixed>  $extra
      */
-    public function decrement(string $column, mixed $amount = 1, array $extra = []): int;
+    public function decrement(string $column, float|int|string $amount = 1, array $extra = []): int;
 
     /**
      * Increment the given column's values by the given amounts.

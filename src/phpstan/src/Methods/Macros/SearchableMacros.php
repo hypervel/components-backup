@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Hypervel\PHPStan\Methods\Macros;
 
 /**
- * Declare the builder macros that SearchableScope adds, for static analysis.
+ * Declare the builder macros that the Searchable trait registers, for static analysis.
  *
- * Keep these signatures in step with the scope's macros.
+ * Keep these signatures in step with the trait's macros.
  */
 interface SearchableMacros
 {

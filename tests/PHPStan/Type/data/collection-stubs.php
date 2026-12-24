@@ -30,8 +30,8 @@ function test(
         return (string) $item;
     }));
 
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->find($items));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->find([1]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->findMany($items));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $collection->findMany([1]));
     assertType('App\User|null', $collection->find($user));
     assertType('App\User|null', $collection->find(1));
     assertType('App\User|false', $collection->find(1, false));

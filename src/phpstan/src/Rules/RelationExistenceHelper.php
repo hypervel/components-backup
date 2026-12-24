@@ -163,8 +163,8 @@ class RelationExistenceHelper
     /**
      * Return the relation names an argument lists, with nested names prefixed by their parent's path.
      *
-     * Eager loading parses column selections such as `posts:id` only for names without a callback. A name paired
-     * with a callback is used verbatim, so it is returned unchanged.
+     * Eager loading parses column selections such as `posts:id`. The query methods use a name as written,
+     * so it is returned unchanged.
      *
      * @return list<string>
      */

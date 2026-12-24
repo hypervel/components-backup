@@ -305,24 +305,14 @@ function morphRelationShortcuts(PostComment $comment, ?string $operator): void
     }, types: [], relation: 'commentable');
 }
 
-function directEagerCallbacks(string $unknown): void
+// REMOVED: directEagerCallbacks() typed the callback of with('accounts', function ($query) {}). The name and
+// callback pair is not supported, and eager-loading-callbacks.php covers the array form.
+function eagerCallbacksNarrowTheirDeclaredType(): void
 {
-    User::query()->with('accounts', function (Relation $query) {
+    User::query()->with(['accounts' => function (Relation $query) {
         assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $query);
         assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $query->orderBy('id'));
-    });
-
-    User::query()->with('posts.comments', function (Relation $query) {
-        assertType('Hypervel\Database\Eloquent\Relations\MorphMany<App\Comment, App\Post>', $query);
-    });
-
-    User::query()->with(callback: function ($query) {
-        assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $query);
-    }, relations: 'group');
-
-    User::query()->with($unknown, function (Relation $query) {
-        assertType('Hypervel\Database\Eloquent\Relations\Relation<*, *, *>', $query);
-    });
+    }]);
 }
 
 /** @param array{relation: 'commentable'} $relation */

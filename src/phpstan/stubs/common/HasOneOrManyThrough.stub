@@ -152,34 +152,12 @@ abstract class HasOneOrManyThrough extends Relation
     public function firstOrFail(array $columns = ['*']): Model;
 
     /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param  (Closure(): TValue)|array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return TRelatedModel|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed;
-
-    /**
      * Find a related model by its primary key.
      *
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return ($id is Model ? null|TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? collection-of<int, TRelatedModel> : null|TRelatedModel))
+     * @return null|TRelatedModel
      */
     public function find(mixed $id, array $columns = ['*']);
-
-    /**
-     * Find a sole related model by its primary key.
-     *
-     * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return TRelatedModel
-     *
-     * @throws ModelNotFoundException<TRelatedModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array $columns = ['*']): Model;
 
     /**
      * Find multiple related models by their primary keys.
@@ -194,28 +172,22 @@ abstract class HasOneOrManyThrough extends Relation
      * Find a related model by its primary key or throw an exception.
      *
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return ($id is Model ? TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? collection-of<int, TRelatedModel> : TRelatedModel))
+     * @return TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
     public function findOrFail(mixed $id, array $columns = ['*']);
 
     /**
-     * Find a related model by its primary key or call a callback.
+     * Find multiple related models by their primary keys or throw an exception.
      *
-     * @template TValue
+     * @param  array<mixed>|Arrayable<array<array-key, mixed>>  $ids
+     * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
+     * @return collection-of<int, TRelatedModel>
      *
-     * @param  (Closure(): TValue)|array<int, model-property<TRelatedModel>|Expression|'*'>|model-property<TRelatedModel>|'*'  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return (
-     *     $id is Model ? TRelatedModel|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TRelatedModel>|TValue
-     *         : TRelatedModel|TValue
-     *     )
-     * )
+     * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed;
+    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']);
 
     /**
      * Execute the query as a "select" statement.

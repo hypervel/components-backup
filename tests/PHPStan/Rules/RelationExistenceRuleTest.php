@@ -311,8 +311,6 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'transactions:id' is not found in App\\Account model.", 20],
             ["Relation 'accounts:id' is not found in App\\User model.", 21],
             ["Relation 'transactions:id' is not found in App\\Account model.", 22],
-            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 23],
-            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 24],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 25],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 26],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 27],

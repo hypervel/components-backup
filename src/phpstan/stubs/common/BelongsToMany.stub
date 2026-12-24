@@ -47,20 +47,6 @@ class BelongsToMany extends Relation
     protected function prepareQueryBuilder(): Builder;
 
     /**
-     * Find a related model by its primary key or return a new instance of the related model.
-     *
-     * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return (
-     *     $id is Model ? TRelatedModel : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : TRelatedModel
-     *     )
-     * )
-     */
-    public function findOrNew(mixed $id, array $columns = ['*']);
-
-    /**
      * Get the first related model record matching the attributes or instantiate it.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
@@ -137,26 +123,9 @@ class BelongsToMany extends Relation
      * Find a related model by its primary key.
      *
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return (
-     *     $id is Model ? (TRelatedModel&object{TAccessor: TPivotModel})|null : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : (TRelatedModel&object{TAccessor: TPivotModel})|null
-     *     )
-     * )
+     * @return null|(object{TAccessor: TPivotModel}&TRelatedModel)
      */
     public function find(mixed $id, array $columns = ['*']);
-
-    /**
-     * Find a sole related model by its primary key.
-     *
-     * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return object{TAccessor: TPivotModel}&TRelatedModel
-     *
-     * @throws ModelNotFoundException<TRelatedModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array $columns = ['*']): Model;
 
     /**
      * Find multiple related models by their primary keys.
@@ -171,34 +140,22 @@ class BelongsToMany extends Relation
      * Find a related model by its primary key or throw an exception.
      *
      * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @return (
-     *     $id is Model ? TRelatedModel&object{TAccessor: TPivotModel} : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : TRelatedModel&object{TAccessor: TPivotModel}
-     *     )
-     * )
+     * @return object{TAccessor: TPivotModel}&TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
     public function findOrFail(mixed $id, array $columns = ['*']);
 
     /**
-     * Find a related model by its primary key or call a callback.
+     * Find multiple related models by their primary keys or throw an exception.
      *
-     * @template TValue
+     * @param  array<mixed>|Arrayable<array<array-key, mixed>>  $ids
+     * @param  array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
+     * @return collection-of<int, object{TAccessor: TPivotModel}&TRelatedModel>
      *
-     * @param  (Closure(): TValue)|array<int, model-property<TRelatedModel>|Expression|'*'>|model-property<TRelatedModel>|'*'  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return (
-     *     $id is Model ? (TRelatedModel&object{TAccessor: TPivotModel})|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? collection-of<int, TRelatedModel&object{TAccessor: TPivotModel}>|TValue
-     *         : (TRelatedModel&object{TAccessor: TPivotModel})|TValue
-     *     )
-     * )
+     * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed;
+    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']);
 
     /**
      * Add a basic where clause to the query, and return the first result.
@@ -225,17 +182,6 @@ class BelongsToMany extends Relation
      * @throws ModelNotFoundException<TRelatedModel>
      */
     public function firstOrFail(array $columns = ['*']): Model;
-
-    /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param  (Closure(): TValue)|array<int, model-property<TRelatedModel>|Expression|'*'>  $columns
-     * @param  null|(Closure(): TValue)  $callback
-     * @return (object{TAccessor: TPivotModel}&TRelatedModel)|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed;
 
     /**
      * Execute the query as a "select" statement.

@@ -138,7 +138,6 @@ class IntegrationTest extends PHPStanTestCase
                 36 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::load() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
                 37 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::loadMissing() expects array{group: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>): mixed)|string}|string, array{group: Closure(Hypervel\Database\Eloquent\Relations\HasMany): void} given.'],
                 38 => ['Relation \'missing\' is not found in App\User model.'],
-                39 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::with() expects (Closure(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string|null, Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void given.'],
             ],
         ];
 
@@ -151,7 +150,6 @@ class IntegrationTest extends PHPStanTestCase
                 38 => ['Parameter #1 $with of method Hypervel\Database\Eloquent\Relations\MorphTo<Hypervel\Database\Eloquent\Model,App\Comment>::morphWith() expects array{post: array{users: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsToMany<App\User, App\Post, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>): mixed)|string}|string}, array{post: array{users: Closure(Hypervel\Database\Eloquent\Relations\HasMany): Hypervel\Database\Eloquent\Relations\HasMany}} given.'],
                 39 => ['Parameter #1 $callbacks of method Hypervel\Database\Eloquent\Relations\MorphTo<Hypervel\Database\Eloquent\Model,App\Comment>::constrain() expects array{App\User: callable(Hypervel\Database\Eloquent\Builder<App\User>): mixed}, array{App\User: Closure(App\PostBuilder): (App\PostBuilder&Hypervel\Database\Eloquent\Builder<App\User>)} given.'],
                 40 => ['Parameter #2 $relations of method Hypervel\Database\Eloquent\Collection<int,App\Comment>::loadMorph() expects array{App\Group: array{users: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsToMany<App\User, App\Role, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>|Hypervel\Database\Eloquent\Relations\HasMany<App\User, App\Group>): mixed)|string}|string}, array{App\Group: array{users: Closure(Hypervel\Database\Eloquent\Relations\HasMany): Hypervel\Database\Eloquent\Relations\HasMany<App\User, App\Group>}} given.'],
-                41 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::with() expects (Closure(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string|null, Closure(Hypervel\Database\Eloquent\Relations\HasMany): Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User> given.'],
             ],
         ];
 
@@ -210,7 +208,6 @@ class IntegrationTest extends PHPStanTestCase
                 140 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(App\PostBuilder<App\Post>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Query\Builder): void given.'],
                 141 => ['Parameter #3 $column of static method App\Comment::whereMorphRelation() expects array<mixed>|(Closure(Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(App\PostBuilder): void given.'],
                 142 => ['Parameter #2 $column of static method App\User::withWhereRelation() expects array<mixed>|(Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|Hypervel\Contracts\Database\Query\Expression|string, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
-                143 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::with() expects (Closure(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string|null, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
                 158 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
                 169 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
                 170 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Role>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
@@ -266,18 +263,23 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: also covers the has* sequence and trashed() value forms, trashed() on a model that does not
-        // soft delete, and a has* name whose method returns no relation.
+        // Hypervel: also covers a trashed() value that is not a date, and the dynamic and removed single and
+        // many forms, which are unknown methods or arguments.
         yield [
             __DIR__ . '/data/model-factories.php',
             [
-                16 => ['Call to an undefined method Database\Factories\Post\PostFactory::trashed().'],
-                17 => ['Call to an undefined method Database\Factories\UserFactory::hasGetTable().'],
-                21 => ['Parameter #2 ...$count|sequence of method Database\Factories\UserFactory::hasPosts() expects array<mixed>|(callable(array<mixed>, App\User): array<mixed>)|int|numeric-string|null, Closure(array, App\Post): array{} given.'],
-                22 => ['Parameter #1 $state of method Database\Factories\UserFactory::forParent() expects array<mixed>|(callable(array<mixed>, null): array<mixed>), Closure(array, App\User): array{} given.'],
-                24 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\Post>::create() expects array<model property of App\Post, mixed>|(callable(array<mixed>, App\Post): array<mixed>), Closure(array, App\User): array{} given.'],
-                25 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\Post>::create() expects array<model property of App\Post, mixed>|(callable(array<mixed>, null): array<mixed>), Closure(array, App\User): array{} given.'],
-                27 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\Post>::createOne() expects array<model property of App\Post, mixed>|(callable(array<mixed>, null): array<mixed>), Closure(array, App\User): array{} given.'],
+                16 => ['Parameter #1 $deletedAt of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::trashed() expects DateTimeInterface|null, string given.'],
+                17 => [
+                    'Call to an undefined method Database\Factories\UserFactory::hasPosts().',
+                    "Database\\Factories\\UserFactory::hasPosts() is a Laravel method that Hypervel does not have.\nDynamic relationship methods are not supported. Use has() and for().",
+                ],
+                18 => [
+                    'Call to an undefined method Database\Factories\UserFactory::createOne().',
+                    "Database\\Factories\\UserFactory::createOne() is a Laravel method that Hypervel does not have.\ncreate(), createQuietly() and make() build one model.",
+                ],
+                19 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::createMany() expects iterable<(int|string), array<model property of App\User, mixed>>|null, int given.'],
+                23 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\Post>::create() expects array<model property of App\Post, mixed>|(callable(array<mixed>, App\Post): array<mixed>), Closure(array, App\User): array{} given.'],
+                24 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\Post>::create() expects array<model property of App\Post, mixed>|(callable(array<mixed>, null): array<mixed>), Closure(array, App\User): array{} given.'],
             ],
         ];
 
@@ -356,24 +358,12 @@ class IntegrationTest extends PHPStanTestCase
                 44 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::createQuietly() expects array<model property of App\User, mixed>, array<string, string> given.'],
                 50 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\Account>::where() expects array<int|model property of App\Account, mixed>|(Closure(Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|Hypervel\Database\Eloquent\Builder<*>|Hypervel\Database\Eloquent\Relations\Relation<*, *, *>|Hypervel\Database\Query\Builder|model property of App\Account, \'foo\' given.'],
                 54 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\Account>::where() expects array<int|model property of App\Account, mixed>|(Closure(Hypervel\Database\Query\Builder): mixed)|Hypervel\Contracts\Database\Query\Expression|Hypervel\Database\Eloquent\Builder<*>|Hypervel\Database\Eloquent\Relations\Relation<*, *, *>|Hypervel\Database\Query\Builder|model property of App\Account, \'foo\' given.'],
+                74 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::restoreOrCreate() expects array<model property of App\User, mixed>, array<string, string> given.'],
+                75 => ['Parameter #2 $values of method Hypervel\Database\Eloquent\Builder<App\User>::createOrRestore() expects array<model property of App\User, mixed>|(Closure(): array<string|int, mixed>), array{foo: \'bar\'} given.'],
             ],
         ];
 
-        // Hypervel: findSole() and findOr() take the column array or string Laravel documents.
-        yield 'find-sole-find-or' => [
-            __DIR__ . '/data/model-property-find-sole-find-or.php',
-            [
-                6 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Builder<App\User>::findSole() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|model property of App\User, array{\'foo\'} given.'],
-                7 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Builder<App\User>::findSole() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|model property of App\User, \'foo\' given.'],
-                10 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Builder<App\User>::findSole() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
-                11 => ['Parameter #2 $columns of static method App\User::findSole() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|model property of App\User, array{\'foo\'} given.'],
-                12 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::findSole() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Account>|model property of App\Account, array{\'foo\'} given.'],
-                14 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Builder<App\User>::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|(Closure(): null)|model property of App\User, array{\'foo\'} given.'],
-                15 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Builder<App\User>::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|(Closure(): null)|model property of App\User, \'foo\' given.'],
-                20 => ['Parameter #2 $columns of static method App\User::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\User>|(Closure(): null)|model property of App\User, array{\'foo\'} given.'],
-                21 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Account>|(Closure(): null)|model property of App\Account, array{\'foo\'} given.'],
-            ],
-        ];
+        // REMOVED: the 'find-sole-find-or' case - Hypervel has no findSole() or findOr().
 
         yield 'chunk-by-id' => [
             __DIR__ . '/data/model-property-chunk-by-id.php',
@@ -429,6 +419,8 @@ class IntegrationTest extends PHPStanTestCase
                 36 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::upsert() expects array<array<model property of App\User, mixed>>, array<int, array<string, string>> given.'],
                 46 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::upsert() expects array<model property of App\User, bool|float|int|object|resource|string|null>, array<int, int> given.'],
                 47 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::upsert() expects array<array<model property of App\User, mixed>>, array<int, array<int, int>> given.'],
+                60 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::upsert() expects array<array<model property of App\User, mixed>>, list<array<string, string>> given.'],
+                64 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::upsert() expects array<model property of App\User, bool|float|int|object|resource|string|null>, array<string, int> given.'],
             ],
         ];
 
@@ -545,25 +537,20 @@ class IntegrationTest extends PHPStanTestCase
         yield [
             __DIR__ . '/data/model-property-model-factory.php',
             [
-                7 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::createOne() expects array<model property of App\User, mixed>|(callable(array<mixed>, null): array<mixed>), array{foo: \'bar\'} given.'],
+                7 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::create() expects array<model property of App\User, mixed>|(callable(array<mixed>, null): array<mixed>), array{foo: \'bar\'} given.'],
                 8 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::createQuietly() expects array<model property of App\User, mixed>|(callable(array<mixed>, null): array<mixed>), array{foo: \'bar\'} given.'],
-                11 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::createMany() expects int|iterable<int, array<model property of App\User, mixed>>|null, array<int, array<string, string>> given.'],
+                11 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Factories\Factory<App\User>::createMany() expects iterable<(int|string), array<model property of App\User, mixed>>|null, array<int, array<string, string>> given.'],
             ],
         ];
 
         yield 'belongs-to-many' => [
             __DIR__ . '/data/model-property-belongs-to-many.php',
             [
-                4 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::findSole() expects array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Role>, array{\'foo\'} given.'],
-                5 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Role>|(Closure(): null)|model property of App\Role, array{\'foo\'} given.'],
-                6 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::findOr() expects \'*\'|array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Role>|(Closure(): null)|model property of App\Role, \'foo\' given.'],
-                7 => ['Parameter #1 $columns of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::firstOr() expects array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Role>|(Closure(): null), array{\'foo\'} given.'],
-                8 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createMany() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
-                18 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createQuietly() expects array<model property of App\Role, mixed>, array<string, string> given.'],
-                19 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createManyQuietly() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
-                20 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
-                21 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreateQuietly() expects array<model property of App\Role, mixed>, array<string, string> given.'],
-                22 => ['Parameter #2 $columns of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::findSole() expects array<int, \'*\'|Hypervel\Contracts\Database\Query\Expression|model property of App\Transaction>, array{\'foo\'} given.'],
+                5 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createMany() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
+                8 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createQuietly() expects array<model property of App\Role, mixed>, array<string, string> given.'],
+                9 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createManyQuietly() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
+                10 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
+                11 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreateQuietly() expects array<model property of App\Role, mixed>, array<string, string> given.'],
             ],
         ];
 

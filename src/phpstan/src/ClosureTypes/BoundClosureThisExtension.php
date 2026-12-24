@@ -6,7 +6,6 @@ namespace Hypervel\PHPStan\ClosureTypes;
 
 use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Factories\HasFactory;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Filesystem\Concerns\InteractsWithPooledFilesystem;
 use Hypervel\Filesystem\FilesystemAdapter;
 use Hypervel\Filesystem\FilesystemManager;
@@ -14,7 +13,6 @@ use Hypervel\PHPStan\ReturnTypes\ModelFactoryDynamicStaticMethodReturnTypeExtens
 use Hypervel\Support\Facades\Blade;
 use Hypervel\Support\Facades\Storage;
 use Hypervel\Support\RebindsCallbacksToSelf;
-use Hypervel\Support\Str;
 use Hypervel\View\Compilers\BladeCompiler;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -29,7 +27,6 @@ use PHPStan\Type\StaticMethodParameterClosureThisExtension;
 use PHPStan\Type\Type;
 
 use function count;
-use function str_starts_with;
 
 /**
  * Infer $this for callbacks that also accept static closures. PHPStan rejects
@@ -58,12 +55,10 @@ class BoundClosureThisExtension implements MethodParameterClosureThisExtension, 
         return match ($method) {
             'command', 'extend', 'buildTemporaryUrlsUsing', 'buildTemporaryUploadUrlsUsing' => $name === 'callback',
             'directive', 'bindDirective' => $name === 'handler',
-            'factory' => ($name === 'count' || $name === 'state') && isset($methodReflection->getDeclaringClass()->getTraits(true)[HasFactory::class]),
+            'factory' => $name === 'state' && isset($methodReflection->getDeclaringClass()->getTraits(true)[HasFactory::class]),
             'state', 'prependState' => $name === 'state' && $methodReflection->getDeclaringClass()->is(Factory::class),
-            'new', 'raw', 'make', 'makeOne', 'create', 'createQuietly', 'createOne', 'createOneQuietly' => $name === 'attributes' && $methodReflection->getDeclaringClass()->is(Factory::class),
-            default => (str_starts_with($method, 'has') || str_starts_with($method, 'for'))
-                && $methodReflection->getDeclaringClass()->is(Factory::class)
-                && ! $methodReflection->getDeclaringClass()->hasNativeMethod($method),
+            'new', 'raw', 'make', 'create', 'createQuietly' => $name === 'attributes' && $methodReflection->getDeclaringClass()->is(Factory::class),
+            default => false,
         };
     }
 
@@ -142,29 +137,6 @@ class BoundClosureThisExtension implements MethodParameterClosureThisExtension, 
                 return $method->getVariants()[0]->getReturnType();
         }
 
-        if (! $call instanceof MethodCall) {
-            return null;
-        }
-
-        $factory = $scope->getType($call->var);
-
-        if ($class->hasNativeMethod($name)) {
-            return $factory;
-        }
-
-        // A magic has* or for* call registers the state on the related factory.
-        $model = $factory->getTemplateType(Factory::class, 'TModel');
-        $relationship = Str::camel(Str::substr($name, 3));
-
-        if (! $model->hasMethod($relationship)->yes()) {
-            return null;
-        }
-
-        $relation = $model->getMethod($relationship, $scope)->getVariants()[0]->getReturnType();
-        $related = $relation->getTemplateType(Relation::class, 'TRelatedModel');
-
-        $host = $this->factories->getFactoryType($related, $scope);
-
-        return $host !== null && (new ObjectType(Factory::class))->isSuperTypeOf($host)->yes() ? $host : null;
+        return $call instanceof MethodCall ? $scope->getType($call->var) : null;
     }
 }

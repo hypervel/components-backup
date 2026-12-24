@@ -64,7 +64,7 @@ parameters:
     - '#Trait Hypervel\\[A-Za-z\\\\]+ is used zero times and is not analysed\.#'
 
     # SoftDeletes trait methods - optionally mixed in, can't be statically verified
-    - '#Call to an undefined method .*::(getDeletedAtColumn|getQualifiedDeletedAtColumn|withTrashed|withoutTrashed|onlyTrashed|forceDelete|restore|trashed|isForceDeleting)\(\)#'
+    - '#Call to an undefined method .*::(getDeletedAtColumn|getQualifiedDeletedAtColumn|restore|trashed|isForceDeleting)\(\)#'
 
     # Collections, paginators and InvokableComponentVariable keep Laravel's covariant TValue, so a
     # narrower instance can be passed where a wider one is expected. Writes through the wider reference

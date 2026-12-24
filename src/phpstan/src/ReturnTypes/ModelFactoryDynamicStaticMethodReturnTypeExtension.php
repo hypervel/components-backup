@@ -9,7 +9,6 @@ use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Factories\HasFactory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
-use Hypervel\PHPStan\Types\Factory\ModelFactoryType;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
@@ -17,13 +16,8 @@ use PHPStan\DependencyInjection\AutowiredService;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ReflectionProvider;
-use PHPStan\TrinaryLogic;
-use PHPStan\Type\Accessory\AccessoryNumericStringType;
 use PHPStan\Type\DynamicStaticMethodReturnTypeExtension;
-use PHPStan\Type\FloatType;
-use PHPStan\Type\IntegerType;
 use PHPStan\Type\ObjectType;
-use PHPStan\Type\StringType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
@@ -60,34 +54,14 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
     }
 
     /**
-     * Get the model's factory, recording whether it makes one model or several.
+     * Get the model's factory.
      */
     public function getTypeFromStaticMethodCall(
         MethodReflection $methodReflection,
         StaticCall $methodCall,
         Scope $scope,
     ): ?Type {
-        if (count($methodCall->getArgs()) === 0) {
-            $isSingleModel = TrinaryLogic::createYes();
-        } elseif ($methodCall->getArgs()[0]->unpack) {
-            // PHPStan does not expand an unpacked argument for extensions.
-            $isSingleModel = TrinaryLogic::createMaybe();
-        } else {
-            $argType = $scope->getType($methodCall->getArgs()[0]->value);
-
-            $numericType = TypeCombinator::union(
-                new IntegerType,
-                new FloatType,
-                TypeCombinator::intersect(
-                    new StringType,
-                    new AccessoryNumericStringType,
-                ),
-            );
-
-            $isSingleModel = $numericType->isSuperTypeOf($argType)->negate()->result;
-        }
-
-        return $this->getFactoryType($methodCall, $scope, $isSingleModel);
+        return $this->getFactoryType($methodCall, $scope);
     }
 
     /**
@@ -95,7 +69,7 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
      *
      * @internal
      */
-    public function getFactoryType(StaticCall|Type $model, Scope $scope, ?TrinaryLogic $isSingleModel = null): ?Type
+    public function getFactoryType(StaticCall|Type $model, Scope $scope): ?Type
     {
         if ($model instanceof StaticCall) {
             // Unlike upstream, which gives never, a class-string receiver names its model.
@@ -112,7 +86,7 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
         }
 
         return TypeCombinator::union(...array_map(
-            function (ClassReflection $classReflection) use ($scope, $isSingleModel): Type {
+            function (ClassReflection $classReflection) use ($scope): Type {
                 // Unlike upstream's error type, a model whose factory is not known, or whose own factory()
                 // implementation decides it, keeps the declared return.
                 $factoryReflection = $this->usesHasFactoryMethod($classReflection, 'factory')
@@ -123,13 +97,7 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
                     return $classReflection->getMethod('factory', $scope)->getVariants()[0]->getReturnType();
                 }
 
-                // A factory that declares its own templates keeps its generic type, whose create() and make()
-                // declare a model or a collection, rather than a count that its template arguments would lose.
-                if ($factoryReflection->isGeneric()) {
-                    return $factoryReflection->getObjectType();
-                }
-
-                return new ModelFactoryType($factoryReflection->getName(), null, $factoryReflection, $isSingleModel);
+                return $factoryReflection->getObjectType();
             },
             $classes,
         ));

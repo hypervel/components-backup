@@ -56,21 +56,12 @@ function test(
 
     assertType('App\AccountCollection<int, App\Account>', $group->accounts()->where('active', 1)->get());
     assertType('App\Account', $appUser->accounts()->make());
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->find([1]));
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findMany([1, 2, 3]));
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findOrNew([1]));
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findOrFail([1]));
-    assertType('42|App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findOr([1], fn () => 42));
-    assertType('42|App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findOr([1], callback: fn () => 42));
-    assertType('App\Role', $appUser->roles()->findOrNew(1));
+    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
+    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findManyOrFail([1]));
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $appUser->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $appUser->roles()->find(1));
-    // Unlike upstream, which leaves the scalar-ID findOr() assertions disabled.
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $appUser->roles()->findOr(1, fn () => 42));
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $appUser->roles()->findOr(1, callback: fn () => 42));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $appUser->roles()->first());
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $appUser->roles()->firstOr(fn () => 42));
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $appUser->roles()->firstOr(callback: fn () => 42));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->where('name', 'bar'));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->whereIn('id', [1, 2, 3]));
     // REMOVED: dynamic where assertion - dynamic where methods are not supported in Hypervel.
@@ -155,20 +146,12 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role, App\User, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>', $user->roles());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles);
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->find([1]));
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findMany([1, 2, 3]));
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOrNew([1]));
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOrFail([1]));
-    assertType('42|App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOr([1], fn () => 42));
-    assertType('42|App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOr([1], callback: fn () => 42));
-    assertType('App\Role', $user->roles()->findOrNew(1));
+    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
+    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findManyOrFail([1]));
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(1));
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->findOr(1, fn () => 42));
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->findOr(1, callback: fn () => 42));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->firstOr(fn () => 42));
-    assertType('42|(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->firstOr(callback: fn () => 42));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->firstWhere('foo'));
     assertType('App\Role', $user->roles()->firstOrNew());
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
@@ -194,15 +177,10 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\HasOneThrough<App\Car, App\Mechanic, App\User>', $user->car());
     assertType('App\Car|null', $user->car()->getResults());
     assertType('App\Car|null', $user->car);
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\Car>', $user->car()->find([1]));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, App\Car>', $user->car()->findOr([1], fn () => 42));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, App\Car>', $user->car()->findOr([1], callback: fn () => 42));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\Car>', $user->car()->findMany([1]));
+    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\Car|null', $user->car()->find(1));
-    assertType('42|App\Car', $user->car()->findOr(1, fn () => 42));
-    assertType('42|App\Car', $user->car()->findOr(1, callback: fn () => 42));
     assertType('App\Car|null', $user->car()->first());
-    assertType('42|App\Car', $user->car()->firstOr(fn () => 42));
-    assertType('42|App\Car', $user->car()->firstOr(callback: fn () => 42));
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazyById());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->cursor());
@@ -231,7 +209,7 @@ function test(
     assertType('App\User', $post->user()->create());
     assertType('App\Post', $post->user()->associate(new User()));
     assertType('App\Post', $post->user()->dissociate());
-    assertType('App\Post', $post->user()->disassociate());
+    // REMOVED: disassociate() - Hypervel keeps only dissociate().
     assertType('App\Post', $post->user()->getChild());
 
     assertType('Hypervel\Database\Eloquent\Relations\MorphOne<App\Image, App\Post>', $post->image());

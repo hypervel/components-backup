@@ -86,9 +86,8 @@ parameters:
         - Exceptions
         - Facades
     moduleAllowedAppClasses: []
-    # Builder macros added by model traits' global scopes: trait => interface declaring the macros.
+    # Builder macros registered by model traits: trait => interface declaring the macros.
     eloquentBuilderMacros:
-        Hypervel\Database\Eloquent\SoftDeletes: Hypervel\PHPStan\Methods\Macros\SoftDeletingMacros
         Hypervel\Scout\Searchable: Hypervel\PHPStan\Methods\Macros\SearchableMacros
 
 parametersSchema:

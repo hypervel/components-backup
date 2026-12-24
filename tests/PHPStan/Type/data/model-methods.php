@@ -10,14 +10,12 @@ use function PHPStan\Testing\assertType;
 // an unknown key reads as mixed because it can be a selected alias.
 function test(User $user): void
 {
-    assertType('array{name: string, email: mixed}', $user->only('name', 'email'));
     assertType('array{name: string, email: mixed}', $user->only(['name', 'email']));
     assertType('array{name: string, nonexistent: mixed}', $user->only(['name', 'nonexistent']));
     assertType('array<mixed>', $user->only(['name', $foo]));
 
     $columns = ['name', 'email'];
     $foo = 'nonexistent';
-    assertType('array{name: string, email: mixed}', $user->only(...$columns));
     assertType('array{name: string, email: mixed}', $user->only($columns));
     assertType('array{nonexistent: mixed}', $user->only($foo));
     assertType(
@@ -28,16 +26,15 @@ function test(User $user): void
 
 /**
  * @param list<'id'> $ids
- * @param \Iterator<int, 'id'> $iterator
  */
-function testOnlyAlternatives(User $user, OnlyOverride $override, bool $flag, array $ids, \Iterator $iterator): void
+function testOnlyAlternatives(User $user, OnlyOverride $override, bool $flag, array $ids): void
 {
-    assertType('array{name: string, id?: int}', $user->only('name', ...$iterator));
     assertType('array{id: int}|array{name: string}', $user->only($flag ? 'name' : 'id'));
     assertType('array{id: int}|array{name: string}', $user->only($flag ? ['name'] : ['id']));
-    assertType('array{name: string, id?: int, email?: mixed}', $user->only('name', $flag ? 'id' : 'email'));
-    assertType('array{name: string, id?: int}', $user->only('name', ...$ids));
-    assertType('array<mixed>', $user->only(...$ids));
+    assertType('array{name: string, id?: int, email?: mixed}', $user->only(['name', $flag ? 'id' : 'email']));
+    // A spread list loses the position of its fixed values, so name reads as optional.
+    assertType('array{name?: string, id?: int}', $user->only(['name', ...$ids]));
+    assertType('array{id?: int}', $user->only($ids));
     assertType('array{1: mixed}', $user->only('1'));
     assertType('array<string, mixed>', $override->only('name'));
 }
@@ -49,7 +46,7 @@ class OnlyOverride extends User
      *
      * @return array<string, mixed>
      */
-    public function only(mixed $attributes): array
+    public function only(array|string $attributes): array
     {
         return parent::only($attributes);
     }

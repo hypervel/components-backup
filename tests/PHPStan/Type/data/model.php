@@ -145,7 +145,7 @@ trait HasBar
 
     public static function findByHashId(string $id): ?self
     {
-        return self::find(static::decodeHashId($id))->first();
+        return self::findMany(static::decodeHashId($id))->first();
     }
 }
 
@@ -173,18 +173,17 @@ function test(
     assertType('Hypervel\Database\Eloquent\Model|null', $model::find(1));
     assertType('Hypervel\Database\Eloquent\Model|null', $modelClass::find(1));
     assertType('App\Post|App\User|null', $userOrPostClass::find(1));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\Post>|Hypervel\Database\Eloquent\Collection<int, App\User>', $userOrPostClass::find([1, 2, 3]));
-    assertType('App\AccountCollection<int, App\Account>|Hypervel\Database\Eloquent\Collection<int, App\User>', $userOrAccountClass::find([1, 2, 3]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\Post>|Hypervel\Database\Eloquent\Collection<int, App\User>', $userOrPostClass::findMany([1, 2, 3]));
+    assertType('App\AccountCollection<int, App\Account>|Hypervel\Database\Eloquent\Collection<int, App\User>', $userOrAccountClass::findMany([1, 2, 3]));
     assertType('App\AccountCollection<int, App\Account>|Hypervel\Database\Eloquent\Collection<int, App\User>', $userOrAccountClass::all());
 
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::find([1, 2, 3]));
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findMany([1, 2, 3]));
     assertType('App\User', User::findOrFail(1));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrFail([1, 2, 3]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrFail([1, 2, 3])->fresh());
-    assertType('App\User|null', User::findOrFail([1, 2, 3])->fresh()->first());
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findManyOrFail([1, 2, 3]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findManyOrFail([1, 2, 3])->fresh());
+    assertType('App\User|null', User::findManyOrFail([1, 2, 3])->fresh()->first());
 
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::find((array) $requestData['user_ids']));
+    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findMany((array) $requestData['user_ids']));
     assertType('App\User|null', User::find((int) '1'));
     assertType('App\User', $user->make([]));
     assertType('Hypervel\Database\Query\Builder', User::getQuery());
@@ -217,16 +216,14 @@ function test(
     assertType('App\User', User::create([]));
     assertType('App\User', User::forceCreate([]));
 
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::findOrNew([]));
+    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\User', User::firstOrNew([]));
     assertType('App\User', User::updateOrCreate([]));
     assertType('App\User', User::firstOrCreate([]));
     assertType('App\User', User::createOrFirst([]));
 
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::valid());
-    assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::valid()->orWhere->valid());
-    assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::valid()->orWhereNot->valid());
-    assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::valid()->whereNot->valid());
+    // REMOVED: the higher-order orWhere, orWhereNot and whereNot cases - Hypervel's builder has no dynamic properties.
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::with(['accounts' => function ($relation) {
         assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $relation);
 

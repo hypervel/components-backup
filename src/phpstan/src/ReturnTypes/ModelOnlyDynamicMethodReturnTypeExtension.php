@@ -17,7 +17,6 @@ use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 use PHPStan\Type\TypeUtils;
 
-use function array_slice;
 use function count;
 use function in_array;
 
@@ -45,56 +44,32 @@ class ModelOnlyDynamicMethodReturnTypeExtension implements DynamicMethodReturnTy
     /**
      * Return the attribute shapes the given keys select.
      *
-     * Each alternative of the first argument selects its own keys, so `only($flag ? 'name' : 'email')`
-     * returns `array{name: T}|array{email: T}` rather than one shape with both keys. Within one shape,
-     * a later value with several possible keys makes each of them optional, which keeps the work
-     * linear in the number of keys.
+     * Each alternative of the argument selects its own keys, so `only($flag ? 'name' : 'email')`
+     * returns `array{name: T}|array{email: T}` rather than one shape with both keys. Within one array,
+     * a value with several possible keys makes each of them optional, which keeps the work linear
+     * in the number of keys.
      */
     public function getTypeFromMethodCall(
         MethodReflection $methodReflection,
         MethodCall $methodCall,
         Scope $scope,
     ): ?Type {
-        $slots = [];
+        $arguments = $methodCall->getArgs();
 
-        foreach ($methodCall->getArgs() as $argument) {
-            $type = $scope->getType($argument->value);
-
-            if (! $argument->unpack) {
-                $slots[] = [$type, true];
-
-                continue;
-            }
-
-            // String keys unpack as named arguments.
-            if (! $type->getIterableKeyType()->isInteger()->yes()) {
-                return null;
-            }
-
-            $alternatives = $this->valueSlots($type);
-
-            // Several alternatives merge into one slot that holds any number of their values.
-            $slots = [
-                ...$slots,
-                ...(count($alternatives) === 1 ? $alternatives[0] : [[$type->getIterableValueType(), false]]),
-            ];
-        }
-
-        // An optional first value hides which argument only() reads first.
-        if ($slots === [] || ! $slots[0][1]) {
+        // only() takes one name or one array of names, and throws for anything else.
+        if (count($arguments) !== 1 || $arguments[0]->unpack) {
             return null;
         }
 
         $shapes = [];
 
-        foreach (TypeUtils::flattenTypes($slots[0][0]) as $firstType) {
-            // only() reads an array first argument alone, and otherwise every argument as a key.
-            if ($firstType->isArray()->yes()) {
-                foreach ($this->valueSlots($firstType) as $valueSlots) {
+        foreach (TypeUtils::flattenTypes($scope->getType($arguments[0]->value)) as $type) {
+            if ($type->isArray()->yes()) {
+                foreach ($this->valueSlots($type) as $valueSlots) {
                     $shapes[] = $this->keyShape($valueSlots);
                 }
             } else {
-                $shapes[] = $this->keyShape([[$firstType, true], ...array_slice($slots, 1)]);
+                $shapes[] = $this->keyShape([[$type, true]]);
             }
         }
 

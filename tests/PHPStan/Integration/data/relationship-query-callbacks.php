@@ -116,7 +116,7 @@ function shortcutCallbacks(User $user, Comment $comment): void
     User::withWhereRelation('posts', fn (PostBuilder|Relation $query) => $query->whereKey(1));
     User::withWhereHas('posts', fn (PostBuilder|Relation $query) => $query->whereKey(1));
     User::withWhereHas('posts:id');
-    User::query()->with('accounts', fn (Relation $query) => $query->where('id', 1));
+    // REMOVED: with('accounts', fn (Relation $query) => ...) - the name and callback pair is not supported.
 
     User::whereRelation('accounts', 'id', 1);
     User::orWhereRelation('accounts', ['id' => 1]);
@@ -127,7 +127,7 @@ function shortcutCallbacks(User $user, Comment $comment): void
     Comment::orWhereMorphRelation('commentable', Post::class, ['id' => 1]);
     Comment::whereMorphDoesntHaveRelation('commentable', Post::class, new Expression('id'), '=', 1);
     Comment::orWhereMorphDoesntHaveRelation('commentable', Post::class, 'id', '>', 1);
-    User::query()->with('accounts', 'posts');
+    // REMOVED: with('accounts', 'posts') - several names go in one array.
 }
 
 function invalidShortcutCallbacks(): void
@@ -140,7 +140,7 @@ function invalidShortcutCallbacks(): void
     Comment::whereMorphRelation('commentable', Post::class, function (QueryBuilder $query) {}, null, null);
     Comment::whereMorphRelation('commentable', Post::class, function (PostBuilder $query) {}, '=', 1);
     User::withWhereRelation('accounts', function (Builder $query) {});
-    User::query()->with('accounts', function (Builder $query) {});
+    // REMOVED: with('accounts', function (Builder $query) {}) - the name and callback pair is not supported.
 
     User::withWhereHas('accounts', function (Builder|\Hypervel\Database\Eloquent\Relations\HasMany $query) {});
     User::withWhereRelation('accounts', function (Builder|\Hypervel\Database\Eloquent\Relations\HasMany $query) {});

@@ -38,5 +38,5 @@ function callbacks(User $user, Collection $users, Collection $comments, MorphTo 
     $commentable->morphWith(['post' => ['users' => fn (HasMany $relation) => $relation]]);
     $commentable->constrain([User::class => fn (PostBuilder $query) => $query]);
     $comments->loadMorph('commentable', [Group::class => ['users' => fn (HasMany $relation) => $relation]]);
-    User::query()->with($name, fn (HasMany $relation) => $relation);
+    // REMOVED: with($name, fn (HasMany $relation) => $relation) - the name and callback pair is not supported.
 }

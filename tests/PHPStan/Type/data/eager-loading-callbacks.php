@@ -22,7 +22,6 @@ function builderWith(Builder $builder, string $dynamic, string $name): void
 
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->with('accounts'));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->with(['accounts', 'group']));
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::query()->with('accounts', 'group'));
 
     User::where('id', 1)->with(relations: ['group' => function ($relation): void {
         assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $relation);
@@ -57,9 +56,7 @@ function builderWith(Builder $builder, string $dynamic, string $name): void
         assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $relation);
     }]);
 
-    $builder->with('accounts', function ($relation): void {
-        assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $relation);
-    });
+    // REMOVED: with('accounts', function ($relation) {}) - a name and its constraint go in one array.
 }
 
 /** @param Builder<User> $builder */
@@ -83,7 +80,6 @@ function modelLoad(User $user, string $dynamic): void
     }]));
 
     assertType('App\User', $user->load('accounts'));
-    assertType('App\User', $user->load('accounts', 'group'));
     assertType('App\User', $user->load(['accounts', 'group']));
 
     $user->load(['posts.comments' => function ($relation): void {
