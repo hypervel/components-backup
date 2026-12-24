@@ -234,16 +234,16 @@ class IntegrationTest extends PHPStanTestCase
         yield 'declared-columns-writes' => [
             __DIR__ . '/data/declared-columns-writes.php',
             [
-                73 => ['Property DeclaredColumnsWrites\Ticket::$priority (int|null) does not accept string.'],
-                74 => ['Property DeclaredColumnsWrites\Ticket::$score (float|int) does not accept string.'],
-                75 => ['Property DeclaredColumnsWrites\Ticket::$cost (string) does not accept float.'],
-                76 => ['Property DeclaredColumnsWrites\Ticket::$status (DeclaredColumnsWrites\Status) does not accept string.'],
-                77 => ['Property DeclaredColumnsWrites\Ticket::$status (DeclaredColumnsWrites\Status) does not accept null.'],
-                78 => ['Property DeclaredColumnsWrites\Ticket::$labels (list<string>) does not accept \'urgent\'.'],
-                79 => ['Property DeclaredColumnsWrites\Ticket::$owner_id (int|string) does not accept float.'],
-                80 => ['Property DeclaredColumnsWrites\Ticket::$closed_at (DateTimeInterface|null) does not accept string.'],
-                99 => ['Property DeclaredColumnsWrites\Invoice::$total is not writable.'],
-                100 => ['Property DeclaredColumnsWrites\Ticket::$watchers (array|bool|float|int|object|string) does not accept null.'],
+                74 => ['Property DeclaredColumnsWrites\Ticket::$priority (int|null) does not accept string.'],
+                75 => ['Property DeclaredColumnsWrites\Ticket::$score (float|int) does not accept string.'],
+                76 => ['Property DeclaredColumnsWrites\Ticket::$cost (string) does not accept float.'],
+                77 => ['Property DeclaredColumnsWrites\Ticket::$status (DeclaredColumnsWrites\Status) does not accept string.'],
+                78 => ['Property DeclaredColumnsWrites\Ticket::$status (DeclaredColumnsWrites\Status) does not accept null.'],
+                79 => ['Property DeclaredColumnsWrites\Ticket::$labels (list<string>) does not accept \'urgent\'.'],
+                80 => ['Property DeclaredColumnsWrites\Ticket::$owner_id (int|string) does not accept float.'],
+                81 => ['Property DeclaredColumnsWrites\Ticket::$closed_at (DateTimeInterface|null) does not accept string.'],
+                100 => ['Property DeclaredColumnsWrites\Invoice::$total is not writable.'],
+                101 => ['Property DeclaredColumnsWrites\Ticket::$watchers (array|bool|float|int|object|string) does not accept null.'],
             ],
         ];
 

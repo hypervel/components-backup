@@ -5,34 +5,48 @@ declare(strict_types=1);
 namespace ModelColumns;
 
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Tests\PHPStan\Fixtures\Rules\SummarizesTickets;
 
 class TicketColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 
+    #[Fillable]
     public string $subject;
 }
 
 #[UseColumns(TicketColumns::class)]
 class Ticket extends Model
 {
-    public bool $timestamps = false;
+    /**
+     * @return Attribute<never, string>
+     */
+    #[Fillable]
+    protected function headline(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['subject' => $value]);
+    }
 }
 
-class HiddenColumns extends Columns
+class ProtectedColumns extends Columns
 {
-    public int $id;
-
     protected string $subject;
+}
+
+class ReadonlyColumns extends Columns
+{
+    public readonly string $subject;
 }
 
 #[UseColumns(TicketColumns::class)]
 class CastingTicket extends Model
 {
-    public bool $timestamps = false;
-
     protected array $casts = ['subject' => 'string'];
 }
 
@@ -40,8 +54,19 @@ class CastingTicket extends Model
 class CodedTicket extends Model
 {
     protected ?string $primaryKey = 'code';
+}
 
-    public bool $timestamps = false;
+#[UseColumns(TicketColumns::class)]
+class SummarizedTicket extends Model
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Fillable]
+    protected function summary(): Attribute
+    {
+        return Attribute::make(get: fn (): string => 'summary');
+    }
 }
 
 class PlainModel extends Model
@@ -51,4 +76,11 @@ class PlainModel extends Model
 class ListedTicket extends Model
 {
     protected array $visible = ['subject'];
+}
+
+// The accessor is declared in another file, so it is reported on the class.
+#[UseColumns(TicketColumns::class)]
+class TraitSummarizedTicket extends Model
+{
+    use SummarizesTickets;
 }

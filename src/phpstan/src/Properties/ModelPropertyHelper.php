@@ -297,6 +297,20 @@ class ModelPropertyHelper
     }
 
     /**
+     * Get the columns a model's columns class marks as hidden, or null for a model that declares no columns.
+     *
+     * @return null|list<string>
+     */
+    public function getDeclaredHiddenNames(ClassReflection $classReflection): ?array
+    {
+        if (($columns = $this->declaredColumns($classReflection)) === null) {
+            return null;
+        }
+
+        return $this->declaredColumnMap($columns)->hidden ?? [];
+    }
+
+    /**
      * Get the class that declares the model's columns, or null for a model that declares none.
      *
      * The attribute is read from the class, then its traits, then each parent, as Model::resolveClassAttribute() reads it.

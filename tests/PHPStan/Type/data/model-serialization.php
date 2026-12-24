@@ -6,7 +6,11 @@ use Carbon\Carbon;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Contracts\Support\Arrayable;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Hidden;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
 
@@ -495,4 +499,27 @@ function customCollectionSerialization(CustomCollectionSerializationModel $model
 {
     assertType("list<'custom'>", $model->attributesToArray()['overriding']);
     assertType('array<int, array{value: int}>', $model->attributesToArray()['inheriting']);
+}
+
+class DeclaredSerializationColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public string $name;
+
+    #[Hidden]
+    public string $secret;
+}
+
+#[UseColumns(DeclaredSerializationColumns::class)]
+class DeclaredSerializationModel extends Model
+{
+}
+
+// A model that declares its columns marks the hidden ones on its columns class.
+function declaredSerialization(DeclaredSerializationModel $model): void
+{
+    assertType('string', $model->attributesToArray()['name']);
+    assertType('mixed', $model->attributesToArray()['secret']);
 }

@@ -12,6 +12,7 @@ use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
 
@@ -26,6 +27,7 @@ class TicketColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
     public string $subject;

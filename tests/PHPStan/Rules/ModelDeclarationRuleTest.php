@@ -20,20 +20,32 @@ class ModelDeclarationRuleTest extends RuleTestCase
     {
         $this->analyse([__DIR__ . '/data/model-declarations.php'], [
             [
-                'The column [subject] on [ModelColumns\HiddenColumns] must be a public, non-static property without a default value. Default values belong in the model\'s $attributes property.',
-                24,
+                'The column [subject] on [ModelColumns\ProtectedColumns] must be a public, non-static property without a default value. Default values belong in the model\'s $attributes property.',
+                37,
+            ],
+            [
+                'The column [subject] on [ModelColumns\ReadonlyColumns] cannot be readonly, have hooks or restrict who sets it: a columns class is only read for its declarations. Mark a column the application does not write with #[DatabaseGenerated], and compute a value in an Attribute accessor on the model.',
+                42,
             ],
             [
                 'The $casts property is not supported on [ModelColumns\CastingTicket], which declares its columns. Declare each column\'s type on [ModelColumns\TicketColumns] instead.',
-                31,
+                47,
             ],
             [
-                'The model [ModelColumns\CodedTicket] has the key [code], so [ModelColumns\TicketColumns] must declare it. Set $primaryKey to null on a model without a key.',
-                39,
+                'The $primaryKey property is not supported on [ModelColumns\CodedTicket], which declares its columns. Mark the key column with #[PrimaryKey] on [ModelColumns\TicketColumns] instead. A model without a key marks none.',
+                53,
+            ],
+            [
+                'The #[Fillable] accessor for [summary] on [ModelColumns\SummarizedTicket] has no setter, so nothing can be assigned to it.',
+                65,
             ],
             [
                 'The $visible property on [ModelColumns\ListedTicket] is not supported in Hypervel. List the attributes to leave out in the $hidden property, or return the model through an API resource.',
-                51,
+                76,
+            ],
+            [
+                'The #[Fillable] accessor for [summary] on [ModelColumns\TraitSummarizedTicket] has no setter, so nothing can be assigned to it.',
+                82,
             ],
         ]);
     }

@@ -12,6 +12,7 @@ use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
 
@@ -22,6 +23,7 @@ enum Status: string
 
 class TicketColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 
     public ?int $priority;
@@ -48,7 +50,6 @@ class TicketColumns extends Columns
 #[UseColumns(TicketColumns::class)]
 class Ticket extends Model
 {
-    public bool $timestamps = false;
 }
 
 function accepted(Ticket $ticket): void
@@ -82,6 +83,7 @@ function rejected(Ticket $ticket): void
 
 class InvoiceColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 
     #[DatabaseGenerated]
@@ -91,7 +93,6 @@ class InvoiceColumns extends Columns
 #[UseColumns(InvoiceColumns::class)]
 class Invoice extends Model
 {
-    public bool $timestamps = false;
 }
 
 function neverWritable(Invoice $invoice, Ticket $ticket): void
