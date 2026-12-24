@@ -197,7 +197,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $found = $missing = [];
 
         // Rows selected without their key can only be counted.
-        if (isset($model[$model->getKeyName()])) {
+        if (isset($model->{$model->getKeyName()})) {
             foreach ($this->items as $item) {
                 $type = $item->getKeyType();
                 $identifier = $this->identifyKey($forDatabase ? $item->getKeyForDatabase() : $item->getKey(), $type);

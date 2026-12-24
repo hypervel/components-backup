@@ -133,7 +133,7 @@ abstract class HasOneOrManyThrough extends Relation
             $this->addKeyConstraint(
                 $query,
                 $this->getQualifiedFirstKeyName(),
-                $this->prepareOwnerKey($this->farParent, $this->localKey, $this->farParent[$this->localKey])
+                $this->prepareOwnerKey($this->farParent, $this->localKey, $this->farParent->getAttribute($this->localKey))
             );
         }
     }

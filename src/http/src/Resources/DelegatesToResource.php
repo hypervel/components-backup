@@ -59,7 +59,10 @@ trait DelegatesToResource
      */
     public function offsetExists(mixed $offset): bool
     {
-        return isset($this->resource[$offset]);
+        // A model is not ArrayAccess, so an offset on a resource that wraps one names the model's attribute.
+        return $this->resource instanceof Model
+            ? isset($this->resource->{$offset})
+            : isset($this->resource[$offset]);
     }
 
     /**
@@ -67,7 +70,9 @@ trait DelegatesToResource
      */
     public function offsetGet(mixed $offset): mixed
     {
-        return $this->resource[$offset];
+        return $this->resource instanceof Model
+            ? $this->resource->{$offset}
+            : $this->resource[$offset];
     }
 
     /**
@@ -75,7 +80,11 @@ trait DelegatesToResource
      */
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $this->resource[$offset] = $value;
+        if ($this->resource instanceof Model) {
+            $this->resource->{$offset} = $value;
+        } else {
+            $this->resource[$offset] = $value;
+        }
     }
 
     /**
@@ -83,7 +92,11 @@ trait DelegatesToResource
      */
     public function offsetUnset(mixed $offset): void
     {
-        unset($this->resource[$offset]);
+        if ($this->resource instanceof Model) {
+            unset($this->resource->{$offset});
+        } else {
+            unset($this->resource[$offset]);
+        }
     }
 
     /**

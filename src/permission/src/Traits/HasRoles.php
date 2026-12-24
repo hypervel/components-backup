@@ -841,7 +841,7 @@ trait HasRoles
      */
     private function roleAttribute(Model $role, string $key): mixed
     {
-        return enum_value($role[$key] ?? null);
+        return enum_value($role->{$key} ?? null);
     }
 
     /**
