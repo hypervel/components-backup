@@ -378,7 +378,7 @@ class DataCollectionTest extends TestCase
 
         $this->expectException(PaginatedCollectionIsAlwaysWrapped::class);
 
-        $collection->withoutWrapping();
+        $collection->withoutWrapping(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testCursorPaginatedCollectionOwnsAndTransformsItsPaginator(): void

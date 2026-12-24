@@ -375,7 +375,7 @@ class ValidationAttributeTest extends TestCase
         $this->expectException(CannotBuildValidationRule::class);
         $this->expectExceptionMessageIs('Cannot create an any-of rule from string parameters.');
 
-        AnyOf::create();
+        AnyOf::create(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     /**
@@ -398,7 +398,7 @@ class ValidationAttributeTest extends TestCase
         $this->expectException(CannotBuildValidationRule::class);
         $this->expectExceptionMessageIs('Cannot create a can rule from string parameters.');
 
-        Can::create();
+        Can::create(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     /**

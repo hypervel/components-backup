@@ -747,7 +747,7 @@ class ScopedFilesystemProxyTest extends TestCase
         );
 
         try {
-            $proxy->getDriver();
+            $proxy->getDriver(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
             $this->fail('Expected inner driver access to be rejected.');
         } catch (RuntimeException $exception) {
             $this->assertStringContainsString('unscoped internals', $exception->getMessage());

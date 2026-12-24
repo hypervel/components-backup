@@ -68,7 +68,7 @@ class BlobTest extends TestCase
         $this->expectExceptionMessage('Blob content may not be used in tools.');
         $blob = new Blob('anything');
 
-        $blob->toTool(new class extends Tool {});
+        $blob->toTool(new class extends Tool {}); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testThrowsWhenUsedInPrompts(): void
@@ -77,7 +77,7 @@ class BlobTest extends TestCase
         $this->expectExceptionMessage('Blob content may not be used in prompts.');
         $blob = new Blob('anything');
 
-        $blob->toPrompt(new class extends Prompt {});
+        $blob->toPrompt(new class extends Prompt {}); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testCastsToStringAsRawContent(): void

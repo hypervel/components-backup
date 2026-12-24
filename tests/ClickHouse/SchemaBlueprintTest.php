@@ -142,7 +142,7 @@ class SchemaBlueprintTest extends TestCase
         yield [fn (Blueprint $table) => $table->vector('embedding', 128)];
         yield [fn (Blueprint $table) => $table->tsvector('search')];
         yield [fn (Blueprint $table) => $table->timeTz('clock', 3)];
-        yield 'partitionByRange' => [fn (Blueprint $table) => $table->partitionByRange('created_at')];
+        yield 'partitionByRange' => [fn (Blueprint $table) => $table->partitionByRange('created_at')]; // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     /**

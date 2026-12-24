@@ -18,5 +18,3 @@ parameters:
             - tests/PHPStan/application
     # Inline ignores in shared test files may belong to the other configurations.
     reportUnmatchedIgnoredErrors: false
-    # Tests ported from upstream keep their ignores, which have no reason.
-    reportIgnoresWithoutComments: false

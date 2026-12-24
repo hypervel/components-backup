@@ -27,7 +27,7 @@ class StreamTest extends TestCase
     public function testDecoratedStreamKeepsMarkupLiteralAndAnsiStylesAligned(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(120); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(120);
         $stream = new Stream;
 
         try {
@@ -49,8 +49,8 @@ class StreamTest extends TestCase
     {
         Prompt::fake();
         Prompt::setOutput(new BufferedConsoleOutput(decorated: false));
-        Prompt::terminal()->shouldNotReceive('cols'); // @phpstan-ignore-line
-        Prompt::terminal()->shouldNotReceive('supportsTrueColor'); // @phpstan-ignore-line
+        Prompt::terminal()->shouldNotReceive('cols');
+        Prompt::terminal()->shouldNotReceive('supportsTrueColor');
         $stream = new Stream;
 
         $stream->append('Hello, ');
@@ -105,11 +105,11 @@ class StreamTest extends TestCase
     public function testAbandonedDecoratedStreamRestoresCursorImmediately(bool $supportsTrueColor): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('supportsTrueColor')->once()->andReturn($supportsTrueColor); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('supportsTrueColor')->once()->andReturn($supportsTrueColor);
 
         if ($supportsTrueColor) {
-            Prompt::terminal()->shouldReceive('foregroundColor')->once()->andReturn([204, 204, 204]); // @phpstan-ignore-line
-            Prompt::terminal()->shouldReceive('backgroundColor')->once()->andReturn([0, 0, 0]); // @phpstan-ignore-line
+            Prompt::terminal()->shouldReceive('foregroundColor')->once()->andReturn([204, 204, 204]);
+            Prompt::terminal()->shouldReceive('backgroundColor')->once()->andReturn([0, 0, 0]);
         }
 
         $garbageCollectionEnabled = gc_enabled();
@@ -152,8 +152,8 @@ class StreamTest extends TestCase
         Prompt::fake();
         $failure = new RuntimeException('unable to query terminal colors');
 
-        Prompt::terminal()->shouldReceive('supportsTrueColor')->once()->andReturnTrue(); // @phpstan-ignore-line
-        Prompt::terminal()->shouldReceive('foregroundColor')->once()->andThrow($failure); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('supportsTrueColor')->once()->andReturnTrue();
+        Prompt::terminal()->shouldReceive('foregroundColor')->once()->andThrow($failure);
 
         try {
             new Stream;
@@ -217,7 +217,7 @@ class StreamTest extends TestCase
         Prompt::fake();
 
         $stream = new Stream;
-        $stream->prompt();
+        $stream->prompt(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testReturnsLinesFromStream(): void

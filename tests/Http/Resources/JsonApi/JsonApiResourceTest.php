@@ -38,14 +38,14 @@ class JsonApiResourceTest extends TestCase
     {
         $this->expectExceptionObject(new BadMethodCallException('Using Hypervel\Http\Resources\JsonApi\JsonApiResource::wrap() method is not allowed.'));
 
-        JsonApiResource::wrap('hypervel');
+        JsonApiResource::wrap('hypervel'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testUnableToUnsetWrapper(): void
     {
         $this->expectExceptionObject(new BadMethodCallException('Using Hypervel\Http\Resources\JsonApi\JsonApiResource::withoutWrapping() method is not allowed.'));
 
-        JsonApiResource::withoutWrapping();
+        JsonApiResource::withoutWrapping(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testFlushStateResetsMaxRelationshipDepthToDefault(): void

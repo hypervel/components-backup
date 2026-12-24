@@ -75,7 +75,7 @@ class SpinnerNonCoroutineTest extends TestCase
 
         Prompt::setOutput($output);
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->once()
             ->andReturnUsing(function () use (&$ttyRestored): void {
                 $ttyRestored = true;

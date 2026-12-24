@@ -137,7 +137,7 @@ class RouteTest extends FeatureTestCase
     private function registerAssertJsonExactFragmentMacro(): void
     {
         $assertion = function ($expected, $key) {
-            $jsonResponse = $this->json(); // @phpstan-ignore-line
+            $jsonResponse = $this->json();
 
             PHPUnit::assertEquals(
                 $expected,

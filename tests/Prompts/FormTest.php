@@ -96,7 +96,7 @@ class FormTest extends TestCase
         $restoreCalls = 0;
 
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->andReturnUsing(function () use (&$restoreCalls): void {
                 ++$restoreCalls;
 

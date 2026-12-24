@@ -189,7 +189,7 @@ class PasswordTest extends TestCase
         $this->expectException(CannotBuildValidationRule::class);
         $this->expectExceptionMessageIs('Cannot create a password rule from string parameters.');
 
-        PasswordAttribute::create();
+        PasswordAttribute::create(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 }
 

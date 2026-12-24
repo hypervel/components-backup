@@ -73,6 +73,7 @@ class CallbackSchedulingTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
 
+        // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
         $this->app->make(Schedule::class)
             ->call($this->logger('call'))
             ->runInBackground();

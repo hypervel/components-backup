@@ -513,7 +513,7 @@ class SchemaTableTest extends TestCase
             yield $method => [fn (Blueprint $table) => $table->{$method}('id')];
         }
 
-        yield [fn (Blueprint $table) => $table->renameIndex('old', 'new')];
+        yield [fn (Blueprint $table) => $table->renameIndex('old', 'new')]; // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
         yield [fn (Blueprint $table) => $table->rawIndex('id', 'name')];
         yield [fn (Blueprint $table) => $table->primary('id', 'named')];
         yield [fn (Blueprint $table) => $table->primary('id', algorithm: 'hash')];

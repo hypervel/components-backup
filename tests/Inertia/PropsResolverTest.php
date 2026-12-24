@@ -320,7 +320,7 @@ class PropsResolverTest extends TestCase
 
         $this->assertSame('Jonathan', $page['props']['auth']['user']);
         $this->assertArrayNotHasKey('permissions', $page['props']['auth']);
-        $this->assertFalse($resolved, 'OptionalProp closure should not be resolved on initial load'); // @phpstan-ignore method.impossibleType
+        $this->assertFalse($resolved, 'OptionalProp closure should not be resolved on initial load');
     }
 
     public function testClosureReturningDeferPropIsExcludedFromInitialLoad(): void
@@ -340,7 +340,7 @@ class PropsResolverTest extends TestCase
 
         $this->assertSame('Jonathan', $page['props']['auth']['user']);
         $this->assertArrayNotHasKey('notifications', $page['props']['auth']);
-        $this->assertFalse($resolved, 'DeferProp closure should not be resolved on initial load'); // @phpstan-ignore method.impossibleType
+        $this->assertFalse($resolved, 'DeferProp closure should not be resolved on initial load');
     }
 
     public function testClosureReturningMergePropResolvesWithMetadata(): void
@@ -1333,8 +1333,8 @@ class PropsResolverTest extends TestCase
         $this->assertArrayNotHasKey('notifications', $page['props']['auth']);
         $this->assertArrayNotHasKey('roles', $page['props']['auth']);
         $this->assertSame(['default' => ['auth.notifications', 'auth.roles']], $page['deferredProps']);
-        $this->assertFalse($notificationsResolved, 'DeferProp closure should not be resolved on initial load'); // @phpstan-ignore method.impossibleType
-        $this->assertFalse($rolesResolved, 'DeferProp closure should not be resolved on initial load'); // @phpstan-ignore method.impossibleType
+        $this->assertFalse($notificationsResolved, 'DeferProp closure should not be resolved on initial load');
+        $this->assertFalse($rolesResolved, 'DeferProp closure should not be resolved on initial load');
     }
 
     public function testDeferredPropsInsideClosureAreResolvedOnPartialRequest(): void

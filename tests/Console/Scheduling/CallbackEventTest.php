@@ -71,7 +71,7 @@ class CallbackEventTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageIs('Scheduled closures can not be run in the background.');
 
-        $event->runInBackground();
+        $event->runInBackground(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testWithoutOverlappingThrowsWhenNoDescription(): void

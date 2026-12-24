@@ -46,7 +46,7 @@ class EmbeddedResourceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('EmbeddedResource content may not be used in resources.');
 
-        $embedded->toResource($resource);
+        $embedded->toResource($resource); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testIncludesAnnotationsAndMetaWhenProvided(): void

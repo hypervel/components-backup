@@ -481,7 +481,7 @@ class BedrockTextGatewayTest extends TestCase
         $document = new S3Document('s3://my-bucket/path/report.pdf');
 
         $this->expectException(InvalidArgumentException::class);
-        $document->content();
+        $document->content(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testDocumentFormatMapsCommonMimeTypes(): void

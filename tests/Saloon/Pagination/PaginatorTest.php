@@ -1212,7 +1212,7 @@ class PaginatorTest extends TestCase
         $connector = new PaginationConnectorStub($this->manager());
 
         try {
-            (new CursorPaginatorStub($connector, new CursorRequestStub))->pool();
+            (new CursorPaginatorStub($connector, new CursorRequestStub))->pool(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
             $this->fail('Cursor pagination was pooled.');
         } catch (LogicException) {
             $this->addToAssertionCount(1);

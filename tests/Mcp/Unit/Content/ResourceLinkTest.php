@@ -46,7 +46,7 @@ class ResourceLinkTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('ResourceLink content may not be used in resources.');
-        $resourceLink->toResource($resource);
+        $resourceLink->toResource($resource); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testCastsToStringAsTheUri(): void

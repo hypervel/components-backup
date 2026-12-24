@@ -320,7 +320,7 @@ class NumberPromptTest extends TestCase
     public function testNarrowTerminalsDoNotProduceNegativeArrowPadding(): void
     {
         Prompt::fake([Key::ENTER]);
-        Prompt::terminal()->shouldReceive('cols')->andReturn(8); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(8);
 
         $this->assertSame(1, number('Value', default: 1));
     }

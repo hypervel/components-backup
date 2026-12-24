@@ -292,7 +292,7 @@ class AllTaggedCacheTest extends RedisCacheTestCase
         $this->assertSame([
             'profile' => 'cached',
             'missing' => null,
-        ], $tagged->many(['profile', 'missing']));
+        ], $tagged->many(['profile', 'missing'])); // @phpstan-ignore hypervel.unsupportedCall (This store uses all mode, where tags() returns the cache that supports the call.)
 
         $this->assertCount(3, $events);
         $this->assertInstanceOf(RetrievingManyKeys::class, $events[0]);
@@ -429,7 +429,7 @@ class AllTaggedCacheTest extends RedisCacheTestCase
             ->returns($succeeded);
 
         $store = $this->createStore($connection);
-        $result = $store->tags(['users'])->touch('name', 60);
+        $result = $store->tags(['users'])->touch('name', 60); // @phpstan-ignore hypervel.unsupportedCall (This store uses all mode, where tags() returns the cache that supports the call.)
 
         $this->assertSame($succeeded, $result);
         $this->assertSame(60, $args[0]);
@@ -448,8 +448,8 @@ class AllTaggedCacheTest extends RedisCacheTestCase
         $store = $this->createStore($connection);
         $tagged = $store->tags(['users']);
 
-        $this->assertTrue($tagged->touch('name', CarbonImmutable::now()->subMinute()));
-        $this->assertTrue($tagged->touch('name', 0));
+        $this->assertTrue($tagged->touch('name', CarbonImmutable::now()->subMinute())); // @phpstan-ignore hypervel.unsupportedCall (This store uses all mode, where tags() returns the cache that supports the call.)
+        $this->assertTrue($tagged->touch('name', 0)); // @phpstan-ignore hypervel.unsupportedCall (This store uses all mode, where tags() returns the cache that supports the call.)
     }
 
     public function testIncrementWithCustomValue(): void

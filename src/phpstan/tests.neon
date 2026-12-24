@@ -17,7 +17,8 @@ services:
             reportMaybes: false
         tags:
             - phpstan.rules.rule
-    # The extension's other rules are services, which run with any ruleset. This keeps only the checks above.
+    # The extension's other rules are services, which run with any ruleset. This keeps only the checks above,
+    # and calls to methods marked #[Unsupported], which a skipped test would otherwise never reveal.
     -
         class: Hypervel\PHPStan\Support\ReportOnlyIdentifiers
         arguments:
@@ -27,5 +28,6 @@ services:
                 - hypervel.removedMethod
                 - hypervel.softDeleteMethod
                 - hypervel.objectOffsetAccess
+                - hypervel.unsupportedCall
         tags:
             - phpstan.ignoreErrorExtension

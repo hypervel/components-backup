@@ -21,7 +21,7 @@ class NotificationTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('yielded separately');
-        $notification->toTool(new class extends Tool {});
+        $notification->toTool(new class extends Tool {}); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testMayNotBeUsedAsPromptResultContent(): void
@@ -30,7 +30,7 @@ class NotificationTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('yielded separately');
-        $notification->toPrompt(new class extends Prompt {});
+        $notification->toPrompt(new class extends Prompt {}); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testMayNotBeUsedAsResourceResultContent(): void
@@ -38,7 +38,7 @@ class NotificationTest extends TestCase
         $notification = new Notification('status/update', ['ok' => true]);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('yielded separately');
-        $notification->toResource(new class extends Resource {});
+        $notification->toResource(new class extends Resource {}); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testCastsToStringAsMethod(): void

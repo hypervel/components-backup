@@ -209,8 +209,8 @@ class TextPromptTest extends TestCase
     public function testRunLoopRetriesTransientEmptyTerminalReads(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('read')->once()->andReturn(''); // @phpstan-ignore-line
-        Prompt::terminal()->shouldReceive('read')->once()->andReturn('x'); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('read')->once()->andReturn('');
+        Prompt::terminal()->shouldReceive('read')->once()->andReturn('x');
         $keys = [];
 
         $result = (new TextPrompt('Name'))->runLoop(function (string $key) use (&$keys): Result {

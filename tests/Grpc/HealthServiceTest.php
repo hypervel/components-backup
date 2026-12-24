@@ -103,7 +103,7 @@ class HealthServiceTest extends TestCase
         $service = new HealthService(new ServingHealthStatusProvider);
 
         try {
-            $service->watch(new HealthCheckRequest);
+            $service->watch(new HealthCheckRequest); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
             $this->fail('Health watching should be unavailable on this server.');
         } catch (RpcException $exception) {
             $this->assertSame(StatusCode::Unimplemented, $exception->status()->code());

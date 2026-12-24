@@ -37,7 +37,7 @@ class DataTablePromptTest extends TestCase
     public function testCustomStyledCellsAreMeasuredAndTruncatedAsVisibleText(): void
     {
         Prompt::fake([Key::ENTER]);
-        Prompt::terminal()->shouldReceive('cols')->andReturn(30); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(30);
         $output = new BufferedConsoleOutput(decorated: true);
         $output->getFormatter()->setStyle('warning', new OutputFormatterStyle('yellow'));
         Prompt::setOutput($output);

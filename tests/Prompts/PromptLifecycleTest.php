@@ -189,7 +189,7 @@ class PromptLifecycleTest extends TestCase
             return 'fallback';
         });
         Prompt::terminal()
-            ->shouldReceive('setTty') // @phpstan-ignore-line
+            ->shouldReceive('setTty')
             ->once()
             ->andThrow($ttyFailure);
         Prompt::setOutput($output);
@@ -237,7 +237,7 @@ class PromptLifecycleTest extends TestCase
 
         Prompt::setOutput($output);
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->once()
             ->andReturnUsing(function () use (&$ttyRestored): void {
                 $ttyRestored = true;

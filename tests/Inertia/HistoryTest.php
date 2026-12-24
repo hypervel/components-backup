@@ -204,7 +204,7 @@ class HistoryTest extends TestCase
     public function testTheFragmentCanBePreservedViaRedirectMacro(): void
     {
         Route::middleware([StartSession::class, ExampleMiddleware::class])->get('/', function () {
-            return redirect('/users')->preserveFragment(); /* @phpstan-ignore method.notFound */
+            return redirect('/users')->preserveFragment();
         });
 
         Route::middleware([StartSession::class, ExampleMiddleware::class])->get('/users', function () {

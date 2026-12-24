@@ -299,7 +299,6 @@ class RequestWatchersTest extends FeatureTestCase
     public function testItStoresAndDisplaysArrayOfRequestAndResponseHeaders(): void
     {
         Route::post('/dashboard', function () {
-            /* @phpstan-ignore-next-line */
             return Response::make('success')->withHeaders([
                 'X-Foo' => ['third', 'fourth'],
             ]);

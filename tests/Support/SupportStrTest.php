@@ -738,7 +738,7 @@ class SupportStrTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessageIs('Str::flushCache() is not implemented in Hypervel because Str casing caches are intentionally not used. Use StrCache for persistent casing caching.');
 
-        Str::flushCache();
+        Str::flushCache(); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testFinish(): void

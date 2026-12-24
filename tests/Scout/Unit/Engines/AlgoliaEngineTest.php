@@ -423,7 +423,7 @@ class AlgoliaEngineTest extends TestCase
 
         $this->expectException(NotSupportedException::class);
 
-        $engine->createIndex('users');
+        $engine->createIndex('users'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testSearchSendsCorrectParameters(): void

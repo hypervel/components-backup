@@ -277,7 +277,7 @@ class TypesenseEngineTest extends TestCase
         $this->expectException(NotSupportedException::class);
         $this->expectExceptionMessageIs('Typesense indexes are created automatically upon adding objects.');
 
-        $engine->createIndex('test_index');
+        $engine->createIndex('test_index'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testUpdateWithEmptyCollectionDoesNothing(): void

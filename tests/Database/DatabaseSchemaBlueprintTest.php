@@ -150,6 +150,7 @@ class DatabaseSchemaBlueprintTest extends TestCase
             'The [whereNotNull] modifier must be chained onto an index definition.',
         );
 
+        // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
         $blueprint->dateTime('expires_at')
             ->nullable()
             ->index()

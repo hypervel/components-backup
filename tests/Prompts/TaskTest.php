@@ -215,7 +215,7 @@ class TaskTest extends TestCase
     public function testTinyTerminalUsesZeroLogLimitWithoutChangingConfiguration(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('lines')->andReturn(5); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('lines')->andReturn(5);
         $task = new Task(limit: 10);
 
         $task->run(function (Logger $logger): void {
@@ -230,7 +230,7 @@ class TaskTest extends TestCase
     {
         Prompt::fake();
         Prompt::setOutput(new BufferedConsoleOutput(decorated: false));
-        Prompt::terminal()->shouldReceive('lines')->andReturn(5, 5, 30, 30); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('lines')->andReturn(5, 5, 30, 30);
         $task = new Task(limit: 10);
 
         $task->run(function (Logger $logger): void {
@@ -786,7 +786,7 @@ class TaskTest extends TestCase
     public function testIncrementalPartialWrappingMatchesCompleteWordWrapping(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(13); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(13);
 
         $cases = [
             'abc d' => ['abc', 'd'],
@@ -900,7 +900,7 @@ class TaskTest extends TestCase
     public function testCompleteAndIncrementalLogicalLinesMatchAcrossEveryChunkBoundary(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(14); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(14);
 
         // Task Logger formatting covers terminal controls, not Symfony style markup.
         $cases = [
@@ -957,7 +957,7 @@ class TaskTest extends TestCase
     public function testCompleteAndIncrementalGraphemeWrappingMatchesAcrossEveryChunkBoundary(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(11); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(11);
 
         foreach ([
             "e\u{0301}",
@@ -990,7 +990,7 @@ class TaskTest extends TestCase
     public function testOversizedGraphemesStayLosslessBoundedAndConsistentAcrossOutputPaths(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(20); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(20);
         $grapheme = 'e' . str_repeat("\u{0301}", 3000);
         $limit = 3;
 
@@ -1038,7 +1038,7 @@ class TaskTest extends TestCase
     public function testWordWrapOverflowNeverCreatesBlankPartialRowsAcrossEveryChunkBoundary(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(12); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(12);
 
         $cases = [
             'aaaa  bbbb',
@@ -1219,7 +1219,7 @@ class TaskTest extends TestCase
     public function testIncrementalPartialStateIsBoundedByVisibleOutput(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(14); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(14);
         $task = new Task(limit: 3);
         $logger = new InProcessLogger($task);
 

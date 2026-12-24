@@ -760,7 +760,7 @@ class TurbopufferEngineTest extends TestCase
     {
         $this->expectException(NotSupportedException::class);
 
-        $this->engine()->createIndex('table');
+        $this->engine()->createIndex('table'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testAnIndexBuildingResponseThrowsAScoutException(): void

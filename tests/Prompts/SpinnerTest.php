@@ -92,7 +92,7 @@ class SpinnerTest extends TestCase
         $cleanupFailure = $canceled ? new CanceledException : new RuntimeException('terminal restoration failed');
 
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->once()
             ->andThrow($cleanupFailure);
 

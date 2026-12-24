@@ -224,7 +224,7 @@ class ProgressTest extends TestCase
 
         Prompt::setOutput($output);
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->once()
             ->andThrow($cleanupFailure);
 

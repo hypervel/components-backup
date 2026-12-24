@@ -69,7 +69,7 @@ class CalloutTest extends TestCase
     public function testTruncatesStyledLabelsWithoutCuttingTags(string $label, string $expected): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(30); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(30);
 
         callout("\e[2J\e]52;c;c2VjcmV0\x07<info>" . $label . '</info>', 'Body');
 
@@ -361,7 +361,7 @@ class CalloutTest extends TestCase
     public function testNarrowCalloutsWrapEveryContentTypeBeforeDrawingTheBox(): void
     {
         Prompt::fake();
-        Prompt::terminal()->shouldReceive('cols')->andReturn(20); // @phpstan-ignore-line
+        Prompt::terminal()->shouldReceive('cols')->andReturn(20);
 
         callout('Narrow', [
             'plain content wraps here',

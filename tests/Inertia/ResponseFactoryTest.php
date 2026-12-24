@@ -50,7 +50,6 @@ class ResponseFactoryTest extends TestCase
             return 'bar';
         });
 
-        /* @phpstan-ignore-next-line */
         $this->assertEquals('bar', $factory->foo());
     }
 
@@ -631,7 +630,6 @@ class ResponseFactoryTest extends TestCase
         $response = (new ResponseFactory)->render(StringBackedEnum::UsersIndex);
         $this->assertInstanceOf(InertiaResponse::class, $response);
 
-        /** @phpstan-ignore-next-line */
         $getComponent = fn () => $this->component;
         $this->assertSame('UsersPage/Index', $getComponent->call($response));
     }
@@ -641,7 +639,6 @@ class ResponseFactoryTest extends TestCase
         $response = (new ResponseFactory)->render(UnitEnum::Index);
         $this->assertInstanceOf(InertiaResponse::class, $response);
 
-        /** @phpstan-ignore-next-line */
         $getComponent = fn () => $this->component;
         $this->assertSame('Index', $getComponent->call($response));
     }

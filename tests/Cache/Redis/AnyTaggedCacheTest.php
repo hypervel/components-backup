@@ -73,7 +73,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot get items via tags in any mode');
 
-        $cache->get('key');
+        $cache->get('key'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testGetAuthoritativeRawThrowsBadMethodCallException(): void
@@ -85,7 +85,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot get items via tags in any mode');
 
-        $cache->getAuthoritativeRaw('key');
+        $cache->getAuthoritativeRaw('key'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testManyThrowsBadMethodCallException(): void
@@ -97,7 +97,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot get items via tags in any mode');
 
-        $cache->many(['key1', 'key2']);
+        $cache->many(['key1', 'key2']); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testGetMultipleThrowsBadMethodCallException(): void
@@ -121,7 +121,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot check existence via tags in any mode');
 
-        $cache->has('key');
+        $cache->has('key'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testPullThrowsBadMethodCallException(): void
@@ -133,7 +133,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot pull items via tags in any mode');
 
-        $cache->pull('key');
+        $cache->pull('key'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testForgetThrowsBadMethodCallException(): void
@@ -145,7 +145,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot forget items via tags in any mode');
 
-        $cache->forget('key');
+        $cache->forget('key'); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testTouchThrowsBadMethodCallException(): void
@@ -157,7 +157,7 @@ class AnyTaggedCacheTest extends RedisCacheTestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessageIsOrContains('Cannot touch items via tags in any mode');
 
-        $cache->touch('key', 60);
+        $cache->touch('key', 60); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
     }
 
     public function testDeleteThrowsBadMethodCallException(): void

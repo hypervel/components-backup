@@ -279,7 +279,7 @@ class TaskProcessTest extends TestCase
     public function testCallbackFailureRemainsPrimaryWhenTerminalRestorationFails(): void
     {
         Prompt::terminal()
-            ->shouldReceive('restoreTty') // @phpstan-ignore-line
+            ->shouldReceive('restoreTty')
             ->once()
             ->andThrow(new RuntimeException('terminal restoration failed'));
 
