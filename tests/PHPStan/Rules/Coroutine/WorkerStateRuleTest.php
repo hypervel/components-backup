@@ -262,6 +262,7 @@ class WorkerStateRuleTest extends RuleTestCase
             $request('Registry', 'request', 337),
             $request('BaseRegistry', 'request', 363),
             $request('ObservingClonedListener', 'request', 395),
+            $write('ConcernObserver', 'saved', self::OPERATION, 425),
         ]);
     }
 

@@ -310,7 +310,7 @@ class ModelPropertyHelper
         }
 
         foreach ([$classReflection, ...$classReflection->getParents()] as $class) {
-            foreach ([$class, ...array_values($class->getTraits())] as $source) {
+            foreach (ReflectionHelper::classAndTraits($class) as $source) {
                 $attributes = $source->getNativeReflection()->getAttributes(UseColumns::class);
 
                 if ($attributes === []) {

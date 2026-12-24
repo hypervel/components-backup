@@ -106,6 +106,11 @@ class RemovedMethodRule implements Rule
         [[Model::class], ['setallglobalscopes'], 'Register scopes with addGlobalScope().'],
         [[Model::class], ['toprettyjson'], 'Use toJson(JSON_PRETTY_PRINT).'],
         [
+            [Model::class],
+            ['saveorfail', 'updateorfail', 'deleteorfail'],
+            'Call save(), update() or delete(): each throws when the write fails. Wrap several writes in DB::transaction().',
+        ],
+        [
             [EloquentBuilder::class, Relation::class, Model::class, Factory::class],
             [
                 'savequietly', 'updatequietly', 'deletequietly', 'forcedeletequietly', 'restorequietly', 'touchquietly',

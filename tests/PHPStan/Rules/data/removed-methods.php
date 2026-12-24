@@ -169,4 +169,7 @@ function testSecondSpellings(User $user, Builder $posts, HasMany $relation): voi
     $relation->rawUpdate(['title' => 'First']);
     $user->toPrettyJson();
     User::factory()->lazy();
+    $user->saveOrFail();
+    $user->updateOrFail(['name' => 'Taylor']);
+    $user->deleteOrFail();
 }

@@ -190,7 +190,7 @@ function test(
     assertType('Hypervel\Database\Query\Builder', User::toBase());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::all());
     // Unlike upstream, a callback's result stays its own type rather than the called model's collection or builder.
-    assertType('App\AccountCollection<int, App\Account>', User::withoutEvents(fn () => Account::all()));
+    assertType('App\AccountCollection<int, App\Account>', Model::withoutEvents(fn () => Account::all()));
     assertType('Hypervel\Database\Eloquent\Builder<App\Account>', User::unguarded(fn () => Account::query()));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::join('tickets.tickets', 'tickets.tickets.id', '=', 'tickets.sale_ticket.ticket_id'));
 
@@ -202,11 +202,11 @@ function test(
         return $query->where('active', true);
     }));
 
-    assertType('int|false', $user->increment('counter'));
-    assertType('int|false', $user->decrement('counter'));
+    assertType('int', $user->increment('counter'));
+    assertType('int', $user->decrement('counter'));
     // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
-    assertType('int|false', $user->incrementEach(['counter' => 1]));
-    assertType('int|false', $user->decrementEach(['counter' => 1]));
+    assertType('int', $user->incrementEach(['counter' => 1]));
+    assertType('int', $user->decrementEach(['counter' => 1]));
 
     assertType('App\User|null', User::first());
     assertType('App\User', User::make([]));
@@ -242,7 +242,6 @@ function test(
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::withTrashed());
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::withTrashed(false));
     assertType('App\User', User::onlyTrashed()->findOrFail(5));
-    assertType('bool', $user->restore());
     assertType('App\User', User::restoreOrCreate(['id' => 1]));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $user->with('accounts'));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $user->with('accounts')->with('group'));

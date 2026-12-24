@@ -32,7 +32,7 @@ class SoftDeleteMethodRuleTest extends RuleTestCase
             ['restoreOrCreate() needs a model that uses soft deletes, and [App\Post] does not.', 33],
             ['trashed() needs a model that uses soft deletes, and [App\Post] does not.', 34],
             ['restore() needs a model that uses soft deletes, and [SoftDeleteMethods\Receipt] does not.', 89],
-            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 124],
+            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 123],
         ]);
     }
 

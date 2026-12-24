@@ -14,6 +14,7 @@ use Hypervel\PHPStan\Methods\BuilderHelper;
 use Hypervel\PHPStan\Methods\ModelScopeMethodResolver;
 use Hypervel\PHPStan\Properties\ModelCastHelper;
 use Hypervel\PHPStan\Properties\ModelPropertyHelper;
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
@@ -33,7 +34,6 @@ use ReflectionAttribute;
 
 use function array_all;
 use function array_keys;
-use function array_values;
 use function class_basename;
 use function ctype_digit;
 use function in_array;
@@ -206,7 +206,7 @@ class ModelRuleHelper
 
         // Like HasGlobalScopes::resolveGlobalScopeAttributes(), a subclass of ScopedBy declares scopes too.
         for ($class = $modelClass; $class !== null; $class = $class->getParentClass()) {
-            foreach ([$class, ...array_values($class->getTraits())] as $source) {
+            foreach (ReflectionHelper::classAndTraits($class) as $source) {
                 if ($source->getNativeReflection()->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF) !== []) {
                     return false;
                 }

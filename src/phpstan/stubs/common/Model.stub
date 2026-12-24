@@ -6,8 +6,7 @@ use Hypervel\Contracts\Database\Query\Expression;
 
 /*
  * Analyzer-only types: builder-of, model-query-of, model-property and the eager-load map types need this
- * package. The source declares the rest, including the property, save() option and increment types upstream
- * stubs.
+ * package. The source declares the rest, including the property and increment types upstream stubs.
  */
 abstract class Model
 {
@@ -15,10 +14,8 @@ abstract class Model
      * Update the model in the database.
      *
      * @param  array<model-property-key<static>, mixed>  $attributes
-     * @param  array{touch?: null|bool, ...<string, mixed>}  $options
-     * @return bool
      */
-    public function update(array $attributes = [], array $options = []): bool;
+    public function update(array $attributes = [], bool $touch = true): void;
 
     /**
      * Fill the model with an array of attributes.
@@ -54,7 +51,7 @@ abstract class Model
     public function newQueryWithoutScopes(): Builder;
 
     /** @return builder-of<static> */
-    public function newQueryWithoutScope(Scope|int|string $scope): Builder;
+    public function newQueryWithoutScope(int|string $scope): Builder;
 
     /**
      * @param  array<mixed>|int|string  $ids

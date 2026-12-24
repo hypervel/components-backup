@@ -92,9 +92,8 @@ final class Receipt extends Model
 
 class Version extends Model
 {
-    public function restore(): bool
+    public function restore(): void
     {
-        return true;
     }
 }
 

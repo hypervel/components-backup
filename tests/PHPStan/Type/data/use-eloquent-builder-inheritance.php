@@ -19,7 +19,7 @@ function test(): void
     assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\Tag>', Tag::query());
     assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\TraitParentChild>', TraitParentChild::query());
     assertType('UseEloquentBuilderInheritance\VideoBuilder<UseEloquentBuilderInheritance\TraitChild>', TraitChild::query());
-    assertType('Hypervel\Database\Eloquent\Builder<UseEloquentBuilderInheritance\NestedTraitModel>', NestedTraitModel::query());
+    assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\NestedTraitModel>', NestedTraitModel::query());
     assertType('Hypervel\Database\Eloquent\Builder<UseEloquentBuilderInheritance\InvalidBuilderChild>', InvalidBuilderChild::query());
 }
 
@@ -96,7 +96,7 @@ class TraitChild extends BaseModel
     use HasVideoBuilder;
 }
 
-/** Hypervel only reads the traits the class uses itself, so the attribute of HasBaseBuilder is skipped. */
+/** Hypervel reads the attribute of a trait however the class reaches it, so HasBaseBuilder applies here too. */
 class NestedTraitModel extends Model
 {
     use UsesHasBaseBuilder;

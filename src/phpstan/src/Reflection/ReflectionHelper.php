@@ -108,7 +108,35 @@ class ReflectionHelper
     }
 
     /**
-     * Find the nearest attribute on each class and its direct traits, as ClassMetadataCache does.
+     * Get a class followed by the traits it uses, directly or through another trait, as Reflector::classAndTraits() does.
+     *
+     * The nearest come first and each appears once. The runtime reads a class-level attribute from these.
+     *
+     * @return list<ClassReflection>
+     */
+    public static function classAndTraits(ClassReflection $classReflection): array
+    {
+        $sources = [$classReflection->getName() => $classReflection];
+        $pending = $classReflection->getTraits();
+
+        while ($pending !== []) {
+            $next = [];
+
+            foreach ($pending as $trait) {
+                if (! isset($sources[$trait->getName()])) {
+                    $sources[$trait->getName()] = $trait;
+                    $next = [...$next, ...array_values($trait->getTraits())];
+                }
+            }
+
+            $pending = $next;
+        }
+
+        return array_values($sources);
+    }
+
+    /**
+     * Find the nearest attribute on each class and the traits it uses, as ClassMetadataCache does.
      *
      * Return the attribute, the class the runtime treats as declaring it (the using class for a
      * trait's attribute), and the class or trait whose source declares it.
@@ -118,7 +146,7 @@ class ReflectionHelper
     public static function findClassAttribute(ClassReflection $classReflection, string $attributeClass): ?array
     {
         for ($class = $classReflection; $class !== null; $class = $class->getParentClass()) {
-            foreach ([$class, ...array_values($class->getTraits())] as $source) {
+            foreach (self::classAndTraits($class) as $source) {
                 foreach ($source->getAttributes() as $attribute) {
                     if (strcasecmp($attribute->getName(), $attributeClass) === 0) {
                         return [$attribute, $class, $source];

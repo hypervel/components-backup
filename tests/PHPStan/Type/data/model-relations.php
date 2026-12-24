@@ -139,7 +139,7 @@ function test(
     // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('App\Account', $user->accountsCamel()->make());
     assertType('App\Account', $user->accountsCamel()->create());
-    assertType('App\Account|false', $user->accountsCamel()->save(new Account()));
+    assertType('App\Account', $user->accountsCamel()->save(new Account()));
 
     assertType('Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role, App\User, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>', $user->roles());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());

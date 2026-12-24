@@ -469,14 +469,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        yield 'model-save-options' => [
-            __DIR__ . '/data/model-save-options.php',
-            [
-                5 => ['Parameter #1 $options of method Hypervel\Database\Eloquent\Model::save() expects array{touch?: bool|null, ...<string, mixed>}, array{touch: \'no\'} given.'],
-                7 => ['Parameter #2 $options of method Hypervel\Database\Eloquent\Model::update() expects array{touch?: bool|null, ...<string, mixed>}, array{touch: \'no\'} given.'],
-            ],
-        ];
-
         // Hypervel: properties that only some union alternatives have may exist.
         yield [
             __DIR__ . '/data/model-property-model.php',

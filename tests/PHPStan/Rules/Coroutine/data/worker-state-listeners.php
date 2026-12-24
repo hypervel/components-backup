@@ -395,3 +395,33 @@ class ObservingClonedListener implements ShouldQueue
         $this->request = request();
     }
 }
+
+#[ObservedBy(ConcernObserver::class)]
+trait RecordsShipping
+{
+}
+
+trait TracksDelivery
+{
+    use RecordsShipping;
+}
+
+class Shipment extends Model
+{
+    use TracksDelivery;
+
+    protected ?string $table = 'shipments';
+}
+
+class ConcernObserver
+{
+    public static bool $saved = false;
+
+    /**
+     * Handle the model's save, as the observer of a trait the model uses through another trait.
+     */
+    public function saved(): void
+    {
+        static::$saved = true;
+    }
+}

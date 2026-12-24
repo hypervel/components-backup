@@ -9,6 +9,7 @@ use Hypervel\Contracts\Queue\ShouldQueue;
 use Hypervel\Database\Eloquent\Attributes\ObservedBy;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Http\FormRequest;
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Rules\Coroutine\WorkerStateHelper;
 use PhpParser\Node;
@@ -142,26 +143,35 @@ class WorkerStateClassCollector implements Collector
     {
         $observers = [];
 
-        // resolveObserveAttributes() merges each ancestor's own attributes below Model.
+        // resolveObserveAttributes() merges the attributes of each ancestor below Model and of the traits it uses.
         foreach ([$model, ...$model->getParents()] as $ancestor) {
             if ($ancestor->getName() === Model::class) {
                 break;
             }
 
-            foreach ($ancestor->getNativeReflection()->getAttributes(ObservedBy::class) as $attribute) {
-                $arguments = $attribute->getArguments();
+            foreach (ReflectionHelper::classAndTraits($ancestor) as $source) {
+                foreach ($source->getNativeReflection()->getAttributes(ObservedBy::class) as $attribute) {
+                    $arguments = $attribute->getArguments();
 
-                array_walk_recursive($arguments, static function (mixed $observer) use (&$observers): void {
-                    if (is_string($observer)) {
-                        $observers[$observer] = true;
+                    array_walk_recursive($arguments, static function (mixed $observer) use (&$observers): void {
+                        if (is_string($observer)) {
+                            $observers[$observer] = true;
+                        }
+                    });
+                }
+
+                // Exported nodes keep the argument expressions, not the values of constants they read.
+                $files = SourceFiles::forAttributeArguments($this->reflectionProvider, $source, ObservedBy::class);
+
+                // A trait's attribute is declared in the trait's own file.
+                if ($source !== $ancestor && $source->getFileName() !== null) {
+                    $files[] = $source->getFileName();
+                }
+
+                foreach ($files as $file) {
+                    if ($file !== $scope->getFile()) {
+                        $scope->trackFileDependency($file);
                     }
-                });
-            }
-
-            // Exported nodes keep the argument expressions, not the values of constants they read.
-            foreach (SourceFiles::forAttributeArguments($this->reflectionProvider, $ancestor, ObservedBy::class) as $file) {
-                if ($file !== $scope->getFile()) {
-                    $scope->trackFileDependency($file);
                 }
             }
         }

@@ -9,6 +9,7 @@ use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use LogicException;
 use PHPStan\Analyser\OutOfClassScope;
 use PHPStan\DependencyInjection\AutowiredService;
@@ -243,7 +244,7 @@ class BuilderHelper
     private function findUseEloquentBuilderClassName(ClassReflection $modelReflection): ?string
     {
         foreach ([$modelReflection, ...$modelReflection->getParents()] as $classReflection) {
-            foreach ([$classReflection, ...$classReflection->getTraits()] as $sourceReflection) {
+            foreach (ReflectionHelper::classAndTraits($classReflection) as $sourceReflection) {
                 $attributes = $sourceReflection->getNativeReflection()->getAttributes(UseEloquentBuilder::class);
 
                 if ($attributes === []) {

@@ -103,9 +103,8 @@ class KeptImport extends Model
 {
     use SoftDeletes;
 
-    public function restore(): bool
+    public function restore(): void
     {
-        return true;
     }
 }
 

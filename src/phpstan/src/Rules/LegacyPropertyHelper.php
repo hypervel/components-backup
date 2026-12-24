@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\PHPStan\Reflection\SourceFiles;
 use Hypervel\PHPStan\Support\ConstructorParser;
 use PhpParser\Node\Expr;
@@ -53,8 +54,8 @@ class LegacyPropertyHelper
      * A property with no default, one the constructor may change, or one whose default is not a single constant
      * holds per-instance state or cannot move to an attribute, so it is left out. A trait's declaration is included
      * when the class uses that trait directly, no other direct trait declares the property, and its default means
-     * the same in the trait, since attribute lookup reads no nested traits and an attribute on the trait reads its
-     * arguments there. Its line is in the trait's file.
+     * the same in the trait, since an attribute on the trait reads its arguments there. Its line is in the trait's
+     * file. A property declared by a trait that another trait uses is not reported.
      *
      * @template TProperty of string
      *
@@ -162,7 +163,7 @@ class LegacyPropertyHelper
     }
 
     /**
-     * Get each class's attributes followed by its direct traits' attributes, nearest class first.
+     * Get each class's attributes followed by those of the traits it uses, nearest class first.
      *
      * Each attribute holds its constructor arguments by parameter name, a variadic parameter's as a list.
      * The attributes whose arguments are not all single constants are listed apart, wherever they are.
@@ -178,7 +179,7 @@ class LegacyPropertyHelper
         foreach ([$classReflection, ...$classReflection->getParents()] as $ancestor) {
             $level = ['class' => $ancestor->getName(), 'own' => [], 'traits' => []];
 
-            foreach ([$ancestor, ...$ancestor->getTraits()] as $source) {
+            foreach (ReflectionHelper::classAndTraits($ancestor) as $source) {
                 $attributes = [];
 
                 foreach ($attributeClasses as $attributeClass) {
@@ -237,7 +238,7 @@ class LegacyPropertyHelper
         $files = SourceFiles::forInstance($this->reflectionProvider, $classReflection, null);
 
         foreach ([$classReflection, ...$classReflection->getParents()] as $ancestor) {
-            foreach ([$ancestor, ...$ancestor->getTraits()] as $source) {
+            foreach (ReflectionHelper::classAndTraits($ancestor) as $source) {
                 foreach ($attributeClasses as $attributeClass) {
                     $files = [...$files, ...SourceFiles::forAttributeArguments($this->reflectionProvider, $source, $attributeClass)];
                 }

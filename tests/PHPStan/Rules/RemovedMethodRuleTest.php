@@ -29,6 +29,7 @@ class RemovedMethodRuleTest extends RuleTestCase
         $through = 'Dynamic through and has methods are not supported. Pass the relationships, as in through($this->cars())->has(fn (Car $car) => $car->owner()).';
         $with = "Dynamic with methods are not supported. Use with('name', \$value).";
         $quietly = 'Wrap the write in Model::withoutEvents(), as in Model::withoutEvents(fn () => $model->save()).';
+        $orFail = 'Call save(), update() or delete(): each throws when the write fails. Wrap several writes in DB::transaction().';
         $has = "Every relationship filter starts with where: use whereHas(), whereDoesntHave(), whereHasMorph(), whereDoesntHaveMorph() and their orWhere forms, as in whereHas('comments', count: 3).";
         $builder = 'Hypervel\Database\Eloquent\Builder';
         $relations = 'Hypervel\Database\Eloquent\Relations';
@@ -98,6 +99,9 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error("{$relations}\\HasMany::rawUpdate", 'Use withoutGlobalScopes()->update().', 169),
             $error('App\User::toPrettyJson', 'Use toJson(JSON_PRETTY_PRINT).', 170),
             $error('Database\Factories\UserFactory::lazy', 'Write the closure, as in fn () => $factory->create().', 171),
+            $error('App\User::saveOrFail', $orFail, 172),
+            $error('App\User::updateOrFail', $orFail, 173),
+            $error('App\User::deleteOrFail', $orFail, 174),
         ]);
     }
 
