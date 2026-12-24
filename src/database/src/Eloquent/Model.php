@@ -90,6 +90,7 @@ use function is_array;
 use function is_bool;
 use function is_float;
 use function is_int;
+use function is_iterable;
 use function is_null;
 use function is_numeric;
 use function is_object;
@@ -218,6 +219,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         'visible' => 'List the attributes to leave out in the $hidden property, or return the model through an API resource.',
         'preventsLazyLoading' => 'Reading a relation that is not loaded always throws. Load it with with(), load() or loadMissing().',
         'observables' => 'Dispatch a custom event class from a model hook or an observer.',
+        'broadcastConnection' => 'Override the broadcastConnection() method.',
+        'broadcastQueue' => 'Override the broadcastQueue() method.',
+        'broadcastAfterCommit' => 'Override the broadcastAfterCommit() method.',
     ];
 
     /**
@@ -3296,6 +3300,19 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
+     * Get the key that finds this model, for a lookup that was given the model in place of its key.
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException
+     */
+    public function getKeyForLookup(): mixed
+    {
+        return $this->getKeyForDatabase()
+            ?? throw new InvalidArgumentException(sprintf('The [%s] model has no key, so it cannot be used to look up a model. Save it first.', static::class));
+    }
+
+    /**
      * Get the type of the keys that a column holds, or null when neither the key type nor a cast settles it.
      *
      * An integer key type isn't enough, since it is also the default of a model that forgot to declare text keys.
@@ -3424,7 +3441,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Ensure a lookup that takes one key was not given a list of keys.
      *
-     * A list would otherwise be matched with "where in" and its first row returned.
+     * A list would otherwise be matched with "where in" and its first row returned. An array is a type error
+     * already, but a collection can be converted to a string, so it passes the key's native type.
      *
      * @internal
      *
@@ -3432,7 +3450,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public static function ensureSingleKey(mixed $key): void
     {
-        if (is_array($key) || ($key instanceof Arrayable && ! $key instanceof self)) {
+        if (is_iterable($key)) {
             throw new InvalidArgumentException('find() and findOrFail() take one key. Use findMany() or findManyOrFail() for a list of keys.');
         }
     }

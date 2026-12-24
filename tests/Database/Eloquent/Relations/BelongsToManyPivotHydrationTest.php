@@ -13,11 +13,11 @@ use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
-use Hypervel\Database\Query\Expression;
 use Hypervel\Events\Dispatcher;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Tests\Database\Concerns\InteractsWithInMemoryConnection;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 
 use function fwrite;
@@ -95,7 +95,7 @@ class BelongsToManyPivotHydrationTest extends TestCase
         });
 
         $tags = Post::find(1)->belongsToMany(Tag::class, relation: 'tags')
-            ->withPivotValue('note', 'shared')->withPivot('position')->orderBy('tags.id')->get();
+            ->withPivotValue(['note' => 'shared'])->withPivot('position')->orderBy('tags.id')->get();
 
         $second = ['note' => 'shared', 'post_id' => 1, 'tag_id' => 2, 'position' => null];
         $third = ['note' => 'shared', 0 => 'extra', 'tag_id' => 3, 'post_id' => 1, 'position' => 30];
@@ -314,17 +314,22 @@ class BelongsToManyPivotHydrationTest extends TestCase
         $this->assertSame('2026-01-05 10:00:00', $tags->find(2)->pivot->getRawOriginal('updated_at'));
     }
 
-    public function testOnlyNamedPivotColumnsProvideDefaults(): void
+    public function testQualifiedPivotColumnsProvideDefaults(): void
     {
-        $tags = Post::find(2)->tags()
-            ->withPivotValue('post_tag.note', 'blue')
-            ->withPivotValue('tags.name', 'second')
-            ->withPivotValue(new Expression('upper(post_tag.note)'), 'BLUE');
+        $tags = Post::find(2)->tags()->withPivotValue(['post_tag.note' => 'blue']);
 
         $tags->attach([2, 3]);
 
         $this->assertSame(['note' => 'blue'], $tags->newPivot()->getAttributes());
-        $this->assertSame([2], $tags->get()->modelKeys());
+        $this->assertSame([2, 3], $tags->orderBy('tags.id')->get()->modelKeys());
+    }
+
+    public function testPivotValuesRejectColumnsOfOtherTables(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('[tags.name] is not one of its columns');
+
+        Post::find(2)->tags()->withPivotValue(['tags.name' => 'second']);
     }
 
     public function testNumericColumnsRemainDistinctOnThePivotAndRelatedModel(): void
@@ -344,7 +349,7 @@ class BelongsToManyPivotHydrationTest extends TestCase
     public function testMorphPivotDefaultsRespectExplicitValuesAndTimestampNames(): void
     {
         Model::resolveConnection()->statement('alter table taggables add joined_at text');
-        $tags = Post::find(1)->morphedTags()->withPivotValue('position', 1)->withTimestamps('joined_at', false);
+        $tags = Post::find(1)->morphedTags()->withPivotValue(['position' => 1])->withTimestamps('joined_at', false);
         $this->assertSame(['taggable_type' => Post::class, 'position' => 1], $tags->newPivot()->getAttributes());
         $this->assertSame(3, $tags->newPivot(['position' => 3])->position);
 

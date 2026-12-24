@@ -308,16 +308,6 @@ class User extends Model
         $hasOneThrough = $this->hasOneThrough(Car::class, Mechanic::class);
         assertType('Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Types\Relations\Car, Hypervel\Types\Relations\Mechanic, $this(Hypervel\Types\Relations\User)>', $hasOneThrough);
 
-        $through = $this->through('mechanic');
-        assertType(
-            'Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Database\Eloquent\Model, $this(Hypervel\Types\Relations\User), Hypervel\Database\Eloquent\Relations\HasOneOrMany<Hypervel\Database\Eloquent\Model, $this(Hypervel\Types\Relations\User), *>>',
-            $through,
-        );
-        assertType(
-            'Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(Hypervel\Types\Relations\User)>|Hypervel\Database\Eloquent\Relations\HasOneThrough<Hypervel\Database\Eloquent\Model, Hypervel\Database\Eloquent\Model, $this(Hypervel\Types\Relations\User)>',
-            $through->has('car'),
-        );
-
         $through = $this->through($this->mechanic());
         assertType(
             'Hypervel\Database\Eloquent\PendingHasThroughRelationship<Hypervel\Types\Relations\Mechanic, $this(Hypervel\Types\Relations\User), Hypervel\Database\Eloquent\Relations\HasOne<Hypervel\Types\Relations\Mechanic, $this(Hypervel\Types\Relations\User)>>',

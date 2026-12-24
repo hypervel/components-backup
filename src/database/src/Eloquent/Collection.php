@@ -13,8 +13,8 @@ use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Support\Arr;
+use Hypervel\Support\Attributes\Unsupported;
 use Hypervel\Support\Collection as BaseCollection;
-use Hypervel\Support\Enumerable;
 use InvalidArgumentException;
 use LogicException;
 use Override;
@@ -22,8 +22,6 @@ use ReflectionMethod;
 use Stringable;
 use UnitEnum;
 
-use function array_diff_key;
-use function array_flip;
 use function array_intersect;
 use function array_keys;
 use function array_last;
@@ -40,9 +38,9 @@ use function is_array;
 use function is_callable;
 use function is_int;
 use function is_null;
-use function is_object;
 use function is_string;
 use function is_subclass_of;
+use function iterator_to_array;
 use function key;
 use function method_exists;
 use function reset;
@@ -73,21 +71,16 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * @template TFindDefault
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $key
      * @param TFindDefault $default
      * @return TFindDefault|TModel
+     *
+     * @throws InvalidArgumentException
      */
-    public function find(mixed $key, mixed $default = null): mixed
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $key, mixed $default = null): mixed
     {
         Model::ensureSingleKey($key);
 
-        $key = $this->normalizeFindKeys($key);
-
-        if ($key === null) {
-            return value($default);
-        }
-
-        return $this->findByKey($key) ?? value($default);
+        return $this->findByKey($this->normalizeFindKey($key)) ?? value($default);
     }
 
     /**
@@ -95,11 +88,13 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * The models keep their collection keys, and a model that is in the collection twice is returned twice.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $keys
+     * @param iterable<array-key, mixed> $keys
+     *
+     * @throws InvalidArgumentException
      */
-    public function findMany(Arrayable|array $keys): static
+    public function findMany(iterable $keys): static
     {
-        $keys = $this->normalizeFindKeys($keys instanceof Model ? [$keys] : $keys);
+        $keys = array_map($this->normalizeFindKey(...), is_array($keys) ? $keys : iterator_to_array($keys, false));
         $indexes = [];
 
         return $this->filter(function ($model) use ($keys, &$indexes) {
@@ -168,30 +163,31 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Find a model in the collection by key or throw an exception.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $key
      * @return TModel
      *
+     * @throws InvalidArgumentException
      * @throws ModelNotFoundException
      */
-    public function findOrFail(mixed $key): Model
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $key): Model
     {
         if (($result = $this->find($key)) !== null) {
             return $result;
         }
 
-        throw $this->modelNotFound($this->normalizeFindKeys($key));
+        throw $this->modelNotFound($this->normalizeFindKey($key));
     }
 
     /**
      * Find the models in the collection with the given keys or throw an exception naming the missing keys.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $keys
+     * @param iterable<array-key, mixed> $keys
      *
+     * @throws InvalidArgumentException
      * @throws ModelNotFoundException
      */
-    public function findManyOrFail(Arrayable|array $keys): static
+    public function findManyOrFail(iterable $keys): static
     {
-        $keys = $this->normalizeFindKeys($keys instanceof Model ? [$keys] : $keys);
+        $keys = array_map($this->normalizeFindKey(...), is_array($keys) ? $keys : iterator_to_array($keys, false));
         $result = $this->findMany($keys);
 
         if (($missing = $result->missingKeys($keys)) === []) {
@@ -271,24 +267,18 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Compare identifiers without serializing model collections to attribute arrays.
+     * Get the comparable form of a key given to a find method, reading a model as its key.
+     *
+     * @throws InvalidArgumentException
      */
-    private function normalizeFindKeys(mixed $key): mixed
+    private function normalizeFindKey(mixed $key): mixed
     {
-        if (! is_object($key) && ! is_array($key)) {
-            return $key;
+        if ($key instanceof Model) {
+            $key = $key->getKey()
+                ?? throw new InvalidArgumentException(sprintf('The [%s] model has no key, so it cannot be used to find a model in a collection.', $key::class));
         }
 
-        $key = match (true) {
-            $key instanceof Model => $key->getKey(),
-            $key instanceof Enumerable => $key->all(),
-            $key instanceof Arrayable => $key->toArray(),
-            default => $key,
-        };
-
-        return is_array($key)
-            ? array_map(static fn ($id) => Model::normalizeKeyValue($id instanceof Model ? $id->getKey() : $id), $key)
-            : Model::normalizeKeyValue($key);
+        return Model::normalizeKeyValue($key);
     }
 
     /**
@@ -590,11 +580,16 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Determine if a key exists in the collection.
+     * Determine if the collection contains a model, or a model passing a truth test.
      *
-     * @param (callable(TModel, TKey): bool)|int|string|Stringable|TModel|UnitEnum $key
+     * Unlike Laravel, a model key is not accepted: the base collection's method reads the same
+     * argument as a value. Use find($key) !== null.
+     *
+     * @param (callable(TModel, TKey): bool)|string|TModel $key a model, a closure, or an attribute name followed by a value
      * @param mixed $operator
      * @param mixed $value
+     *
+     * @throws InvalidArgumentException
      */
     #[Override]
     public function contains($key, $operator = null, $value = null): bool
@@ -607,15 +602,17 @@ class Collection extends BaseCollection implements QueueableCollection
             return parent::contains(fn ($model) => $model === $key || $model->is($key));
         }
 
-        return $this->findByKey(Model::normalizeKeyValue($key)) !== null;
+        throw new InvalidArgumentException('contains() and doesntContain() take a model or a closure. Use find($key) !== null to check for a model by its key.');
     }
 
     /**
-     * Determine if a key does not exist in the collection.
+     * Determine if the collection does not contain a model, or a model passing a truth test.
      *
-     * @param (callable(TModel, TKey): bool)|int|string|Stringable|TModel|UnitEnum $key
+     * @param (callable(TModel, TKey): bool)|string|TModel $key a model, a closure, or an attribute name followed by a value
      * @param mixed $operator
      * @param mixed $value
+     *
+     * @throws InvalidArgumentException
      */
     #[Override]
     public function doesntContain($key, $operator = null, $value = null): bool
@@ -816,53 +813,33 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Return only the models from the collection with the specified keys.
+     * Reject the call: the base collection selects by collection key, where Laravel selects by model key here.
      *
-     * @param array<array-key, mixed> $keys
+     * Removing the override would let $users->only([1, 2]) silently select by position.
      *
-     * @throws InvalidArgumentException
+     * @param mixed $keys
+     *
+     * @throws LogicException
      */
     #[Override]
-    public function only($keys): static
+    #[Unsupported('Use findMany() to select models by key, or toBase()->only() to select by collection key.')]
+    public function only($keys): never
     {
-        $dictionary = Arr::only($this->getDictionary(), $this->dictionaryKeysOf($keys, __FUNCTION__));
-
-        return $this->newInstance(array_values($dictionary));
+        throw new LogicException('only() is not supported on an Eloquent collection. Use findMany() to select models by key, or toBase()->only() to select by collection key.');
     }
 
     /**
-     * Return all models in the collection except the models with specified keys.
+     * Reject the call: the base collection drops by collection key, where Laravel drops by model key here.
      *
-     * @param array<array-key, mixed> $keys
+     * @param mixed $keys
      *
-     * @throws InvalidArgumentException
+     * @throws LogicException
      */
     #[Override]
-    public function except($keys): static
+    #[Unsupported('Use reject() to drop models by key, or toBase()->except() to drop by collection key.')]
+    public function except($keys): never
     {
-        // Unlike upstream, a key such as "shop.name" is never read as a path into the model "shop".
-        $dictionary = array_diff_key($this->getDictionary(), array_flip($this->dictionaryKeysOf($keys, __FUNCTION__)));
-
-        return $this->newInstance(array_values($dictionary));
-    }
-
-    /**
-     * Get the dictionary keys of the model keys given to only() or except().
-     *
-     * The base collection's methods take any value, so these cannot require an array with a native type.
-     * Unlike Laravel, null does not mean every model: a missing list would keep or drop nothing without a word.
-     *
-     * @return list<int|string>
-     *
-     * @throws InvalidArgumentException
-     */
-    private function dictionaryKeysOf(mixed $keys, string $method): array
-    {
-        if (! is_array($keys)) {
-            throw new InvalidArgumentException("{$method}() takes an array of model keys.");
-        }
-
-        return array_values(Arr::whereNotNull(array_map($this->getDictionaryKey(...), $keys)));
+        throw new LogicException('except() is not supported on an Eloquent collection. Use reject() to drop models by key, or toBase()->except() to drop by collection key.');
     }
 
     // Unlike Laravel, there are no makeHidden(), makeVisible(), setHidden(), setVisible(), mergeHidden() or

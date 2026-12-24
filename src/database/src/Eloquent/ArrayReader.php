@@ -8,17 +8,18 @@ use Closure;
 use DateTimeInterface;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Pagination\Cursor;
 use Hypervel\Pagination\CursorPaginator;
 use Hypervel\Pagination\LengthAwarePaginator;
 use Hypervel\Pagination\Paginator;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\LazyCollection;
 use Stringable;
 use UnitEnum;
+
+use function is_array;
+use function iterator_to_array;
 
 /**
  * Read a snapshot of an Eloquent query without exposing mutation methods.
@@ -85,11 +86,10 @@ class ArrayReader
     /**
      * Find a record by primary key.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
      * @return null|array<array-key, mixed>
      */
-    public function find(mixed $id, array|string $columns = ['*']): ?array
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']): ?array
     {
         return (clone $this->query)->find($id, (array) $columns)?->toArray();
     }
@@ -97,11 +97,11 @@ class ArrayReader
     /**
      * Find multiple records by primary key.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<array-key, Expression|string>|string $columns
      * @return BaseCollection<int, array<array-key, mixed>>
      */
-    public function findMany(Arrayable|array $ids, array|string $columns = ['*']): BaseCollection
+    public function findMany(iterable $ids, array|string $columns = ['*']): BaseCollection
     {
         $query = clone $this->query;
 
@@ -109,7 +109,7 @@ class ArrayReader
             return self::convert($query->findMany($ids, (array) $columns));
         }
 
-        $ids = $ids instanceof Model ? [$ids] : Arr::from($ids);
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
         return self::convert($ids === [] ? $query->getModel()->newCollection() : $query->whereKey($ids)->getForArrayReader($columns));
     }
@@ -117,11 +117,10 @@ class ArrayReader
     /**
      * Find a record by primary key or throw an exception.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
      * @return array<array-key, mixed>
      */
-    public function findOrFail(mixed $id, array|string $columns = ['*']): array
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']): array
     {
         return (clone $this->query)->findOrFail($id, (array) $columns)->toArray();
     }
@@ -129,11 +128,11 @@ class ArrayReader
     /**
      * Find multiple records by primary key or throw an exception naming the missing keys.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<array-key, Expression|string>|string $columns
      * @return BaseCollection<int, array<array-key, mixed>>
      */
-    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']): BaseCollection
+    public function findManyOrFail(iterable $ids, array|string $columns = ['*']): BaseCollection
     {
         return self::convert((clone $this->query)->findManyOrFail($ids, (array) $columns));
     }

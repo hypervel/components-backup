@@ -277,7 +277,7 @@ class PivotEventsTestProject extends Model
     {
         return $this->belongsToMany(PivotEventsTestUser::class, 'project_users', 'project_id', 'user_id')
             ->using(PivotEventsTestCollaborator::class)
-            ->withPivotValue('role', 'manager');
+            ->withPivotValue(['role' => 'manager']);
     }
 
     public function equipments(): MorphToMany

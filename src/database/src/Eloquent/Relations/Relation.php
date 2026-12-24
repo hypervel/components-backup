@@ -9,7 +9,6 @@ use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\ArrayReader;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
@@ -21,7 +20,6 @@ use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Collection as BaseCollection;
-use Hypervel\Support\Enumerable;
 use Hypervel\Support\Traits\ForwardsCalls;
 use Hypervel\Support\Traits\Macroable;
 use Stringable;
@@ -34,6 +32,7 @@ use function array_map;
 use function array_search;
 use function asort;
 use function count;
+use function Hypervel\Support\enum_value;
 use function in_array;
 use function is_array;
 use function is_int;
@@ -566,22 +565,14 @@ abstract class Relation implements BuilderContract
     }
 
     /**
-     * Normalize primary keys for related-model lookups.
+     * Get the keys that a list of keys and models stands for in a related-model lookup.
+     *
+     * @param array<array-key, mixed> $ids
+     * @return array<array-key, mixed>
      */
-    protected function parseFindIds(mixed $ids): mixed
+    protected function parseFindIds(array $ids): array
     {
-        if ($ids instanceof Model) {
-            return $ids->getKeyForDatabase();
-        }
-
-        if ($ids instanceof Arrayable) {
-            // Preserve model objects instead of converting their attributes into candidate IDs.
-            $ids = $ids instanceof Enumerable ? $ids->all() : $ids->toArray();
-        }
-
-        return is_array($ids)
-            ? array_map(static fn (mixed $id): mixed => $id instanceof Model ? $id->getKeyForDatabase() : $id, $ids)
-            : $ids;
+        return array_map(static fn (mixed $id): mixed => enum_value($id instanceof Model ? $id->getKeyForLookup() : $id), $ids);
     }
 
     /**

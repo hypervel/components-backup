@@ -162,7 +162,7 @@ class DatabaseEloquentBelongsToManyWherePivotClosureTest extends TestCase
 
         $project->subscribers()->wherePivot(function (Builder $query): void {
             $query->active();
-        })->detach();
+        })->detachAll();
 
         $this->assertCount(1, $project->subscribers()->get());
         $this->assertTrue($project->subscribers()->get()->contains('id', $muted->id));
@@ -252,7 +252,7 @@ class DatabaseEloquentBelongsToManyWherePivotClosureTest extends TestCase
         });
 
         $this->assertSame([$admin->id], $relation->get()->modelKeys());
-        $this->assertSame(1, $relation->detach());
+        $this->assertSame(1, $relation->detachAll());
         $this->assertSame(1, $calls);
         $this->assertSame([$member->id], $project->subscribers()->get()->modelKeys());
     }

@@ -135,7 +135,7 @@ class BelongsToManyPivotEventsTest extends TestCase
 
         PivotEventsTestCollaborator::$eventsCalled = [];
 
-        $deleted = $user->rolesWithPivot()->detach();
+        $deleted = $user->rolesWithPivot()->detachAll();
 
         $this->assertSame(2, $deleted);
         $this->assertEquals(['deleting', 'deleted', 'deleting', 'deleted'], PivotEventsTestCollaborator::$eventsCalled);
@@ -204,7 +204,7 @@ class BelongsToManyPivotEventsTest extends TestCase
         $relation = $user->rolesWithoutPivot();
         $relation->{$method}('priority', [1, 10]);
 
-        $this->assertSame(1, $relation->detach());
+        $this->assertSame(1, $relation->detachAll());
         $this->assertDatabaseMissing('pivot_events_role_user', [
             'user_id' => $user->id,
             'role_id' => $deletedRole->id,
@@ -551,7 +551,7 @@ class PivotEventsTestUser extends Model
         $relation = $this->rolesWithoutPivot()->withPivot('scope_id');
 
         return match ($scope) {
-            'scalar' => $relation->withPivotValue('scope_id', 1),
+            'scalar' => $relation->withPivotValue(['scope_id' => 1]),
             'closure' => $relation->wherePivot(fn (Builder $query): Builder => $query->where('scope_id', 1)),
             'subquery' => $relation->wherePivotIn('scope_id', fn (QueryBuilder $query): QueryBuilder => $query->selectRaw('?', [1])),
         };
@@ -579,7 +579,7 @@ class PivotEventsTestUser extends Model
             'role_id',
         )->using(PivotEventsKeyedTestCollaborator::class)
             ->withPivot(['id', 'scope_id', 'is_active'])
-            ->withPivotValue('scope_id', 1)
+            ->withPivotValue(['scope_id' => 1])
             ->withTimestamps();
     }
 }

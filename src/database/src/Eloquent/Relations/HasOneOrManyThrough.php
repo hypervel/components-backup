@@ -9,7 +9,6 @@ use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Pagination\CursorPaginator;
 use Hypervel\Contracts\Pagination\Paginator;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
@@ -26,14 +25,14 @@ use Hypervel\Support\LazyCollection;
 use Stringable;
 use UnitEnum;
 
-use function array_map;
 use function array_merge;
 use function array_replace;
 use function count;
 use function func_num_args;
-use function Hypervel\Support\enum_value;
+use function is_array;
 use function is_null;
 use function is_string;
+use function iterator_to_array;
 
 /**
  * @template TRelatedModel of Model
@@ -459,13 +458,12 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Find a related model by its primary key.
      *
-     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
      * @return null|TRelatedModel
      */
-    public function find(mixed $id, array $columns = ['*']): ?Model
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']): ?Model
     {
         Model::ensureSingleKey($id);
 
@@ -477,15 +475,15 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Find multiple related models by their primary keys.
      *
-     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<int, Expression|string> $columns
      * @return EloquentCollection<int, TRelatedModel>
      */
-    public function findMany(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
+    public function findMany(iterable $ids, array $columns = ['*']): EloquentCollection
     {
-        $ids = $ids instanceof Model ? [$ids] : Arr::from($ids);
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
-        if (empty($ids)) {
+        if ($ids === []) {
             return $this->getRelated()->newCollection();
         }
 
@@ -495,13 +493,12 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Find a related model by its primary key or throw an exception.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
      * @return TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOrFail(mixed $id, array $columns = ['*']): Model
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']): Model
     {
         return $this->find($id, $columns)
             ?? throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $id);
@@ -510,23 +507,19 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Find multiple related models by their primary keys or throw an exception naming the missing keys.
      *
-     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<int, Expression|string> $columns
      * @return EloquentCollection<int, TRelatedModel>
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
+    public function findManyOrFail(iterable $ids, array $columns = ['*']): EloquentCollection
     {
-        if ($ids instanceof LazyCollection) {
-            // findMany() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $ids = $ids->eager();
-        }
-
+        // findMany() and the comparison below both read the IDs, which a generator produces only once.
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
         $result = $this->findMany($ids, $columns);
-        $ids = array_map(enum_value(...), $this->parseFindIds($ids instanceof Model ? [$ids] : $ids));
 
-        if (($missing = $result->missingKeys($ids, forDatabase: true)) !== []) {
+        if (($missing = $result->missingKeys($this->parseFindIds($ids), forDatabase: true)) !== []) {
             throw (new ModelNotFoundException)->setModel($this->related::class, $missing);
         }
 

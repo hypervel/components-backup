@@ -20,6 +20,8 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 
 class EloquentBelongsToManyTest extends DatabaseTestCase
@@ -348,7 +350,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         );
 
         $this->assertCount(2, $post->tags);
-        $post->tags()->detach();
+        $post->tags()->detachAll();
         $post->load('tags');
         $this->assertCount(0, $post->tags);
     }
@@ -391,7 +393,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         );
 
         $this->assertCount(2, $post->tagsWithCustomPivot);
-        $post->tagsWithCustomPivot()->detach();
+        $post->tagsWithCustomPivot()->detachAll();
         $post->load('tagsWithCustomPivot');
         $this->assertCount(0, $post->tagsWithCustomPivot);
     }
@@ -1347,7 +1349,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             $post->tagsWithExtraPivot()->orderBy('tags.id')->pluck('tags.id')->all()
         );
 
-        $post->tagsWithExtraPivot()->wherePivotNotBetween('flag', ['2024', '2025'])->detach();
+        $post->tagsWithExtraPivot()->wherePivotNotBetween('flag', ['2024', '2025'])->detachAll();
 
         $this->assertEquals(
             [$tag1->id, $tag2->id],
@@ -1528,8 +1530,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $tag->setAttribute('other_id', $other->id);
 
         $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->find($tag)->id);
-        $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany($tag)->modelKeys());
-        $this->assertSame([$tag->id], Tag::query()->findMany($tag)->modelKeys());
+        $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany([$tag])->modelKeys());
+        $this->assertSame([$tag->id], Tag::query()->findMany([$tag])->modelKeys());
         $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->findOrFail($tag)->id);
         // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
 
@@ -1648,75 +1650,49 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         );
     }
 
-    public function testChaperoneSetsDeclaringAndRelatedOnPivot(): void
+    // REMOVED: testChaperoneGuessesOnlyExistingRelations, testChaperoneOnSelfReferencingRelationGuessesFromPivotKeys,
+    // testChaperoneExplicitDeclaringNameTakesPrecedenceOverKeyGuess, the guessed case of
+    // testChaperoneKeepsRelatedInverseWhenEagerLoading, testChaperoneWithoutCustomPivotIsNoop and
+    // testChaperoneWithoutCustomPivotStillReturnsResults - chaperone() is inverse() in Hypervel, which does not
+    // guess the pivot's relationships and throws without a using() class. The tests below name each relationship.
+
+    public function testInverseSetsDeclaringAndRelatedOnPivot(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $tag = Tag::create(['name' => Str::random()]);
 
-        $post->tagsWithChaperoneCustomPivot()->attach($tag);
+        $post->tagsWithInversePivot()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperoneCustomPivot()->getResults();
+        $tags = $post->tagsWithInversePivot()->getResults();
 
         $this->assertCount(1, $tags);
         $pivot = $tags[0]->pivot;
-        $this->assertInstanceOf(ChaperonePostTagPivot::class, $pivot);
+        $this->assertInstanceOf(InversePostTagPivot::class, $pivot);
         $this->assertTrue($pivot->relationLoaded('post'));
         $this->assertTrue($pivot->relationLoaded('tag'));
         $this->assertTrue($post->is($pivot->post));
         $this->assertTrue($tag->is($pivot->tag));
     }
 
-    public function testChaperoneWithExplicitRelationNames(): void
+    public function testInverseSetsOnlyTheNamedRelationship(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $tag = Tag::create(['name' => Str::random()]);
 
-        $post->tagsWithChaperoneExplicit()->attach($tag);
+        $post->tagsWithDeclaringInverse()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperoneExplicit()->getResults();
+        $tags = $post->tagsWithDeclaringInverse()->getResults();
 
         $pivot = $tags[0]->pivot;
-        $this->assertTrue($pivot->relationLoaded('post'));
-        $this->assertTrue($pivot->relationLoaded('tag'));
-        $this->assertTrue($post->is($pivot->post));
-        $this->assertTrue($tag->is($pivot->tag));
-    }
-
-    public function testChaperoneGuessesOnlyExistingRelations(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $tag = Tag::create(['name' => Str::random()]);
-
-        $post->tagsWithChaperonePartialPivot()->attach($tag);
-
-        $post = Post::first();
-        $tags = $post->tagsWithChaperonePartialPivot()->getResults();
-
-        $pivot = $tags[0]->pivot;
-        $this->assertInstanceOf(ChaperonePartialPivot::class, $pivot);
+        $this->assertInstanceOf(InversePostTagPivot::class, $pivot);
         $this->assertTrue($pivot->relationLoaded('post'));
         $this->assertFalse($pivot->relationLoaded('tag'));
         $this->assertTrue($post->is($pivot->post));
     }
 
-    public function testChaperoneOnSelfReferencingRelationGuessesFromPivotKeys(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $relatedPost = Post::create(['title' => Str::random()]);
-
-        $relation = $post->belongsToMany(Post::class, 'posts_tags', 'post_id', 'tag_id')
-            ->using(ChaperonePartialPivot::class)
-            ->chaperone();
-        $relation->attach($relatedPost);
-
-        $pivot = $relation->first()->pivot;
-
-        $this->assertSame($post, $pivot->post);
-    }
-
-    public function testChaperonePreservesUnambiguousSelfReferencingModelName(): void
+    public function testInverseOnSelfReferencingRelationSetsBothModels(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $relatedPost = Post::create(['title' => Str::random()]);
@@ -1726,8 +1702,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         });
 
         $relation = $post->belongsToMany(Post::class, 'posts_tags', 'owner_id', 'tag_id')
-            ->using(ChaperoneNamedSelfPivot::class)
-            ->chaperone();
+            ->using(InverseNamedSelfPivot::class)
+            ->inverse('post', 'tag');
         $relation->attach($relatedPost);
         $result = $relation->first();
 
@@ -1735,48 +1711,31 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame($result, $result->pivot->tag);
     }
 
-    public function testChaperoneExplicitDeclaringNameTakesPrecedenceOverKeyGuess(): void
+    public function testInverseKeepsRelatedRelationshipWhenEagerLoading(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $relatedPost = Post::create(['title' => Str::random()]);
+        $post->postsWithRelatedInverse()->attach($relatedPost);
 
-        $relation = $post->belongsToMany(Post::class, 'posts_tags', 'tag_id', 'post_id')
-            ->using(ChaperoneReversedSelfPivot::class)
-            ->chaperone(declaring: 'post');
-        $relation->attach($relatedPost);
-        $result = $relation->first();
-
-        $this->assertSame($post, $result->pivot->post);
-    }
-
-    #[TestWith(['postsWithChaperoneExplicitRelated'])]
-    #[TestWith(['postsWithChaperoneRelatedPivotKey'])]
-    public function testChaperoneKeepsRelatedInverseWhenEagerLoading(string $relation): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $relatedPost = Post::create(['title' => Str::random()]);
-        $post->{$relation}()->attach($relatedPost);
-
-        // Eager matching would overwrite the related inverse if a declaring guess remained.
-        $result = Post::with($relation)->find($post->id)->{$relation}->first();
+        $result = Post::with('postsWithRelatedInverse')->find($post->id)->postsWithRelatedInverse->first();
 
         $this->assertSame($result, $result->pivot->post);
     }
 
-    public function testChaperoneWithEagerLoading(): void
+    public function testInverseWithEagerLoading(): void
     {
         $post1 = Post::create(['title' => Str::random()]);
         $post2 = Post::create(['title' => Str::random()]);
         $tag = Tag::create(['name' => Str::random()]);
 
-        $post1->tagsWithChaperoneCustomPivot()->attach($tag);
-        $post2->tagsWithChaperoneCustomPivot()->attach($tag);
+        $post1->tagsWithInversePivot()->attach($tag);
+        $post2->tagsWithInversePivot()->attach($tag);
 
-        $posts = Post::with('tagsWithChaperoneCustomPivot')->get();
+        $posts = Post::with('tagsWithInversePivot')->get();
 
         foreach ($posts as $post) {
-            $this->assertCount(1, $post->tagsWithChaperoneCustomPivot);
-            $pivot = $post->tagsWithChaperoneCustomPivot[0]->pivot;
+            $this->assertCount(1, $post->tagsWithInversePivot);
+            $pivot = $post->tagsWithInversePivot[0]->pivot;
             $this->assertTrue($pivot->relationLoaded('post'));
             $this->assertTrue($pivot->relationLoaded('tag'));
             $this->assertTrue($post->is($pivot->post));
@@ -1784,95 +1743,87 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         }
     }
 
-    public function testChaperoneWithoutCustomPivotIsNoop(): void
+    public function testInverseThrowsWithoutACustomPivot(): void
     {
         $post = Post::create(['title' => Str::random()]);
-        $tag = Tag::create(['name' => Str::random()]);
 
-        $post->tags()->attach($tag, ['flag' => 'test']);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Call using() with the pivot class first.');
 
-        $post = Post::first();
-        $relation = $post->tags()->chaperone();
-
-        $this->assertInstanceOf(BelongsToMany::class, $relation);
+        $post->tags()->inverse('post');
     }
 
-    public function testWithoutChaperoneClearsInverseRelations(): void
+    public function testInverseThrowsWithoutARelationshipName(): void
+    {
+        $post = Post::create(['title' => Str::random()]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('inverse() needs the name of at least one relationship on the pivot model.');
+
+        $post->tagsWithInversePivot()->inverse();
+    }
+
+    public function testWithoutInverseClearsInverseRelations(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $tag = Tag::create(['name' => Str::random()]);
 
-        $post->tagsWithChaperoneCustomPivot()->attach($tag);
+        $post->tagsWithInversePivot()->attach($tag);
 
         $post = Post::first();
-        $tags = $post->tagsWithChaperoneCustomPivot()->withoutChaperone()->get();
+        $tags = $post->tagsWithInversePivot()->withoutInverse()->get();
 
         $pivot = $tags[0]->pivot;
         $this->assertFalse($pivot->relationLoaded('post'));
         $this->assertFalse($pivot->relationLoaded('tag'));
     }
 
-    public function testChaperoneThrowsForExplicitInvalidRelation(): void
+    public function testInverseThrowsForInvalidRelation(): void
     {
         $this->expectException(RelationNotFoundException::class);
 
         $post = Post::create(['title' => Str::random()]);
-        $post->tagsWithChaperoneCustomPivot()->chaperone('nonexistent');
+        $post->tagsWithInversePivot()->inverse('nonexistent');
     }
 
-    public function testChaperoneFromRelatedSide(): void
+    public function testInverseFromRelatedSide(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $tag = Tag::create(['name' => Str::random()]);
 
-        $tag->postsWithChaperone()->attach($post);
+        $tag->postsWithInversePivot()->attach($post);
 
         $tag = Tag::first();
-        $posts = $tag->postsWithChaperone()->getResults();
+        $posts = $tag->postsWithInversePivot()->getResults();
 
         $this->assertCount(1, $posts);
         $pivot = $posts[0]->pivot;
-        $this->assertInstanceOf(ChaperonePostTagPivot::class, $pivot);
+        $this->assertInstanceOf(InversePostTagPivot::class, $pivot);
         $this->assertTrue($pivot->relationLoaded('tag'));
         $this->assertTrue($pivot->relationLoaded('post'));
         $this->assertTrue($tag->is($pivot->tag));
         $this->assertTrue($post->is($pivot->post));
     }
 
-    public function testChaperoneFromRelatedSideWithEagerLoading(): void
+    public function testInverseFromRelatedSideWithEagerLoading(): void
     {
         $post = Post::create(['title' => Str::random()]);
         $tag1 = Tag::create(['name' => Str::random()]);
         $tag2 = Tag::create(['name' => Str::random()]);
 
-        $tag1->postsWithChaperone()->attach($post);
-        $tag2->postsWithChaperone()->attach($post);
+        $tag1->postsWithInversePivot()->attach($post);
+        $tag2->postsWithInversePivot()->attach($post);
 
-        $tags = Tag::with('postsWithChaperone')->get();
+        $tags = Tag::with('postsWithInversePivot')->get();
 
         foreach ($tags as $tag) {
-            $this->assertCount(1, $tag->postsWithChaperone);
-            $pivot = $tag->postsWithChaperone[0]->pivot;
+            $this->assertCount(1, $tag->postsWithInversePivot);
+            $pivot = $tag->postsWithInversePivot[0]->pivot;
             $this->assertTrue($pivot->relationLoaded('tag'));
             $this->assertTrue($pivot->relationLoaded('post'));
             $this->assertTrue($tag->is($pivot->tag));
             $this->assertTrue($post->is($pivot->post));
         }
-    }
-
-    public function testChaperoneWithoutCustomPivotStillReturnsResults(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $tag = Tag::create(['name' => Str::random()]);
-
-        $post->tags()->attach($tag, ['flag' => 'test']);
-
-        $post = Post::first();
-        $tags = $post->tags()->chaperone()->get();
-
-        $this->assertCount(1, $tags);
-        $this->assertTrue($tag->is($tags[0]));
-        $this->assertInstanceOf(Pivot::class, $tags[0]->pivot);
     }
 }
 
@@ -2038,53 +1989,33 @@ class Post extends Model
     }
 
     /**
-     * Get tags with automatically hydrated pivot relationships.
+     * Get tags whose pivot is linked back to the post and the tag.
      */
-    public function tagsWithChaperoneCustomPivot(): BelongsToMany
+    public function tagsWithInversePivot(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'posts_tags', 'post_id', 'tag_id')
-            ->using(ChaperonePostTagPivot::class)
-            ->chaperone();
+            ->using(InversePostTagPivot::class)
+            ->inverse('post', 'tag');
     }
 
     /**
-     * Get tags with explicit inverse relationship names.
+     * Get tags whose pivot is linked back to the post only.
      */
-    public function tagsWithChaperoneExplicit(): BelongsToMany
+    public function tagsWithDeclaringInverse(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'posts_tags', 'post_id', 'tag_id')
-            ->using(ChaperonePostTagPivot::class)
-            ->chaperone('post', 'tag');
+            ->using(InversePostTagPivot::class)
+            ->inverse(declaring: 'post');
     }
 
     /**
-     * Get tags whose pivot defines only the declaring relationship.
+     * Get posts whose pivot is linked back to the related post only.
      */
-    public function tagsWithChaperonePartialPivot(): BelongsToMany
-    {
-        return $this->belongsToMany(Tag::class, 'posts_tags', 'post_id', 'tag_id')
-            ->using(ChaperonePartialPivot::class)
-            ->chaperone();
-    }
-
-    /**
-     * Get posts with an explicitly named related pivot inverse.
-     */
-    public function postsWithChaperoneExplicitRelated(): BelongsToMany
+    public function postsWithRelatedInverse(): BelongsToMany
     {
         return $this->belongsToMany(Post::class, 'posts_tags', 'post_id', 'tag_id')
-            ->using(ChaperoneReversedSelfPivot::class)
-            ->chaperone(related: 'post');
-    }
-
-    /**
-     * Get posts whose related pivot key identifies the inverse.
-     */
-    public function postsWithChaperoneRelatedPivotKey(): BelongsToMany
-    {
-        return $this->belongsToMany(Post::class, 'posts_tags', 'tag_id', 'post_id')
-            ->using(ChaperonePartialPivot::class)
-            ->chaperone();
+            ->using(InverseReversedSelfPivot::class)
+            ->inverse(related: 'post');
     }
 }
 
@@ -2111,13 +2042,13 @@ class Tag extends Model
     }
 
     /**
-     * Get posts with automatically hydrated pivot relationships.
+     * Get posts whose pivot is linked back to the tag and the post.
      */
-    public function postsWithChaperone(): BelongsToMany
+    public function postsWithInversePivot(): BelongsToMany
     {
         return $this->belongsToMany(Post::class, 'posts_tags', 'tag_id', 'post_id')
-            ->using(ChaperonePostTagPivot::class)
-            ->chaperone();
+            ->using(InversePostTagPivot::class)
+            ->inverse('tag', 'post');
     }
 }
 
@@ -2214,7 +2145,7 @@ class TagWithGlobalScope extends Model
     }
 }
 
-class ChaperonePostTagPivot extends Pivot
+class InversePostTagPivot extends Pivot
 {
     protected ?string $table = 'posts_tags';
 
@@ -2235,20 +2166,7 @@ class ChaperonePostTagPivot extends Pivot
     }
 }
 
-class ChaperonePartialPivot extends Pivot
-{
-    protected ?string $table = 'posts_tags';
-
-    /**
-     * Get the post associated with the pivot.
-     */
-    public function post(): BelongsTo
-    {
-        return $this->belongsTo(Post::class);
-    }
-}
-
-class ChaperoneNamedSelfPivot extends Pivot
+class InverseNamedSelfPivot extends Pivot
 {
     protected ?string $table = 'posts_tags';
 
@@ -2269,7 +2187,7 @@ class ChaperoneNamedSelfPivot extends Pivot
     }
 }
 
-class ChaperoneReversedSelfPivot extends Pivot
+class InverseReversedSelfPivot extends Pivot
 {
     protected ?string $table = 'posts_tags';
 

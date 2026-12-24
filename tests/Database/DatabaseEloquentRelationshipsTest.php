@@ -152,64 +152,8 @@ class DatabaseEloquentRelationshipsTest extends TestCase
         $this->assertSame('environments.pro_id', $classic->getQualifiedFirstKeyName());
     }
 
-    public function testStringyHasThroughApi(): void
-    {
-        $fluent = (new FluentMechanic)->owner();
-        $stringy = (new class extends FluentMechanic {
-            public function owner()
-            {
-                return $this->through('car')->has('owner');
-            }
-
-            public function getTable(): string
-            {
-                return 'stringy_mechanics';
-            }
-        })->owner();
-
-        $this->assertInstanceOf(HasOneThrough::class, $fluent);
-        $this->assertInstanceOf(HasOneThrough::class, $stringy);
-        $this->assertSame('m_id', $fluent->getLocalKeyName());
-        $this->assertSame('m_id', $stringy->getLocalKeyName());
-        $this->assertSame('c_id', $fluent->getSecondLocalKeyName());
-        $this->assertSame('c_id', $stringy->getSecondLocalKeyName());
-        $this->assertSame('mechanic_id', $fluent->getFirstKeyName());
-        $this->assertSame('mechanic_id', $stringy->getFirstKeyName());
-        $this->assertSame('car_id', $fluent->getForeignKeyName());
-        $this->assertSame('car_id', $stringy->getForeignKeyName());
-        $this->assertSame('fluent_mechanics.m_id', $fluent->getQualifiedLocalKeyName());
-        $this->assertSame('stringy_mechanics.m_id', $stringy->getQualifiedLocalKeyName());
-        $this->assertSame('cars.mechanic_id', $stringy->getQualifiedFirstKeyName());
-        $this->assertSame('cars.mechanic_id', $fluent->getQualifiedFirstKeyName());
-
-        $fluent = (new FluentProject)->deployments();
-        $stringy = (new class extends FluentProject {
-            public function deployments()
-            {
-                return $this->through('environments')->has('deployments');
-            }
-
-            public function getTable(): string
-            {
-                return 'stringy_projects';
-            }
-        })->deployments();
-
-        $this->assertInstanceOf(HasManyThrough::class, $fluent);
-        $this->assertInstanceOf(HasManyThrough::class, $stringy);
-        $this->assertSame('p_id', $fluent->getLocalKeyName());
-        $this->assertSame('p_id', $stringy->getLocalKeyName());
-        $this->assertSame('e_id', $fluent->getSecondLocalKeyName());
-        $this->assertSame('e_id', $stringy->getSecondLocalKeyName());
-        $this->assertSame('pro_id', $fluent->getFirstKeyName());
-        $this->assertSame('pro_id', $stringy->getFirstKeyName());
-        $this->assertSame('env_id', $fluent->getForeignKeyName());
-        $this->assertSame('env_id', $stringy->getForeignKeyName());
-        $this->assertSame('fluent_projects.p_id', $fluent->getQualifiedLocalKeyName());
-        $this->assertSame('stringy_projects.p_id', $stringy->getQualifiedLocalKeyName());
-        $this->assertSame('environments.pro_id', $stringy->getQualifiedFirstKeyName());
-        $this->assertSame('environments.pro_id', $fluent->getQualifiedFirstKeyName());
-    }
+    // REMOVED: testStringyHasThroughApi - through() takes a relationship and has() a closure in Hypervel, not
+    // the names of relationship methods.
 
     // REMOVED: testHigherOrderHasThroughApi - throughFoo() and hasFoo() are not supported in Hypervel.
 
@@ -218,7 +162,9 @@ class DatabaseEloquentRelationshipsTest extends TestCase
         $this->expectException(Error::class);
         $this->expectExceptionMessage('Call to undefined method Hypervel\Database\Eloquent\PendingHasThroughRelationship::hasOwner()');
 
-        (new FluentMechanic)->through('car')->hasOwner();
+        $mechanic = new FluentMechanic;
+
+        $mechanic->through($mechanic->car())->hasOwner(); // @phpstan-ignore hypervel.removedMethod (The test checks that the call is rejected.)
     }
 }
 

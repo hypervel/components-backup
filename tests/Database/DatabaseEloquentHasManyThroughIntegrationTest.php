@@ -165,7 +165,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
 
         $post->setAttribute('other_id', 2);
         $this->assertSame(1, $country->posts()->find($post)->id);
-        $this->assertSame([1], $country->posts()->findMany($post)->modelKeys());
+        $this->assertSame([1], $country->posts()->findMany([$post])->modelKeys());
         // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
         $this->assertSame(1, $country->posts()->findOrFail($post)->id);
     }

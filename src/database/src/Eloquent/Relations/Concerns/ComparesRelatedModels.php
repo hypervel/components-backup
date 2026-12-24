@@ -24,9 +24,9 @@ trait ComparesRelatedModels
             && $this->compareKeys($this->getParentKey(), $this->getRelatedKeyFrom($model));
 
         if ($match && $this instanceof SupportsPartialRelations && $this->isOneOfMany()) {
-            return (clone $this->query)
-                ->whereKey($model)
-                ->exists();
+            // A model that is not stored cannot be the one the query selects.
+            return ($key = $model->getKeyForDatabase()) !== null
+                && (clone $this->query)->whereKey($key)->exists();
         }
 
         return $match;

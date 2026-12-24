@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent;
 
+use Closure;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\Relations\HasOne;
@@ -11,8 +12,6 @@ use Hypervel\Database\Eloquent\Relations\HasOneOrMany;
 use Hypervel\Database\Eloquent\Relations\HasOneThrough;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Database\Eloquent\Relations\MorphOneOrMany;
-
-use function is_string;
 
 /**
  * @template TIntermediateModel of Model
@@ -38,27 +37,21 @@ class PendingHasThroughRelationship
      *
      * @template TRelatedModel of Model
      *
-     * @param (callable(TIntermediateModel): (HasMany<TRelatedModel, TIntermediateModel>|HasOne<TRelatedModel, TIntermediateModel>|MorphMany<TRelatedModel, TIntermediateModel>|MorphOneOrMany<TRelatedModel, TIntermediateModel, *>))|string $callback
+     * @param Closure(TIntermediateModel): (HasMany<TRelatedModel, TIntermediateModel>|HasOne<TRelatedModel, TIntermediateModel>|MorphMany<TRelatedModel, TIntermediateModel>|MorphOneOrMany<TRelatedModel, TIntermediateModel, *>) $callback
      * @return (
-     *     $callback is string
-     *     ? HasManyThrough<Model, TIntermediateModel, TDeclaringModel>|HasOneThrough<Model, TIntermediateModel, TDeclaringModel>
+     *     TLocalRelationship is HasMany<TIntermediateModel, TDeclaringModel>|MorphMany<TIntermediateModel, TDeclaringModel>
+     *     ? HasManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
      *     : (
-     *         TLocalRelationship is HasMany<TIntermediateModel, TDeclaringModel>|MorphMany<TIntermediateModel, TDeclaringModel>
-     *         ? HasManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
-     *         : (
-     *              $callback is callable(TIntermediateModel): (HasMany<TRelatedModel, TIntermediateModel>|MorphMany<TRelatedModel, TIntermediateModel>)
-     *              ? HasManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
-     *              : HasOneThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
-     *         )
+     *          $callback is Closure(TIntermediateModel): (HasMany<TRelatedModel, TIntermediateModel>|MorphMany<TRelatedModel, TIntermediateModel>)
+     *          ? HasManyThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
+     *          : HasOneThrough<TRelatedModel, TIntermediateModel, TDeclaringModel>
      *     )
      * )
      */
-    public function has(callable|string $callback): HasManyThrough|HasOneThrough
+    public function has(Closure $callback): HasManyThrough|HasOneThrough
     {
-        if (is_string($callback)) {
-            $callback = fn () => $this->localRelationship->getRelated()->{$callback}();
-        }
-
+        // Unlike Laravel, the distant relationship is not named by a string, and a string that names a
+        // function is not called: pass a closure, as in has(fn (Car $car) => $car->owner()).
         $distantRelation = $callback($this->localRelationship->getRelated());
 
         if ($distantRelation instanceof HasMany || $distantRelation instanceof MorphMany

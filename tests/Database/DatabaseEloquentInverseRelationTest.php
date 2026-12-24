@@ -13,17 +13,14 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\Concerns\SupportsInverseRelations;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\SQLiteConnection;
-use Hypervel\Support\Stringable;
 use Hypervel\Tests\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
 use PDO;
-use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionFunction;
 
 use function array_map;
-use function array_values;
 use function range;
 
 class DatabaseEloquentInverseRelationTest extends TestCase
@@ -42,7 +39,7 @@ class DatabaseEloquentInverseRelationTest extends TestCase
     public function testBuilderCallbackIsNotSetIfInverseRelationIsEmptyString(): void
     {
         $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(2)->returns(new HasInverseRelationRelatedStub);
+        $builder->expects('getModel')->times(3)->returns(new HasInverseRelationRelatedStub);
         $builder->expects('afterQuery')->never();
 
         $this->expectException(RelationNotFoundException::class);
@@ -156,134 +153,12 @@ class DatabaseEloquentInverseRelationTest extends TestCase
         }
     }
 
-    public function testProvidesPossibleInverseRelationBasedOnParent(): void
-    {
-        $builder = Double::for(Builder::class)->strict();
-        $builder->allows('getModel')->returns(new HasInverseRelationRelatedStub);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub));
-
-        $possibleRelations = ['hasInverseRelationParentStub', 'parentStub', 'owner'];
-        $this->assertSame($possibleRelations, array_values($relation->exposeGetPossibleInverseRelations()));
-    }
-
-    public function testProvidesPossibleInverseRelationBasedOnForeignKey(): void
-    {
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(2)->returns(new HasInverseRelationParentStub);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub, 'test_id'));
-
-        $this->assertContains('test', $relation->exposeGetPossibleInverseRelations());
-    }
-
-    public function testProvidesPossibleRecursiveRelationsIfRelatedIsTheSameClassAsParent(): void
-    {
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(2)->returns(new HasInverseRelationParentStub);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub));
-
-        $this->assertContains('parent', $relation->exposeGetPossibleInverseRelations());
-    }
-
-    #[DataProvider('guessedParentRelationsDataProvider')]
-    public function testGuessesInverseRelationBasedOnParent($guessedRelation): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->allows('isRelation')->resolves(fn ($relation) => $relation === $guessedRelation);
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->allows('getModel')->returns($related);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub));
-
-        $this->assertSame($guessedRelation, $relation->exposeGuessInverseRelation());
-    }
-
-    public function testGuessesPossibleInverseRelationBasedOnForeignKey(): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->expects('isRelation')->resolves(fn (string $relation): bool => $relation === 'test');
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(3)->returns($related);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub, 'test_id'));
-
-        $this->assertSame('test', $relation->exposeGuessInverseRelation());
-    }
-
-    public function testGuessesRecursiveInverseRelationsIfRelatedIsSameClassAsParent(): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->expects('isRelation')->times(4)->resolves(fn (string $relation): bool => $relation === 'parent');
-
-        $parent = Double::for(Model::class)->strict();
-        $parent->expects('getForeignKey')->returns('recursive_parent_id');
-        $parent->expects('getKeyName')->times(2)->returns('id');
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(6)->returns($related);
-
-        $relation = (new HasInverseRelationStub($builder, $parent));
-
-        $this->assertSame('parent', $relation->exposeGuessInverseRelation());
-    }
-
-    #[DataProvider('guessedParentRelationsDataProvider')]
-    public function testSetsGuessedInverseRelationBasedOnParent($guessedRelation): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->allows('isRelation')->resolves(fn ($relation) => $relation === $guessedRelation);
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->allows('getModel')->returns($related);
-        $builder->expects('afterQuery')->returns($builder);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub))->inverse();
-
-        $this->assertSame($guessedRelation, $relation->getInverseRelationship());
-    }
-
-    public static function guessedParentRelationsDataProvider()
-    {
-        yield ['hasInverseRelationParentStub'];
-        yield ['parentStub'];
-        yield ['owner'];
-    }
-
-    public function testSetsRecursiveInverseRelationsIfRelatedIsSameClassAsParent(): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->expects('isRelation')->times(5)->resolves(fn (string $relation): bool => $relation === 'parent');
-
-        $parent = Double::for(Model::class)->strict();
-        $parent->expects('getForeignKey')->returns('recursive_parent_id');
-        $parent->expects('getKeyName')->times(2)->returns('id');
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(7)->returns($related);
-        $builder->expects('afterQuery')->returns($builder);
-
-        $relation = (new HasInverseRelationStub($builder, $parent))->inverse();
-
-        $this->assertSame('parent', $relation->getInverseRelationship());
-    }
-
-    public function testSetsGuessedInverseRelationBasedOnForeignKey(): void
-    {
-        $related = Double::for(Model::class)->strict();
-        $related->expects('isRelation')->times(2)->resolves(fn (string $relation): bool => $relation === 'test');
-
-        $builder = Double::for(Builder::class)->strict();
-        $builder->expects('getModel')->times(4)->returns($related);
-        $builder->expects('afterQuery')->returns($builder);
-
-        $relation = (new HasInverseRelationStub($builder, new HasInverseRelationParentStub, 'test_id'))->inverse();
-
-        $this->assertSame('test', $relation->getInverseRelationship());
-    }
+    // REMOVED: testProvidesPossibleInverseRelationBasedOnParent, testProvidesPossibleInverseRelationBasedOnForeignKey,
+    // testProvidesPossibleRecursiveRelationsIfRelatedIsTheSameClassAsParent, testGuessesInverseRelationBasedOnParent,
+    // testGuessesPossibleInverseRelationBasedOnForeignKey, testGuessesRecursiveInverseRelationsIfRelatedIsSameClassAsParent,
+    // testSetsGuessedInverseRelationBasedOnParent, testSetsRecursiveInverseRelationsIfRelatedIsSameClassAsParent and
+    // testSetsGuessedInverseRelationBasedOnForeignKey - Hypervel does not guess the inverse relationship. inverse()
+    // requires its name.
 
     public function testOnlyHydratesInverseRelationOnModels(): void
     {
@@ -320,11 +195,6 @@ class HasInverseRelationParentStub extends Model
     protected static bool $unguarded = true;
 
     protected ?string $primaryKey = 'id';
-
-    public function getForeignKey(): string
-    {
-        return 'parent_stub_id';
-    }
 }
 
 class HasInverseRelationRelatedStub extends Model
@@ -332,11 +202,6 @@ class HasInverseRelationRelatedStub extends Model
     protected static bool $unguarded = true;
 
     protected ?string $primaryKey = 'id';
-
-    public function getForeignKey(): string
-    {
-        return 'child_stub_id';
-    }
 
     public function test(): BelongsTo
     {
@@ -347,20 +212,6 @@ class HasInverseRelationRelatedStub extends Model
 class HasInverseRelationStub extends Relation
 {
     use SupportsInverseRelations;
-
-    public function __construct(
-        Builder $query,
-        Model $parent,
-        protected ?string $foreignKey = null,
-    ) {
-        parent::__construct($query, $parent);
-        $this->foreignKey ??= (new Stringable(class_basename($parent)))->snake()->finish('_id')->toString();
-    }
-
-    public function getForeignKeyName(): ?string
-    {
-        return $this->foreignKey;
-    }
 
     // None of these methods will actually be called - they're just needed to fill out `Relation`
     public function match(array $models, Collection $results, $relation): array
@@ -387,16 +238,6 @@ class HasInverseRelationStub extends Relation
     }
 
     // Expose access to protected methods for testing
-    public function exposeGetPossibleInverseRelations(): array
-    {
-        return $this->getPossibleInverseRelations();
-    }
-
-    public function exposeGuessInverseRelation(): ?string
-    {
-        return $this->guessInverseRelation();
-    }
-
     public function exposeApplyInverseRelationToCollection($models, ?Model $parent = null)
     {
         return $this->applyInverseRelationToCollection($models, $parent);

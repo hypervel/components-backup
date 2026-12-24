@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Database;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Database\ConcurrencyErrorDetector as ConcurrencyErrorDetectorContract;
 use Hypervel\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract;
-use Hypervel\Contracts\Queue\EntityResolver;
 use Hypervel\Core\Events\BeforeServerFork;
 use Hypervel\Core\Events\BeforeWorkerStart;
 use Hypervel\Core\Events\TaskTerminated;
@@ -17,7 +16,6 @@ use Hypervel\Database\DetectsConcurrencyErrors;
 use Hypervel\Database\DetectsLostConnections;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\QueueEntityResolver;
 use Hypervel\Database\LostConnectionDetector;
 use Hypervel\Events\Dispatcher;
 use Hypervel\Testbench\TestCase;
@@ -171,13 +169,8 @@ class DatabaseServiceProviderTest extends TestCase
         }
     }
 
-    public function testQueueEntityResolverIsRegistered(): void
-    {
-        $this->assertInstanceOf(
-            QueueEntityResolver::class,
-            $this->app->make(EntityResolver::class),
-        );
-    }
+    // REMOVED: testQueueEntityResolverIsRegistered - Hypervel has no queueable entity resolver. Nothing resolves
+    // one: SerializesAndRestoresModelIdentifiers restores queued models.
 
     public function testRegisterClearsModelBootStateBeforeApplicationModelsBoot(): void
     {

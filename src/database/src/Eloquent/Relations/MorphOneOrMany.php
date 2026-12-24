@@ -6,12 +6,10 @@ namespace Hypervel\Database\Eloquent\Relations;
 
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Support\Str;
 
 use function array_first;
 use function array_key_exists;
 use function array_replace;
-use function array_unique;
 use function is_array;
 
 /**
@@ -155,18 +153,5 @@ abstract class MorphOneOrMany extends HasOneOrMany
     public function getMorphClass(): string
     {
         return $this->morphClass;
-    }
-
-    /**
-     * Get the possible inverse relations for the parent model.
-     *
-     * @return array<string>
-     */
-    protected function getPossibleInverseRelations(): array
-    {
-        return array_unique([
-            Str::beforeLast($this->getMorphType(), '_type'),
-            ...parent::getPossibleInverseRelations(),
-        ]);
     }
 }

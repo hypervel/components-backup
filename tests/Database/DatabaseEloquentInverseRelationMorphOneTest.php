@@ -87,31 +87,9 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         }
     }
 
-    public function testMorphOneGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
-    {
-        MorphOneInverseImageModel::factory()->count(6)->createMany();
-        $posts = MorphOneInversePostModel::all();
-
-        foreach ($posts as $post) {
-            $this->assertFalse($post->relationLoaded('guessedImage'));
-            $image = $post->guessedImage()->getResults();
-            $this->assertTrue($image->relationLoaded('imageable'));
-            $this->assertSame($post, $image->imageable);
-        }
-    }
-
-    public function testMorphOneGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
-    {
-        MorphOneInverseImageModel::factory()->count(6)->createMany();
-        $posts = MorphOneInversePostModel::with('guessedImage')->get();
-
-        foreach ($posts as $post) {
-            $image = $post->getRelation('guessedImage');
-
-            $this->assertTrue($image->relationLoaded('imageable'));
-            $this->assertSame($post, $image->imageable);
-        }
-    }
+    // REMOVED: testMorphOneGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded and
+    // testMorphOneGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded - Hypervel does not guess the
+    // inverse relationship. inverse() requires its name.
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenMaking(): void
     {
@@ -227,11 +205,6 @@ class MorphOneInversePostModel extends Model
     public function image(): MorphOne
     {
         return $this->morphOne(MorphOneInverseImageModel::class, 'imageable')->inverse('imageable');
-    }
-
-    public function guessedImage(): MorphOne
-    {
-        return $this->morphOne(MorphOneInverseImageModel::class, 'imageable')->inverse();
     }
 }
 

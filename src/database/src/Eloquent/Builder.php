@@ -11,7 +11,6 @@ use Exception;
 use Hypervel\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Hypervel\Contracts\Database\Eloquent\SupportsPartialRelations;
 use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Concerns\BuildsQueries;
 use Hypervel\Database\Eloquent\Concerns\QueriesRelationships;
@@ -29,7 +28,6 @@ use Hypervel\Pagination\LengthAwarePaginator;
 use Hypervel\Pagination\Paginator;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
-use Hypervel\Support\Enumerable;
 use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Str;
 use Hypervel\Support\Traits\ForwardsCalls;
@@ -63,12 +61,13 @@ use function func_num_args;
 use function Hypervel\Support\enum_value;
 use function in_array;
 use function is_array;
-use function is_bool;
 use function is_int;
+use function is_iterable;
 use function is_null;
 use function is_numeric;
 use function is_object;
 use function is_string;
+use function iterator_to_array;
 use function method_exists;
 use function preg_match;
 use function sprintf;
@@ -340,13 +339,16 @@ class Builder implements BuilderContract
      *
      * Takes one key or model, a list of keys or models, or a subquery that selects keys.
      *
-     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
+     * Unlike Laravel, a key is never null or a bool, and a model given in place of its key has one: each
+     * ran a query no row can match, and whereKeyNot(null) matched nothing.
+     *
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function whereKey(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id, string $boolean = 'and', bool $not = false): static
+    public function whereKey(iterable|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum $id, string $boolean = 'and', bool $not = false): static
     {
         if ($id instanceof Model) {
-            $id = $id->getKeyForDatabase();
+            $id = $id->getKeyForLookup();
         }
 
         $key = $this->getQualifiedKeyName();
@@ -357,7 +359,7 @@ class Builder implements BuilderContract
             return $this;
         }
 
-        if (is_array($id) || $id instanceof Arrayable) {
+        if (is_iterable($id)) {
             $id = $this->normalizeFindIds($id);
 
             if (in_array($type = $this->model->getKeyType(), ['int', 'integer'], true)) {
@@ -369,9 +371,8 @@ class Builder implements BuilderContract
             return $this;
         }
 
-        if ($id !== null && $this->model->getKeyType() === 'string') {
-            // A failed lookup that returned false must not find the key "0".
-            $id = is_bool($id) ? (string) $id : Model::normalizeKeyValue($id, 'string');
+        if ($this->model->getKeyType() === 'string') {
+            $id = Model::normalizeKeyValue($id, 'string');
         }
 
         return $this->where($key, $not ? '!=' : '=', $id, $boolean);
@@ -380,10 +381,10 @@ class Builder implements BuilderContract
     /**
      * Add a "where not" clause on the primary key to the query.
      *
-     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function whereKeyNot(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id, string $boolean = 'and'): static
+    public function whereKeyNot(iterable|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum $id, string $boolean = 'and'): static
     {
         return $this->whereKey($id, $boolean, true);
     }
@@ -391,10 +392,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where" clause on the primary key to the query.
      *
-     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function orWhereKey(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id): static
+    public function orWhereKey(iterable|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum $id): static
     {
         return $this->whereKey($id, 'or');
     }
@@ -402,10 +403,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where not" clause on the primary key to the query.
      *
-     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function orWhereKeyNot(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id): static
+    public function orWhereKeyNot(iterable|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum $id): static
     {
         return $this->whereKeyNot($id, 'or');
     }
@@ -675,13 +676,12 @@ class Builder implements BuilderContract
     /**
      * Find a model by its primary key.
      *
-     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
      * @return null|TModel
      */
-    public function find(mixed $id, array|string $columns = ['*']): ?Model
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']): ?Model
     {
         Model::ensureSingleKey($id);
 
@@ -693,16 +693,18 @@ class Builder implements BuilderContract
     /**
      * Find multiple models by their primary keys.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * Unlike Laravel, the list is any iterable of keys and models, not an Arrayable: a model, a request and
+     * many other classes are Arrayable without being lists.
+     *
+     * @param iterable<array-key, mixed> $ids
      * @param array<array-key, Expression|string>|string $columns
      * @return Collection<int, TModel>
      */
-    public function findMany(Arrayable|array $ids, array|string $columns = ['*']): Collection
+    public function findMany(iterable $ids, array|string $columns = ['*']): Collection
     {
-        // Keep models intact so whereKey() queries their keys rather than their attributes.
-        $ids = $ids instanceof Model ? [$ids] : Arr::from($ids);
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
-        if (empty($ids)) {
+        if ($ids === []) {
             return $this->model->newCollection();
         }
 
@@ -712,13 +714,12 @@ class Builder implements BuilderContract
     /**
      * Find a model by its primary key or throw an exception.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
      * @return TModel
      *
      * @throws ModelNotFoundException<TModel>
      */
-    public function findOrFail(mixed $id, array|string $columns = ['*']): Model
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array|string $columns = ['*']): Model
     {
         return $this->find($id, $columns)
             ?? throw (new ModelNotFoundException)->setModel($this->model::class, $id instanceof Model ? $id->getKey() : $id);
@@ -727,22 +728,20 @@ class Builder implements BuilderContract
     /**
      * Find multiple models by their primary keys or throw an exception naming the missing keys.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<array-key, Expression|string>|string $columns
      * @return Collection<int, TModel>
      *
      * @throws ModelNotFoundException<TModel>
      */
-    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']): Collection
+    public function findManyOrFail(iterable $ids, array|string $columns = ['*']): Collection
     {
-        if ($ids instanceof LazyCollection) {
-            // findMany() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $ids = $ids->eager();
-        }
+        // findMany() and the comparison below both read the IDs, which a generator produces only once.
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
         $result = $this->findMany($ids, $columns);
 
-        if (($missing = $result->missingKeys($this->normalizeFindIds($ids instanceof Model ? [$ids] : $ids), forDatabase: true)) !== []) {
+        if (($missing = $result->missingKeys($this->normalizeFindIds($ids), forDatabase: true)) !== []) {
             throw (new ModelNotFoundException)->setModel($this->model::class, $missing);
         }
 
@@ -752,25 +751,16 @@ class Builder implements BuilderContract
     // Unlike Laravel, there is no findOrNew() or findOr(): write find($id) ?? ..., which the analyzer narrows.
 
     /**
-     * Normalize the given identifiers into a comparable list of keys.
+     * Get the keys that a list of keys and models stands for.
      *
-     * Enumerable keeps the models of any collection, including a lazy one, instead of converting them to attribute arrays.
+     * @param iterable<array-key, mixed> $ids
+     * @return array<array-key, mixed>
      */
-    protected function normalizeFindIds(mixed $id): mixed
+    protected function normalizeFindIds(iterable $ids): array
     {
-        $id = match (true) {
-            $id instanceof Enumerable => $id->all(),
-            $id instanceof Arrayable => $id->toArray(),
-            default => $id,
-        };
-
-        if (! is_array($id)) {
-            return $id;
-        }
-
         return array_map(
-            static fn (mixed $id): mixed => enum_value($id instanceof Model ? $id->getKeyForDatabase() : $id),
-            $id
+            static fn (mixed $id): mixed => enum_value($id instanceof Model ? $id->getKeyForLookup() : $id),
+            is_array($ids) ? $ids : iterator_to_array($ids, false),
         );
     }
 
@@ -2536,15 +2526,12 @@ class Builder implements BuilderContract
      *
      * The given key / value pairs will also be added as where conditions to the query.
      *
-     * @param array<array-key, mixed>|string $attributes
+     * @param array<array-key, mixed> $attributes
      * @return $this
      */
-    public function withAttributes(array|string $attributes, mixed $value = null, bool $asConditions = true): static
+    public function withAttributes(array $attributes, bool $asConditions = true): static
     {
-        if (! is_array($attributes)) {
-            $attributes = [$attributes => $value];
-        }
-
+        // Unlike Laravel, there is no name-and-value form: withAttributes('status') set the attribute to null.
         if ($asConditions) {
             foreach ($attributes as $column => $value) {
                 $this->where($this->qualifyColumn((string) $column), $value);

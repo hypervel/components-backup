@@ -9,7 +9,6 @@ use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Pagination\CursorPaginator;
 use Hypervel\Contracts\Pagination\Paginator;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
@@ -34,17 +33,16 @@ use UnitEnum;
 
 use function array_filter;
 use function array_keys;
-use function array_map;
 use function array_merge;
 use function array_replace;
 use function array_unique;
 use function class_exists;
 use function count;
 use function func_num_args;
-use function Hypervel\Support\enum_value;
 use function is_array;
 use function is_null;
 use function is_string;
+use function iterator_to_array;
 use function str_contains;
 use function str_starts_with;
 use function strlen;
@@ -524,10 +522,10 @@ class BelongsToMany extends Relation
     /**
      * Set a "where in" clause for a pivot table column.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function wherePivotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
+    public function wherePivotIn(Expression|string $column, iterable|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
     {
         return $this->addPivotConstraint('whereIn', [$column, $values, $boolean, $not]);
     }
@@ -548,47 +546,46 @@ class BelongsToMany extends Relation
     }
 
     /**
-     * Set a where clause for a pivot table column.
+     * Set where clauses for pivot table columns, and give new pivot records the same values.
      *
-     * New pivot records receive this value for named pivot columns. Expressions only filter rows.
+     * Unlike Laravel, there is no name-and-value form, and every column is one the pivot table has: an
+     * expression or another table's column would only filter rows, which wherePivot() and where() do.
      *
-     * @param array<array-key, mixed>|Expression|string $column
+     * @param array<array-key, mixed> $values
      * @return $this
      *
      * @throws InvalidArgumentException
      */
-    public function withPivotValue(array|Expression|string $column, mixed $value = null): static
+    public function withPivotValue(array $values): static
     {
-        if (is_array($column)) {
-            foreach ($column as $name => $value) {
-                $this->withPivotValue((string) $name, $value);
+        foreach ($values as $column => $value) {
+            $column = (string) $column;
+
+            if (is_null($value)) {
+                throw new InvalidArgumentException('The provided value may not be null.');
             }
 
-            return $this;
-        }
-
-        if (is_null($value)) {
-            throw new InvalidArgumentException('The provided value may not be null.');
-        }
-
-        if (is_string($column)) {
             $name = str_starts_with($column, $this->table . '.') ? substr($column, strlen($this->table) + 1) : $column;
 
-            if (! str_contains($name, '.')) {
-                $this->pivotValues[$name] = $value;
+            if (str_contains($name, '.')) {
+                throw new InvalidArgumentException("withPivotValue() sets values on the pivot table, and [{$column}] is not one of its columns. Filter other columns with where().");
             }
+
+            $this->pivotValues[$name] = $value;
+
+            $this->wherePivot($column, '=', $value);
         }
 
-        return $this->wherePivot($column, '=', $value);
+        return $this;
     }
 
     /**
      * Set an "or where in" clause for a pivot table column.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function orWherePivotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values): static
+    public function orWherePivotIn(Expression|string $column, iterable|Builder|Closure|QueryBuilder|Relation $values): static
     {
         return $this->wherePivotIn($column, $values, 'or');
     }
@@ -596,10 +593,10 @@ class BelongsToMany extends Relation
     /**
      * Set a "where not in" clause for a pivot table column.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function wherePivotNotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and'): static
+    public function wherePivotNotIn(Expression|string $column, iterable|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and'): static
     {
         return $this->wherePivotIn($column, $values, $boolean, true);
     }
@@ -607,10 +604,10 @@ class BelongsToMany extends Relation
     /**
      * Set an "or where not in" clause for a pivot table column.
      *
-     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
+     * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function orWherePivotNotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values): static
+    public function orWherePivotNotIn(Expression|string $column, iterable|Builder|Closure|QueryBuilder|Relation $values): static
     {
         return $this->wherePivotNotIn($column, $values, 'or');
     }
@@ -846,13 +843,12 @@ class BelongsToMany extends Relation
     /**
      * Find a related model by its primary key.
      *
-     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
      * @return null|(object{TAccessor: TPivotModel}&TRelatedModel)
      */
-    public function find(mixed $id, array $columns = ['*']): ?Model
+    public function find(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']): ?Model
     {
         Model::ensureSingleKey($id);
 
@@ -864,15 +860,15 @@ class BelongsToMany extends Relation
     /**
      * Find multiple related models by their primary keys.
      *
-     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<int, Expression|string> $columns
      * @return EloquentCollection<int, object{TAccessor: TPivotModel}&TRelatedModel>
      */
-    public function findMany(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
+    public function findMany(iterable $ids, array $columns = ['*']): EloquentCollection
     {
-        $ids = $ids instanceof Model ? [$ids] : Arr::from($ids);
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
-        if (empty($ids)) {
+        if ($ids === []) {
             return $this->getRelated()->newCollection();
         }
 
@@ -882,13 +878,12 @@ class BelongsToMany extends Relation
     /**
      * Find a related model by its primary key or throw an exception.
      *
-     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
      * @return object{TAccessor: TPivotModel}&TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOrFail(mixed $id, array $columns = ['*']): Model
+    public function findOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $columns = ['*']): Model
     {
         return $this->find($id, $columns)
             ?? throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $id);
@@ -897,18 +892,19 @@ class BelongsToMany extends Relation
     /**
      * Find multiple related models by their primary keys or throw an exception naming the missing keys.
      *
-     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param iterable<array-key, mixed> $ids
      * @param array<int, Expression|string> $columns
      * @return EloquentCollection<int, object{TAccessor: TPivotModel}&TRelatedModel>
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
+    public function findManyOrFail(iterable $ids, array $columns = ['*']): EloquentCollection
     {
-        $ids = $this->parseFindIds($ids instanceof Model ? [$ids] : $ids);
+        // findMany() and the comparison below both read the IDs, which a generator produces only once.
+        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
         $result = $this->findMany($ids, $columns);
 
-        if (($missing = $result->missingKeys(array_map(enum_value(...), $ids), forDatabase: true)) !== []) {
+        if (($missing = $result->missingKeys($this->parseFindIds($ids), forDatabase: true)) !== []) {
             throw (new ModelNotFoundException)->setModel($this->related::class, $missing);
         }
 
@@ -1339,7 +1335,7 @@ class BelongsToMany extends Relation
                 $prototypeKeys = array_keys($attributes);
             }
 
-            $this->applyChaperonesToPivot($pivot, $this->parent, $model);
+            $this->applyInverseRelationsToPivot($pivot, $this->parent, $model);
 
             $model->setRelation($this->accessor, $pivot);
         }

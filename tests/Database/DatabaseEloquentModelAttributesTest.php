@@ -93,6 +93,15 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'observables' => [static fn () => new class extends Model {
                 protected array $observables = ['archived'];
             }, 'The $observables property'],
+            'broadcastConnection' => [static fn () => new class extends Model {
+                public ?string $broadcastConnection = 'redis';
+            }, 'The $broadcastConnection property'],
+            'broadcastQueue' => [static fn () => new class extends Model {
+                public ?string $broadcastQueue = 'broadcasts';
+            }, 'The $broadcastQueue property'],
+            'broadcastAfterCommit' => [static fn () => new class extends Model {
+                public bool $broadcastAfterCommit = true;
+            }, 'The $broadcastAfterCommit property'],
             'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'],
             'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'],
             'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'],

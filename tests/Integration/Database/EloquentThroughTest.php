@@ -91,7 +91,7 @@ class EloquentThroughTest extends DatabaseTestCase
         $comment = $post->comments()->firstOrFail();
         $reply = tap((new Comment)->commentable()->associate($comment))->save();
 
-        $this->assertTrue($reply->is($post->through('comments')->has('replies')->sole()));
+        $this->assertTrue($reply->is($post->through($post->comments())->has(fn (Comment $comment) => $comment->replies())->sole()));
     }
 
     public function testDistantMorphManyExcludesOtherMorphTypes(): void
@@ -101,7 +101,7 @@ class EloquentThroughTest extends DatabaseTestCase
         $images = $text->images()->createMany([[], []]);
         Image::create(['imageable_id' => $text->getKey(), 'imageable_type' => Post::class]);
 
-        $relation = $post->through($post->texts()->one())->has('images');
+        $relation = $post->through($post->texts()->one())->has(fn (Text $text) => $text->images());
 
         $this->assertInstanceOf(HasManyThrough::class, $relation);
         $this->assertEqualsCanonicalizing($images->modelKeys(), $relation->get()->modelKeys());
@@ -114,7 +114,7 @@ class EloquentThroughTest extends DatabaseTestCase
         Image::create(['imageable_id' => $text->getKey(), 'imageable_type' => Post::class]);
         $image = $text->image()->create();
 
-        $relation = $post->through($post->texts()->one())->has('image');
+        $relation = $post->through($post->texts()->one())->has(fn (Text $text) => $text->image());
 
         $this->assertInstanceOf(HasOneThrough::class, $relation);
         $this->assertTrue($image->is($relation->getResults()));
@@ -178,7 +178,7 @@ class Post extends Model
 
     public function commentLikes(): HasManyThrough
     {
-        return $this->through($this->comments())->has('likes');
+        return $this->through($this->comments())->has(fn (Comment $comment) => $comment->likes());
     }
 
     /**
@@ -186,7 +186,7 @@ class Post extends Model
      */
     public function commentProfiles(): HasManyThrough
     {
-        return $this->through($this->comments())->has('profile');
+        return $this->through($this->comments())->has(fn (Comment $comment) => $comment->profile());
     }
 
     public function texts(): HasMany

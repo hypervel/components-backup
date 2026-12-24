@@ -85,7 +85,7 @@ class EagerKeyReadsTest extends TestCase
         $this->assertNull($matched['user-4']->team);
     }
 
-    public function testCustomInverseHooksRunWithoutAnExplicitChaperone(): void
+    public function testCustomInverseHooksRunWithoutAnExplicitInverse(): void
     {
         $user = User::find(1);
         $relation = new class(Post::query(), $user, 'posts.user_id', 'id') extends HasMany {
@@ -148,7 +148,7 @@ class EagerKeyReadsTest extends TestCase
 
         $roles = (new User)->roles();
         $this->assertFalse($roles->exists());
-        $this->assertSame(0, $roles->detach());
+        $this->assertSame(0, $roles->detachAll());
     }
 
     public function testEmptyRelationshipKeysUseTheConventionalColumns(): void

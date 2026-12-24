@@ -8,7 +8,6 @@ use Faker\Factory as FakerFactory;
 use Faker\Generator as FakerGenerator;
 use Hypervel\Contracts\Database\ConcurrencyErrorDetector as ConcurrencyErrorDetectorContract;
 use Hypervel\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract;
-use Hypervel\Contracts\Queue\EntityResolver;
 use Hypervel\Core\Events\BeforeServerFork;
 use Hypervel\Core\Events\BeforeWorkerStart;
 use Hypervel\Core\Events\TaskTerminated;
@@ -34,7 +33,6 @@ use Hypervel\Database\Console\TableCommand;
 use Hypervel\Database\Console\VerifyModelSchemaCommand;
 use Hypervel\Database\Console\WipeCommand;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\QueueEntityResolver;
 use Hypervel\Database\Listeners\DatabaseConnectionLifecycleListener;
 use Hypervel\Database\Migrations\DatabaseMigrationRepository;
 use Hypervel\Database\Migrations\MigrationCreator;
@@ -58,7 +56,7 @@ class DatabaseServiceProvider extends ServiceProvider
 
         $this->registerConnectionServices();
         $this->registerFakerGenerator();
-        $this->registerQueueableEntityResolver();
+        // Unlike Laravel, no queueable entity resolver is bound: SerializesAndRestoresModelIdentifiers restores queued models.
 
         $this->app->singleton('db.resolver', fn ($app) => $app->make(ConnectionResolver::class));
 
@@ -167,14 +165,6 @@ class DatabaseServiceProvider extends ServiceProvider
 
             return FakerFactory::create($locale);
         });
-    }
-
-    /**
-     * Register the queueable entity resolver implementation.
-     */
-    protected function registerQueueableEntityResolver(): void
-    {
-        $this->app->singleton(EntityResolver::class, QueueEntityResolver::class);
     }
 
     /**

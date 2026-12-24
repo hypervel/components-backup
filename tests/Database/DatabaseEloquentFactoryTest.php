@@ -629,7 +629,7 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testHasManyRelationshipWithInverseDoesNotSetTheParentWhenTheKeyChangesToALooselyEqualValue(float|string $parentKey, float|int|string|null $childKey): void
     {
         User::resolveRelationUsing('parent', fn (User $user) => $user->belongsTo(User::class, 'options', 'name'));
-        User::resolveRelationUsing('children', fn (User $user) => $user->hasMany(User::class, 'options', 'name')->chaperone('parent'));
+        User::resolveRelationUsing('children', fn (User $user) => $user->hasMany(User::class, 'options', 'name')->inverse('parent'));
 
         $children = new Collection;
 
@@ -651,7 +651,7 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testHasManyRelationshipWithInverseSetsTheParentWhenAKeyIsCastToAnEnum(array $parentCasts, array $childCasts): void
     {
         User::resolveRelationUsing('parent', fn (User $user) => $user->belongsTo(User::class, 'options', 'name'));
-        User::resolveRelationUsing('children', fn (User $user) => $user->hasMany(User::class, 'options', 'name')->chaperone('parent'));
+        User::resolveRelationUsing('children', fn (User $user) => $user->hasMany(User::class, 'options', 'name')->inverse('parent'));
 
         $children = new Collection;
 
@@ -1537,7 +1537,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('recycle() takes one model or one list of models.');
 
-        PostFactory::new()->recycle(new User, new User);
+        PostFactory::new()->recycle(new User, new User); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testRecycledModelsDoNotLeakIntoLaterCallsOnTheSameFactory(): void
@@ -2012,7 +2012,7 @@ class User extends Eloquent
 
     public function postsWithInverse()
     {
-        return $this->hasMany(Post::class, 'user_id')->chaperone('user');
+        return $this->hasMany(Post::class, 'user_id')->inverse('user');
     }
 
     public function postsWithFooBarBazAsTitle()
@@ -2089,7 +2089,7 @@ class Post extends Eloquent
 
     public function commentsWithInverse()
     {
-        return $this->morphMany(Comment::class, 'commentable')->chaperone('commentable');
+        return $this->morphMany(Comment::class, 'commentable')->inverse('commentable');
     }
 
     public function commentsWithFooBarBazAsBody()

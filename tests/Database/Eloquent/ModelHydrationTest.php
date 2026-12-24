@@ -312,7 +312,7 @@ class ModelHydrationTest extends TestCase
     {
         $this->createPosts();
 
-        $posts = $model::query()->withAttributes('title', 'first')->get();
+        $posts = $model::query()->withAttributes(['title' => 'first'])->get();
 
         $this->assertSame([1, 2], $posts->modelKeys());
     }

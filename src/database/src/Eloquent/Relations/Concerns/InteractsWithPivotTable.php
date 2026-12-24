@@ -596,9 +596,52 @@ trait InteractsWithPivotTable
     /**
      * Detach models from the relationship.
      *
+     * Unlike Laravel, the IDs are required, so a variable that is unexpectedly null cannot remove every row.
+     * Use detachAll() to detach every model.
+     *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
+     */
+    public function detach(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): int
+    {
+        return $this->detachPivots($ids, $touch);
+    }
+
+    /**
+     * Detach models from the relationship within a transaction.
+     *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
+     *
+     * @throws Throwable
+     */
+    public function detachOrFail(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): int
+    {
+        return $this->getPivotConnection()->transaction(fn () => $this->detach($ids, $touch));
+    }
+
+    /**
+     * Detach every model from the relationship.
+     */
+    public function detachAll(bool $touch = true): int
+    {
+        return $this->detachPivots(null, $touch);
+    }
+
+    /**
+     * Detach every model from the relationship within a transaction.
+     *
+     * @throws Throwable
+     */
+    public function detachAllOrFail(bool $touch = true): int
+    {
+        return $this->getPivotConnection()->transaction(fn () => $this->detachAll($touch));
+    }
+
+    /**
+     * Delete the pivot rows of the given models, or every pivot row of the relationship for null.
+     *
      * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      */
-    public function detach(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
+    private function detachPivots(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids, bool $touch): int
     {
         if ($this->using) {
             $results = $this->detachUsingCustomClass($ids);
@@ -629,18 +672,6 @@ trait InteractsWithPivotTable
         }
 
         return $results;
-    }
-
-    /**
-     * Detach models from the relationship within a transaction.
-     *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
-     *
-     * @throws Throwable
-     */
-    public function detachOrFail(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
-    {
-        return $this->getPivotConnection()->transaction(fn () => $this->detach($ids, $touch));
     }
 
     /**

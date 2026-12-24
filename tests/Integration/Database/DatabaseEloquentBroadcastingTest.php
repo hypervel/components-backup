@@ -14,7 +14,6 @@ use Hypervel\Contracts\Broadcasting\Factory as BroadcastingFactory;
 use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
 use Hypervel\Database\Eloquent\BroadcastableModelEventOccurred;
 use Hypervel\Database\Eloquent\BroadcastsEvents;
-use Hypervel\Database\Eloquent\BroadcastsEventsAfterCommit;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
@@ -45,30 +44,51 @@ class DatabaseEloquentBroadcastingTest extends DatabaseTestCase
         });
     }
 
-    public function testUnsetBroadcastOptionsIgnoreModelAttributesAndKeepTheCommitPolicy(): void
+    // REMOVED: testUnsetBroadcastOptionsIgnoreModelAttributesAndKeepTheCommitPolicy - the $broadcastConnection,
+    // $broadcastQueue and $broadcastAfterCommit properties and the BroadcastsEventsAfterCommit trait are not
+    // supported in Hypervel. A model overrides the methods of the same names.
+
+    public function testBroadcastOptionsComeFromTheModelsMethods(): void
     {
-        $model = new class extends Model {
-            use BroadcastsEventsAfterCommit;
+        $event = (new TestEloquentBroadcastUser)->newBroadcastableModelEvent('created');
 
-            public ?string $broadcastConnection;
-
-            public ?string $broadcastQueue;
-
-            public bool $broadcastAfterCommit;
-        };
-        $model->setRawAttributes([
-            'broadcastConnection' => 'other',
-            'broadcastQueue' => 'other',
-            'broadcastAfterCommit' => false,
-        ]);
-
-        $event = $model->newBroadcastableModelEvent('created');
         $this->assertNull($event->connection);
         $this->assertNull($event->queue);
-        $this->assertTrue($event->afterCommit);
+        $this->assertFalse($event->afterCommit);
 
-        $model->broadcastAfterCommit = false;
-        $this->assertFalse($model->newBroadcastableModelEvent('updated')->afterCommit);
+        $model = new class extends Model {
+            use BroadcastsEvents;
+
+            /**
+             * Get the queue connection that should be used to broadcast model events.
+             */
+            public function broadcastConnection(): ?string
+            {
+                return 'redis';
+            }
+
+            /**
+             * Get the queue that should be used to broadcast model events.
+             */
+            public function broadcastQueue(): ?string
+            {
+                return 'broadcasts';
+            }
+
+            /**
+             * Determine if the broadcast job should be dispatched after the open transactions are committed.
+             */
+            public function broadcastAfterCommit(): bool
+            {
+                return true;
+            }
+        };
+
+        $event = $model->newBroadcastableModelEvent('created');
+
+        $this->assertSame('redis', $event->connection);
+        $this->assertSame('broadcasts', $event->queue);
+        $this->assertTrue($event->afterCommit);
     }
 
     public function testBasicBroadcasting(): void

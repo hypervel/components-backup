@@ -113,7 +113,7 @@ class BroadcastableModelEventOccurred implements ShouldBroadcast
     public function shouldBroadcastNow(): bool
     {
         return $this->event === 'deleted'
-            && ! method_exists($this->model, 'bootSoftDeletes');
+            && ! $this->model::isSoftDeletable();
     }
 
     /**

@@ -159,20 +159,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
         $this->assertSame('C', $relatedModel->c);
     }
 
-    public function testSingleAttributeApi(): void
-    {
-        $parent = new RelatedPendingAttributesModel;
-        $key = 'attr';
-        $value = 'Value';
-
-        $relationship = $parent
-            ->hasMany(RelatedPendingAttributesModel::class, 'parent_id')
-            ->withAttributes($key, $value, asConditions: false);
-
-        $relatedModel = $relationship->make();
-
-        $this->assertSame($value, $relatedModel->{$key});
-    }
+    // REMOVED: testSingleAttributeApi - withAttributes() takes one array in Hypervel, not a name and a value.
 
     public function testWheresAreNotSet(): void
     {

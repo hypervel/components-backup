@@ -177,7 +177,7 @@ class DatabaseEloquentBelongsToManyOrFailTest extends TestCase
         $user = OrFailUser::find(1);
         $user->roles()->attach([1, 2, 3]);
 
-        $result = $user->roles()->detachOrFail();
+        $result = $user->roles()->detachAllOrFail();
 
         $this->assertSame(3, $result);
         $this->assertCount(0, $user->roles()->get());

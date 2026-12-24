@@ -338,6 +338,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
         $this->assertFalse($user->latest_login()->is($login1));
         $this->assertTrue($user->latest_login()->is($login2));
+        $this->assertFalse($user->latest_login()->is($login2->newInstance()));
     }
 
     public function testIsMethodComparesTheFarParent(): void
@@ -569,7 +570,7 @@ class User extends Eloquent
 
     public function logins(): HasManyThrough
     {
-        return $this->through('intermediates')->has('logins');
+        return $this->through($this->intermediates())->has(fn (Intermediate $intermediate) => $intermediate->logins());
     }
 
     public function latest_login(): HasOneThrough
@@ -651,7 +652,7 @@ class User extends Eloquent
 
     public function prices(): HasManyThrough
     {
-        return $this->through('intermediates')->has('prices');
+        return $this->through($this->intermediates())->has(fn (Intermediate $intermediate) => $intermediate->prices());
     }
 
     public function price(): HasOneThrough

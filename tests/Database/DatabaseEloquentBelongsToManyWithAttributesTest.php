@@ -231,8 +231,8 @@ class ManyToManyWithAttributesPost extends Model
     public function metaTags(): BelongsToMany
     {
         return $this->tags()
-            ->withAttributes('visible', true)
-            ->withPivotValue('type', 'meta');
+            ->withAttributes(['visible' => true])
+            ->withPivotValue(['type' => 'meta']);
     }
 
     public function morphedTags(): MorphToMany
@@ -244,8 +244,8 @@ class ManyToManyWithAttributesPost extends Model
                 'with_attributes_taggables',
                 relatedPivotKey: 'tag_id'
             )
-            ->withAttributes('visible', true)
-            ->withPivotValue('type', 'meta');
+            ->withAttributes(['visible' => true])
+            ->withPivotValue(['type' => 'meta']);
     }
 }
 
@@ -264,7 +264,7 @@ class ManyToManyWithAttributesTag extends Model
                 'with_attributes_taggables',
                 'tag_id',
             )
-            ->withAttributes('title', 'Title!')
-            ->withPivotValue('type', 'meta');
+            ->withAttributes(['title' => 'Title!'])
+            ->withPivotValue(['type' => 'meta']);
     }
 }

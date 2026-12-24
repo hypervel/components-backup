@@ -172,7 +172,8 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
             && ! is_null($this->getParentKey())
             && $this->related->getTable() === $model->getTable()
             && ConnectionName::withoutWriteType($this->related->getConnectionName()) === ConnectionName::withoutWriteType($model->getConnectionName())
-            && (clone $this->query)->whereKey($model)->exists();
+            && ($key = $model->getKeyForDatabase()) !== null
+            && (clone $this->query)->whereKey($key)->exists();
     }
 
     protected function getRelatedKeyFrom(Model $model): mixed

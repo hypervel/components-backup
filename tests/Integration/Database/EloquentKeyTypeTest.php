@@ -100,13 +100,10 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertSame(['0012'], Store::whereKeyNot([12])->pluck('code')->all());
     }
 
-    public function testFalseMatchesTheKeyZeroOnlyInAList(): void
+    public function testFalseInAListMatchesTheKeyZero(): void
     {
         Store::create(['code' => 'east']);
         Store::create(['code' => '0']);
-
-        $this->assertSame(0, Store::whereKey(false)->delete());
-        $this->assertSame(4, Store::whereKeyNot(false)->count());
 
         $this->assertSame(['0'], Store::findMany([false])->modelKeys());
     }
@@ -166,8 +163,8 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertTrue($store->is($store->fresh()));
         $this->assertFalse($store->order()->is($other->order()->getResults()));
         $this->assertFalse($other->order()->getResults()->store()->is($store));
-        $this->assertTrue((new Collection([$store]))->contains('12'));
-        $this->assertFalse((new Collection([$store]))->contains('0012'));
+        $this->assertSame($store, (new Collection([$store]))->find('12'));
+        $this->assertNull((new Collection([$store]))->find('0012'));
         $this->assertCount(0, (new Collection([$store]))->findMany(['0012']));
     }
 

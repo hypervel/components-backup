@@ -415,6 +415,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $this->assertFalse($relation->is($login1));
         $this->assertTrue($relation->is($login2));
         $this->assertSame($login2->id, $relation->first()->id);
+        $this->assertFalse($relation->is($relation->make()));
     }
 
     public function testIsNotMethod(): void

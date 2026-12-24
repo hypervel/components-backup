@@ -87,6 +87,7 @@ use function is_numeric;
 use function is_object;
 use function is_resource;
 use function is_string;
+use function iterator_to_array;
 use function json_encode;
 use function ksort;
 use function max;
@@ -1607,11 +1608,15 @@ class Builder implements BuilderContract
     /**
      * Add a "where in" clause to the query.
      *
+     * Unlike Laravel, the list is any iterable, not an Arrayable: a model, a request and many other classes
+     * are Arrayable without being lists, and whereIn('id', $model) bound the model's attributes.
+     *
+     * @param Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *>|self $values
      * @return $this
      *
      * @throws InvalidArgumentException
      */
-    public function whereIn(ExpressionContract|string $column, mixed $values, string $boolean = 'and', bool $not = false): static
+    public function whereIn(ExpressionContract|string $column, iterable|Closure|self|EloquentBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
     {
         $type = $not ? 'NotIn' : 'In';
 
@@ -1626,11 +1631,8 @@ class Builder implements BuilderContract
             return $this->addBinding($bindings, 'where');
         }
 
-        // Next, if the value is Arrayable we need to cast it to its raw array form so we
-        // have the underlying array value instead of an Arrayable object which is not
-        // able to be added as a binding, etc. We will then add to the wheres array.
-        if ($values instanceof Arrayable) {
-            $values = $values->toArray();
+        if (! is_array($values)) {
+            $values = iterator_to_array($values, false);
         }
 
         // Unlike Laravel, check each nested entry at full depth and unwrap accepted singletons once so
@@ -1684,9 +1686,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where in" clause to the query.
      *
+     * @param Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *>|self $values
      * @return $this
      */
-    public function orWhereIn(ExpressionContract|string $column, mixed $values): static
+    public function orWhereIn(ExpressionContract|string $column, iterable|Closure|self|EloquentBuilder|Relation $values): static
     {
         return $this->whereIn($column, $values, 'or');
     }
@@ -1694,9 +1697,10 @@ class Builder implements BuilderContract
     /**
      * Add a "where not in" clause to the query.
      *
+     * @param Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *>|self $values
      * @return $this
      */
-    public function whereNotIn(ExpressionContract|string $column, mixed $values, string $boolean = 'and'): static
+    public function whereNotIn(ExpressionContract|string $column, iterable|Closure|self|EloquentBuilder|Relation $values, string $boolean = 'and'): static
     {
         return $this->whereIn($column, $values, $boolean, true);
     }
@@ -1704,9 +1708,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where not in" clause to the query.
      *
+     * @param Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *>|self $values
      * @return $this
      */
-    public function orWhereNotIn(ExpressionContract|string $column, mixed $values): static
+    public function orWhereNotIn(ExpressionContract|string $column, iterable|Closure|self|EloquentBuilder|Relation $values): static
     {
         return $this->whereNotIn($column, $values, 'or');
     }
@@ -1714,16 +1719,12 @@ class Builder implements BuilderContract
     /**
      * Add a "where in raw" clause for integer values to the query.
      *
-     * @param array<array-key, mixed>|Arrayable $values
+     * @param iterable<array-key, mixed> $values
      * @return $this
      */
-    public function whereIntegerInRaw(string $column, Arrayable|array $values, string $boolean = 'and', bool $not = false): static
+    public function whereIntegerInRaw(string $column, iterable $values, string $boolean = 'and', bool $not = false): static
     {
         $type = $not ? 'NotInRaw' : 'InRaw';
-
-        if ($values instanceof Arrayable) {
-            $values = $values->toArray();
-        }
 
         $integers = [];
         $index = 0;
@@ -1758,10 +1759,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where in raw" clause for integer values to the query.
      *
-     * @param array<array-key, mixed>|Arrayable $values
+     * @param iterable<array-key, mixed> $values
      * @return $this
      */
-    public function orWhereIntegerInRaw(string $column, Arrayable|array $values): static
+    public function orWhereIntegerInRaw(string $column, iterable $values): static
     {
         return $this->whereIntegerInRaw($column, $values, 'or');
     }
@@ -1769,10 +1770,10 @@ class Builder implements BuilderContract
     /**
      * Add a "where not in raw" clause for integer values to the query.
      *
-     * @param array<array-key, mixed>|Arrayable $values
+     * @param iterable<array-key, mixed> $values
      * @return $this
      */
-    public function whereIntegerNotInRaw(string $column, Arrayable|array $values, string $boolean = 'and'): static
+    public function whereIntegerNotInRaw(string $column, iterable $values, string $boolean = 'and'): static
     {
         return $this->whereIntegerInRaw($column, $values, $boolean, true);
     }
@@ -1780,10 +1781,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where not in raw" clause for integer values to the query.
      *
-     * @param array<array-key, mixed>|Arrayable $values
+     * @param iterable<array-key, mixed> $values
      * @return $this
      */
-    public function orWhereIntegerNotInRaw(string $column, Arrayable|array $values): static
+    public function orWhereIntegerNotInRaw(string $column, iterable $values): static
     {
         return $this->whereIntegerNotInRaw($column, $values, 'or');
     }
@@ -3226,16 +3227,12 @@ class Builder implements BuilderContract
     /**
      * Add an "order by" clause to order results by a given sequence of values.
      *
-     * @param array<bool|float|int|string|UnitEnum>|Arrayable $values
+     * @param iterable<bool|float|int|string|UnitEnum> $values
      * @return $this
      */
-    public function inOrderOf(ExpressionContract|string $column, Arrayable|array $values): static
+    public function inOrderOf(ExpressionContract|string $column, iterable $values): static
     {
-        if ($values instanceof Arrayable) {
-            $values = $values->toArray();
-        }
-
-        $values = array_values($values);
+        $values = is_array($values) ? array_values($values) : iterator_to_array($values, false);
 
         if ($values === []) {
             return $this;

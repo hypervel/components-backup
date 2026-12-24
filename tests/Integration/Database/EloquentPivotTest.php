@@ -8,7 +8,6 @@ use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
-use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
@@ -91,24 +90,8 @@ class EloquentPivotTest extends DatabaseTestCase
         $this->assertSame('inactive', $user->inactiveSubscriptions()->getResults()->first()->pivot->status);
     }
 
-    public function testPivotValueExpressionsAllowHydratingMatchingRows(): void
-    {
-        $user = PivotTestUser::forceCreate(['email' => 'taylor@hypervel.com']);
-        $active = PivotTestProject::forceCreate(['name' => 'Active Project']);
-        $inactive = PivotTestProject::forceCreate(['name' => 'Inactive Project']);
-
-        $user->activeSubscriptions()->attach($active);
-        $user->inactiveSubscriptions()->attach($inactive);
-
-        $projects = $user->belongsToMany(PivotTestProject::class, 'subscriptions', 'user_id', 'project_id')
-            ->withPivot('status')
-            ->withPivotValue(new Expression('upper(subscriptions.status)'), 'ACTIVE')
-            ->get();
-
-        $this->assertSame([$active->id], $projects->modelKeys());
-        $this->assertSame('active', $projects->sole()->pivot->status);
-        $this->assertFalse($projects->sole()->pivot->isDirty());
-    }
+    // REMOVED: testPivotValueExpressionsAllowHydratingMatchingRows - withPivotValue() takes pivot column names in
+    // Hypervel. An expression only filters rows, which wherePivot() does.
 
     #[DataProvider('compoundKeyColumns')]
     public function testCompoundPivotSelectionRejectsMissingKeys(string $missingColumn): void
@@ -245,7 +228,7 @@ class PivotTestUser extends Model
     public function activeSubscriptions(): BelongsToMany
     {
         return $this->belongsToMany(PivotTestProject::class, 'subscriptions', 'user_id', 'project_id')
-            ->withPivotValue('status', 'active')
+            ->withPivotValue(['status' => 'active'])
             ->withPivot('status')
             ->using(PivotTestSubscription::class);
     }
@@ -253,7 +236,7 @@ class PivotTestUser extends Model
     public function inactiveSubscriptions(): BelongsToMany
     {
         return $this->belongsToMany(PivotTestProject::class, 'subscriptions', 'user_id', 'project_id')
-            ->withPivotValue('status', 'inactive')
+            ->withPivotValue(['status' => 'inactive'])
             ->withPivot('status')
             ->using(PivotTestSubscription::class);
     }

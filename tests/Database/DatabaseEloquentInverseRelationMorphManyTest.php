@@ -94,35 +94,11 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
         }
     }
 
-    public function testMorphManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
-    {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
-        $posts = MorphManyInversePostModel::all();
-
-        foreach ($posts as $post) {
-            $this->assertFalse($post->relationLoaded('guessedComments'));
-            $comments = $post->guessedComments()->getResults();
-            foreach ($comments as $comment) {
-                $this->assertTrue($comment->relationLoaded('commentable'));
-                $this->assertSame($post, $comment->commentable);
-            }
-        }
-    }
-
-    public function testMorphManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
-    {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
-        $posts = MorphManyInversePostModel::with('guessedComments')->get();
-
-        foreach ($posts as $post) {
-            $comments = $post->getRelation('guessedComments');
-
-            foreach ($comments as $comment) {
-                $this->assertTrue($comment->relationLoaded('commentable'));
-                $this->assertSame($post, $comment->commentable);
-            }
-        }
-    }
+    // REMOVED: testMorphManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded,
+    // testMorphManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded,
+    // testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded and
+    // testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded - Hypervel does not guess
+    // the inverse relationship. inverse() requires its name.
 
     public function testMorphLatestOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
@@ -145,33 +121,6 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
         foreach ($posts as $post) {
             $comment = $post->getRelation('lastComment');
-
-            $this->assertTrue($comment->relationLoaded('commentable'));
-            $this->assertSame($post, $comment->commentable);
-        }
-    }
-
-    public function testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
-    {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
-        $posts = MorphManyInversePostModel::all();
-
-        foreach ($posts as $post) {
-            $this->assertFalse($post->relationLoaded('guessedLastComment'));
-            $comment = $post->guessedLastComment()->getResults();
-
-            $this->assertTrue($comment->relationLoaded('commentable'));
-            $this->assertSame($post, $comment->commentable);
-        }
-    }
-
-    public function testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
-    {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
-        $posts = MorphManyInversePostModel::with('guessedLastComment')->get();
-
-        foreach ($posts as $post) {
-            $comment = $post->getRelation('guessedLastComment');
 
             $this->assertTrue($comment->relationLoaded('commentable'));
             $this->assertSame($post, $comment->commentable);
@@ -309,19 +258,9 @@ class MorphManyInversePostModel extends Model
         return $this->morphMany(MorphManyInverseCommentModel::class, 'commentable')->inverse('commentable');
     }
 
-    public function guessedComments(): MorphMany
-    {
-        return $this->morphMany(MorphManyInverseCommentModel::class, 'commentable')->inverse();
-    }
-
     public function lastComment(): MorphOne
     {
         return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany('id')->inverse('commentable');
-    }
-
-    public function guessedLastComment(): MorphOne
-    {
-        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany('id')->inverse();
     }
 
     public function firstComment(): MorphOne

@@ -545,7 +545,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame([$tags[2]->id], $post->tags()->pluck('tags.id')->all());
         $this->assertSame(3, $this->connection()->table('taggables')->where('taggable_type', Photo::class)->count());
 
-        $this->assertSame(1, $post->tags()->detach());
+        $this->assertSame(1, $post->tags()->detachAll());
         $this->assertSame([], $post->tags()->pluck('tags.id')->all());
         $this->assertSame(3, $this->connection()->table('taggables')->where('taggable_type', Photo::class)->count());
     }
@@ -573,7 +573,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame([$none->id], $ids($post->tags()->wherePivotNull($column)));
         $this->assertSame([$a->id, $b->id], $ids($post->tags()->wherePivotNotNull($column)->orderByPivot($column)));
         $this->assertSame([$b->id, $a->id], $ids($post->tags()->wherePivotNotNull($column)->orderByPivot($column, 'desc')));
-        $this->assertSame([$b->id], $ids($post->tags()->withPivotValue($column, 'B')));
     }
 
     public function testBelongsToManyMatchesStringablePivotKeysToTheirParents(): void
@@ -1645,9 +1644,8 @@ class DatabaseEloquentIntegrationTest extends TestCase
     public function testCheckAndCreateMethodsOnMultiConnections(): void
     {
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
-        User::on('second_connection')->find(
-            User::on('second_connection')->insert(['id' => 2, 'email' => 'themsaid@gmail.com'])
-        );
+        // Upstream passes insert()'s result to find(), which reads true as the key 1. A bool is not a key here.
+        User::on('second_connection')->insert(['id' => 2, 'email' => 'themsaid@gmail.com']);
 
         // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? ...
         $user1 = User::on('second_connection')->firstOrNew(['email' => 'taylorotwell@gmail.com']);
@@ -3765,7 +3763,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame('primary', $pivot->taxonomy);
     }
 
-    public function testTouchingChaperonedChildModelUpdatesParentTimestamps(): void
+    public function testTouchingChildModelWithInverseRelationUpdatesParentTimestamps(): void
     {
         $before = CarbonImmutable::now();
 
@@ -3780,10 +3778,10 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $two->touch();
 
         $this->assertTrue($future->isSameDay($two->fresh()->updated_at), 'It is not touching model own timestamps.');
-        $this->assertTrue($future->isSameDay($one->fresh()->updated_at), 'It is not touching chaperoned models related timestamps.');
+        $this->assertTrue($future->isSameDay($one->fresh()->updated_at), 'It is not touching the timestamps of models linked by an inverse relation.');
     }
 
-    public function testTouchingBiDirectionalChaperonedModelUpdatesAllRelatedTimestamps(): void
+    public function testTouchingBiDirectionalModelWithInverseRelationUpdatesAllRelatedTimestamps(): void
     {
         $before = CarbonImmutable::now();
 
@@ -4464,7 +4462,7 @@ class TouchingCategory extends Eloquent
 
     public function children()
     {
-        return $this->hasMany(TouchingCategory::class, 'parent_id')->chaperone();
+        return $this->hasMany(TouchingCategory::class, 'parent_id')->inverse('parent');
     }
 }
 

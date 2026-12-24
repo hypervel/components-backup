@@ -36,7 +36,6 @@ use function get_parent_class;
 use function implode;
 use function in_array;
 use function is_null;
-use function is_string;
 use function sort;
 use function spl_object_id;
 use function strtolower;
@@ -445,19 +444,12 @@ trait HasRelationships
      * @template TIntermediateModel of Model
      * @template TLocalRelationship of HasOneOrMany<TIntermediateModel, $this, *>
      *
-     * @param string|TLocalRelationship $relationship
-     * @return (
-     *     $relationship is string
-     *     ? PendingHasThroughRelationship<Model, $this, HasOneOrMany<Model, $this, *>>
-     *     : PendingHasThroughRelationship<TIntermediateModel, $this, TLocalRelationship>
-     * )
+     * @param TLocalRelationship $relationship
+     * @return PendingHasThroughRelationship<TIntermediateModel, $this, TLocalRelationship>
      */
-    public function through(string|HasOneOrMany $relationship): PendingHasThroughRelationship
+    public function through(HasOneOrMany $relationship): PendingHasThroughRelationship
     {
-        if (is_string($relationship)) {
-            $relationship = $this->{$relationship}();
-        }
-
+        // Unlike Laravel, the relationship is passed, as in through($this->cars()), not named by a string.
         // @phpstan-ignore return.type (template covariance with $this vs static in PendingHasThroughRelationship)
         return new PendingHasThroughRelationship($this, $relationship);
     }

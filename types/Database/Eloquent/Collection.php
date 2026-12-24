@@ -203,9 +203,7 @@ assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->uniq
 }));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->unique('string'));
 
-// REMOVED: only(null) and except(null) - the Eloquent collection takes an array of model keys.
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->only(['string']));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->except(['string']));
+// REMOVED: only() and except() - neither is supported on an Eloquent collection in Hypervel.
 
 // REMOVED: makeHidden() and makeVisible() - a model cannot change what it hides in Hypervel.
 

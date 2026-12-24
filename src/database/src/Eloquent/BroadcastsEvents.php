@@ -10,9 +10,6 @@ use Hypervel\Contracts\Broadcasting\Factory as BroadcastFactory;
 use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
 use Hypervel\Support\Arr;
 
-use function method_exists;
-use function property_exists;
-
 trait BroadcastsEvents
 {
     /**
@@ -28,7 +25,7 @@ trait BroadcastsEvents
             $model->broadcastUpdated();
         });
 
-        if (method_exists(static::class, 'bootSoftDeletes')) {
+        if (static::isSoftDeletable()) {
             // PHPStan also checks these calls on models without the SoftDeletes registration methods.
             static::registerModelEvent('trashed', function ($model) {
                 $model->broadcastTrashed();
@@ -141,17 +138,11 @@ trait BroadcastsEvents
     public function newBroadcastableModelEvent(string $event): BroadcastableModelEventOccurred
     {
         return tap($this->newBroadcastableEvent($event), function ($event) {
-            $event->connection = property_exists($this, 'broadcastConnection')
-                ? ($this->broadcastConnection ?? null)
-                : $this->broadcastConnection();
-
-            $event->queue = property_exists($this, 'broadcastQueue')
-                ? ($this->broadcastQueue ?? null)
-                : $this->broadcastQueue();
-
-            $event->afterCommit = property_exists($this, 'broadcastAfterCommit') && isset($this->broadcastAfterCommit)
-                ? $this->broadcastAfterCommit
-                : $this->broadcastAfterCommit();
+            // Unlike Laravel, the $broadcastConnection, $broadcastQueue and $broadcastAfterCommit properties
+            // are not read: a model overrides the methods, and declaring a property throws when it boots.
+            $event->connection = $this->broadcastConnection();
+            $event->queue = $this->broadcastQueue();
+            $event->afterCommit = $this->broadcastAfterCommit();
         });
     }
 
@@ -191,6 +182,8 @@ trait BroadcastsEvents
 
     /**
      * Determine if the model event broadcast queued job should be dispatched after the open parent transactions are committed.
+     *
+     * Unlike Laravel, there is no BroadcastsEventsAfterCommit trait: override this method to return true.
      */
     public function broadcastAfterCommit(): bool
     {

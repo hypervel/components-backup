@@ -167,7 +167,7 @@ class RelationsTest extends DatabaseTestCase
         $post->tags()->detach($tag1->id);
         $this->assertCount(1, $post->fresh()->tags()->getResults());
 
-        $post->tags()->detach();
+        $post->tags()->detachAll();
         $this->assertCount(0, $post->fresh()->tags()->getResults());
     }
 

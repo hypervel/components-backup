@@ -62,6 +62,7 @@ use function gc_enable;
 use function gc_enabled;
 use function hex2bin;
 use function preg_replace;
+use function str_contains;
 use function str_replace;
 use function strtolower;
 use function vsprintf;
@@ -233,7 +234,8 @@ class DatabaseEloquentBuilderTest extends TestCase
         $models = new Collection([$model]);
         $ids = [$id, $id, $value];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        $builder->expects('findMany')->with(Argument::same($ids), ['column'])->returns($models);
+        // The IDs are read into an array once, since any iterable is accepted.
+        $builder->expects('findMany')->with([$id, $id, $value], ['column'])->returns($models);
 
         $this->assertSame($models, $builder->findManyOrFail($ids, ['column']));
     }
@@ -250,7 +252,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
         $ids = ['existing', $id];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        $builder->expects('findMany')->with(Argument::same($ids), ['*'])->returns(new Collection([$model]));
+        $builder->expects('findMany')->with(['existing', $id], ['*'])->returns(new Collection([$model]));
 
         try {
             $builder->findManyOrFail($ids);
@@ -292,14 +294,28 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->getQuery()->expects('whereIntegerInRaw')->never();
         $builder->expects('first')->never();
 
-        foreach ([[1, 2], collect([1, 2])] as $ids) {
-            try {
-                $builder->{$method}($ids);
-                $this->fail('A list of keys was accepted.');
-            } catch (InvalidArgumentException $exception) {
-                $this->assertSame('find() and findOrFail() take one key. Use findMany() or findManyOrFail() for a list of keys.', $exception->getMessage());
-            }
-        }
+        // The parameter type rejects an array. A collection is Stringable, so it passes the type.
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('find() and findOrFail() take one key. Use findMany() or findManyOrFail() for a list of keys.');
+
+        $builder->{$method}(collect([1, 2]));
+    }
+
+    #[TestWith(['find'])]
+    #[TestWith(['findOrFail'])]
+    #[TestWith(['findMany'])]
+    #[TestWith(['findManyOrFail'])]
+    #[TestWith(['whereKey'])]
+    #[TestWith(['whereKeyNot'])]
+    public function testKeyLookupsRejectAModelWithoutAKey(string $method): void
+    {
+        $builder = (new Builder($this->useInMemoryConnection()->query()))->setModel(new Stub);
+        $unsaved = new Stub;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('model has no key, so it cannot be used to look up a model. Save it first.');
+
+        $builder->{$method}(str_contains($method, 'Many') ? [$unsaved] : $unsaved);
     }
 
     public function testFirstMethod(): void
@@ -1120,7 +1136,6 @@ class DatabaseEloquentBuilderTest extends TestCase
 
     #[TestWith(['with'])]
     #[TestWith(['withWhereHas'])]
-    #[TestWith(['withWhereRelation'])]
     public function testEagerLoadConstraintsDoNotRetainTheBuilder(string $method): void
     {
         $garbageCollectionEnabled = gc_enabled();
@@ -1132,7 +1147,6 @@ class DatabaseEloquentBuilderTest extends TestCase
             match ($method) {
                 'with' => $builder->with('foo'),
                 'withWhereHas' => $builder->withWhereHas('foo', static fn (Builder $query): Builder => $query->where('active', true)),
-                'withWhereRelation' => $builder->withWhereRelation('foo', 'active', true),
             };
 
             $reference = WeakReference::create($builder);
@@ -1250,20 +1264,20 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = new ModelParentStub;
 
         foreach ([
-            'with' => fn () => $this->getBuilder()->with('orders', 'orders.lines'),
-            'with constraint' => fn () => $this->getBuilder()->with('orders', fn () => null),
-            'without' => fn () => $this->getBuilder()->without('orders', 'lines'),
-            'withCount' => fn () => $this->getBuilder()->withCount('orders', 'lines'),
-            'withJoined' => fn () => $this->getBuilder()->withJoined('author:id', fn () => null),
-            'static with' => fn () => ModelParentStub::with('foo', 'bar'),
-            'load' => fn () => $model->load('foo', 'bar'),
-            'loadMissing' => fn () => $model->loadMissing('foo', 'bar'),
-            'loadCount' => fn () => $model->loadCount('foo', 'bar'),
-            'fresh' => fn () => $model->fresh('foo', 'bar'),
-            'collection load' => fn () => (new Collection([$model]))->load('foo', 'bar'),
-            'collection loadMissing' => fn () => (new Collection([$model]))->loadMissing('foo', 'bar'),
-            'collection loadCount' => fn () => (new Collection([$model]))->loadCount('foo', 'bar'),
-            'collection fresh' => fn () => (new Collection([$model]))->fresh('foo', 'bar'),
+            'with' => fn () => $this->getBuilder()->with('orders', 'orders.lines'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'with constraint' => fn () => $this->getBuilder()->with('orders', fn () => null), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'without' => fn () => $this->getBuilder()->without('orders', 'lines'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'withCount' => fn () => $this->getBuilder()->withCount('orders', 'lines'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'withJoined' => fn () => $this->getBuilder()->withJoined('author:id', fn () => null), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'static with' => fn () => ModelParentStub::with('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'load' => fn () => $model->load('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'loadMissing' => fn () => $model->loadMissing('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'loadCount' => fn () => $model->loadCount('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'fresh' => fn () => $model->fresh('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'collection load' => fn () => (new Collection([$model]))->load('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'collection loadMissing' => fn () => (new Collection([$model]))->loadMissing('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'collection loadCount' => fn () => (new Collection([$model]))->loadCount('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
+            'collection fresh' => fn () => (new Collection([$model]))->fresh('foo', 'bar'), // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
         ] as $form => $call) {
             try {
                 $call();
@@ -2978,18 +2992,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->whereKey($int);
     }
 
-    public function testWhereKeyMethodWithStringNull(): void
-    {
-        $model = new StubStringPrimaryKey;
-        $builder = $this->getBuilder()->setModel($model);
-        $keyName = $model->getQualifiedKeyName();
-
-        $builder->getQuery()->expects('where')->with($keyName, '=', Argument::satisfies(function (mixed $argument): bool {
-            return $argument === null;
-        }), 'and');
-
-        $builder->whereKey(null);
-    }
+    // REMOVED: testWhereKeyMethodWithStringNull - whereKey() does not take null in Hypervel.
 
     public function testWhereKeyMethodWithArrayAndCollection(): void
     {
@@ -3089,18 +3092,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->whereKeyNot($int);
     }
 
-    public function testWhereKeyNotMethodWithStringNull(): void
-    {
-        $model = new StubStringPrimaryKey;
-        $builder = $this->getBuilder()->setModel($model);
-        $keyName = $model->getQualifiedKeyName();
-
-        $builder->getQuery()->expects('where')->with($keyName, '!=', Argument::satisfies(function (mixed $argument): bool {
-            return $argument === null;
-        }), 'and');
-
-        $builder->whereKeyNot(null);
-    }
+    // REMOVED: testWhereKeyNotMethodWithStringNull - whereKeyNot() does not take null in Hypervel.
 
     public function testWhereKeyNotMethodWithInt(): void
     {

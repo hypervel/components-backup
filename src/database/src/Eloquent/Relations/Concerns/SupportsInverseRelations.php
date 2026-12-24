@@ -6,12 +6,6 @@ namespace Hypervel\Database\Eloquent\Relations\Concerns;
 
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\RelationNotFoundException;
-use Hypervel\Support\Arr;
-use Hypervel\Support\Str;
-
-use function array_filter;
-use function array_unique;
-use function get_class;
 
 trait SupportsInverseRelations
 {
@@ -20,29 +14,20 @@ trait SupportsInverseRelations
      */
     protected ?string $inverseRelationship = null;
 
-    /**
-     * Instruct Eloquent to link the related models back to the parent after the relationship query has run.
-     *
-     * Alias of "chaperone".
-     *
-     * @return $this
-     */
-    public function inverse(?string $relation = null): static
-    {
-        return $this->chaperone($relation);
-    }
+    // chaperone() and withoutChaperone() are not supported in Hypervel: inverse() and withoutInverse()
+    // are the one name for each. The inverse relationship is not guessed, so its name is required.
 
     /**
      * Instruct Eloquent to link the related models back to the parent after the relationship query has run.
      *
      * @return $this
+     *
+     * @throws RelationNotFoundException
      */
-    public function chaperone(?string $relation = null): static
+    public function inverse(string $relation): static
     {
-        $relation ??= $this->guessInverseRelation();
-
-        if (! $relation || ! $this->getModel()->isRelation($relation)) {
-            throw RelationNotFoundException::make($this->getModel(), $relation ?: 'null');
+        if (! $this->getModel()->isRelation($relation)) {
+            throw RelationNotFoundException::make($this->getModel(), $relation);
         }
 
         if ($this->inverseRelationship === null) {
@@ -56,33 +41,6 @@ trait SupportsInverseRelations
         $this->inverseRelationship = $relation;
 
         return $this;
-    }
-
-    /**
-     * Guess the name of the inverse relationship.
-     */
-    protected function guessInverseRelation(): ?string
-    {
-        return Arr::first(
-            $this->getPossibleInverseRelations(),
-            fn ($relation) => $relation && $this->getModel()->isRelation($relation)
-        );
-    }
-
-    /**
-     * Get the possible inverse relations for the parent model.
-     *
-     * @return array<string>
-     */
-    protected function getPossibleInverseRelations(): array
-    {
-        return array_filter(array_unique([
-            Str::camel(Str::beforeLast($this->getForeignKeyName(), $this->getParent()->getKeyName())),
-            Str::camel(Str::beforeLast($this->getParent()->getForeignKey(), $this->getParent()->getKeyName())),
-            Str::camel(class_basename($this->getParent())),
-            'owner',
-            get_class($this->getParent()) === get_class($this->getModel()) ? 'parent' : null,
-        ]));
     }
 
     /**
@@ -133,23 +91,11 @@ trait SupportsInverseRelations
     }
 
     /**
-     * Remove the chaperone / inverse relationship for this query.
-     *
-     * Alias of "withoutChaperone".
+     * Remove the inverse relationship for this query.
      *
      * @return $this
      */
     public function withoutInverse(): static
-    {
-        return $this->withoutChaperone();
-    }
-
-    /**
-     * Remove the chaperone / inverse relationship for this query.
-     *
-     * @return $this
-     */
-    public function withoutChaperone(): static
     {
         $this->inverseRelationship = null;
 

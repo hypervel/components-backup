@@ -133,7 +133,7 @@ class MorphToManyPivotEventsTest extends TestCase
 
         MorphPivotEventsTestTaggable::$eventsCalled = [];
 
-        $deleted = $post->tagsWithPivot()->detach();
+        $deleted = $post->tagsWithPivot()->detachAll();
 
         $this->assertSame(2, $deleted);
         $this->assertEquals(['deleting', 'deleted', 'deleting', 'deleted'], MorphPivotEventsTestTaggable::$eventsCalled);
