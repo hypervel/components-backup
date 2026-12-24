@@ -12,11 +12,12 @@ use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Query\Builder as QueryBuilder;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use InvalidArgumentException;
 use ReflectionMethod;
+use Stringable;
 use Throwable;
+use UnitEnum;
 
 use function array_combine;
 use function array_diff;
@@ -53,9 +54,10 @@ trait InteractsWithPivotTable
      *
      * Each existing model is detached, and non existing ones are attached.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: list<int|string>, detached: list<mixed>}
      */
-    public function toggle(mixed $ids, bool $touch = true): array
+    public function toggle(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): array
     {
         $changes = [
             'attached' => [], 'detached' => [],
@@ -103,11 +105,12 @@ trait InteractsWithPivotTable
     /**
      * Toggle a model (or models) from the parent within a transaction.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: list<int|string>, detached: list<mixed>}
      *
      * @throws Throwable
      */
-    public function toggleOrFail(mixed $ids, bool $touch = true): array
+    public function toggleOrFail(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): array
     {
         return $this->getPivotConnection()->transaction(fn () => $this->toggle($ids, $touch));
     }
@@ -115,10 +118,10 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs without detaching.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      */
-    public function syncWithoutDetaching(BaseCollection|Model|array|int|string|null $ids): array
+    public function syncWithoutDetaching(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids): array
     {
         return $this->sync($ids, false);
     }
@@ -126,10 +129,10 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs or collection of models.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      */
-    public function sync(BaseCollection|Model|array|int|string|null $ids, bool $detaching = true): array
+    public function sync(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $detaching = true): array
     {
         $changes = [
             'attached' => [], 'detached' => [], 'updated' => [],
@@ -203,12 +206,12 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs or collection of models within a transaction.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      *
      * @throws Throwable
      */
-    public function syncOrFail(BaseCollection|Model|array|int|string|null $ids, bool $detaching = true): array
+    public function syncOrFail(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $detaching = true): array
     {
         return $this->getPivotConnection()->transaction(fn () => $this->sync($ids, $detaching));
     }
@@ -216,12 +219,12 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs without detaching within a transaction.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      *
      * @throws Throwable
      */
-    public function syncWithoutDetachingOrFail(BaseCollection|Model|array|int|string|null $ids): array
+    public function syncWithoutDetachingOrFail(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids): array
     {
         return $this->syncOrFail($ids, false);
     }
@@ -229,11 +232,11 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs or collection of models with the given pivot values.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @param array<array-key, mixed> $values
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      */
-    public function syncWithPivotValues(BaseCollection|Model|array|int|string|null $ids, array $values, bool $detaching = true): array
+    public function syncWithPivotValues(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, array $values, bool $detaching = true): array
     {
         return $this->sync((new BaseCollection($this->parseIds($ids)))->mapWithKeys(function ($id) use ($values) {
             return [$this->getRecordKey($id) => $values];
@@ -243,13 +246,13 @@ trait InteractsWithPivotTable
     /**
      * Sync the intermediate tables with a list of IDs or collection of models with the given pivot values within a transaction.
      *
-     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|int|Model|string $ids
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|float|int|Model|string|Stringable|UnitEnum $ids
      * @param array<array-key, mixed> $values
      * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
      *
      * @throws Throwable
      */
-    public function syncWithPivotValuesOrFail(BaseCollection|Model|array|int|string|null $ids, array $values, bool $detaching = true): array
+    public function syncWithPivotValuesOrFail(BaseCollection|Model|Stringable|UnitEnum|array|float|int|string $ids, array $values, bool $detaching = true): array
     {
         return $this->getPivotConnection()->transaction(fn () => $this->syncWithPivotValues($ids, $values, $detaching));
     }
@@ -361,7 +364,7 @@ trait InteractsWithPivotTable
      *
      * @param array<array-key, mixed> $attributes
      */
-    public function updateExistingPivot(mixed $id, array $attributes, bool $touch = true): int
+    public function updateExistingPivot(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch = true): int
     {
         if ($this->using) {
             return $this->updateExistingPivotUsingCustomClass($id, $attributes, $touch);
@@ -389,7 +392,7 @@ trait InteractsWithPivotTable
      *
      * @throws Throwable
      */
-    public function updateExistingPivotOrFail(mixed $id, array $attributes, bool $touch = true): int
+    public function updateExistingPivotOrFail(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch = true): int
     {
         return $this->getPivotConnection()->transaction(fn () => $this->updateExistingPivot($id, $attributes, $touch));
     }
@@ -399,7 +402,7 @@ trait InteractsWithPivotTable
      *
      * @param array<array-key, mixed> $attributes
      */
-    protected function updateExistingPivotUsingCustomClass(mixed $id, array $attributes, bool $touch): int
+    protected function updateExistingPivotUsingCustomClass(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch): int
     {
         $pivot = $this->getCurrentlyAttachedPivotsForIds($id)->first();
 
@@ -419,9 +422,10 @@ trait InteractsWithPivotTable
     /**
      * Attach a model to the parent.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      * @param array<array-key, mixed> $attributes
      */
-    public function attach(mixed $ids, array $attributes = [], bool $touch = true): void
+    public function attach(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         if ($this->using) {
             $this->attachUsingCustomClass($ids, $attributes);
@@ -443,11 +447,12 @@ trait InteractsWithPivotTable
     /**
      * Attach a model to the parent within a transaction.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      * @param array<array-key, mixed> $attributes
      *
      * @throws Throwable
      */
-    public function attachOrFail(mixed $ids, array $attributes = [], bool $touch = true): void
+    public function attachOrFail(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         $this->getPivotConnection()->transaction(fn () => $this->attach($ids, $attributes, $touch));
     }
@@ -455,9 +460,10 @@ trait InteractsWithPivotTable
     /**
      * Attach a model to the parent using a custom class.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      * @param array<array-key, mixed> $attributes
      */
-    protected function attachUsingCustomClass(mixed $ids, array $attributes): void
+    protected function attachUsingCustomClass(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes): void
     {
         $records = $this->formatAttachRecords(
             $this->parseIds($ids),
@@ -589,8 +595,10 @@ trait InteractsWithPivotTable
 
     /**
      * Detach models from the relationship.
+     *
+     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      */
-    public function detach(mixed $ids = null, bool $touch = true): int
+    public function detach(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
     {
         if ($this->using) {
             $results = $this->detachUsingCustomClass($ids);
@@ -626,17 +634,21 @@ trait InteractsWithPivotTable
     /**
      * Detach models from the relationship within a transaction.
      *
+     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
+     *
      * @throws Throwable
      */
-    public function detachOrFail(mixed $ids = null, bool $touch = true): int
+    public function detachOrFail(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null, bool $touch = true): int
     {
         return $this->getPivotConnection()->transaction(fn () => $this->detach($ids, $touch));
     }
 
     /**
      * Detach models from the relationship using a custom class.
+     *
+     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      */
-    protected function detachUsingCustomClass(mixed $ids): int
+    protected function detachUsingCustomClass(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids): int
     {
         return $this->getCurrentlyAttachedPivotsForIds($ids)
             ->reduce(fn (int $carry, Model $record): int => $carry + $record->delete(), 0);
@@ -697,9 +709,10 @@ trait InteractsWithPivotTable
     /**
      * Get the pivot models that are currently attached, filtered by related model keys.
      *
+     * @param null|array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $ids
      * @return BaseCollection<int, TPivotModel>
      */
-    protected function getCurrentlyAttachedPivotsForIds(mixed $ids = null): BaseCollection
+    protected function getCurrentlyAttachedPivotsForIds(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string|null $ids = null): BaseCollection
     {
         return $this->newPivotQuery()
             ->when(! is_null($ids), fn ($query) => $query->whereIn(
@@ -770,7 +783,7 @@ trait InteractsWithPivotTable
     /**
      * Get a new pivot statement for a given "other" ID.
      */
-    public function newPivotStatementForId(mixed $id): QueryBuilder
+    public function newPivotStatementForId(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id): QueryBuilder
     {
         return $this->newPivotQuery()->whereIn(
             $this->getQualifiedRelatedPivotKeyName(),
@@ -828,11 +841,12 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Get all of the IDs from the given mixed value.
+     * Get all of the IDs from the given models, list of IDs or single ID.
      *
+     * @param array<array-key, mixed>|BaseCollection<array-key, mixed>|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $value
      * @return array<array-key, mixed>
      */
-    protected function parseIds(mixed $value): array
+    protected function parseIds(BaseCollection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $value): array
     {
         if ($value instanceof Model) {
             return [$value->getIdentifier($this->relatedKey)];
@@ -849,15 +863,7 @@ trait InteractsWithPivotTable
         }
 
         // Unlike Laravel, a single enum or date stays one ID instead of becoming an array of its properties.
-        return Arr::wrap($value);
-    }
-
-    /**
-     * Get the ID from the given mixed value.
-     */
-    protected function parseId(mixed $value): mixed
-    {
-        return $value instanceof Model ? $value->getIdentifier($this->relatedKey) : $value;
+        return [$value];
     }
 
     /**

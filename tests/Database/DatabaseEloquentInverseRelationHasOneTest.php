@@ -63,7 +63,7 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
 
     public function testHasOneInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        HasOneRelationInverseChildModel::factory(5)->create();
+        HasOneRelationInverseChildModel::factory()->count(5)->createMany();
         $models = HasOneInverseParentModel::all();
 
         foreach ($models as $parent) {
@@ -76,7 +76,7 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
 
     public function testHasOneInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        HasOneRelationInverseChildModel::factory(5)->create();
+        HasOneRelationInverseChildModel::factory()->count(5)->createMany();
 
         $models = HasOneInverseParentModel::with('child')->get();
 

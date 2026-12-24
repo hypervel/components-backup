@@ -66,7 +66,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->create();
+        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
         $posts = MorphManyInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -81,7 +81,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->create();
+        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
         $posts = MorphManyInversePostModel::with('comments')->get();
 
         foreach ($posts as $post) {
@@ -96,7 +96,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->create();
+        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
         $posts = MorphManyInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -111,7 +111,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphManyInversePostModel::factory()->withComments()->count(3)->create();
+        MorphManyInversePostModel::factory()->withComments()->count(3)->createMany();
         $posts = MorphManyInversePostModel::with('guessedComments')->get();
 
         foreach ($posts as $post) {
@@ -126,7 +126,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphLatestOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -140,7 +140,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphLatestOfManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::with('lastComment')->get();
 
         foreach ($posts as $post) {
@@ -153,7 +153,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -167,7 +167,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::with('guessedLastComment')->get();
 
         foreach ($posts as $post) {
@@ -180,7 +180,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphOneOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -194,7 +194,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
 
     public function testMorphOneOfManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphManyInversePostModel::factory()->count(3)->withComments()->create();
+        MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
         $posts = MorphManyInversePostModel::with('firstComment')->get();
 
         foreach ($posts as $post) {
@@ -257,7 +257,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
     public function testMorphManyInverseRelationIsProperlySetToParentWhenUpdatingMany(): void
     {
         $post = MorphManyInversePostModel::create();
-        $comments = MorphManyInverseCommentModel::factory()->count(3)->create();
+        $comments = MorphManyInverseCommentModel::factory()->count(3)->createMany();
 
         foreach ($comments as $comment) {
             $this->assertTrue($post->isNot($comment->commentable()->getResults()));
@@ -316,12 +316,12 @@ class MorphManyInversePostModel extends Model
 
     public function lastComment(): MorphOne
     {
-        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany()->inverse('commentable');
+        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany('id')->inverse('commentable');
     }
 
     public function guessedLastComment(): MorphOne
     {
-        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany()->inverse();
+        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany('id')->inverse();
     }
 
     public function firstComment(): MorphOne
@@ -342,7 +342,7 @@ class MorphManyInversePostModelFactory extends Factory
     public function withComments(int $count = 3): static
     {
         return $this->afterCreating(function (MorphManyInversePostModel $model) use ($count) {
-            MorphManyInverseCommentModel::factory()->recycle($model)->count($count)->create();
+            MorphManyInverseCommentModel::factory()->recycle($model)->count($count)->createMany();
         });
     }
 }

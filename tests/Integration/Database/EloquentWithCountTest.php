@@ -51,23 +51,23 @@ class EloquentWithCountTest extends DatabaseTestCase
         ], $results->get()->toArray());
     }
 
-    public function testNumericRelationshipsAndPositionalCountConstraints(): void
+    public function testNumericRelationshipsAndCountConstraints(): void
     {
         Model1::resolveRelationUsing('0', static fn (Model1 $model) => $model->twos());
         Model1::resolveRelationUsing('123', static fn (Model1 $model) => $model->twos());
         Model1::create()->twos()->create();
         $exclude = static fn (Builder $query) => $query->whereKey(-1);
 
-        $one = Model1::withCount('123', $exclude)->withExists('0')->firstOrFail();
+        $one = Model1::withCount(['123' => $exclude])->withExists('0')->firstOrFail();
         $this->assertSame('0', (string) $one->getAttribute('123_count'));
         $this->assertTrue($one->getAttribute('0_exists'));
 
-        $one->loadCount('123', null);
+        $one->loadCount('123');
         $this->assertSame('1', (string) $one->getAttribute('123_count'));
 
-        $models = Model1::all()->loadCount('twos', '123');
+        $models = Model1::all()->loadCount(['twos', '123']);
         $this->assertSame('1', (string) $models->first()->getAttribute('123_count'));
-        $models->loadCount('twos', $exclude);
+        $models->loadCount(['twos' => $exclude]);
         $this->assertSame('0', (string) $models->first()->getAttribute('twos_count'));
     }
 

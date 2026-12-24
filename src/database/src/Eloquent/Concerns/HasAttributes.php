@@ -3788,14 +3788,18 @@ trait HasAttributes
     /**
      * Get a subset of the model's attributes.
      *
-     * @param array<string>|mixed $attributes
+     * @param array<string>|string $attributes
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
-    public function only(mixed $attributes): array
+    public function only(array|string $attributes): array
     {
+        self::ensureOneAttributeArgument(func_num_args(), __FUNCTION__);
+
         $results = [];
 
-        foreach (is_array($attributes) ? $attributes : func_get_args() as $attribute) {
+        foreach ((array) $attributes as $attribute) {
             $results[$attribute] = $this->getAttribute(is_int($attribute) ? (string) $attribute : $attribute);
         }
 
@@ -3805,12 +3809,16 @@ trait HasAttributes
     /**
      * Get all attributes except the given ones.
      *
-     * @param array<string>|mixed $attributes
+     * @param array<string>|string $attributes
      * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
-    public function except(mixed $attributes): array
+    public function except(array|string $attributes): array
     {
-        $excluded = array_flip(is_array($attributes) ? $attributes : func_get_args());
+        self::ensureOneAttributeArgument(func_num_args(), __FUNCTION__);
+
+        $excluded = array_flip((array) $attributes);
 
         $results = [];
 
@@ -3842,19 +3850,17 @@ trait HasAttributes
      */
     public function syncOriginalAttribute(string $attribute): static
     {
-        return $this->syncOriginalAttributes($attribute);
+        return $this->syncOriginalAttributes([$attribute]);
     }
 
     /**
      * Sync multiple original attribute with their current values.
      *
-     * @param array<string>|string $attributes
+     * @param array<string> $attributes
      * @return $this
      */
-    public function syncOriginalAttributes(array|string $attributes): static
+    public function syncOriginalAttributes(array $attributes): static
     {
-        $attributes = is_array($attributes) ? $attributes : func_get_args();
-
         $modelAttributes = $this->getAttributes();
 
         foreach ($attributes as $attribute) {
@@ -3918,11 +3924,15 @@ trait HasAttributes
      * Determine if the model or any of the given attribute(s) have been modified.
      *
      * @param null|array<string>|string $attributes
+     *
+     * @throws InvalidArgumentException
      */
     public function isDirty(array|string|null $attributes = null): bool
     {
+        self::ensureOneAttributeArgument(func_num_args(), __FUNCTION__);
+
         // One name, or none, is answered without the list of every changed attribute.
-        if (! is_array($attributes) && func_num_args() <= 1
+        if (! is_array($attributes)
             && (static::$defaultDirtyChecks[static::class] ??= static::inheritsModelMethods(['getDirty', 'hasChanges']))) {
             if ($attributes !== null) {
                 return array_key_exists($attributes, $this->getAttributes()) && ! $this->originalIsEquivalent($attributes);
@@ -3939,21 +3949,21 @@ trait HasAttributes
             return false;
         }
 
-        // Unlike Laravel, an explicit null names no attribute, as leaving the argument out does.
-        return $this->hasChanges(
-            $this->getDirty(),
-            is_array($attributes) || ($attributes === null && func_num_args() <= 1) ? (array) $attributes : func_get_args()
-        );
+        return $this->hasChanges($this->getDirty(), $attributes);
     }
 
     /**
      * Determine if the model or all the given attribute(s) have remained the same.
      *
      * @param null|array<string>|string $attributes
+     *
+     * @throws InvalidArgumentException
      */
     public function isClean(array|string|null $attributes = null): bool
     {
-        return ! $this->isDirty(...func_get_args());
+        self::ensureOneAttributeArgument(func_num_args(), __FUNCTION__);
+
+        return ! $this->isDirty($attributes);
     }
 
     /**
@@ -3977,14 +3987,28 @@ trait HasAttributes
      * Determine if the model or any of the given attribute(s) were changed when the model was last saved.
      *
      * @param null|array<string>|string $attributes
+     *
+     * @throws InvalidArgumentException
      */
     public function wasChanged(array|string|null $attributes = null): bool
     {
-        // Unlike Laravel, an explicit null names no attribute, as leaving the argument out does.
-        return $this->hasChanges(
-            $this->getChanges(),
-            is_array($attributes) || ($attributes === null && func_num_args() <= 1) ? (array) $attributes : func_get_args()
-        );
+        self::ensureOneAttributeArgument(func_num_args(), __FUNCTION__);
+
+        return $this->hasChanges($this->getChanges(), $attributes);
+    }
+
+    /**
+     * Reject attribute names passed as separate arguments.
+     *
+     * PHP ignores extra arguments, so every name after the first would be dropped without a word.
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function ensureOneAttributeArgument(int $arguments, string $method): void
+    {
+        if ($arguments > 1) {
+            throw new InvalidArgumentException("{$method}() takes one attribute name or one array of names.");
+        }
     }
 
     /**
@@ -3998,7 +4022,7 @@ trait HasAttributes
         // If no specific attributes were provided, we will just see if the dirty array
         // already contains any attributes. If it does we will just return that this
         // count is greater than zero. Else, we need to check specific attributes.
-        if ($attributes === null || $attributes === [] || $attributes === '') {
+        if ($attributes === null || $attributes === []) {
             return count($changes) > 0;
         }
 

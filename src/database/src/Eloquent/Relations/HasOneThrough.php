@@ -12,7 +12,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Concerns\CanBeOneOfMany;
 use Hypervel\Database\Eloquent\Relations\Concerns\ComparesRelatedModels;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
-use Hypervel\Database\Eloquent\Relations\Concerns\SupportsDefaultModels;
 use Hypervel\Database\Query\JoinClause;
 
 use function is_null;
@@ -31,16 +30,15 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
     use CanBeOneOfMany;
     use InteractsWithDictionary;
 
-    /** @use SupportsDefaultModels<TRelatedModel, TDeclaringModel> */
-    use SupportsDefaultModels;
+    // Hypervel does not support withDefault(): a missing related model is null, read as $post->author?->name.
 
     public function getResults()
     {
         if (is_null($this->getParentKey())) {
-            return $this->getDefaultFor($this->farParent);
+            return null;
         }
 
-        return $this->first() ?: $this->getDefaultFor($this->farParent);
+        return $this->first();
     }
 
     /**
@@ -53,7 +51,11 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
      */
     public function initRelation(array $models, string $relation): array
     {
-        return $this->initializeDefaultRelation($models, $relation);
+        foreach ($models as $model) {
+            $model->setRelation($relation, null);
+        }
+
+        return $models;
     }
 
     /**
@@ -159,17 +161,6 @@ class HasOneThrough extends HasOneOrManyThrough implements SupportsPartialRelati
     public function addOneOfManyJoinSubQueryConstraints(JoinClause $join): void
     {
         $join->on($this->qualifySubSelectColumn($this->firstKey), '=', $this->getQualifiedFirstKeyName());
-    }
-
-    /**
-     * Make a new related instance for the given model.
-     *
-     * @param TDeclaringModel $parent
-     * @return TRelatedModel
-     */
-    public function newRelatedInstanceFor(Model $parent): Model
-    {
-        return $this->related->newInstance();
     }
 
     /**

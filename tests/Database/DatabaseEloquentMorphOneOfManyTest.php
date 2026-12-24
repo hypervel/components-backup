@@ -258,14 +258,14 @@ class Product extends Eloquent
 
     public function current_state()
     {
-        return $this->morphOne(State::class, 'stateful')->ofMany();
+        return $this->morphOne(State::class, 'stateful')->ofMany('id');
     }
 
     public function current_foo_state()
     {
         return $this->morphOne(State::class, 'stateful')->ofMany(
             ['id' => 'max'],
-            function ($q) {
+            constraint: function ($q) {
                 $q->where('type', 'foo');
             }
         );
@@ -304,7 +304,7 @@ class Comment extends Eloquent
      */
     public function latestReply(): MorphOne
     {
-        return $this->morphOne(self::class, 'commentable')->latestOfMany();
+        return $this->morphOne(self::class, 'commentable')->latestOfMany('id');
     }
 
     /**

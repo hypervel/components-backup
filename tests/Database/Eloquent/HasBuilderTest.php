@@ -16,7 +16,7 @@ class HasBuilderTest extends TestCase
 {
     public function testWithForwardsAllRelationshipNamesToTheCustomBuilder(): void
     {
-        $builder = HasBuilderTestModel::with('author', 'publisher');
+        $builder = HasBuilderTestModel::with(['author', 'publisher']);
 
         $this->assertInstanceOf(HasBuilderTestBuilder::class, $builder);
         $this->assertSame(['author', 'publisher'], array_keys($builder->getEagerLoads()));

@@ -72,26 +72,17 @@ function test(
     assertType('Hypervel\Support\Collection<int, array<mixed>>', $query->asArray()->get());
     assertType('array<mixed>|null', $query->asArray()->find(1));
     assertType('array<mixed>', $query->asArray()->findOrFail($user));
-    assertType('Hypervel\Support\Collection<int, array<mixed>>', $query->asArray()->find([1, 2]));
+    assertType('Hypervel\Support\Collection<int, array<mixed>>', $query->asArray()->findMany([1, 2]));
     assertType('Hypervel\Support\LazyCollection<int, array<mixed>>', $user->posts()->asArray()->lazy());
     assertType('Hypervel\Support\Collection<int, array<mixed>>', $query->asArray()->cursorPaginate()->getCollection());
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Builder\User>', $query->findOrFail([1]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Builder\User>', $query->findOrNew([1]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Builder\User>', $query->find([1]));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Builder\User>', $query->findOr([1], callback: fn () => 42));
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Builder\User>', $query->findManyOrFail([1]));
+    // REMOVED: findOr(), firstOr(), findOrNew() and findSole() are not ported, and find() takes one key.
     assertType('Hypervel\Types\Builder\User', $query->findOrFail(1));
     assertType('Hypervel\Types\Builder\User|null', $query->find(1));
     assertType('Hypervel\Types\Builder\User|null', $query->find($user));
     assertType('Hypervel\Types\Builder\User', $query->findOrFail($user));
-    assertType('Hypervel\Types\Builder\User', $query->findOrNew($user));
-    assertType('42|Hypervel\Types\Builder\User', $query->findOr($user, fn (): int => 42));
-    assertType('42|Hypervel\Types\Builder\User', $query->findOr(1, fn () => 42));
-    assertType('42|Hypervel\Types\Builder\User', $query->findOr(1, callback: fn () => 42));
     assertType('Hypervel\Types\Builder\User|null', $query->first());
-    assertType('42|Hypervel\Types\Builder\User', $query->firstOr(fn () => 42));
-    assertType('42|Hypervel\Types\Builder\User', $query->firstOr(callback: fn () => 42));
     assertType('Hypervel\Types\Builder\User', $query->firstOrNew(['id' => 1]));
-    assertType('Hypervel\Types\Builder\User', $query->findOrNew(1));
     assertType('Hypervel\Types\Builder\User', $query->firstOrCreate(['id' => 1]));
     assertType('Hypervel\Types\Builder\User', $query->create(['name' => 'John']));
     assertType('array<int, array<mixed>>', $query->fillForInsert(['name' => 'John']));
@@ -104,7 +95,6 @@ function test(
     assertType('Hypervel\Types\Builder\User', $query->forceCreate(['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->updateOrCreate(['id' => 1], ['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->firstOrFail());
-    assertType('Hypervel\Types\Builder\User', $query->findSole(1));
     assertType('Hypervel\Types\Builder\User', $query->sole());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Builder\User>', $query->cursor());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Builder\User>', $query->cursor());
@@ -256,7 +246,7 @@ function test(
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', Post::on());
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', Post::onWriteConnection());
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', Post::with([]));
-    assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', Post::query()->withJoined('user:id', fn ($relation) => $relation->where('active', true)));
+    assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', Post::query()->withJoined(['user:id' => fn ($relation) => $relation->where('active', true)]));
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $post->newQuery());
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $post->newEloquentBuilder($queryBuilder));
     assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $post->newModelQuery());

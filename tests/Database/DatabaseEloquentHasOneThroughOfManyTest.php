@@ -174,7 +174,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItGetsCorrectResults(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -185,7 +185,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testResultDoesNotHaveAggregateColumn(): void
     {
-        $user = User::factory()->hasIntermediates(1)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(1), 'intermediates')->create();
         $user->intermediates()->getResults()->first()->logins()->create();
 
         $result = $user->latest_login()->getResults();
@@ -195,7 +195,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItGetsCorrectResultsUsingShortcutMethod(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -206,7 +206,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItGetsCorrectResultsUsingShortcutReceivingMultipleColumnsMethod(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
@@ -221,7 +221,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testKeyIsAddedToAggregatesWhenMissing(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
@@ -236,7 +236,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItGetsWithConstraintsCorrectResults(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
         $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -246,7 +246,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItEagerLoadsCorrectModels(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -258,7 +258,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItJoinsOtherTableInSubQuery(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->first()->logins()->create();
 
         $this->assertNull($user->latest_login_with_foo_state()->getResults());
@@ -274,7 +274,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testHasNested(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->first()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->last()->logins()->create();
 
@@ -291,7 +291,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testWithHasNested(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->first()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->last()->logins()->create();
 
@@ -312,7 +312,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testHasCount(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->logins()->create();
         $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -322,7 +322,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testExists(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -332,7 +332,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testIsMethod(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $login1 = $user->intermediates()->getResults()->last()->logins()->create();
         $login2 = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -355,7 +355,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testIsNotMethod(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $login1 = $user->intermediates()->getResults()->last()->logins()->create();
         $login2 = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -365,7 +365,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testGet(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $previousLogin = $user->intermediates()->getResults()->last()->logins()->create();
         $latestLogin = $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -379,7 +379,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testCount(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->logins()->create();
         $user->intermediates()->getResults()->first()->logins()->create();
 
@@ -388,7 +388,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testAggregate(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $firstLogin = $user->intermediates()->getResults()->first()->logins()->create();
         $user->intermediates()->getResults()->last()->logins()->create();
 
@@ -398,7 +398,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testJoinConstraints(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->states()->create([
             'type' => 'foo',
             'state' => 'draft',
@@ -418,7 +418,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testMultipleAggregates(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
         $user->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
         ]);
@@ -432,8 +432,8 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testEagerLoadingWithMultipleAggregates(): void
     {
-        $user1 = User::factory()->hasIntermediates(2)->create();
-        $user2 = User::factory()->hasIntermediates(2)->create();
+        $user1 = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
+        $user2 = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
 
         $user1->intermediates()->getResults()->last()->prices()->create([
             'published_at' => '2021-05-01 00:00:00',
@@ -463,7 +463,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testWithExists(): void
     {
-        $user = User::factory()->hasIntermediates(1)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(1), 'intermediates')->create();
 
         $user = User::withExists('latest_login')->first();
         $this->assertFalse($user->latest_login_exists);
@@ -475,7 +475,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testWithExistsWithConstraintsInJoinSubSelect(): void
     {
-        $user = User::factory()->hasIntermediates(1)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(1), 'intermediates')->create();
         $user = User::withExists('foo_state')->first();
 
         $this->assertFalse($user->foo_state_exists);
@@ -490,7 +490,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testWithSoftDeletes(): void
     {
-        $user = User::factory()->hasIntermediates(1)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(1), 'intermediates')->create();
         $user->intermediates()->getResults()->first()->logins()->create();
         $user->latest_login_with_soft_deletes()->getResults();
         $this->assertNotNull($user->latest_login_with_soft_deletes()->getResults());
@@ -498,7 +498,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testWithConstraintNotInAggregate(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
 
         $previousFoo = $user->intermediates()->getResults()->last()->states()->create([
             'type' => 'foo',
@@ -521,7 +521,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testItGetsCorrectResultUsingAtLeastTwoAggregatesDistinctFromId(): void
     {
-        $user = User::factory()->hasIntermediates(2)->create();
+        $user = User::factory()->has(IntermediateFactory::new()->count(2), 'intermediates')->create();
 
         $expectedState = $user->intermediates()->getResults()->last()->states()->create([
             'state' => 'state',
@@ -579,7 +579,7 @@ class User extends Eloquent
             Intermediate::class,
             'user_id',
             'intermediate_id'
-        )->ofMany();
+        )->ofMany('id');
     }
 
     public function latest_login_with_soft_deletes(): HasOneThrough
@@ -589,12 +589,12 @@ class User extends Eloquent
             Intermediate::class,
             'user_id',
             'intermediate_id',
-        )->ofMany();
+        )->ofMany('id');
     }
 
     public function latest_login_with_shortcut(): HasOneThrough
     {
-        return $this->logins()->one()->latestOfMany();
+        return $this->logins()->one()->latestOfMany('id');
     }
 
     public function latest_login_with_invalid_aggregate(): HasOneThrough
@@ -604,7 +604,7 @@ class User extends Eloquent
 
     public function latest_login_without_global_scope(): HasOneThrough
     {
-        return $this->logins()->one()->withoutGlobalScopes()->latestOfMany();
+        return $this->logins()->one()->withoutGlobalScopes()->latestOfMany('id');
     }
 
     public function first_login(): HasOneThrough
@@ -616,7 +616,7 @@ class User extends Eloquent
     {
         return $this->logins()->one()->ofMany(
             ['id' => 'max'],
-            function ($query) {
+            constraint: function ($query) {
                 $query->join('states', 'states.intermediate_id', 'logins.intermediate_id')
                     ->where('states.type', 'foo');
             }
@@ -633,7 +633,7 @@ class User extends Eloquent
     {
         return $this->states()->one()->ofMany(
             ['id' => 'max'],
-            function ($q) {
+            constraint: function ($q) {
                 $q->where('type', 'foo');
             }
         );
@@ -644,7 +644,7 @@ class User extends Eloquent
         return $this->states()->one()->ofMany([
             'updated_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('type', 'foo');
         });
     }
@@ -659,7 +659,7 @@ class User extends Eloquent
         return $this->prices()->one()->ofMany([
             'published_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('published_at', '<', now());
         });
     }
@@ -679,7 +679,7 @@ class User extends Eloquent
         return $this->prices()->one()->withoutGlobalScopes()->ofMany([
             'published_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('published_at', '<', now());
         });
     }
@@ -729,7 +729,7 @@ class TestModel extends Eloquent
             Intermediate::class,
             'user_id',
             'intermediate_id',
-        )->ofMany();
+        )->ofMany('id');
     }
 }
 

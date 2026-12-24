@@ -6,9 +6,10 @@ namespace Hypervel\Database\Eloquent;
 
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder as QueryBuilder;
+use InvalidArgumentException;
 use UnitEnum;
 
-use function func_get_args;
+use function func_num_args;
 
 /**
  * @template TBuilder of Builder
@@ -123,9 +124,13 @@ trait HasBuilder
      *
      * @param array<array-key, array<array-key, mixed>|(callable(Relation<*, *, *>): mixed)|string>|string $relations
      * @return TBuilder
+     *
+     * @throws InvalidArgumentException
      */
     public static function with(array|string $relations): Builder
     {
-        return parent::with(...func_get_args());
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        return parent::with($relations);
     }
 }

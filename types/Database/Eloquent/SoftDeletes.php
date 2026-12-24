@@ -32,13 +32,11 @@ function test(Post $post, Article $article): void
     assertType('int', $post->comments()->restore());
     assertType('Hypervel\Types\SoftDeletes\Comment', $post->comments()->createOrRestore());
 
-    // The macro runs before a same-named scope, as in Builder::__call().
+    // The builder's method runs before a same-named scope.
     assertType('Hypervel\Types\SoftDeletes\ArticleBuilder<Hypervel\Types\SoftDeletes\Archive>', Archive::onlyTrashed());
     assertType('Hypervel\Types\SoftDeletes\ArticleBuilder<Hypervel\Types\SoftDeletes\Archive>', Archive::query()->onlyTrashed());
 
-    // Macro names are case-sensitive, and only soft-deleting models have them.
-    Post::query()->WithTrashed(); // @phpstan-ignore method.notFound (asserts macro names are case-sensitive)
-    Plain::query()->withTrashed(); // @phpstan-ignore method.notFound (asserts only soft-deleting models have the macro)
+    Plain::query()->withTrashed(); // @phpstan-ignore hypervel.softDeleteMethod (asserts a model without soft deletes is reported)
 }
 
 class Post extends Model

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Pagination\CursorPaginator;
 use Hypervel\Contracts\Pagination\Paginator;
@@ -14,7 +15,6 @@ use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
-use Hypervel\Database\MultipleRecordsFoundException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\UniqueConstraintViolationException;
@@ -23,6 +23,8 @@ use Hypervel\Pagination\LengthAwarePaginator;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\LazyCollection;
+use Stringable;
+use UnitEnum;
 
 use function array_map;
 use function array_merge;
@@ -30,7 +32,6 @@ use function array_replace;
 use function count;
 use function func_num_args;
 use function Hypervel\Support\enum_value;
-use function is_array;
 use function is_null;
 use function is_string;
 
@@ -273,20 +274,7 @@ abstract class HasOneOrManyThrough extends Relation
         return $dictionary;
     }
 
-    /**
-     * Find a related model by its primary key or return a new instance of the related model.
-     *
-     * @param array<int, Expression|string> $columns
-     * @return ($id is Model ? TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? EloquentCollection<int, TRelatedModel> : TRelatedModel))
-     */
-    public function findOrNew(mixed $id, array $columns = ['*']): EloquentCollection|Model
-    {
-        if (is_null($instance = $this->find($id, $columns))) {
-            $instance = $this->related->newInstance();
-        }
-
-        return $instance;
-    }
+    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
 
     /**
      * Get the first related model record matching the attributes or instantiate it.
@@ -466,58 +454,25 @@ abstract class HasOneOrManyThrough extends Relation
         throw (new ModelNotFoundException)->setModel($this->related::class);
     }
 
-    /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param array<int, Expression|string>|(Closure(): TValue) $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return TRelatedModel|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed
-    {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
-        }
-
-        if (! is_null($model = $this->first($columns))) {
-            return $model;
-        }
-
-        return $callback();
-    }
+    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
 
     /**
      * Find a related model by its primary key.
      *
+     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
-     * @return ($id is Model ? null|TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? EloquentCollection<int, TRelatedModel> : null|TRelatedModel))
+     * @return null|TRelatedModel
      */
-    public function find(mixed $id, array $columns = ['*']): EloquentCollection|Model|null
+    public function find(mixed $id, array $columns = ['*']): ?Model
     {
-        if (! $id instanceof Model && (is_array($id) || $id instanceof Arrayable)) {
-            return $this->findMany($id, $columns);
-        }
+        Model::ensureSingleKey($id);
 
         return $this->whereKey($id)->first($columns);
     }
 
-    /**
-     * Find a sole related model by its primary key.
-     *
-     * @param array<int, Expression|string> $columns
-     * @return TRelatedModel
-     *
-     * @throws ModelNotFoundException<TRelatedModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array $columns = ['*']): Model
-    {
-        return $this->whereKey($id)->sole($columns);
-    }
+    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
 
     /**
      * Find multiple related models by their primary keys.
@@ -540,74 +495,45 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Find a related model by its primary key or throw an exception.
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
-     * @return ($id is Model ? TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? EloquentCollection<int, TRelatedModel> : TRelatedModel))
+     * @return TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOrFail(mixed $id, array $columns = ['*']): EloquentCollection|Model
+    public function findOrFail(mixed $id, array $columns = ['*']): Model
     {
-        if ($id instanceof LazyCollection) {
-            // find() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $id = $id->eager();
-        }
-
-        $result = $this->find($id, $columns);
-
-        if ($result instanceof EloquentCollection) {
-            $id = array_map(enum_value(...), $this->parseFindIds($id));
-
-            if ($result->missingKeys($id, forDatabase: true) === []) {
-                return $result;
-            }
-        } elseif (! is_null($result)) {
-            return $result;
-        }
-
-        throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $id);
+        return $this->find($id, $columns)
+            ?? throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $id);
     }
 
     /**
-     * Find a related model by its primary key or call a callback.
+     * Find multiple related models by their primary keys or throw an exception naming the missing keys.
      *
-     * @template TValue
+     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param array<int, Expression|string> $columns
+     * @return EloquentCollection<int, TRelatedModel>
      *
-     * @param array<int, Expression|string>|(Closure(): TValue)|string $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return (
-     *     $id is Model ? TRelatedModel|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? EloquentCollection<int, TRelatedModel>|TValue
-     *         : TRelatedModel|TValue
-     *     )
-     * )
+     * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed
+    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
     {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
+        if ($ids instanceof LazyCollection) {
+            // findMany() and the comparison below both read the IDs, which a lazy source may only produce once.
+            $ids = $ids->eager();
         }
 
-        if ($id instanceof LazyCollection) {
-            // find() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $id = $id->eager();
+        $result = $this->findMany($ids, $columns);
+        $ids = array_map(enum_value(...), $this->parseFindIds($ids instanceof Model ? [$ids] : $ids));
+
+        if (($missing = $result->missingKeys($ids, forDatabase: true)) !== []) {
+            throw (new ModelNotFoundException)->setModel($this->related::class, $missing);
         }
 
-        // find() requires an array natively, unlike Laravel's untyped version.
-        $result = $this->find($id, is_array($columns) ? $columns : [$columns]);
-
-        if ($result instanceof EloquentCollection) {
-            if ($result->missingKeys($this->parseFindIds($id), forDatabase: true) === []) {
-                return $result;
-            }
-        } elseif (! is_null($result)) {
-            return $result;
-        }
-
-        return $callback();
+        return $result;
     }
+
+    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows.
 
     /**
      * Execute the query as a "select" statement.

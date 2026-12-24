@@ -3733,32 +3733,8 @@ class Builder implements BuilderContract
         return $this->where('id', '=', $id)->first($columns instanceof ExpressionContract ? [$columns] : $columns);
     }
 
-    /**
-     * Execute a query for a single record by ID or call a callback.
-     *
-     * @template TFindOrValue
-     *
-     * @param array<ExpressionContract|string>|(Closure(): TFindOrValue)|ExpressionContract|string $columns
-     * @param null|(Closure(): TFindOrValue) $callback
-     * @return TFindOrValue|TValue
-     */
-    public function findOr(mixed $id, Closure|ExpressionContract|array|string $columns = ['*'], ?Closure $callback = null): mixed
-    {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
-        }
-
-        // Inspect collection presence so a matching scalar null row is not mistaken for no row.
-        $results = $this->where('id', '=', $id)->limit(1)->get($columns);
-
-        if ($results->isNotEmpty()) {
-            return $results->first();
-        }
-
-        return $callback();
-    }
+    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows. An Eloquent
+    // builder forwards unknown methods here, so keeping it would also run it for the removed Eloquent method.
 
     /**
      * Get a single column's value from the first result of a query.
@@ -5696,12 +5672,13 @@ class Builder implements BuilderContract
     /**
      * Increment a column's value by a given amount.
      *
+     * @param float|int|numeric-string $amount
      * @param array<array-key, mixed> $extra
      * @return int<0, max>
      *
      * @throws InvalidArgumentException
      */
-    public function increment(string $column, mixed $amount = 1, array $extra = []): int
+    public function increment(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         if (! is_numeric($amount)) {
             throw new InvalidArgumentException('Non-numeric value passed to increment method.');
@@ -5745,12 +5722,13 @@ class Builder implements BuilderContract
     /**
      * Decrement a column's value by a given amount.
      *
+     * @param float|int|numeric-string $amount
      * @param array<array-key, mixed> $extra
      * @return int<0, max>
      *
      * @throws InvalidArgumentException
      */
-    public function decrement(string $column, mixed $amount = 1, array $extra = []): int
+    public function decrement(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         if (! is_numeric($amount)) {
             throw new InvalidArgumentException('Non-numeric value passed to decrement method.');

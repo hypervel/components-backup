@@ -10,6 +10,7 @@ use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Eloquent\SoftDeletingScope;
 use Hypervel\Database\SQLiteConnection;
 use Hypervel\Tests\TestCase;
+use LogicException;
 use PDO;
 
 class DatabaseSoftDeletingScopeTest extends TestCase
@@ -56,6 +57,44 @@ class DatabaseSoftDeletingScopeTest extends TestCase
         $this->assertSame('select * from "users" where "users"."deleted_at" is null', $builder->withoutTrashed()->toSql());
     }
 
+    public function testDeleteSoftDeletesWithOrWithoutTheScope(): void
+    {
+        $connection = $this->newConnection();
+
+        // Unlike Laravel, a builder without the scope soft deletes too, so only forceDelete() removes rows.
+        $this->assertSame(1, $this->newBuilder($connection)->delete());
+        $this->assertSame(2, $connection->table('users')->whereNotNull('deleted_at')->count());
+
+        $this->newBuilder($connection)->restore();
+        $this->assertSame(2, $this->newBuilder($connection, scoped: false)->delete());
+        $this->assertSame(2, $connection->table('users')->whereNotNull('deleted_at')->count());
+
+        $this->assertSame(2, $this->newBuilder($connection, scoped: false)->forceDelete());
+        $this->assertSame(0, $connection->table('users')->count());
+    }
+
+    public function testSoftDeleteMethodsRejectAModelWithoutSoftDeletes(): void
+    {
+        $builder = (new EloquentBuilder($this->newConnection()->query()))->setModel(new class extends Model {
+            protected ?string $table = 'users';
+        });
+
+        foreach (['withTrashed', 'withoutTrashed', 'onlyTrashed', 'restore', 'restoreOrCreate', 'createOrRestore'] as $method) {
+            try {
+                $builder->{$method}();
+            } catch (LogicException $exception) {
+                $this->assertStringStartsWith("{$method}() needs a model that uses soft deletes", $exception->getMessage());
+
+                continue;
+            }
+
+            $this->fail("{$method}() accepted a model without soft deletes.");
+        }
+
+        $this->assertSame(2, $builder->delete());
+        $this->assertSame(0, $builder->toBase()->count());
+    }
+
     /**
      * Create an in-memory connection with one trashed and one active user.
      */
@@ -70,7 +109,7 @@ class DatabaseSoftDeletingScopeTest extends TestCase
     }
 
     /**
-     * Create a soft deleting model builder, optionally with the scope and its extensions applied.
+     * Create a soft deleting model builder, optionally with the scope applied.
      */
     protected function newBuilder(?SQLiteConnection $connection = null, bool $scoped = true): EloquentBuilder
     {
@@ -78,9 +117,7 @@ class DatabaseSoftDeletingScopeTest extends TestCase
             ->setModel(new SoftDeletingScopeModelStub);
 
         if ($scoped) {
-            $scope = new SoftDeletingScope;
-            $builder->withGlobalScope(SoftDeletingScope::class, $scope);
-            $scope->extend($builder);
+            $builder->withGlobalScope(SoftDeletingScope::class, new SoftDeletingScope);
         }
 
         return $builder;

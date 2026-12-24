@@ -89,11 +89,11 @@ class EloquentCollectionLoadMissingTest extends DatabaseTestCase
 
     public function testLoadMissing(): void
     {
-        $posts = Post::with('comments', 'user')->get();
+        $posts = Post::with(['comments', 'user'])->get();
 
         DB::enableQueryLog();
 
-        $posts->loadMissing('comments.parent.revisions:revisions.comment_id', 'user:id');
+        $posts->loadMissing(['comments.parent.revisions:revisions.comment_id', 'user:id']);
 
         $this->assertCount(2, DB::getQueryLog());
         $this->assertTrue($posts[0]->comments[0]->relationLoaded('parent'));
@@ -101,22 +101,23 @@ class EloquentCollectionLoadMissingTest extends DatabaseTestCase
         $this->assertArrayNotHasKey('id', $posts[0]->comments[1]->parent->revisions[0]->getAttributes());
     }
 
-    public function testPositionalConstraintsDoNotTargetAnIntegerRelationshipKey(): void
+    public function testAConstraintAtAnIntegerKeyTargetsTheRelationshipWithThatName(): void
     {
         Post::resolveRelationUsing('1', static fn (Post $post) => $post->comments());
         $exclude = static fn (HasMany $comments) => $comments->whereKey(-1);
 
+        // REMOVED: the name-and-constraint pair, such as load('comments', $exclude), which this test
+        // told apart from a relationship named "1". The pair is not supported, so only the array form is left.
         foreach (['load', 'loadMissing', 'fresh'] as $method) {
-            $post = Post::findOrFail(1)->{$method}('comments', $exclude);
-            $this->assertEmpty($post->getRelation('comments'));
-            $this->assertFalse($post->relationLoaded('1'));
+            $post = Post::findOrFail(1)->{$method}(['comments', 1 => $exclude]);
+            $this->assertCount(3, $post->getRelation('comments'));
+            $this->assertEmpty($post->getRelation('1'));
 
-            $posts = Post::query()->whereKey(1)->get()->{$method}('comments', $exclude);
-            $this->assertEmpty($posts->first()->getRelation('comments'));
-            $this->assertFalse($posts->first()->relationLoaded('1'));
+            $posts = Post::query()->whereKey(1)->get()->{$method}(['comments', 1 => $exclude]);
+            $this->assertCount(3, $posts->first()->getRelation('comments'));
+            $this->assertEmpty($posts->first()->getRelation('1'));
         }
 
-        $this->assertEmpty(Post::with('comments', $exclude)->findOrFail(1)->getRelation('comments'));
         $post = Post::with(['comments', 1 => $exclude])->findOrFail(1);
         $this->assertCount(3, $post->getRelation('comments'));
         $this->assertEmpty($post->getRelation('1'));

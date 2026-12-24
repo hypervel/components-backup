@@ -95,8 +95,8 @@ class EloquentKeyTypeTest extends DatabaseTestCase
     public function testIntegerIdsFindOnlyTheMatchingModel(): void
     {
         $this->assertSame('12', Store::find(12)->code);
-        $this->assertSame(['12'], Store::find([12])->modelKeys());
-        $this->assertSame(['12'], Store::findOrFail([12])->modelKeys());
+        $this->assertSame(['12'], Store::findMany([12])->modelKeys());
+        $this->assertSame(['12'], Store::findManyOrFail([12])->modelKeys());
         $this->assertSame(['0012'], Store::whereKeyNot([12])->pluck('code')->all());
     }
 
@@ -108,7 +108,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertSame(0, Store::whereKey(false)->delete());
         $this->assertSame(4, Store::whereKeyNot(false)->count());
 
-        $this->assertSame(['0'], Store::find([false])->modelKeys());
+        $this->assertSame(['0'], Store::findMany([false])->modelKeys());
     }
 
     public function testModelsCreatedWithAnIntegerKeyChangeOnlyTheirOwnRow(): void
@@ -168,7 +168,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
         $this->assertFalse($other->order()->getResults()->store()->is($store));
         $this->assertTrue((new Collection([$store]))->contains('12'));
         $this->assertFalse((new Collection([$store]))->contains('0012'));
-        $this->assertCount(0, (new Collection([$store]))->find(['0012']));
+        $this->assertCount(0, (new Collection([$store]))->findMany(['0012']));
     }
 
     public function testEagerLoadingRetrievesOnlyMatchingModels(): void

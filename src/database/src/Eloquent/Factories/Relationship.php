@@ -46,14 +46,14 @@ class Relationship
             $this->factoryFor($relationship, $parent)->state([
                 $relationship->getMorphType() => $relationship->getMorphClass(),
                 $relationship->getForeignKeyName() => $relationship->getParentKey(),
-            ])->prependState($relationship->getQuery()->pendingAttributes)->create([], $parent);
+            ])->prependState($relationship->getQuery()->pendingAttributes)->createMany(parent: $parent);
         } elseif ($relationship instanceof HasOneOrMany) {
             $this->factoryFor($relationship, $parent)->state([
                 $relationship->getForeignKeyName() => $relationship->getParentKey(),
-            ])->prependState($relationship->getQuery()->pendingAttributes)->create([], $parent);
+            ])->prependState($relationship->getQuery()->pendingAttributes)->createMany(parent: $parent);
         } elseif ($relationship instanceof BelongsToMany) {
             $relationship->attach(
-                $this->factory->prependState($relationship->getQuery()->pendingAttributes)->create([], $parent)
+                $this->factory->prependState($relationship->getQuery()->pendingAttributes)->createMany(parent: $parent)
             );
         }
     }

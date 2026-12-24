@@ -36,7 +36,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Address', $child->address()->getRelated());
     assertType('Hypervel\Types\Relations\ChildUser', $child->address()->getParent());
     assertType('Hypervel\Database\Eloquent\Builder<*>|null', $user->address()->getOneOfManySubQuery());
-    $user->address()->ofMany(['id' => 'max'], function ($query) {
+    $user->address()->ofMany(['id' => 'max'], constraint: function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<*>', $query);
     });
 
@@ -57,7 +57,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->createManyQuietly([['title' => 'Hello']]));
     assertType('Hypervel\Database\Eloquent\Relations\HasOne<Hypervel\Types\Relations\Post, Hypervel\Types\Relations\User>', $user->latestPost());
     assertType('Hypervel\Types\Relations\Post', $user->posts()->make());
-    assertType('Hypervel\Types\Relations\Post', $user->posts()->findOrNew($post));
+    // REMOVED: findOr(), firstOr(), findOrNew() and disassociate() are not ported, and find() takes one key.
     assertType('Hypervel\Types\Relations\Post', $user->posts()->create());
     assertType('Hypervel\Types\Relations\Post|false', $user->posts()->save(new Post));
     assertType('Hypervel\Types\Relations\Post|false', $user->posts()->saveQuietly(new Post));
@@ -69,24 +69,14 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->get());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->whereIn('id', [1])->get());
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->find([1]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findMany([1]));
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findMany([1, 2, 3]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOrNew([1]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOrFail([1]));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOr([1], fn () => 42));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findOr([1], callback: fn () => 42));
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->findOrNew(1));
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findManyOrFail([1]));
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(1));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(1));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(new Role));
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(new Role));
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->findOrNew(new Role));
-    assertType('42|(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->findOr(new Role, fn (): int => 42));
-    assertType('42|(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->findOr(1, fn () => 42));
-    assertType('42|(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->findOr(1, callback: fn () => 42));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    assertType('42|(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->firstOr(fn () => 42));
-    assertType('42|(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})', $user->roles()->firstOr(callback: fn () => 42));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->firstWhere('foo'));
     assertType('Hypervel\Types\Relations\Role', $user->roles()->firstOrNew());
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
@@ -133,22 +123,12 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Car|null', $user->car()->getResults());
     assertType('Hypervel\Types\Relations\Mechanic', $user->car()->getParent());
     assertType("array<'owner', Hypervel\\Types\\Relations\\User>", $user->car()->initRelation(['owner' => $user], 'car'));
-    $user->car()->withDefault(function ($car, $owner): void {
-        assertType('Hypervel\Types\Relations\Car', $car);
-        assertType('Hypervel\Types\Relations\User', $owner);
-    });
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Car>', $user->car()->find([1]));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Car>', $user->car()->findOr([1], fn () => 42));
-    assertType('42|Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Car>', $user->car()->findOr([1], callback: fn () => 42));
+    // REMOVED: withDefault() is not ported. A relationship with no related model is null.
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Car>', $user->car()->findMany([1]));
     assertType('Hypervel\Types\Relations\Car|null', $user->car()->find(1));
     assertType('Hypervel\Types\Relations\Car|null', $user->car()->find(new Car));
     assertType('Hypervel\Types\Relations\Car', $user->car()->findOrFail(new Car));
-    assertType('42|Hypervel\Types\Relations\Car', $user->car()->findOr(new Car, fn (): int => 42));
-    assertType('42|Hypervel\Types\Relations\Car', $user->car()->findOr(1, fn () => 42));
-    assertType('42|Hypervel\Types\Relations\Car', $user->car()->findOr(1, callback: fn () => 42));
     assertType('Hypervel\Types\Relations\Car|null', $user->car()->first());
-    assertType('42|Hypervel\Types\Relations\Car', $user->car()->firstOr(fn () => 42));
-    assertType('42|Hypervel\Types\Relations\Car', $user->car()->firstOr(callback: fn () => 42));
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Car>', $user->car()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Car>', $user->car()->lazyById());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Car>', $user->car()->cursor());
@@ -181,7 +161,6 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\User', $post->user()->create());
     assertType('Hypervel\Types\Relations\Post', $post->user()->associate(new User));
     assertType('Hypervel\Types\Relations\Post', $post->user()->dissociate());
-    assertType('Hypervel\Types\Relations\Post', $post->user()->disassociate());
     assertType('Hypervel\Types\Relations\Post', $post->user()->getChild());
 
     assertType('Hypervel\Database\Eloquent\Relations\MorphOne<Hypervel\Types\Relations\Image, Hypervel\Types\Relations\Post>', $post->image());

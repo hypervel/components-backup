@@ -10,7 +10,6 @@ use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Concerns\CanBeOneOfMany;
 use Hypervel\Database\Eloquent\Relations\Concerns\ComparesRelatedModels;
-use Hypervel\Database\Eloquent\Relations\Concerns\SupportsDefaultModels;
 use Hypervel\Database\Query\JoinClause;
 
 use function is_null;
@@ -26,21 +25,24 @@ class MorphOne extends MorphOneOrMany implements SupportsPartialRelations
     use CanBeOneOfMany;
     use ComparesRelatedModels;
 
-    /** @use SupportsDefaultModels<TRelatedModel, TDeclaringModel> */
-    use SupportsDefaultModels;
+    // Hypervel does not support withDefault(): a missing related model is null, read as $post->author?->name.
 
     public function getResults()
     {
         if (is_null($this->getParentKey())) {
-            return $this->getDefaultFor($this->parent);
+            return null;
         }
 
-        return $this->query->first() ?: $this->getDefaultFor($this->parent);
+        return $this->query->first();
     }
 
     public function initRelation(array $models, string $relation): array
     {
-        return $this->initializeDefaultRelation($models, $relation);
+        foreach ($models as $model) {
+            $model->setRelation($relation, null);
+        }
+
+        return $models;
     }
 
     public function match(array $models, EloquentCollection $results, string $relation): array
@@ -87,22 +89,6 @@ class MorphOne extends MorphOneOrMany implements SupportsPartialRelations
         $join
             ->on($this->qualifySubSelectColumn($this->morphType), '=', $this->qualifyRelatedColumn($this->getMorphType()))
             ->on($this->qualifySubSelectColumn($this->foreignKey), '=', $this->qualifyRelatedColumn($this->getForeignKeyName()));
-    }
-
-    /**
-     * Make a new related instance for the given model.
-     *
-     * @param TDeclaringModel $parent
-     * @return TRelatedModel
-     */
-    public function newRelatedInstanceFor(Model $parent): Model
-    {
-        return tap($this->related->newInstance(), function ($instance) use ($parent) {
-            $instance->setAttribute($this->getForeignKeyName(), $parent->{$this->localKey})
-                ->setAttribute($this->getMorphType(), $this->morphClass);
-
-            $this->applyInverseRelationToModel($instance, $parent);
-        });
     }
 
     /**

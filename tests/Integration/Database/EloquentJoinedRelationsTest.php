@@ -62,7 +62,7 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
         ]);
     }
 
-    public function testJoinedLoadsMatchOrdinaryEagerLoadingWithSharedOwnersScopesAndDefaults(): void
+    public function testJoinedLoadsMatchOrdinaryEagerLoadingWithSharedOwnersAndScopes(): void
     {
         $query = Book::where('id', '>', 0)->orderBy('id');
         $expected = (clone $query)->with(['author:id,name', 'editor' => fn ($relation) => $relation->withTrashed()->select('id', 'name')->where('name', 'Ben')])->get();
@@ -81,7 +81,7 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
         $this->assertSame(['Jane', 'Ben'], $retrieved);
         $this->assertSame($expected->toArray(), $books->toArray());
         $this->assertSame($books[0]->author, $books[1]->author);
-        $this->assertSame('Guest', $books[2]->author->name);
+        $this->assertNull($books[2]->author);
         $this->assertNull($books[2]->editor);
     }
 
@@ -89,11 +89,11 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
     {
         $seen = [];
         DB::enableQueryLog();
-        $book = Book::with('author.books', 'editor')->withJoined('author:id,name', function (BelongsTo $relation) use (&$seen): void {
+        $book = Book::with(['author.books', 'editor'])->withJoined(['author:id,name' => function (BelongsTo $relation) use (&$seen): void {
             $relation->afterQuery(function (Collection $authors) use (&$seen): void {
                 $seen = $authors->first()->getRelation('books')->modelKeys();
             });
-        })->select('id', 'author_id', 'editor_id')->findOrFail(1);
+        }])->select('id', 'author_id', 'editor_id')->findOrFail(1);
 
         $this->assertCount(3, DB::getQueryLog());
         $this->assertNull($book->getRelation('editor'));
@@ -129,10 +129,10 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
     public function testCountAndLaterPagesUseTheOriginalQueryAndRunConstraintsOncePerPage(): void
     {
         $calls = 0;
-        $query = Book::withJoined('author:id,name', function (BelongsTo $relation) use (&$calls): void {
+        $query = Book::withJoined(['author:id,name' => function (BelongsTo $relation) use (&$calls): void {
             ++$calls;
             $relation->withTrashed();
-        })->orderBy('id');
+        }])->orderBy('id');
 
         DB::enableQueryLog();
         $first = (clone $query)->paginate(2, page: 1);
@@ -155,7 +155,7 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
         $this->assertSame(['id' => 1], (clone $query)->with('author:id')->first()->author->getAttributes());
 
         $book = $query->where(fn (Builder $nested) => $nested->with(['author' => fn ($relation) => $relation->where('name', 'Ben')]))->first();
-        $this->assertFalse($book->author->exists);
+        $this->assertNull($book->author);
     }
 
     public function testRelatedQueryHooksUseOrdinaryEagerLoadingWithoutRepeatingTheFactoryOrConstraint(): void
@@ -172,10 +172,10 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
         });
 
         DB::enableQueryLog();
-        $book = Book::withJoined('writer:id,name', function (BelongsTo $relation) use (&$calls): void {
+        $book = Book::withJoined(['writer:id,name' => function (BelongsTo $relation) use (&$calls): void {
             $calls[] = 'constraint';
             $relation->withTrashed();
-        })->findOrFail(3);
+        }])->findOrFail(3);
 
         $this->assertSame('Ben', $book->writer->name);
         $this->assertSame(['factory', 'constraint', 'query'], $calls);
@@ -209,13 +209,13 @@ class EloquentJoinedRelationsTest extends DatabaseTestCase
     public function testJoinedLoadsRejectConstraintsThatLimitTheWholeSubquery(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        Book::withJoined('author:id,name', fn ($relation) => $relation->limit(1))->get();
+        Book::withJoined(['author:id,name' => fn ($relation) => $relation->limit(1)])->get();
     }
 
     public function testJoinedLoadsRejectOrderingTheRelatedTable(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        Book::withJoined('author:id,name', fn ($relation) => $relation->orderBy('name'))->get();
+        Book::withJoined(['author:id,name' => fn ($relation) => $relation->orderBy('name')])->get();
     }
 }
 
@@ -239,7 +239,7 @@ class Book extends Model
      */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(Author::class)->withDefault(['name' => 'Guest']);
+        return $this->belongsTo(Author::class);
     }
 
     /**

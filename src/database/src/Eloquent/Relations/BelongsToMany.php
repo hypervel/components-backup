@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Pagination\CursorPaginator;
 use Hypervel\Contracts\Pagination\Paginator;
@@ -17,7 +18,6 @@ use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithPivotTable;
 use Hypervel\Database\Eloquent\Relations\Concerns\SupportsPivotInverseRelations;
-use Hypervel\Database\MultipleRecordsFoundException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\UniqueConstraintViolationException;
@@ -29,6 +29,8 @@ use Hypervel\Support\LazyCollection;
 use Hypervel\Support\StrCache;
 use InvalidArgumentException;
 use SortDirection;
+use Stringable;
+use UnitEnum;
 
 use function array_filter;
 use function array_keys;
@@ -522,9 +524,10 @@ class BelongsToMany extends Relation
     /**
      * Set a "where in" clause for a pivot table column.
      *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function wherePivotIn(Expression|string $column, mixed $values, string $boolean = 'and', bool $not = false): static
+    public function wherePivotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
     {
         return $this->addPivotConstraint('whereIn', [$column, $values, $boolean, $not]);
     }
@@ -582,9 +585,10 @@ class BelongsToMany extends Relation
     /**
      * Set an "or where in" clause for a pivot table column.
      *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function orWherePivotIn(Expression|string $column, mixed $values): static
+    public function orWherePivotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values): static
     {
         return $this->wherePivotIn($column, $values, 'or');
     }
@@ -592,9 +596,10 @@ class BelongsToMany extends Relation
     /**
      * Set a "where not in" clause for a pivot table column.
      *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function wherePivotNotIn(Expression|string $column, mixed $values, string $boolean = 'and'): static
+    public function wherePivotNotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and'): static
     {
         return $this->wherePivotIn($column, $values, $boolean, true);
     }
@@ -602,9 +607,10 @@ class BelongsToMany extends Relation
     /**
      * Set an "or where not in" clause for a pivot table column.
      *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>>|Builder<*>|(Closure(QueryBuilder): mixed)|QueryBuilder|Relation<*, *, *> $values
      * @return $this
      */
-    public function orWherePivotNotIn(Expression|string $column, mixed $values): static
+    public function orWherePivotNotIn(Expression|string $column, Arrayable|array|Builder|Closure|QueryBuilder|Relation $values): static
     {
         return $this->wherePivotNotIn($column, $values, 'or');
     }
@@ -670,26 +676,7 @@ class BelongsToMany extends Relation
         return $this->orderBy($this->qualifyPivotColumn($column), SortDirection::Descending);
     }
 
-    /**
-     * Find a related model by its primary key or return a new instance of the related model.
-     *
-     * @param array<int, Expression|string> $columns
-     * @return (
-     *     $id is Model ? TRelatedModel : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? EloquentCollection<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : TRelatedModel
-     *     )
-     * )
-     */
-    public function findOrNew(mixed $id, array $columns = ['*']): EloquentCollection|Model
-    {
-        if (is_null($instance = $this->find($id, $columns))) {
-            $instance = $this->related->newInstance();
-        }
-
-        return $instance;
-    }
+    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
 
     /**
      * Get the first related model record matching the attributes or instantiate it.
@@ -859,37 +846,20 @@ class BelongsToMany extends Relation
     /**
      * Find a related model by its primary key.
      *
+     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
-     * @return (
-     *     $id is Model ? (TRelatedModel&object{TAccessor: TPivotModel})|null : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? EloquentCollection<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : (TRelatedModel&object{TAccessor: TPivotModel})|null
-     *     )
-     * )
+     * @return null|(object{TAccessor: TPivotModel}&TRelatedModel)
      */
-    public function find(mixed $id, array $columns = ['*']): EloquentCollection|Model|null
+    public function find(mixed $id, array $columns = ['*']): ?Model
     {
-        if (! $id instanceof Model && (is_array($id) || $id instanceof Arrayable)) {
-            return $this->findMany($id, $columns);
-        }
+        Model::ensureSingleKey($id);
 
         return $this->whereKey($id)->first($columns);
     }
 
-    /**
-     * Find a sole related model by its primary key.
-     *
-     * @param array<int, Expression|string> $columns
-     * @return object{TAccessor: TPivotModel}&TRelatedModel
-     *
-     * @throws ModelNotFoundException<TRelatedModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array $columns = ['*']): Model
-    {
-        return $this->whereKey($id)->sole($columns);
-    }
+    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
 
     /**
      * Find multiple related models by their primary keys.
@@ -912,73 +882,40 @@ class BelongsToMany extends Relation
     /**
      * Find a related model by its primary key or throw an exception.
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<int, Expression|string> $columns
-     * @return (
-     *     $id is Model ? TRelatedModel&object{TAccessor: TPivotModel} : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? EloquentCollection<int, TRelatedModel&object{TAccessor: TPivotModel}>
-     *         : TRelatedModel&object{TAccessor: TPivotModel}
-     *     )
-     * )
+     * @return object{TAccessor: TPivotModel}&TRelatedModel
      *
      * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOrFail(mixed $id, array $columns = ['*']): EloquentCollection|Model
+    public function findOrFail(mixed $id, array $columns = ['*']): Model
     {
-        $ids = $this->parseFindIds($id);
-        $result = $this->find($ids, $columns);
-
-        if ($result instanceof EloquentCollection) {
-            $ids = array_map(enum_value(...), $ids);
-
-            if ($result->missingKeys($ids, forDatabase: true) === []) {
-                return $result;
-            }
-        } elseif (! is_null($result)) {
-            return $result;
-        }
-
-        throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $ids);
+        return $this->find($id, $columns)
+            ?? throw (new ModelNotFoundException)->setModel($this->related::class, $id instanceof Model ? $id->getKey() : $id);
     }
 
     /**
-     * Find a related model by its primary key or call a callback.
+     * Find multiple related models by their primary keys or throw an exception naming the missing keys.
      *
-     * @template TValue
+     * @param array<mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param array<int, Expression|string> $columns
+     * @return EloquentCollection<int, object{TAccessor: TPivotModel}&TRelatedModel>
      *
-     * @param array<int, Expression|string>|(Closure(): TValue)|string $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return (
-     *     $id is Model ? (TRelatedModel&object{TAccessor: TPivotModel})|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? EloquentCollection<int, TRelatedModel&object{TAccessor: TPivotModel}>|TValue
-     *         : (TRelatedModel&object{TAccessor: TPivotModel})|TValue
-     *     )
-     * )
+     * @throws ModelNotFoundException<TRelatedModel>
      */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed
+    public function findManyOrFail(Arrayable|array $ids, array $columns = ['*']): EloquentCollection
     {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
+        $ids = $this->parseFindIds($ids instanceof Model ? [$ids] : $ids);
+        $result = $this->findMany($ids, $columns);
 
-            $columns = ['*'];
+        if (($missing = $result->missingKeys(array_map(enum_value(...), $ids), forDatabase: true)) !== []) {
+            throw (new ModelNotFoundException)->setModel($this->related::class, $missing);
         }
 
-        $id = $this->parseFindIds($id);
-
-        // find() requires an array natively, unlike Laravel's untyped version.
-        $result = $this->find($id, is_array($columns) ? $columns : [$columns]);
-
-        if ($result instanceof EloquentCollection) {
-            if ($result->missingKeys($id, forDatabase: true) === []) {
-                return $result;
-            }
-        } elseif (! is_null($result)) {
-            return $result;
-        }
-
-        return $callback();
+        return $result;
     }
+
+    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows.
 
     /**
      * Add a basic where clause to the query, and return the first result.
@@ -1025,29 +962,7 @@ class BelongsToMany extends Relation
         throw (new ModelNotFoundException)->setModel($this->related::class);
     }
 
-    /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param array<int, Expression|string>|(Closure(): TValue) $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return (object{TAccessor: TPivotModel}&TRelatedModel)|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed
-    {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
-        }
-
-        if (! is_null($model = $this->first($columns))) {
-            return $model;
-        }
-
-        return $callback();
-    }
+    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
 
     /**
      * Get the results of the relationship.

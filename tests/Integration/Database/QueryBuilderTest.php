@@ -897,16 +897,10 @@ class QueryBuilderTest extends DatabaseTestCase
         $this->assertSame([null, '', '0', 'later'], DB::table('fetch_values')->orderBy('id')->pluck('value')->all());
         $this->assertSame('later', DB::table('fetch_values')->select('value')->fetchUsing(PDO::FETCH_COLUMN)->find(4));
 
-        $fallbackCalled = false;
         $nullQuery = DB::table('fetch_values')->select('value')->fetchUsing(PDO::FETCH_COLUMN);
 
         $this->assertNull($nullQuery->clone()->where('id', 1)->firstOrFail());
-        $this->assertNull($nullQuery->clone()->findOr(1, function () use (&$fallbackCalled) {
-            $fallbackCalled = true;
-
-            return 'fallback';
-        }));
-        $this->assertFalse($fallbackCalled);
+        // REMOVED: the findOr() assertion - Hypervel has no findOr().
     }
 
     public function testShapeOwningTerminalsIgnoreCustomFetchModes(): void

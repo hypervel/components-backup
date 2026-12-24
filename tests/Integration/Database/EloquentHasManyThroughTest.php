@@ -786,7 +786,7 @@ class Category extends Model
      */
     public function latestGrandchild(): HasOneThrough
     {
-        return $this->grandchildren()->one()->latestOfMany();
+        return $this->grandchildren()->one()->latestOfMany('id');
     }
 
     /**
@@ -794,7 +794,7 @@ class Category extends Model
      */
     public function latestSubProduct(): HasOneThrough
     {
-        return $this->hasOneThrough(Product::class, self::class, 'parent_id')->latestOfMany();
+        return $this->hasOneThrough(Product::class, self::class, 'parent_id')->latestOfMany('id');
     }
 }
 

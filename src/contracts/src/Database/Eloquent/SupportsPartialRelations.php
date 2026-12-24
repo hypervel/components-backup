@@ -14,11 +14,11 @@ interface SupportsPartialRelations
     /**
      * Indicate that the relation is a single result of a larger one-to-many relationship.
      *
-     * @param null|array<string, string>|string $column
-     * @param null|(Closure(Builder<*>): mixed)|string $aggregate
+     * @param array<string, string>|string $column a column, or a map of columns to their aggregates
+     * @param null|(Closure(Builder<*>): mixed) $constraint
      * @return $this
      */
-    public function ofMany(array|string|null $column = 'id', string|Closure|null $aggregate = 'MAX', ?string $relation = null): static;
+    public function ofMany(array|string $column, string $aggregate = 'MAX', ?string $relation = null, ?Closure $constraint = null): static;
 
     /**
      * Determine whether the relationship is a one-of-many relationship.

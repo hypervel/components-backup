@@ -68,7 +68,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testHasManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::all();
 
         foreach ($users as $user) {
@@ -82,7 +82,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testHasManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::with('posts')->get();
 
         foreach ($users as $user) {
@@ -97,7 +97,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testHasLatestOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::all();
 
         foreach ($users as $user) {
@@ -111,7 +111,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testHasLatestOfManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::with('lastPost')->get();
 
         foreach ($users as $user) {
@@ -124,7 +124,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testOneOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::all();
 
         foreach ($users as $user) {
@@ -138,7 +138,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
 
     public function testOneOfManyInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        HasManyInverseUserModel::factory()->count(3)->withPosts()->create();
+        HasManyInverseUserModel::factory()->count(3)->withPosts()->createMany();
         $users = HasManyInverseUserModel::with('firstPost')->get();
 
         foreach ($users as $user) {
@@ -211,7 +211,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
     {
         $user = HasManyInverseUserModel::create();
 
-        $posts = HasManyInversePostModel::factory()->count(3)->create();
+        $posts = HasManyInversePostModel::factory()->count(3)->createMany();
 
         foreach ($posts as $post) {
             $this->assertTrue($user->isNot($post->user()->getResults()));
@@ -265,7 +265,7 @@ class HasManyInverseUserModel extends Model
 
     public function lastPost(): HasOne
     {
-        return $this->hasOne(HasManyInversePostModel::class, 'user_id')->latestOfMany()->inverse('user');
+        return $this->hasOne(HasManyInversePostModel::class, 'user_id')->latestOfMany('id')->inverse('user');
     }
 
     public function firstPost(): HasOne
@@ -286,7 +286,7 @@ class HasManyInverseUserModelFactory extends Factory
     public function withPosts(int $count = 3): static
     {
         return $this->afterCreating(function (HasManyInverseUserModel $model) use ($count) {
-            HasManyInversePostModel::factory()->recycle($model)->count($count)->create();
+            HasManyInversePostModel::factory()->recycle($model)->count($count)->createMany();
         });
     }
 }

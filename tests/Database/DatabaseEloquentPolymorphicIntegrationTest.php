@@ -165,27 +165,8 @@ class DatabaseEloquentPolymorphicIntegrationTest extends TestCase
         $this->assertEquals(2, $likes[2]->likeable->likes_count);
     }
 
-    public function testFindOrNewReturnsNewMorphModelWithMorphKeysSet(): void
-    {
-        $post = $this->createPost();
-
-        $comment = $post->comments()->findOrNew(999);
-
-        $this->assertFalse($comment->exists);
-        $this->assertSame($post->id, $comment->commentable_id);
-        $this->assertSame(Post::class, $comment->commentable_type);
-    }
-
-    public function testFindOrNewReturnsExistingMorphModel(): void
-    {
-        $post = $this->createPost();
-        $existing = $post->comments()->create(['body' => 'foo', 'user_id' => 1]);
-
-        $comment = $post->comments()->findOrNew($existing->id);
-
-        $this->assertTrue($comment->exists);
-        $this->assertSame($existing->id, $comment->id);
-    }
+    // REMOVED: testFindOrNewReturnsNewMorphModelWithMorphKeysSet and testFindOrNewReturnsExistingMorphModel -
+    // Hypervel has no findOrNew(); write find($id) ?? $relation->make().
 
     public function testFirstOrNewReturnsNewMorphModelWithMorphKeysSet(): void
     {

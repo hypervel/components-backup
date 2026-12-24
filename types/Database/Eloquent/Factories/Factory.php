@@ -40,7 +40,7 @@ assertType('UserFactory', UserFactory::new(function ($attributes) {
 
 assertType('array<string, mixed>', $factory->definition());
 
-assertType('UserFactory', $factory::times(10));
+// REMOVED: times() is not ported. count() is the one way to say how many.
 
 assertType('UserFactory', $factory->configure());
 
@@ -52,28 +52,13 @@ assertType('array<int|string, mixed>', $factory->raw(function ($attributes) {
     return ['string' => 'string'];
 }));
 
-assertType('User', $factory->createOne());
-assertType('User', $factory->createOne(['string' => 'string']));
-assertType('User', $factory->createOne(function ($attributes) {
-    assertType('array<mixed>', $attributes);
-
-    return ['string' => 'string'];
-}));
-
-assertType('User', $factory->createOneQuietly());
-assertType('User', $factory->createOneQuietly(['string' => 'string']));
-assertType('User', $factory->createOneQuietly(function ($attributes) {
-    assertType('array<mixed>', $attributes);
-
-    return ['string' => 'string'];
-}));
+// REMOVED: createOne(), createOneQuietly() and makeOne() are not ported. create(), createQuietly()
+// and make() always build one model, and the many forms take records or the count, never an int.
 
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createMany([['string' => 'string']]));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createMany(3));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createMany());
 
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createManyQuietly([['string' => 'string']]));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createManyQuietly(3));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createManyQuietly());
 
 assertType('User', $factory->create());
@@ -92,16 +77,8 @@ assertType('User', $factory->createQuietly(function ($attributes) {
     return ['string' => 'string'];
 }));
 
-assertType('Closure(): (Hypervel\Database\Eloquent\Collection<int, User>|User)', $factory->lazy());
-assertType('Closure(): (Hypervel\Database\Eloquent\Collection<int, User>|User)', $factory->lazy(['string' => 'string']));
-
-assertType('User', $factory->makeOne());
-assertType('User', $factory->makeOne(['string' => 'string']));
-assertType('User', $factory->makeOne(function ($attributes) {
-    assertType('array<mixed>', $attributes);
-
-    return ['string' => 'string'];
-}));
+assertType('Closure(): User', $factory->lazy());
+assertType('Closure(): User', $factory->lazy(['string' => 'string']));
 
 assertType('User', $factory->make());
 assertType('User', $factory->make(['string' => 'string']));
@@ -138,13 +115,13 @@ $factory->has(
 );
 
 assertType('UserFactory', $factory->hasAttached($factory, ['string' => 'string']));
-assertType('UserFactory', $factory->hasAttached($factory->createOne(), ['string' => 'string']));
-assertType('UserFactory', $factory->hasAttached($factory->createOne(), function () {
+assertType('UserFactory', $factory->hasAttached($factory->create(), ['string' => 'string']));
+assertType('UserFactory', $factory->hasAttached($factory->create(), function () {
     return ['string' => 'string'];
 }));
 
 assertType('UserFactory', $factory->for($factory));
-assertType('UserFactory', $factory->for($factory->createOne()));
+assertType('UserFactory', $factory->for($factory->create()));
 
 assertType('UserFactory', $factory->afterMaking(function ($user) {
     assertType('User', $user);

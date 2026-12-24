@@ -63,7 +63,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphOneInverseImageModel::factory(6)->create();
+        MorphOneInverseImageModel::factory()->count(6)->createMany();
         $posts = MorphOneInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -76,7 +76,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphOneInverseImageModel::factory(6)->create();
+        MorphOneInverseImageModel::factory()->count(6)->createMany();
         $posts = MorphOneInversePostModel::with('image')->get();
 
         foreach ($posts as $post) {
@@ -89,7 +89,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
     public function testMorphOneGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
-        MorphOneInverseImageModel::factory(6)->create();
+        MorphOneInverseImageModel::factory()->count(6)->createMany();
         $posts = MorphOneInversePostModel::all();
 
         foreach ($posts as $post) {
@@ -102,7 +102,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
 
     public function testMorphOneGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded(): void
     {
-        MorphOneInverseImageModel::factory(6)->create();
+        MorphOneInverseImageModel::factory()->count(6)->createMany();
         $posts = MorphOneInversePostModel::with('guessedImage')->get();
 
         foreach ($posts as $post) {

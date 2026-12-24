@@ -6,6 +6,7 @@ namespace Hypervel\Database\Eloquent;
 
 use BadMethodCallException;
 use Closure;
+use DateTimeInterface;
 use Exception;
 use Hypervel\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Hypervel\Contracts\Database\Eloquent\SupportsPartialRelations;
@@ -33,6 +34,7 @@ use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Str;
 use Hypervel\Support\Traits\ForwardsCalls;
 use InvalidArgumentException;
+use LogicException;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
@@ -54,7 +56,6 @@ use function array_slice;
 use function array_unique;
 use function array_unshift;
 use function array_values;
-use function call_user_func;
 use function count;
 use function explode;
 use function func_get_args;
@@ -70,6 +71,7 @@ use function is_object;
 use function is_string;
 use function method_exists;
 use function preg_match;
+use function sprintf;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
@@ -83,10 +85,6 @@ use function substr;
  * Keep toBase() and getQuery() unparameterized because raw queries return stdClass rows.
  *
  * @template TModel of Model
- *
- * @property-read $this|HigherOrderBuilderProxy $orWhere
- * @property-read $this|HigherOrderBuilderProxy $whereNot
- * @property-read $this|HigherOrderBuilderProxy $orWhereNot
  *
  * @method $this whereCan(UnitEnum|string $ability, mixed $user = null)
  * @method $this withCan(UnitEnum|string|list<UnitEnum|string> $abilities, mixed $user = null)
@@ -164,27 +162,6 @@ class Builder implements BuilderContract
 
     /** @var array<string, bool> */
     private static array $acceptsArrayRows = [];
-
-    /**
-     * All of the locally registered builder macros.
-     *
-     * @var array<string, callable>
-     */
-    protected array $localMacros = [];
-
-    /**
-     * A replacement for the typical delete function.
-     */
-    protected ?Closure $onDelete = null;
-
-    /**
-     * The properties that should be returned from query builder.
-     *
-     * @var list<string>
-     */
-    protected array $propertyPassthru = [
-        'from',
-    ];
 
     /**
      * The methods that should be returned from query builder.
@@ -289,9 +266,8 @@ class Builder implements BuilderContract
     {
         $this->scopes[$identifier] = $scope;
 
-        if (method_exists($scope, 'extend')) {
-            $scope->extend($this);
-        }
+        // Unlike Laravel, a scope cannot add methods to the builder through an extend() method. Methods
+        // for a model's queries belong on its builder class, or in a builder macro.
 
         return $this;
     }
@@ -362,9 +338,12 @@ class Builder implements BuilderContract
     /**
      * Add a where clause on the primary key to the query.
      *
+     * Takes one key or model, a list of keys or models, or a subquery that selects keys.
+     *
+     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function whereKey(mixed $id, string $boolean = 'and', bool $not = false): static
+    public function whereKey(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id, string $boolean = 'and', bool $not = false): static
     {
         if ($id instanceof Model) {
             $id = $id->getKeyForDatabase();
@@ -399,11 +378,12 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Add a where clause on the primary key to the query.
+     * Add a "where not" clause on the primary key to the query.
      *
+     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function whereKeyNot(mixed $id, string $boolean = 'and'): static
+    public function whereKeyNot(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id, string $boolean = 'and'): static
     {
         return $this->whereKey($id, $boolean, true);
     }
@@ -411,9 +391,10 @@ class Builder implements BuilderContract
     /**
      * Add an "or where" clause on the primary key to the query.
      *
+     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function orWhereKey(mixed $id): static
+    public function orWhereKey(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id): static
     {
         return $this->whereKey($id, 'or');
     }
@@ -421,20 +402,15 @@ class Builder implements BuilderContract
     /**
      * Add an "or where not" clause on the primary key to the query.
      *
+     * @param null|array<array-key, mixed>|Arrayable<array<array-key, mixed>>|bool|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
-    public function orWhereKeyNot(mixed $id): static
+    public function orWhereKeyNot(Arrayable|array|bool|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum|null $id): static
     {
         return $this->whereKeyNot($id, 'or');
     }
 
-    /**
-     * Exclude the given models from the query results.
-     */
-    public function except(mixed $models): static
-    {
-        return $this->whereKeyNot($models instanceof Model ? $models : Collection::wrap($models));
-    }
+    // Unlike Laravel, there is no except(): it is a second name for whereKeyNot(), which takes the same models.
 
     /**
      * Add a basic where clause to the query.
@@ -699,31 +675,20 @@ class Builder implements BuilderContract
     /**
      * Find a model by its primary key.
      *
+     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
-     * @return ($id is Model ? null|TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? Collection<int, TModel> : null|TModel))
+     * @return null|TModel
      */
-    public function find(mixed $id, array|string $columns = ['*']): Model|Collection|null
+    public function find(mixed $id, array|string $columns = ['*']): ?Model
     {
-        if (! $id instanceof Model && (is_array($id) || $id instanceof Arrayable)) {
-            return $this->findMany($id, $columns);
-        }
+        Model::ensureSingleKey($id);
 
         return $this->whereKey($id)->first($columns);
     }
 
-    /**
-     * Find a sole model by its primary key.
-     *
-     * @param array<array-key, Expression|string>|string $columns
-     * @return TModel
-     *
-     * @throws ModelNotFoundException<TModel>
-     * @throws MultipleRecordsFoundException
-     */
-    public function findSole(mixed $id, array|string $columns = ['*']): Model
-    {
-        return $this->whereKey($id)->sole($columns);
-    }
+    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
 
     /**
      * Find multiple models by their primary keys.
@@ -747,93 +712,44 @@ class Builder implements BuilderContract
     /**
      * Find a model by its primary key or throw an exception.
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
-     * @return ($id is Model ? TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? Collection<int, TModel> : TModel))
+     * @return TModel
      *
      * @throws ModelNotFoundException<TModel>
      */
-    public function findOrFail(mixed $id, array|string $columns = ['*']): Model|Collection
+    public function findOrFail(mixed $id, array|string $columns = ['*']): Model
     {
-        if ($id instanceof LazyCollection) {
-            // find() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $id = $id->eager();
+        return $this->find($id, $columns)
+            ?? throw (new ModelNotFoundException)->setModel($this->model::class, $id instanceof Model ? $id->getKey() : $id);
+    }
+
+    /**
+     * Find multiple models by their primary keys or throw an exception naming the missing keys.
+     *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param array<array-key, Expression|string>|string $columns
+     * @return Collection<int, TModel>
+     *
+     * @throws ModelNotFoundException<TModel>
+     */
+    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']): Collection
+    {
+        if ($ids instanceof LazyCollection) {
+            // findMany() and the comparison below both read the IDs, which a lazy source may only produce once.
+            $ids = $ids->eager();
         }
 
-        $result = $this->find($id, $columns);
+        $result = $this->findMany($ids, $columns);
 
-        if ($result instanceof Collection) {
-            if (($missing = $result->missingKeys($this->normalizeFindIds($id), forDatabase: true)) !== []) {
-                throw (new ModelNotFoundException)->setModel($this->model::class, $missing);
-            }
-
-            return $result;
-        }
-
-        if (is_null($result)) {
-            throw (new ModelNotFoundException)->setModel(
-                $this->model::class,
-                $id instanceof Model ? $id->getKey() : $id
-            );
+        if (($missing = $result->missingKeys($this->normalizeFindIds($ids instanceof Model ? [$ids] : $ids), forDatabase: true)) !== []) {
+            throw (new ModelNotFoundException)->setModel($this->model::class, $missing);
         }
 
         return $result;
     }
 
-    /**
-     * Find a model by its primary key or return fresh model instance.
-     *
-     * @param array<array-key, Expression|string>|string $columns
-     * @return ($id is Model ? TModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? Collection<int, TModel> : TModel))
-     */
-    public function findOrNew(mixed $id, array|string $columns = ['*']): Model|Collection
-    {
-        if (! is_null($model = $this->find($id, $columns))) {
-            return $model;
-        }
-
-        return $this->newModelInstance();
-    }
-
-    /**
-     * Find a model by its primary key or call a callback.
-     *
-     * @template TValue
-     *
-     * @param array<array-key, Expression|string>|(Closure(): TValue)|string $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return (
-     *     $id is Model ? TModel|TValue : (
-     *         $id is (Arrayable<array<array-key, mixed>>|array<mixed>)
-     *         ? Collection<int, TModel>|TValue
-     *         : TModel|TValue
-     *     )
-     * )
-     */
-    public function findOr(mixed $id, Closure|array|string $columns = ['*'], ?Closure $callback = null): mixed
-    {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
-        }
-
-        if ($id instanceof LazyCollection) {
-            // find() and the comparison below both read the IDs, which a lazy source may only produce once.
-            $id = $id->eager();
-        }
-
-        $result = $this->find($id, $columns);
-
-        if ($result instanceof Collection) {
-            if ($result->missingKeys($this->normalizeFindIds($id), forDatabase: true) === []) {
-                return $result;
-            }
-        } elseif ($result !== null) {
-            return $result;
-        }
-
-        return $callback();
-    }
+    // Unlike Laravel, there is no findOrNew() or findOr(): write find($id) ?? ..., which the analyzer narrows.
 
     /**
      * Normalize the given identifiers into a comparable list of keys.
@@ -970,29 +886,7 @@ class Builder implements BuilderContract
         throw (new ModelNotFoundException)->setModel($this->model::class);
     }
 
-    /**
-     * Execute the query and get the first result or call a callback.
-     *
-     * @template TValue
-     *
-     * @param array<array-key, Expression|string>|(Closure(): TValue) $columns
-     * @param null|(Closure(): TValue) $callback
-     * @return TModel|TValue
-     */
-    public function firstOr(Closure|array $columns = ['*'], ?Closure $callback = null): mixed
-    {
-        if ($columns instanceof Closure) {
-            $callback = $columns;
-
-            $columns = ['*'];
-        }
-
-        if (! is_null($model = $this->first($columns))) {
-            return $model;
-        }
-
-        return $callback();
-    }
+    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
 
     /**
      * Execute the query and get the first result if it's the sole matching record.
@@ -1173,20 +1067,15 @@ class Builder implements BuilderContract
             }
 
             $relation = $this->getRelation($name);
-            $keys = null;
 
             if ($relation::class === BelongsTo::class && ($keys = $relation->constrainArrayBatch($batch)) !== null) {
                 $constraints($relation);
-                $owners = $relation->matchArrayKeys($keys);
+                $batch->relations[$name] = $relation->matchArrayKeys($keys);
 
-                if ($owners !== null) {
-                    $batch->relations[$name] = $owners;
-
-                    continue;
-                }
+                continue;
             }
 
-            // Resume from this relation. Replaying factories or constraints could issue queries twice.
+            // Resume from this relation with the instance already built. Calling its relation method again could issue queries twice.
             $models = $this->hydrate($batch->rows)->all();
 
             foreach ($batch->relations as $loaded => $matches) {
@@ -1195,10 +1084,8 @@ class Builder implements BuilderContract
                 }
             }
 
-            if ($keys === null) {
-                $relation->addEagerConstraints($models);
-                $constraints($relation);
-            }
+            $relation->addEagerConstraints($models);
+            $constraints($relation);
 
             $models = $relation->match($relation->initRelation($models, $name), $relation->getEager(), $name);
         }
@@ -1797,9 +1684,10 @@ class Builder implements BuilderContract
     /**
      * Increment a column's value by a given amount.
      *
+     * @param float|int|numeric-string $amount
      * @param array<array-key, mixed> $extra
      */
-    public function increment(string $column, mixed $amount = 1, array $extra = []): int
+    public function increment(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         $builder = $this->applyScopes()->withoutGlobalScopes();
 
@@ -1813,9 +1701,10 @@ class Builder implements BuilderContract
     /**
      * Decrement a column's value by a given amount.
      *
+     * @param float|int|numeric-string $amount
      * @param array<array-key, mixed> $extra
      */
-    public function decrement(string $column, mixed $amount = 1, array $extra = []): int
+    public function decrement(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         $builder = $this->applyScopes()->withoutGlobalScopes();
 
@@ -2007,14 +1896,21 @@ class Builder implements BuilderContract
 
     /**
      * Delete records from the database.
+     *
+     * A model that soft deletes is soft deleted, however the builder was created. Use forceDelete() to
+     * remove the rows.
      */
     public function delete(): mixed
     {
-        if (isset($this->onDelete)) {
-            return call_user_func($this->onDelete, $this);
+        if (! $this->model::isSoftDeletable()) {
+            return $this->toBase()->delete();
         }
 
-        return $this->toBase()->delete();
+        $builder = $this->applyScopes()->withoutGlobalScopes();
+
+        return $builder->update([
+            $builder->softDeleteColumn() => $this->model->freshTimestampString(),
+        ]);
     }
 
     /**
@@ -2037,12 +1933,136 @@ class Builder implements BuilderContract
         return $this;
     }
 
+    // Hypervel has no onDelete(): delete() soft deletes whenever the model does. A builder class that
+    // needs another delete overrides delete().
+
     /**
-     * Register a replacement for the default delete function.
+     * Include soft deleted models in the results.
+     *
+     * @return $this
+     *
+     * @throws LogicException
      */
-    public function onDelete(Closure $callback): void
+    public function withTrashed(bool $withTrashed = true): static
     {
-        $this->onDelete = $callback;
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        if (! $withTrashed) {
+            return $this->withoutTrashed();
+        }
+
+        return $this->withoutGlobalScope(SoftDeletingScope::class);
+    }
+
+    /**
+     * Exclude soft deleted models from the results.
+     *
+     * @return $this
+     *
+     * @throws LogicException
+     */
+    public function withoutTrashed(): static
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        $this->withoutGlobalScope(SoftDeletingScope::class)->whereNull(
+            $this->qualifyColumn($this->model->getQualifiedDeletedAtColumn())
+        );
+
+        return $this;
+    }
+
+    /**
+     * Include only soft deleted models in the results.
+     *
+     * @return $this
+     *
+     * @throws LogicException
+     */
+    public function onlyTrashed(): static
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        $this->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull(
+            $this->qualifyColumn($this->model->getQualifiedDeletedAtColumn())
+        );
+
+        return $this;
+    }
+
+    /**
+     * Restore the soft deleted models matching the query.
+     *
+     * @throws LogicException
+     */
+    public function restore(): int
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        $builder = $this->withTrashed()->applyScopes()->withoutGlobalScopes();
+
+        return $builder->update([$builder->softDeleteColumn() => null]);
+    }
+
+    /**
+     * Get the first record matching the attributes or create it, restoring it if it was soft deleted.
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed>|(Closure(): array<string, mixed>) $values
+     * @return TModel
+     *
+     * @throws LogicException
+     */
+    public function restoreOrCreate(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        return tap($this->withTrashed()->firstOrCreate($attributes, $values), function ($instance) {
+            $instance->restore();
+        });
+    }
+
+    /**
+     * Create a record matching the attributes or get the first one, restoring it if it was soft deleted.
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed>|(Closure(): array<string, mixed>) $values
+     * @return TModel
+     *
+     * @throws LogicException
+     */
+    public function createOrRestore(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        return tap($this->withTrashed()->createOrFirst($attributes, $values), function ($instance) {
+            $instance->restore();
+        });
+    }
+
+    /**
+     * Get the "deleted at" column to write on a builder whose scopes are already applied.
+     */
+    protected function softDeleteColumn(): string
+    {
+        // Scopes may add joins or aliases, so the column is qualified once they are applied.
+        if ((array) $this->query->joins !== []) {
+            return $this->qualifyColumn($this->model->getQualifiedDeletedAtColumn());
+        }
+
+        return $this->model->getDeletedAtColumn();
+    }
+
+    /**
+     * Ensure the model being queried uses soft deletes.
+     *
+     * @throws LogicException
+     */
+    protected function ensureSoftDeletes(string $method): void
+    {
+        if (! $this->model::isSoftDeletable()) {
+            throw new LogicException(sprintf('%s() needs a model that uses soft deletes, and [%s] does not.', $method, $this->model::class));
+        }
     }
 
     /**
@@ -2053,34 +2073,7 @@ class Builder implements BuilderContract
         return $this->model && $this->model->hasNamedScope($scope);
     }
 
-    /**
-     * Call the given local model scopes.
-     *
-     * @param array<array-key, mixed>|string $scopes
-     */
-    public function scopes(array|string $scopes): mixed
-    {
-        $builder = $this;
-
-        foreach (Arr::wrap($scopes) as $scope => $parameters) {
-            // If the scope key is an integer, then the scope was passed as the value and
-            // the parameter list is empty, so we will format the scope name and these
-            // parameters here. Then, we'll be ready to call the scope on the model.
-            if (is_int($scope)) {
-                [$scope, $parameters] = [$parameters, []];
-            }
-
-            // Next we'll pass the scope callback to the callScope method which will take
-            // care of grouping the "wheres" properly so the logical order doesn't get
-            // messed up when adding scopes. Then we'll return back out the builder.
-            $builder = $builder->callNamedScope(
-                $scope,
-                Arr::wrap($parameters)
-            );
-        }
-
-        return $builder;
-    }
+    // Hypervel has no scopes([...]), which names scopes with strings. Call each scope method.
 
     /**
      * Apply the scopes to the Eloquent builder instance and return it.
@@ -2227,47 +2220,37 @@ class Builder implements BuilderContract
     /**
      * Specify relationships that should be eager loaded.
      *
-     * @param ($callback is Closure ? string : array<array-key, array<array-key, mixed>|(callable(Relation<*, *, *>): mixed)|string>|string) $relations
-     * @param null|(Closure(Relation<*, *, *>): mixed)|string $callback
+     * Unlike Laravel, this takes one relationship name or one array: several names, or a name with its
+     * constraint, go in an array.
+     *
+     * @param array<array-key, array<array-key, mixed>|(callable(Relation<*, *, *>): mixed)|string>|string $relations
      * @return $this
+     *
+     * @throws InvalidArgumentException
      */
-    public function with(array|string $relations, Closure|string|null $callback = null): static
+    public function with(array|string $relations): static
     {
-        if ($callback instanceof Closure) {
-            $relations = [$relations => $callback];
-        } elseif (is_string($relations)) {
-            $relations = self::eagerLoadArguments(func_get_args());
-        }
+        self::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
 
-        $this->mergeEagerLoads($this->parseWithRelations($relations));
+        $this->mergeEagerLoads($this->parseWithRelations((array) $relations));
 
         return $this;
     }
 
     /**
-     * Normalize positional eager loads before a callback's position can become a relationship name.
+     * Reject relationship names passed as separate arguments, and a name passed beside its constraint.
+     *
+     * PHP ignores extra arguments, so a second name or a constraint would be dropped without a word.
      *
      * @internal
-     * @param list<mixed> $arguments
-     * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException
      */
-    public static function eagerLoadArguments(array $arguments): array
+    public static function ensureOneRelationArgument(int $arguments, string $method): void
     {
-        if (is_array($arguments[0] ?? null)) {
-            return $arguments[0];
+        if ($arguments > 1) {
+            throw new InvalidArgumentException("{$method}() takes one relationship name or one array. Pass several names, or a name with its constraint, in an array.");
         }
-
-        if (is_string($arguments[0] ?? null) && ($arguments[1] ?? null) instanceof Closure) {
-            return [$arguments[0] => $arguments[1]];
-        }
-
-        foreach ($arguments as $index => $name) {
-            if ($name === null || $name === '') {
-                unset($arguments[$index]);
-            }
-        }
-
-        return $arguments;
     }
 
     /**
@@ -2294,21 +2277,20 @@ class Builder implements BuilderContract
      * The __hypervel_join_ prefix is reserved for the joined columns and tables.
      *
      * @param array<array-key, (Closure(BelongsTo<*, *>): mixed)|string>|string $relations
-     * @param null|(Closure(BelongsTo<*, *>): mixed) $callback
      * @return $this
+     *
+     * @throws InvalidArgumentException
      */
-    public function withJoined(array|string $relations, ?Closure $callback = null): static
+    public function withJoined(array|string $relations): static
     {
-        if (is_array($relations) && $callback !== null) {
-            throw new InvalidArgumentException('Specify a constraint for each joined relationship in the array.');
-        }
+        self::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
 
         $eagerLoad = $this->eagerLoad;
         $joinedRelations = $this->joinedRelations;
 
         foreach ((array) $relations as $key => $value) {
             $specification = is_int($key) ? $value : $key;
-            $constraint = is_int($key) ? $callback : $value;
+            $constraint = is_int($key) ? null : $value;
 
             if (! is_string($specification) || ($constraint !== null && ! $constraint instanceof Closure)
                 || ! preg_match('/^([a-zA-Z_]\w*):([a-zA-Z_]\w*(?:,[a-zA-Z_]\w*)*)$/D', $specification, $matches)
@@ -2337,13 +2319,16 @@ class Builder implements BuilderContract
     /**
      * Prevent the specified relations from being eager loaded.
      *
+     * @param list<string>|string $relations
      * @return $this
+     *
+     * @throws InvalidArgumentException
      */
-    public function without(mixed $relations): static
+    public function without(array|string $relations): static
     {
-        $this->eagerLoad = array_diff_key($this->eagerLoad, array_flip(
-            is_string($relations) ? func_get_args() : $relations
-        ));
+        self::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        $this->eagerLoad = array_diff_key($this->eagerLoad, array_flip((array) $relations));
 
         if ($this->joinedRelations !== []) {
             $this->joinedRelations = array_intersect_key($this->joinedRelations, $this->eagerLoad);
@@ -2832,23 +2817,8 @@ class Builder implements BuilderContract
         return $this->query->getFromAlias();
     }
 
-    /**
-     * Get the given macro by name.
-     */
-    public function getMacro(string $name): ?Closure
-    {
-        $macro = $this->localMacros[$name] ?? null;
-
-        return $macro === null ? null : $macro(...);
-    }
-
-    /**
-     * Checks if a macro is registered.
-     */
-    public function hasMacro(string $name): bool
-    {
-        return isset($this->localMacros[$name]);
-    }
+    // Hypervel has no macros registered on one builder instance, and so no getMacro() or hasMacro().
+    // Register a macro for every builder with the static macro() method.
 
     /**
      * Get the given global macro by name.
@@ -2880,23 +2850,8 @@ class Builder implements BuilderContract
         self::$acceptsArrayRows = [];
     }
 
-    /**
-     * Dynamically access builder proxies.
-     *
-     * @throws Exception
-     */
-    public function __get(string $key): mixed
-    {
-        if (in_array($key, ['orWhere', 'whereNot', 'orWhereNot'])) {
-            return new HigherOrderBuilderProxy($this, $key);
-        }
-
-        if (in_array($key, $this->propertyPassthru)) {
-            return $this->toBase()->{$key};
-        }
-
-        throw new Exception("Property [{$key}] does not exist on the Eloquent builder instance.");
-    }
+    // Hypervel's builder has no dynamic properties. $query->orWhere->active() is
+    // orWhere(fn ($query) => $query->active()), and the table is getQuery()->from.
 
     /**
      * Dynamically handle calls into the query instance.
@@ -2905,16 +2860,9 @@ class Builder implements BuilderContract
      */
     public function __call(string $method, array $parameters): mixed
     {
-        if ($method === 'macro') {
-            self::registerMacro($this->localMacros, ...$parameters);
-
-            return null;
-        }
-
-        if ($this->hasMacro($method)) {
-            array_unshift($parameters, $this);
-
-            return $this->localMacros[$method](...$parameters);
+        // Without this, the call would reach the query builder and register the macro there.
+        if ($method === 'macro' || $method === 'mixin') {
+            throw new LogicException(sprintf('Call %s::%s() statically. A macro cannot be registered on one builder instance.', static::class, $method));
         }
 
         if (static::hasGlobalMacro($method)) {
@@ -2979,7 +2927,7 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Register a local or global macro.
+     * Register a global macro.
      *
      * @param array<string, callable> $macros
      */

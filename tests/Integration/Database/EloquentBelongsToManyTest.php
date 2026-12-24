@@ -14,7 +14,6 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
-use Hypervel\Database\RecordsNotFoundException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\DB;
@@ -495,25 +494,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertCount(2, $post->tags()->findMany(new Collection([$tag->id, $tag2->id])));
     }
 
-    public function testFindSoleMethod(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-
-        $tag = Tag::create(['name' => Str::random()]);
-
-        $post->tags()->attach($tag);
-
-        $this->assertEquals($tag->id, $post->tags()->findSole($tag->id)->id);
-
-        $this->assertEquals($tag->id, $post->tags()->findSole($tag)->id);
-        $this->assertSame($tag->id, $post->tags()->findSole([$tag->id + 1, $tag->id])->id);
-
-        // Test with no records
-        $post->tags()->detach($tag);
-
-        $this->expectException(RecordsNotFoundException::class);
-        $post->tags()->findSole($tag);
-    }
+    // REMOVED: testFindSoleMethod - Hypervel has no findSole(); it is whereKey($id)->sole().
 
     #[TestWith([false])]
     #[TestWith([true])]
@@ -540,7 +521,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tags()->attach(Tag::all());
 
-        $post->tags()->findOrFail([10, 11]);
+        $post->tags()->findManyOrFail([10, 11]);
     }
 
     public function testFindOrFailComparesDistinctKeys(): void
@@ -549,12 +530,11 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tags()->create(['name' => Str::random()]);
         $post->tags()->attach(1);
 
-        $this->assertSame([1, 1], $post->tags()->findOrFail([1, '01'])->modelKeys());
-        $this->assertSame('missing', $post->tags()->findOr([1, 2], fn () => 'missing'));
+        $this->assertSame([1, 1], $post->tags()->findManyOrFail([1, '01'])->modelKeys());
 
         $this->expectException(ModelNotFoundException::class);
 
-        $post->tags()->findOrFail([1, 2]);
+        $post->tags()->findManyOrFail([1, 2]);
     }
 
     public function testFindOrFailMethodWithManyUsingCollection(): void
@@ -567,100 +547,11 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tags()->attach(Tag::all());
 
-        $post->tags()->findOrFail(new Collection([10, 11]));
+        $post->tags()->findManyOrFail(new Collection([10, 11]));
     }
 
-    public function testFindOrNewMethod(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-
-        $tag = Tag::create(['name' => Str::random()]);
-
-        $post->tags()->attach(Tag::all());
-
-        $this->assertEquals($tag->id, $post->tags()->findOrNew($tag->id)->id);
-        $this->assertSame($tag->id, $post->tags()->findOrNew($tag)->id);
-
-        $this->assertNull($post->tags()->findOrNew(666)->id);
-        $this->assertInstanceOf(Tag::class, $post->tags()->findOrNew(666));
-        $this->assertNull($post->tags()->findOrNew((new Tag)->forceFill(['id' => 666]))->id);
-    }
-
-    public function testFindOrMethod(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $post->tags()->create(['name' => Str::random()]);
-
-        $result = $post->tags()->findOr(1, fn () => 'callback result');
-        $this->assertInstanceOf(Tag::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertNotNull($result->name);
-
-        $result = $post->tags()->findOr(1, ['id'], fn () => 'callback result');
-        $this->assertInstanceOf(Tag::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertArrayNotHasKey('name', $result->getAttributes());
-
-        $result = $post->tags()->findOr(1, 'id', fn () => 'callback result');
-        $this->assertInstanceOf(Tag::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertArrayNotHasKey('name', $result->getAttributes());
-
-        $result = $post->tags()->findOr(2, fn () => 'callback result');
-        $this->assertSame('callback result', $result);
-    }
-
-    public function testFindOrMethodWithMany(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $post->tags()->createMany([
-            ['name' => Str::random()],
-            ['name' => Str::random()],
-        ]);
-
-        $result = $post->tags()->findOr([1, 2], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertNotNull($result[0]->name);
-        $this->assertNotNull($result[1]->name);
-
-        $result = $post->tags()->findOr([1, 2], ['id'], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertArrayNotHasKey('name', $result[0]->getAttributes());
-        $this->assertArrayNotHasKey('name', $result[1]->getAttributes());
-
-        $result = $post->tags()->findOr([1, 2, 3], fn () => 'callback result');
-        $this->assertSame('callback result', $result);
-    }
-
-    public function testFindOrMethodWithManyUsingCollection(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $post->tags()->createMany([
-            ['name' => Str::random()],
-            ['name' => Str::random()],
-        ]);
-
-        $result = $post->tags()->findOr(new Collection([1, 2]), fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertNotNull($result[0]->name);
-        $this->assertNotNull($result[1]->name);
-
-        $result = $post->tags()->findOr(new Collection([1, 2]), ['id'], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertArrayNotHasKey('name', $result[0]->getAttributes());
-        $this->assertArrayNotHasKey('name', $result[1]->getAttributes());
-
-        $result = $post->tags()->findOr(new Collection([1, 2, 3]), fn () => 'callback result');
-        $this->assertSame('callback result', $result);
-    }
+    // REMOVED: testFindOrNewMethod, testFindOrMethod, testFindOrMethodWithMany and
+    // testFindOrMethodWithManyUsingCollection - Hypervel has no findOrNew() or findOr(); write find($id) ?? ...
 
     public function testFirstOrNewMethod(): void
     {
@@ -1052,7 +943,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         DB::enableQueryLog();
 
-        foreach ([collect(), [], null] as $value) {
+        // Unlike Laravel, sync() does not accept null: it would detach every row when detaching is on.
+        foreach ([collect(), []] as $value) {
             $result = $post->tags()->sync($value, false);
 
             $this->assertEquals([
@@ -1636,20 +1528,15 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $tag->setAttribute('other_id', $other->id);
 
         $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->find($tag)->id);
-        $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->findSole($tag)->id);
         $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany($tag)->modelKeys());
         $this->assertSame([$tag->id], Tag::query()->findMany($tag)->modelKeys());
         $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->findOrFail($tag)->id);
-        $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->findOr($tag, fn (): string => 'missing')->id);
+        // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
 
         foreach ([[$tag], new Collection([$tag]), collect([$tag])] as $models) {
             $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany($models)->modelKeys());
-            $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findOrFail($models)->modelKeys());
-            $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findOr($models, fn (): string => 'missing')->modelKeys());
+            $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findManyOrFail($models)->modelKeys());
         }
-
-        $missing = (new Tag)->forceFill(['id' => 1000]);
-        $this->assertSame('missing', $post->tagsWithCustomRelatedKey()->findOr($missing, fn (): string => 'missing'));
 
         $post->tagsWithCustomRelatedKey()->detach($other);
 
@@ -1723,32 +1610,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertEquals($relationTag2->getAttributes(), $tag3->getAttributes());
     }
 
-    public function testFirstOrMethod(): void
-    {
-        $user1 = User::create(['name' => Str::random()]);
-        $user2 = User::create(['name' => Str::random()]);
-        $user3 = User::create(['name' => Str::random()]);
-        $post1 = Post::create(['title' => Str::random()]);
-        $post2 = Post::create(['title' => Str::random()]);
-        $post3 = Post::create(['title' => Str::random()]);
-
-        $user1->posts()->sync([$post1->uuid, $post2->uuid]);
-        $user2->posts()->sync([$post1->uuid, $post2->uuid]);
-
-        $this->assertEquals(
-            $post1->id,
-            $user2->posts()->firstOr(function () {
-                return Post::create(['title' => Str::random()]);
-            })->id
-        );
-
-        $this->assertEquals(
-            $post3->id,
-            $user3->posts()->firstOr(function () use ($post3) {
-                return $post3;
-            })->id
-        );
-    }
+    // REMOVED: testFirstOrMethod - Hypervel has no firstOr(); write first() ?? ...
 
     public function testUpdateOrCreateQueryBuilderIsolation(): void
     {

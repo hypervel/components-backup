@@ -10,9 +10,6 @@ use LogicException;
 use ReflectionClass;
 use ReflectionProperty;
 
-use function is_array;
-use function is_callable;
-use function is_numeric;
 use function property_exists;
 
 /**
@@ -25,18 +22,15 @@ trait HasFactory
      *
      * @template TParent of Model|null
      *
-     * @param null|array<array-key, mixed>|(callable(array<array-key, mixed>, TParent): array<array-key, mixed>)|int $count
      * @param array<array-key, mixed>|(callable(array<array-key, mixed>, TParent): array<array-key, mixed>) $state
      * @return TFactory
      */
-    public static function factory(callable|array|int|null $count = null, callable|array $state = []): Factory
+    public static function factory(callable|array $state = []): Factory
     {
         $factory = static::newFactory() ?? Factory::factoryForModel(static::class);
 
         // @phpstan-ignore return.type (The fallback looks up the concrete factory by model name.)
-        return $factory
-            ->count(is_numeric($count) ? $count : null)
-            ->state(is_callable($count) || is_array($count) ? $count : $state);
+        return $factory->state($state);
     }
 
     /**

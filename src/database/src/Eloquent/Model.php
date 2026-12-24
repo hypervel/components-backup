@@ -44,7 +44,6 @@ use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\Attributes\TestsOnly;
-use Hypervel\Support\Attributes\Unsupported;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Number;
 use Hypervel\Support\Str;
@@ -81,7 +80,7 @@ use function assert;
 use function count;
 use function ctype_lower;
 use function filter_var;
-use function func_get_args;
+use function func_num_args;
 use function get_class_vars;
 use function get_object_vars;
 use function Hypervel\Support\enum_value;
@@ -935,34 +934,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     // Filling an attribute that is not fillable always throws a MassAssignmentException: pass validated input,
     // or use forceFill().
 
-    /**
-     * Prevent accessing missing attributes on retrieved models.
-     *
-     * @throws RuntimeException Always - reading a missing attribute on a retrieved model always throws in Hypervel
-     */
-    #[Unsupported('Reading a missing attribute on a retrieved model always throws.')]
-    public static function preventAccessingMissingAttributes(bool $value = true): never
-    {
-        throw new RuntimeException(
-            'Model::preventAccessingMissingAttributes() is not supported in Hypervel. '
-            . 'Reading a missing attribute on a retrieved model always throws, so remove this call.'
-        );
-    }
-
-    /**
-     * Register a callback for missing attribute violations.
-     *
-     * @throws RuntimeException Always - report missing attributes from the exception handler
-     */
-    #[Unsupported('Report MissingAttributeException from the exception handler instead.')]
-    public static function handleMissingAttributeViolationUsing(?callable $callback): never
-    {
-        throw new RuntimeException(
-            'Model::handleMissingAttributeViolationUsing() is not supported in Hypervel. '
-            . 'Reading a missing attribute on a retrieved model always throws a MissingAttributeException. '
-            . 'Report it from the exception handler instead.'
-        );
-    }
+    // Unlike Laravel, there is no preventAccessingMissingAttributes(), preventsAccessingMissingAttributes() or
+    // handleMissingAttributeViolationUsing(). Reading a missing attribute on a retrieved model always throws a
+    // MissingAttributeException: report it from the exception handler.
 
     /**
      * Execute a callback without broadcasting any model events for all model types.
@@ -1207,9 +1181,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public static function all(array|string $columns = ['*']): Collection
     {
-        return static::query()->get(
-            is_array($columns) ? $columns : func_get_args()
-        );
+        // PHP ignores extra arguments, so a second column would be dropped without a word.
+        if (func_num_args() > 1) {
+            throw new InvalidArgumentException('all() takes one column or one array of columns.');
+        }
+
+        return static::query()->get($columns);
     }
 
     /**
@@ -1220,7 +1197,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public static function with(array|string $relations): Builder
     {
-        return static::query()->with(Builder::eagerLoadArguments(func_get_args()));
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        return static::query()->with($relations);
     }
 
     /**
@@ -1231,7 +1210,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function load(array|string $relations): static
     {
-        $query = $this->newQueryWithoutRelationships()->with(Builder::eagerLoadArguments(func_get_args()));
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        $query = $this->newQueryWithoutRelationships()->with($relations);
 
         $query->eagerLoadRelations([$this]);
 
@@ -1265,7 +1246,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function loadMissing(array|string $relations): static
     {
-        $this->newCollection([$this])->loadMissing(Builder::eagerLoadArguments(func_get_args()));
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        $this->newCollection([$this])->loadMissing($relations);
 
         return $this;
     }
@@ -1291,7 +1274,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function loadCount(array|string $relations): static
     {
-        return $this->loadAggregate(Builder::eagerLoadArguments(func_get_args()), '*', 'count');
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        return $this->loadAggregate($relations, '*', 'count');
     }
 
     /**
@@ -1426,6 +1411,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Increment a column's value by a given amount.
      *
+     * @param mixed $amount a number, or a value the column's cast class adds itself
      * @param array<array-key, mixed> $extra
      */
     protected function increment(string $column, mixed $amount = 1, array $extra = []): int|false
@@ -1436,6 +1422,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Decrement a column's value by a given amount.
      *
+     * @param mixed $amount a number, or a value the column's cast class subtracts itself
      * @param array<array-key, mixed> $extra
      */
     protected function decrement(string $column, mixed $amount = 1, array $extra = []): int|false
@@ -1551,9 +1538,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Increment a column's value by a given amount without raising any events.
      *
+     * @param mixed $amount a number, or a value the column's cast class adds itself
      * @param array<array-key, mixed> $extra
      */
-    protected function incrementQuietly(string $column, float|int $amount = 1, array $extra = []): int
+    protected function incrementQuietly(string $column, mixed $amount = 1, array $extra = []): int
     {
         // fireModelEvent() returns true while events are disabled, so the update never halts with false.
         return static::withoutEvents(
@@ -1564,9 +1552,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Decrement a column's value by a given amount without raising any events.
      *
+     * @param mixed $amount a number, or a value the column's cast class subtracts itself
      * @param array<array-key, mixed> $extra
      */
-    protected function decrementQuietly(string $column, float|int $amount = 1, array $extra = []): int
+    protected function decrementQuietly(string $column, mixed $amount = 1, array $extra = []): int
     {
         // fireModelEvent() returns true while events are disabled, so the update never halts with false.
         return static::withoutEvents(
@@ -2743,13 +2732,15 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function fresh(array|string $with = []): ?static
     {
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
         if (! $this->exists) {
             return null;
         }
 
         return $this->setKeysForSelectQuery($this->newQueryWithoutScopes())
             ->useWritePdo()
-            ->with(Builder::eagerLoadArguments(func_get_args()))
+            ->with($with)
             ->first();
     }
 
@@ -3431,6 +3422,22 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
+     * Ensure a lookup that takes one key was not given a list of keys.
+     *
+     * A list would otherwise be matched with "where in" and its first row returned.
+     *
+     * @internal
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function ensureSingleKey(mixed $key): void
+    {
+        if (is_array($key) || ($key instanceof Arrayable && ! $key instanceof self)) {
+            throw new InvalidArgumentException('find() and findOrFail() take one key. Use findMany() or findManyOrFail() for a list of keys.');
+        }
+    }
+
+    /**
      * Resolve a cast key to its scalar value without stripping binary binding information.
      *
      * With a key type, the value also takes that type. MySQL and MariaDB compare text with an
@@ -3717,20 +3724,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public static function isMassPrunable(): bool
     {
         return self::$isMassPrunable[static::class] ??= isset(class_uses_recursive(static::class)[MassPrunable::class]);
-    }
-
-    /**
-     * Determine if accessing missing attributes is disabled.
-     *
-     * @throws RuntimeException Always - reading a missing attribute on a retrieved model always throws in Hypervel
-     */
-    #[Unsupported('Reading a missing attribute on a retrieved model always throws.')]
-    public static function preventsAccessingMissingAttributes(): never
-    {
-        throw new RuntimeException(
-            'Model::preventsAccessingMissingAttributes() is not supported in Hypervel. '
-            . 'Reading a missing attribute on a retrieved model always throws, so remove this check.'
-        );
     }
 
     /**

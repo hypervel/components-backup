@@ -61,12 +61,10 @@ use ReflectionClass;
 use ReflectionMethod;
 use RuntimeException;
 use SortDirection;
-use stdClass;
 use Stringable as BaseStringable;
 use TypeError;
 
 use function array_column;
-use function count;
 use function error_reporting;
 use function in_array;
 use function is_int;
@@ -5416,22 +5414,7 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertSame(2, $connection->table('users')->find(1, new Raw('id + 1 as value'))->value);
     }
 
-    public function testFindOrReturnsFirstResultByID(): void
-    {
-        $builder = $this->getMockQueryBuilder();
-        $data = new stdClass;
-        $columns = [];
-        $builder->expects('get')->times(3)->resolves(function (array $requested) use (&$columns, $data): Collection {
-            $columns[] = $requested;
-
-            return count($columns) === 3 ? new Collection : new Collection([$data]);
-        });
-
-        $this->assertSame($data, $builder->findOr(1, fn (): string => 'callback result'));
-        $this->assertSame($data, $builder->findOr(1, ['column'], fn (): string => 'callback result'));
-        $this->assertSame('callback result', $builder->findOr(1, fn (): string => 'callback result'));
-        $this->assertSame([['*'], ['column'], ['*']], $columns);
-    }
+    // REMOVED: testFindOrReturnsFirstResultByID - Hypervel has no findOr(); write find($id) ?? ...
 
     public function testFirstMethodReturnsFirstResult(): void
     {

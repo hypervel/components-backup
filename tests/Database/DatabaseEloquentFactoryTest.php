@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database\DatabaseEloquentFactoryTest;
 
-use BadMethodCallException;
+use Closure;
+use DateTimeInterface;
 use Faker\Factory as FakerFactory;
 use Faker\Generator;
 use Hypervel\Container\Container;
@@ -39,12 +40,14 @@ use Hypervel\Tests\Foundation\Fixtures\ModuleFixtures;
 use Hypervel\Tests\Foundation\Fixtures\Modules\Blog\Database\Factories\PostFactory as BlogPostFactory;
 use Hypervel\Tests\Foundation\Fixtures\Modules\Blog\Models\Post as BlogPost;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 
+use function array_column;
 use function array_filter;
 use function json_decode;
 use function str_starts_with;
@@ -80,7 +83,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $db->setAsGlobal();
 
         $this->createSchema();
-        Factory::expandRelationshipsByDefault();
     }
 
     public function testIntegerBackedConnectionEnumIsExposedAsAString(): void
@@ -149,7 +151,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $user = UserFactory::new()->create();
         $this->assertInstanceOf(Eloquent::class, $user);
 
-        $user = UserFactory::new()->createOne();
+        $user = UserFactory::new()->create();
         $this->assertInstanceOf(Eloquent::class, $user);
 
         $user = UserFactory::new()->create(['name' => 'Taylor Otwell']);
@@ -169,12 +171,12 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertSame('Taylor Otwell', $users[0]->name);
         $this->assertSame('Jeffrey Way', $users[1]->name);
 
-        $users = UserFactory::new()->createMany(2);
+        $users = UserFactory::new()->count(2)->createMany();
         $this->assertInstanceOf(Collection::class, $users);
         $this->assertCount(2, $users);
         $this->assertInstanceOf(User::class, $users->first());
 
-        $factory = UserFactory::times(2);
+        $factory = UserFactory::new()->count(2);
         $users = $factory->createMany();
         $this->assertInstanceOf(Collection::class, $users);
         $this->assertCount(2, $users);
@@ -185,20 +187,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertCount(2, $users);
         $this->assertInstanceOf(User::class, $users->first());
 
-        $users = UserFactory::times(3)->createMany([
-            ['name' => 'Taylor Otwell'],
-            ['name' => 'Jeffrey Way'],
-        ]);
-        $this->assertInstanceOf(Collection::class, $users);
-        $this->assertCount(2, $users);
-        $this->assertInstanceOf(User::class, $users->first());
-
-        $users = UserFactory::new()->createMany();
-        $this->assertInstanceOf(Collection::class, $users);
-        $this->assertCount(1, $users);
-        $this->assertInstanceOf(User::class, $users->first());
-
-        $users = UserFactory::times(10)->create();
+        $users = UserFactory::new()->count(10)->createMany();
         $this->assertCount(10, $users);
     }
 
@@ -230,7 +219,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testMakeCreatesUnpersistedModelInstance(): void
     {
-        $user = UserFactory::new()->makeOne();
+        $user = UserFactory::new()->make();
         $this->assertInstanceOf(Eloquent::class, $user);
 
         $user = UserFactory::new()->make(['name' => 'Taylor Otwell']);
@@ -253,23 +242,50 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertSame('Jeffrey Way', $users[1]->name);
         $this->assertCount(0, User::all());
 
-        $factory = UserFactory::times(2);
-        $users = $factory->makeMany(3);
+        $factory = UserFactory::new()->count(2);
+        $users = $factory->count(3)->makeMany();
         $this->assertInstanceOf(Collection::class, $users);
         $this->assertCount(3, $users);
         $this->assertInstanceOf(User::class, $users->first());
         $this->assertCount(2, $factory->makeMany());
         $this->assertCount(0, User::all());
+    }
 
-        $users = UserFactory::new()->makeMany();
-        $this->assertInstanceOf(Collection::class, $users);
-        $this->assertCount(1, $users);
+    public function testSingleMethodsRejectACountAndManyMethodsNeedExactlyOneSource(): void
+    {
+        $rejects = function (Closure $build, string $message): void {
+            try {
+                $build();
+            } catch (LogicException $exception) {
+                $this->assertStringContainsString($message, $exception->getMessage());
+
+                return;
+            }
+
+            $this->fail('The factory accepted the call.');
+        };
+
+        $counted = UserFactory::new()->count(2);
+        $rejects(fn () => $counted->create(), 'Use createMany().');
+        $rejects(fn () => $counted->createQuietly(), 'Use createManyQuietly().');
+        $rejects(fn () => $counted->make(), 'Use makeMany().');
+        $rejects(fn () => $counted->raw(), 'Use rawMany().');
+        $rejects(fn () => $counted->lazy(), 'Use a closure that calls createMany().');
+        $rejects(fn () => UserFactory::new()->forEachSequence(['name' => 'Taylor Otwell'])->create(), 'Use createMany().');
+
+        $records = [['name' => 'Taylor Otwell']];
+
+        foreach (['createMany', 'createManyQuietly', 'makeMany', 'rawMany'] as $method) {
+            $rejects(fn () => UserFactory::new()->{$method}(), 'Set the number of models with count()');
+            $rejects(fn () => $counted->{$method}($records), 'not both');
+        }
+
         $this->assertCount(0, User::all());
     }
 
     public function testCreateManyAndMakeManyReturnTheModelCollection(): void
     {
-        $users = CollectedUserFactory::new()->createMany(2);
+        $users = CollectedUserFactory::new()->count(2)->createMany();
         $this->assertInstanceOf(CollectedUserCollection::class, $users);
         $this->assertCount(2, $users);
 
@@ -277,7 +293,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertInstanceOf(CollectedUserCollection::class, $users);
         $this->assertCount(0, $users);
 
-        $users = CollectedUserFactory::new()->makeMany(2);
+        $users = CollectedUserFactory::new()->count(2)->makeMany();
         $this->assertInstanceOf(CollectedUserCollection::class, $users);
         $this->assertCount(2, $users);
 
@@ -297,7 +313,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ++$created;
         });
 
-        $users = CollectedUserFactory::new()->createManyQuietly(2);
+        $users = CollectedUserFactory::new()->count(2)->createManyQuietly();
 
         $this->assertInstanceOf(CollectedUserCollection::class, $users);
         $this->assertCount(2, $users);
@@ -312,6 +328,9 @@ class DatabaseEloquentFactoryTest extends TestCase
         $user = UserFactory::new()->raw(['name' => 'Taylor Otwell']);
         $this->assertIsArray($user);
         $this->assertSame('Taylor Otwell', $user['name']);
+
+        $users = UserFactory::new()->rawMany([['name' => 'Taylor Otwell'], ['name' => 'Jeffrey Way']]);
+        $this->assertSame(['Taylor Otwell', 'Jeffrey Way'], array_column($users, 'name'));
     }
 
     public function testExpandedModelAttributesCanBeCreated(): void
@@ -341,7 +360,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testMultipleModelAttributesCanBeCreated(): void
     {
-        $posts = PostFactory::times(10)->raw();
+        $posts = PostFactory::new()->count(10)->rawMany();
         $this->assertIsArray($posts);
 
         $this->assertCount(10, $posts);
@@ -349,7 +368,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testModelAttributesCanBeCreatedWithACountOfZero(): void
     {
-        $posts = PostFactory::new()->count(0)->raw();
+        $posts = PostFactory::new()->count(0)->rawMany();
 
         $this->assertSame([], $posts);
     }
@@ -446,9 +465,9 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testHasManyRelationship(): void
     {
-        $users = UserFactory::times(10)
+        $users = UserFactory::new()->count(10)
             ->has(
-                PostFactory::times(3)
+                PostFactory::new()->count(3)
                     ->state(function ($attributes, $user) {
                         // Test parent is passed to child state mutations...
                         $_SERVER['__test.post.state-user'] = $user;
@@ -462,7 +481,7 @@ class DatabaseEloquentFactoryTest extends TestCase
                     }),
                 'posts'
             )
-            ->create();
+            ->createMany();
 
         $this->assertCount(10, User::all());
         $this->assertCount(30, Post::all());
@@ -480,7 +499,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $posts = new Collection;
 
         $user = UserFactory::new()
-            ->has(PostFactory::times(2)->afterCreating(fn ($post) => $posts->push($post)), 'postsWithInverse')
+            ->has(PostFactory::new()->count(2)->afterCreating(fn ($post) => $posts->push($post)), 'postsWithInverse')
             ->create();
 
         $this->assertCount(2, $posts);
@@ -496,7 +515,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $comments = new Collection;
 
         $post = PostFactory::new()
-            ->has(CommentFactory::times(2)->afterCreating(fn ($comment) => $comments->push($comment)), 'commentsWithInverse')
+            ->has(CommentFactory::new()->count(2)->afterCreating(fn ($comment) => $comments->push($comment)), 'commentsWithInverse')
             ->create();
 
         $this->assertCount(2, $comments);
@@ -552,7 +571,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         DB::connection()->enableQueryLog();
 
         // The child factory is shared by both parents...
-        $users = UserFactory::times(2)->has($factory::new()->count(2), 'postsWithInverse')->create();
+        $users = UserFactory::new()->count(2)->has($factory::new()->count(2), 'postsWithInverse')->createMany();
 
         $this->assertEmpty(array_filter(
             DB::connection()->getQueryLog(),
@@ -652,9 +671,9 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToRelationship(): void
     {
-        $posts = PostFactory::times(3)
+        $posts = PostFactory::new()->count(3)
             ->for(UserFactory::new(['name' => 'Taylor Otwell']), 'user')
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, $posts->filter(function ($post) {
             return $post->user->name === 'Taylor Otwell';
@@ -666,7 +685,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testPostsShareTheSameParentWhenItsKeyIsZero(): void
     {
-        $posts = PostFactory::times(2)->for(UserFactory::new(['id' => 0]))->create();
+        $posts = PostFactory::new()->count(2)->for(UserFactory::new(['id' => 0]))->createMany();
 
         $this->assertSame([0, 0], $posts->pluck('user_id')->all());
     }
@@ -674,9 +693,9 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testBelongsToRelationshipWithExistingModelInstance(): void
     {
         $user = UserFactory::new(['name' => 'Taylor Otwell'])->create();
-        $posts = PostFactory::times(3)
+        $posts = PostFactory::new()->count(3)
             ->for($user, 'user')
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, $posts->filter(function ($post) use ($user) {
             return $post->user->is($user);
@@ -689,9 +708,9 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testBelongsToRelationshipWithExistingModelInstanceWithRelationshipNameImpliedFromModel(): void
     {
         $user = UserFactory::new(['name' => 'Taylor Otwell'])->create();
-        $posts = PostFactory::times(3)
+        $posts = PostFactory::new()->count(3)
             ->for($user)
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, $posts->filter(function ($post) use ($user) {
             return $post->factoryTestUser()->getResults()->is($user);
@@ -703,9 +722,9 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testMorphToRelationship(): void
     {
-        $posts = CommentFactory::times(3)
+        $posts = CommentFactory::new()->count(3)
             ->for(PostFactory::new(['title' => 'Test Title']), 'commentable')
-            ->create();
+            ->createMany();
 
         $this->assertSame('Test Title', Post::first()->title);
         $this->assertCount(3, Post::first()->comments()->getResults());
@@ -717,9 +736,9 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testMorphToRelationshipWithExistingModelInstance(): void
     {
         $post = PostFactory::new(['title' => 'Test Title'])->create();
-        $posts = CommentFactory::times(3)
+        $posts = CommentFactory::new()->count(3)
             ->for($post, 'commentable')
-            ->create();
+            ->createMany();
 
         $this->assertSame('Test Title', Post::first()->title);
         $this->assertCount(3, Post::first()->comments()->getResults());
@@ -731,7 +750,7 @@ class DatabaseEloquentFactoryTest extends TestCase
     public function testBelongsToRelationshipWithExistingModelInstanceSetsTheRelation(): void
     {
         $user = UserFactory::new()->create();
-        $posts = PostFactory::times(2)->for($user, 'user')->create();
+        $posts = PostFactory::new()->count(2)->for($user, 'user')->createMany();
 
         DB::connection()->enableQueryLog();
 
@@ -745,7 +764,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToRelationshipWithFactorySetsTheCreatedParentAsTheRelation(): void
     {
-        $posts = PostFactory::times(2)->for(UserFactory::new(), 'user')->make();
+        $posts = PostFactory::new()->count(2)->for(UserFactory::new(), 'user')->makeMany();
 
         $this->assertTrue($posts[0]->relationLoaded('user'));
         $this->assertTrue($posts[0]->user->is(User::sole()));
@@ -756,7 +775,7 @@ class DatabaseEloquentFactoryTest extends TestCase
     {
         Post::resolveRelationUsing('namesake', fn (Post $post) => $post->belongsTo(User::class, 'title', 'name'));
 
-        $posts = PostFactory::times(2)->for(UserFactory::new()->state(['name' => '0']), 'namesake')->make(['user_id' => 1]);
+        $posts = PostFactory::new()->count(2)->for(UserFactory::new()->state(['name' => '0']), 'namesake')->state(['user_id' => 1])->makeMany();
 
         $this->assertSame(1, User::count());
         $this->assertSame($posts[0]->namesake, $posts[1]->namesake);
@@ -796,7 +815,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToRelationshipIsNotSetWhenAStateChangesTheForeignKey(): void
     {
-        [$user, $other] = UserFactory::times(2)->create();
+        [$user, $other] = UserFactory::new()->count(2)->createMany();
         $post = PostFactory::new()->for($user, 'user')->state(['user_id' => $other->id])->create();
 
         $this->assertFalse($post->relationLoaded('user'));
@@ -805,7 +824,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToRelationshipIsNotSetWhenAnAfterMakingCallbackChangesTheForeignKey(): void
     {
-        [$user, $other] = UserFactory::times(2)->create();
+        [$user, $other] = UserFactory::new()->count(2)->createMany();
         $post = PostFactory::new()
             ->for($user, 'user')
             ->afterMaking(fn ($post) => $post->user_id = $other->id)
@@ -888,7 +907,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         DB::connection()->enableQueryLog();
 
-        $posts = $factory::new()->count(2)->for($user, 'user')->make();
+        $posts = $factory::new()->count(2)->for($user, 'user')->makeMany();
 
         $this->assertEmpty(DB::connection()->getQueryLog());
 
@@ -900,7 +919,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToRelationshipKeepsTheParentAssociatedByAnAfterMakingCallback(): void
     {
-        [$user, $other] = UserFactory::times(2)->create();
+        [$user, $other] = UserFactory::new()->count(2)->createMany();
         $post = PostFactory::new()
             ->for($user, 'user')
             ->afterMaking(fn ($post) => $post->user()->associate($other))
@@ -928,7 +947,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testMultipleBelongsToRelationshipsAreCheckedIndependentlyAfterMaking(): void
     {
-        [$user, $other] = UserFactory::times(2)->create();
+        [$user, $other] = UserFactory::new()->count(2)->createMany();
         $post = PostFactory::new()->for($user, 'user')->create();
 
         $comment = CommentFactory::new()
@@ -968,16 +987,16 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToManyRelationship(): void
     {
-        $users = UserFactory::times(3)
+        $users = UserFactory::new()->count(3)
             ->hasAttached(
-                RoleFactory::times(3)->afterCreating(function ($role, $user) {
+                RoleFactory::new()->count(3)->afterCreating(function ($role, $user) {
                     $_SERVER['__test.role.creating-role'] = $role;
                     $_SERVER['__test.role.creating-user'] = $user;
                 }),
                 ['admin' => 'Y'],
                 'roles'
             )
-            ->create();
+            ->createMany();
 
         $this->assertCount(9, Role::all());
 
@@ -1002,14 +1021,14 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testRelationCanBeLoadedBeforeModelIsCreated(): void
     {
-        $user = UserFactory::new(['name' => 'Taylor Otwell'])->createOne();
+        $user = UserFactory::new(['name' => 'Taylor Otwell'])->create();
 
         $post = PostFactory::new()
             ->for($user, 'user')
             ->afterMaking(function (Post $post) {
                 $post->load('user');
             })
-            ->createOne();
+            ->create();
 
         $this->assertTrue($post->relationLoaded('user'));
         $this->assertTrue($post->user->is($user));
@@ -1022,21 +1041,21 @@ class DatabaseEloquentFactoryTest extends TestCase
     {
         $user = UserFactory::new()
             ->afterMaking(static fn (User $user) => $user->setRelation('2024', new Collection))
-            ->createOne();
+            ->create();
 
         $this->assertFalse($user->relationLoaded('2024'));
     }
 
     public function testBelongsToManyRelationshipWithExistingModelInstances(): void
     {
-        $roles = RoleFactory::times(3)
+        $roles = RoleFactory::new()->count(3)
             ->afterCreating(function ($role) {
                 $_SERVER['__test.role.creating-role'] = $role;
             })
-            ->create();
-        UserFactory::times(3)
+            ->createMany();
+        UserFactory::new()->count(3)
             ->hasAttached($roles, ['admin' => 'Y'], 'roles')
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, Role::all());
 
@@ -1052,14 +1071,14 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToManyRelationshipWithExistingModelInstancesUsingArray(): void
     {
-        $roles = RoleFactory::times(3)
+        $roles = RoleFactory::new()->count(3)
             ->afterCreating(function ($role) {
                 $_SERVER['__test.role.creating-role'] = $role;
             })
-            ->create();
-        UserFactory::times(3)
+            ->createMany();
+        UserFactory::new()->count(3)
             ->hasAttached($roles->toArray(), ['admin' => 'Y'], 'roles')
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, Role::all());
 
@@ -1077,14 +1096,14 @@ class DatabaseEloquentFactoryTest extends TestCase
     {
         $scope = [];
 
-        $roles = RoleFactory::times(3)
+        $roles = RoleFactory::new()->count(3)
             ->afterCreating(function (Role $role) use (&$scope): void {
                 $scope['__test.role.creating-role'] = $role;
             })
-            ->create();
-        UserFactory::times(3)
+            ->createMany();
+        UserFactory::new()->count(3)
             ->hasAttached($roles->modelKeys(), ['admin' => 'Y'], 'roles')
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, Role::all());
 
@@ -1098,14 +1117,14 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testBelongsToManyRelationshipWithExistingModelInstancesWithRelationshipNameImpliedFromModel(): void
     {
-        $roles = RoleFactory::times(3)
+        $roles = RoleFactory::new()->count(3)
             ->afterCreating(function ($role) {
                 $_SERVER['__test.role.creating-role'] = $role;
             })
-            ->create();
-        UserFactory::times(3)
+            ->createMany();
+        UserFactory::new()->count(3)
             ->hasAttached($roles, ['admin' => 'Y'])
-            ->create();
+            ->createMany();
 
         $this->assertCount(3, Role::all());
 
@@ -1143,17 +1162,17 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testSequences(): void
     {
-        $users = UserFactory::times(2)->sequence(
+        $users = UserFactory::new()->count(2)->sequence(
             ['name' => 'Taylor Otwell'],
             ['name' => 'Abigail Otwell'],
-        )->create();
+        )->createMany();
 
         $this->assertSame('Taylor Otwell', $users[0]->name);
         $this->assertSame('Abigail Otwell', $users[1]->name);
 
         $user = UserFactory::new()
             ->hasAttached(
-                RoleFactory::times(4),
+                RoleFactory::new()->count(4),
                 new Sequence(['admin' => 'Y'], ['admin' => 'N']),
                 'roles'
             )
@@ -1169,9 +1188,9 @@ class DatabaseEloquentFactoryTest extends TestCase
             return $role->pivot->admin === 'N';
         }));
 
-        $users = UserFactory::times(2)->sequence(function ($sequence) {
+        $users = UserFactory::new()->count(2)->sequence(function ($sequence) {
             return ['name' => 'index: ' . $sequence->index];
-        })->create();
+        })->createMany();
 
         $this->assertSame('index: 0', $users[0]->name);
         $this->assertSame('index: 1', $users[1]->name);
@@ -1194,20 +1213,20 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testSequenceWithHasManyRelationship(): void
     {
-        $users = UserFactory::times(2)
+        $users = UserFactory::new()->count(2)
             ->sequence(
                 ['name' => 'Abigail Otwell'],
                 ['name' => 'Taylor Otwell'],
             )
             ->has(
-                PostFactory::times(3)
+                PostFactory::new()->count(3)
                     ->state(['title' => 'Post'])
                     ->sequence(function ($sequence, $attributes, $user) {
                         return ['title' => $user->name . ' ' . $attributes['title'] . ' ' . ($sequence->index % 3 + 1)];
                     }),
                 'posts'
             )
-            ->create();
+            ->createMany();
 
         $this->assertCount(2, User::all());
         $this->assertCount(6, Post::all());
@@ -1238,28 +1257,28 @@ class DatabaseEloquentFactoryTest extends TestCase
             foreach ($assertions as $key => $assertion) {
                 $this->assertSame(
                     $assertion,
-                    $users[$key]->only('first_name', 'last_name'),
+                    $users[$key]->only(['first_name', 'last_name']),
                 );
             }
         };
 
-        $usersByClass = UserFactory::times(4)
+        $usersByClass = UserFactory::new()->count(4)
             ->state(
                 new CrossJoinSequence(
                     [['first_name' => 'Thomas'], ['first_name' => 'Agent']],
                     [['last_name' => 'Anderson'], ['last_name' => 'Smith']],
                 ),
             )
-            ->make();
+            ->makeMany();
 
         $assert($usersByClass);
 
-        $usersByMethod = UserFactory::times(4)
+        $usersByMethod = UserFactory::new()->count(4)
             ->crossJoinSequence(
                 [['first_name' => 'Thomas'], ['first_name' => 'Agent']],
                 [['last_name' => 'Anderson'], ['last_name' => 'Smith']],
             )
-            ->make();
+            ->makeMany();
 
         $assert($usersByMethod);
     }
@@ -1363,42 +1382,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertInstanceOf(UserFactory::class, User::factory());
     }
 
-    public function testDynamicHasAndForMethods(): void
-    {
-        Factory::guessFactoryNamesUsing(function ($model) {
-            return $model . 'Factory';
-        });
-
-        $user = UserFactory::new()->hasPosts(3)->create();
-
-        $this->assertCount(3, $user->posts()->getResults());
-        $this->assertCount(2, UserFactory::new()->hasPosts('2')->create()->posts()->getResults());
-
-        $post = PostFactory::new()
-            ->forAuthor(['name' => 'Taylor Otwell'])
-            ->hasComments(2)
-            ->create();
-
-        $this->assertInstanceOf(User::class, $post->author);
-        $this->assertSame('Taylor Otwell', $post->author->name);
-        $this->assertCount(2, $post->comments()->getResults());
-    }
-
-    public function testDynamicHasMethodsWithMultipleArrays(): void
-    {
-        Factory::guessFactoryNamesUsing(function ($model) {
-            return $model . 'Factory';
-        });
-
-        $user = UserFactory::new()
-            ->hasPosts(['title' => 'First Post'], ['title' => 'Second Post'], ['title' => 'Third Post'])
-            ->create();
-
-        $this->assertCount(3, $user->posts()->getResults());
-        $this->assertSame('First Post', $user->posts()->getResults()[0]->title);
-        $this->assertSame('Second Post', $user->posts()->getResults()[1]->title);
-        $this->assertSame('Third Post', $user->posts()->getResults()[2]->title);
-    }
+    // REMOVED: testDynamicHasAndForMethods and testDynamicHasMethodsWithMultipleArrays - Hypervel has no dynamic hasPosts() or forUser() methods; use has() and for().
 
     public function testCanBeMacroable(): void
     {
@@ -1421,7 +1405,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertSame($factory, $factory->unless(true, $callback));
     }
 
-    public function testDynamicTrashedStateForSoftdeletesModels(): void
+    public function testTrashedStateForSoftdeletesModels(): void
     {
         $now = CarbonImmutable::create(2020, 6, 7, 8, 9);
         CarbonImmutable::setTestNow($now);
@@ -1435,7 +1419,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertTrue($deleted_at->equalTo($post->deleted_at));
     }
 
-    public function testDynamicTrashedStateRespectsExistingState(): void
+    public function testTrashedStateRespectsExistingState(): void
     {
         $now = CarbonImmutable::create(2020, 6, 7, 8, 9);
         CarbonImmutable::setTestNow($now);
@@ -1444,22 +1428,20 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertTrue($comment->deleted_at->equalTo($now->subWeek()));
     }
 
-    public function testDynamicTrashedStateThrowsExceptionWhenNotASoftdeletesModel(): void
+    public function testTrashedStateThrowsExceptionWhenNotASoftdeletesModel(): void
     {
-        $this->expectException(BadMethodCallException::class);
-        UserFactory::new()->trashed()->create();
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('trashed() needs a model that uses soft deletes');
+
+        UserFactory::new()->trashed();
     }
 
     public function testModelInstancesCanBeUsedInPlaceOfNestedFactories(): void
     {
-        Factory::guessFactoryNamesUsing(function ($model) {
-            return $model . 'Factory';
-        });
-
         $user = UserFactory::new()->create();
         $post = PostFactory::new()
             ->recycle($user)
-            ->hasComments(2)
+            ->has(CommentFactory::new()->count(2))
             ->create();
 
         $this->assertSame(1, User::count());
@@ -1505,14 +1487,14 @@ class DatabaseEloquentFactoryTest extends TestCase
             return $model . 'Factory';
         });
 
-        $users = UserFactory::new()->count(3)->create();
+        $users = UserFactory::new()->count(3)->createMany();
 
         $posts = PostFactory::new()
             ->recycle($users)
             ->for(UserFactory::new())
             ->has(CommentFactory::new()->count(5), 'comments')
             ->count(2)
-            ->create();
+            ->createMany();
 
         $this->assertSame(3, User::count());
     }
@@ -1525,11 +1507,11 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $users = UserFactory::new()
             ->count(2)
-            ->create();
+            ->createMany();
         $posts = PostFactory::new()
             ->recycle($users)
             ->count(2)
-            ->create();
+            ->createMany();
         $additionalUser = UserFactory::new()
             ->create();
         $additionalPost = PostFactory::new()
@@ -1544,10 +1526,18 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->recycle($posts)
             ->recycle([$additionalUser, $additionalPost])
             ->count(5)
-            ->create();
+            ->createMany();
 
         $this->assertSame(3, User::count());
         $this->assertSame(3, Post::count());
+    }
+
+    public function testRecycleRejectsModelsPassedAsSeparateArguments(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('recycle() takes one model or one list of models.');
+
+        PostFactory::new()->recycle(new User, new User);
     }
 
     public function testRecycledModelsDoNotLeakIntoLaterCallsOnTheSameFactory(): void
@@ -1578,7 +1568,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             ->count(2);
 
         foreach ([$first, $second] as $user) {
-            $posts = $factory->recycle($user)->create();
+            $posts = $factory->recycle($user)->createMany();
 
             $this->assertSame([$user->id, $user->id], $posts->pluck('user_id')->all());
             foreach ($posts as $post) {
@@ -1586,7 +1576,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             }
         }
 
-        $posts = $factory->create();
+        $posts = $factory->createMany();
         $userIds = $posts->pluck('user_id')
             ->merge($posts->flatMap(fn (Post $post): Collection => $post->comments()->getResults())->pluck('user_id'));
 
@@ -1607,7 +1597,7 @@ class DatabaseEloquentFactoryTest extends TestCase
             $factory = $factory->recycle(RoleFactory::new()->create());
         }
 
-        $posts = $factory->create();
+        $posts = $factory->createMany();
         $comments = $posts->flatMap(fn (Post $post): Collection => $post->comments()->getResults());
 
         $this->assertCount(6, $comments);
@@ -1623,7 +1613,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $posts = PostFactory::new()
             ->recycle([])
             ->count(2)
-            ->create();
+            ->createMany();
 
         $this->assertSame(2, Post::count());
         $this->assertSame(2, User::count());
@@ -1670,17 +1660,7 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertNull($comment->commentable()->getResults()?->id);
     }
 
-    public function testCanDefaultToWithoutParents(): void
-    {
-        PostFactory::dontExpandRelationshipsByDefault();
-
-        $post = PostFactory::new()->make();
-        $this->assertNull($post->user_id);
-
-        PostFactory::expandRelationshipsByDefault();
-        $postWithParents = PostFactory::new()->create();
-        $this->assertNotNull($postWithParents->user_id);
-    }
+    // REMOVED: testCanDefaultToWithoutParents - Hypervel has no expandRelationshipsByDefault() switch; call withoutParents() on the factory.
 
     public function testFactoryModelNamesCorrect(): void
     {
@@ -1693,7 +1673,7 @@ class DatabaseEloquentFactoryTest extends TestCase
 
     public function testUseFactoryAttributeWorksWithCount(): void
     {
-        $models = UseFactoryAttribute::factory(3)->make();
+        $models = UseFactoryAttribute::factory()->count(3)->makeMany();
 
         $this->assertCount(3, $models);
         $this->assertInstanceOf(UseFactoryAttribute::class, $models->first());
@@ -2132,10 +2112,10 @@ class CommentFactory extends Factory
         ];
     }
 
-    public function trashed()
+    public function trashed(?DateTimeInterface $deletedAt = null): static
     {
         return $this->state([
-            'deleted_at' => CarbonImmutable::now()->subWeek(),
+            'deleted_at' => $deletedAt ?? CarbonImmutable::now()->subWeek(),
         ]);
     }
 }

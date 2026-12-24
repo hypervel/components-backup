@@ -609,8 +609,8 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
     /**
      * @param Closure(User): HasOne<State, User> $buildRelation
      */
-    #[DataProvider('ofManyNullAndClosureProvider')]
-    public function testOfManyNormalizesNullColumnAndClosureAggregate(Closure $buildRelation, string $expectedKey): void
+    #[DataProvider('ofManyNoColumnsAndConstraintProvider')]
+    public function testOfManyAcceptsNoColumnsAndAConstraint(Closure $buildRelation, string $expectedKey): void
     {
         $user = User::create();
 
@@ -638,21 +638,21 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
     /**
      * @return array<string, array{Closure(User): HasOne<State, User>, string}>
      */
-    public static function ofManyNullAndClosureProvider(): array
+    public static function ofManyNoColumnsAndConstraintProvider(): array
     {
         return [
-            'ofMany with null column' => [
-                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->ofMany(null),
+            'ofMany with no columns' => [
+                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->ofMany([]),
                 'latestBar',
             ],
-            'oldestOfMany with null column' => [
-                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->oldestOfMany(null),
+            'oldestOfMany with no columns' => [
+                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->oldestOfMany([]),
                 'oldest',
             ],
             'ofMany with string column and closure constraint' => [
                 static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->ofMany(
                     'updated_at',
-                    static fn (EloquentBuilder $query) => $query->where('type', 'foo'),
+                    constraint: static fn (EloquentBuilder $query) => $query->where('type', 'foo'),
                 ),
                 'middleFoo',
             ],
@@ -694,17 +694,17 @@ class User extends Eloquent
 
     public function latest_login()
     {
-        return $this->hasOne(Login::class, 'user_id')->ofMany();
+        return $this->hasOne(Login::class, 'user_id')->ofMany('id');
     }
 
     public function latest_login_with_soft_deletes()
     {
-        return $this->hasOne(LoginWithSoftDeletes::class, 'user_id')->ofMany();
+        return $this->hasOne(LoginWithSoftDeletes::class, 'user_id')->ofMany('id');
     }
 
     public function latest_login_with_shortcut()
     {
-        return $this->hasOne(Login::class, 'user_id')->latestOfMany();
+        return $this->hasOne(Login::class, 'user_id')->latestOfMany('id');
     }
 
     public function latest_login_with_invalid_aggregate()
@@ -714,7 +714,7 @@ class User extends Eloquent
 
     public function latest_login_without_global_scope()
     {
-        return $this->hasOne(Login::class, 'user_id')->withoutGlobalScopes()->latestOfMany();
+        return $this->hasOne(Login::class, 'user_id')->withoutGlobalScopes()->latestOfMany('id');
     }
 
     public function first_login()
@@ -726,7 +726,7 @@ class User extends Eloquent
     {
         return $this->hasOne(Login::class, 'user_id')->ofMany(
             ['id' => 'max'],
-            function ($query) {
+            constraint: function ($query) {
                 $query->join('states', 'states.user_id', 'logins.user_id')
                     ->where('states.type', 'foo');
             }
@@ -742,7 +742,7 @@ class User extends Eloquent
     {
         return $this->hasOne(State::class, 'user_id')->ofMany(
             [], // should automatically add 'id' => 'max'
-            function ($q) {
+            constraint: function ($q) {
                 $q->where('type', 'foo');
             }
         );
@@ -753,7 +753,7 @@ class User extends Eloquent
         return $this->hasOne(State::class, 'user_id')->ofMany([
             'updated_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('type', 'foo');
         });
     }
@@ -768,7 +768,7 @@ class User extends Eloquent
         return $this->hasOne(Price::class, 'user_id')->ofMany([
             'published_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('published_at', '<', now());
         });
     }
@@ -788,7 +788,7 @@ class User extends Eloquent
         return $this->hasOne(Price::class, 'user_id')->withoutGlobalScopes()->ofMany([
             'published_at' => 'max',
             'id' => 'max',
-        ], function ($q) {
+        ], constraint: function ($q) {
             $q->where('published_at', '<', now());
         });
     }
@@ -811,7 +811,7 @@ class TestModel extends Eloquent
      */
     public function logins(string $related = Login::class): HasOne
     {
-        return $this->hasOne($related)->ofMany();
+        return $this->hasOne($related)->ofMany('id');
     }
 }
 
@@ -885,7 +885,7 @@ class Comment extends Eloquent
      */
     public function latestReply(): HasOne
     {
-        return $this->hasOne(self::class, 'parent_id')->latestOfMany();
+        return $this->hasOne(self::class, 'parent_id')->latestOfMany('id');
     }
 
     /**
@@ -920,6 +920,6 @@ class SoftDeletingComment extends Eloquent
      */
     public function latestReply(): HasOne
     {
-        return $this->hasOne(self::class, 'parent_id')->latestOfMany();
+        return $this->hasOne(self::class, 'parent_id')->latestOfMany('id');
     }
 }

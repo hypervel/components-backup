@@ -11,7 +11,6 @@ use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Concerns\ComparesRelatedModels;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
-use Hypervel\Database\Eloquent\Relations\Concerns\SupportsDefaultModels;
 use Hypervel\Database\Eloquent\SerializationPlan;
 use Hypervel\Support\Number;
 use UnitEnum;
@@ -37,8 +36,7 @@ class BelongsTo extends Relation
     use ComparesRelatedModels;
     use InteractsWithDictionary;
 
-    /** @use SupportsDefaultModels<TRelatedModel, TDeclaringModel> */
-    use SupportsDefaultModels;
+    // Hypervel does not support withDefault(): a missing related model is null, read as $post->author?->name.
 
     /**
      * The child model instance of the relation.
@@ -85,10 +83,10 @@ class BelongsTo extends Relation
     public function getResults()
     {
         if (is_null($this->getForeignKeyFrom($this->child))) {
-            return $this->getDefaultFor($this->parent);
+            return null;
         }
 
-        return $this->query->first() ?: $this->getDefaultFor($this->parent);
+        return $this->query->first();
     }
 
     /**
@@ -131,7 +129,7 @@ class BelongsTo extends Relation
         $key = $this->foreignKey;
         $cast = $batch->plan->scalars[$key] ?? null;
 
-        if ($this->withDefault || $cast === SerializationPlan::BOOLEAN || array_key_exists($key, $batch->plan->dates)
+        if ($cast === SerializationPlan::BOOLEAN || array_key_exists($key, $batch->plan->dates)
             || ! $batch->prototype->canReadArrayKey($key)) {
             return null;
         }
@@ -177,19 +175,15 @@ class BelongsTo extends Relation
     }
 
     /**
-     * Match owners unless the eager load constraint requested a default model for each parent.
+     * Match the eagerly loaded owners to the stored rows by key.
      *
      * @internal
      *
      * @param array<int, null|int|string> $keys
-     * @return null|array<int, ?TRelatedModel>
+     * @return array<int, ?TRelatedModel>
      */
-    public function matchArrayKeys(array $keys): ?array
+    public function matchArrayKeys(array $keys): array
     {
-        if ($this->withDefault) {
-            return null;
-        }
-
         $dictionary = $this->ownerDictionary($this->getEager());
         $matches = [];
 
@@ -270,7 +264,11 @@ class BelongsTo extends Relation
 
     public function initRelation(array $models, string $relation): array
     {
-        return $this->initializeDefaultRelation($models, $relation);
+        foreach ($models as $model) {
+            $model->setRelation($relation, null);
+        }
+
+        return $models;
     }
 
     public function match(array $models, EloquentCollection $results, string $relation): array
@@ -350,15 +348,7 @@ class BelongsTo extends Relation
         return $this->child->setRelation($this->relationName, null);
     }
 
-    /**
-     * Alias of "dissociate" method.
-     *
-     * @return TDeclaringModel
-     */
-    public function disassociate(): Model
-    {
-        return $this->dissociate();
-    }
+    // Unlike Laravel, there is no disassociate() alias: it is a second spelling of dissociate().
 
     /**
      * Touch all of the related models for the relationship.
@@ -405,17 +395,6 @@ class BelongsTo extends Relation
             '=',
             $parentQuery->qualifyColumn($this->getQualifiedForeignKeyName())
         );
-    }
-
-    /**
-     * Make a new related instance for the given model.
-     *
-     * @param TDeclaringModel $parent
-     * @return TRelatedModel
-     */
-    protected function newRelatedInstanceFor(Model $parent): Model
-    {
-        return $this->related->newInstance();
     }
 
     /**

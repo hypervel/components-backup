@@ -160,16 +160,14 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $this->assertNotNull($post);
         $this->assertSame('A title', $post->title);
 
-        $this->assertCount(2, $country->posts()->find([1, 2]));
-        $this->assertCount(2, $country->posts()->find(new Collection([1, 2])));
+        $this->assertCount(2, $country->posts()->findMany([1, 2]));
+        $this->assertCount(2, $country->posts()->findMany(new Collection([1, 2])));
 
         $post->setAttribute('other_id', 2);
         $this->assertSame(1, $country->posts()->find($post)->id);
         $this->assertSame([1], $country->posts()->findMany($post)->modelKeys());
-        $this->assertSame(1, $country->posts()->findSole($post)->id);
-        $this->assertSame(2, $country->posts()->findSole(new Collection([3, 2]))->id);
+        // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
         $this->assertSame(1, $country->posts()->findOrFail($post)->id);
-        $this->assertSame(1, $country->posts()->findOr($post, fn (): string => 'missing')->id);
     }
 
     public function testFindManyMethod(): void
@@ -190,8 +188,8 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $posts = Post::whereKey(2)->get();
 
         $this->assertSame([2], $country->posts()->findMany($posts)->modelKeys());
-        $this->assertSame([2], $country->posts()->findOrFail($posts)->modelKeys());
-        $this->assertSame([2], $country->posts()->findOr($posts, fn (): string => 'missing')->modelKeys());
+        $this->assertSame([2], $country->posts()->findManyOrFail($posts)->modelKeys());
+        $this->assertCount(1, $country->posts()->findManyOrFail([1, '01']));
 
         // Like a stream, each source produces its IDs only once.
         $ids = function (): LazyCollection {
@@ -206,8 +204,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
             });
         };
 
-        $this->assertSame([1, 2], $country->posts()->findOrFail($ids())->modelKeys());
-        $this->assertSame([1, 2], $country->posts()->findOr($ids(), fn (): string => 'missing')->modelKeys());
+        $this->assertSame([1, 2], $country->posts()->findManyOrFail($ids())->modelKeys());
     }
 
     public function testFirstOrFailThrowsAnException(): void
@@ -232,47 +229,31 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         Country::first()->posts()->findOrFail($model ? (new Post)->forceFill(['id' => 1]) : 1);
     }
 
-    public function testFindOrNewReturnsTheRelatedModel(): void
-    {
-        $this->seedData();
-        $this->seedDataExtended();
-        $country = Country::find(2);
-
-        $post = $country->posts()->findOrNew(5);
-
-        $this->assertTrue($post->exists);
-        $this->assertSame(5, $post->id);
-        $this->assertSame('Example2 title1', $post->title);
-
-        $post = $country->posts()->findOrNew(1);
-
-        $this->assertFalse($post->exists);
-        $this->assertInstanceOf(Post::class, $post);
-    }
+    // REMOVED: testFindOrNewReturnsTheRelatedModel - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
 
     public function testFindOrFailWithManyThrowsAnException(): void
     {
-        $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentHasManyThroughIntegrationTest\Post] 1, 2'));
+        $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentHasManyThroughIntegrationTest\Post] 2'));
 
         Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
             ->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
             ->posts()->create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com']);
 
-        Country::first()->posts()->findOrFail([1, 2]);
+        Country::first()->posts()->findManyOrFail([1, 2]);
     }
 
     public function testFindOrFailWithManyUsingCollectionThrowsAnException(): void
     {
-        $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentHasManyThroughIntegrationTest\Post] 1, 2'));
+        $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentHasManyThroughIntegrationTest\Post] 2'));
 
         Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
             ->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
             ->posts()->create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com']);
 
-        Country::first()->posts()->findOrFail(new Collection([1, 2]));
+        Country::first()->posts()->findManyOrFail(new Collection([1, 2]));
     }
 
-    public function testFindOrFailAndFindOrWithEnumIds(): void
+    public function testFindManyOrFailWithEnumIds(): void
     {
         $country = Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us']);
         $country->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
@@ -284,111 +265,25 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $ids = [Bar::Foo, 6, Bar::Foo, 5];
 
         foreach ([$ids, new Collection($ids)] as $ids) {
-            $this->assertEqualsCanonicalizing([5, 6], $country->posts()->findOrFail($ids)->modelKeys());
-            $this->assertEqualsCanonicalizing([5, 6], $country->posts()->findOr($ids, fn (): never => $this->fail('Unexpected callback.'))->modelKeys());
+            $this->assertEqualsCanonicalizing([5, 6], $country->posts()->findManyOrFail($ids)->modelKeys());
         }
 
         $country->posts()->whereKey(5)->delete();
 
         foreach ([[Bar::Foo, 6], new Collection([Bar::Foo, 6])] as $ids) {
-            $this->assertSame('missing', $country->posts()->findOr($ids, fn (): string => 'missing'));
-
             try {
-                $country->posts()->findOrFail($ids);
+                $country->posts()->findManyOrFail($ids);
                 $this->fail('Expected ModelNotFoundException was not thrown.');
             } catch (ModelNotFoundException $exception) {
                 $this->assertSame(Post::class, $exception->getModel());
-                $this->assertSame([5, 6], $exception->getIds());
+                // Unlike Laravel, the exception names only the keys that were not found.
+                $this->assertSame([5], $exception->getIds());
             }
         }
     }
 
-    public function testFindOrMethod(): void
-    {
-        Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
-            ->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
-            ->posts()->create(['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com']);
-
-        $result = Country::first()->posts()->findOr(1, fn (): string => 'callback result');
-        $this->assertInstanceOf(Post::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertSame('A title', $result->title);
-
-        $result = Country::first()->posts()->findOr(1, ['posts.id'], fn (): string => 'callback result');
-        $this->assertInstanceOf(Post::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertArrayNotHasKey('title', $result->getAttributes());
-
-        $result = Country::first()->posts()->findOr(1, 'posts.id', fn (): string => 'callback result');
-        $this->assertInstanceOf(Post::class, $result);
-        $this->assertSame(1, $result->id);
-        $this->assertArrayNotHasKey('title', $result->getAttributes());
-
-        $result = Country::first()->posts()->findOr(2, fn (): string => 'callback result');
-        $this->assertSame('callback result', $result);
-
-        $this->assertSame('callback result', Country::first()->posts()->findOr(
-            (new Post)->forceFill(['id' => 2]),
-            fn (): string => 'callback result'
-        ));
-    }
-
-    public function testFindOrMethodWithMany(): void
-    {
-        Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
-            ->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
-            ->posts()->createMany([
-                ['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'],
-                ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'],
-            ]);
-
-        $result = Country::first()->posts()->findOr([1, 2], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertSame('A title', $result[0]->title);
-        $this->assertSame('Another title', $result[1]->title);
-
-        $result = Country::first()->posts()->findOr([1, 2], ['posts.id'], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertArrayNotHasKey('title', $result[0]->getAttributes());
-        $this->assertArrayNotHasKey('title', $result[1]->getAttributes());
-
-        $result = Country::first()->posts()->findOr([1, 2, 3], fn () => 'callback result');
-        $this->assertSame('callback result', $result);
-
-        $this->assertCount(1, Country::first()->posts()->findOr([1, '01'], fn () => 'callback result'));
-        $this->assertCount(1, Country::first()->posts()->findOrFail([1, '01']));
-    }
-
-    public function testFindOrMethodWithManyUsingCollection(): void
-    {
-        Country::create(['id' => 1, 'name' => 'United States of America', 'shortname' => 'us'])
-            ->users()->create(['id' => 1, 'email' => 'taylorotwell@gmail.com', 'country_short' => 'us'])
-            ->posts()->createMany([
-                ['id' => 1, 'title' => 'A title', 'body' => 'A body', 'email' => 'taylorotwell@gmail.com'],
-                ['id' => 2, 'title' => 'Another title', 'body' => 'Another body', 'email' => 'taylorotwell@gmail.com'],
-            ]);
-
-        $result = Country::first()->posts()->findOr(new Collection([1, 2]), fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertSame('A title', $result[0]->title);
-        $this->assertSame('Another title', $result[1]->title);
-
-        $result = Country::first()->posts()->findOr(new Collection([1, 2]), ['posts.id'], fn () => 'callback result');
-        $this->assertInstanceOf(Collection::class, $result);
-        $this->assertSame(1, $result[0]->id);
-        $this->assertSame(2, $result[1]->id);
-        $this->assertArrayNotHasKey('title', $result[0]->getAttributes());
-        $this->assertArrayNotHasKey('title', $result[1]->getAttributes());
-
-        $result = Country::first()->posts()->findOr(new Collection([1, 2, 3]), fn () => 'callback result');
-        $this->assertSame('callback result', $result);
-    }
+    // REMOVED: testFindOrMethod, testFindOrMethodWithMany and testFindOrMethodWithManyUsingCollection - Hypervel
+    // has no findOr(); write find($id) ?? ...
 
     public function testFirstRetrievesFirstRecord(): void
     {

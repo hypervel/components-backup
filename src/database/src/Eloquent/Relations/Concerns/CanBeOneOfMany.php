@@ -68,11 +68,16 @@ trait CanBeOneOfMany
     /**
      * Indicate that the relation is a single result of a larger one-to-many relationship.
      *
+     * Unlike Laravel, the column is required, since a default of "id" is wrong for a model with another
+     * key, and the constraint has its own parameter where Laravel takes it in place of the aggregate.
+     *
+     * @param array<string, string>|string $column a column, or a map of columns to their aggregates
+     * @param null|(Closure(Builder<*>): mixed) $constraint
      * @return $this
      *
      * @throws InvalidArgumentException
      */
-    public function ofMany(string|array|null $column = 'id', string|Closure|null $aggregate = 'MAX', ?string $relation = null): static
+    public function ofMany(string|array $column, string $aggregate = 'MAX', ?string $relation = null, ?Closure $constraint = null): static
     {
         $this->isOneOfMany = true;
 
@@ -82,19 +87,13 @@ trait CanBeOneOfMany
 
         $keyName = $this->query->getModel()->getKeyName();
 
-        $function = is_string($aggregate) ? $aggregate : 'MAX';
-
         $columns = is_string($column) ? [
-            $column => $function,
-            $keyName => $function,
-        ] : ($column ?? []);
+            $column => $aggregate,
+            $keyName => $aggregate,
+        ] : $column;
 
         if (! array_key_exists($keyName, $columns)) {
-            $columns[$keyName] = $columns === [] ? $function : 'MAX';
-        }
-
-        if ($aggregate instanceof Closure) {
-            $closure = $aggregate;
+            $columns[$keyName] = $columns === [] ? $aggregate : 'MAX';
         }
 
         foreach ($columns as $column => $aggregate) {
@@ -116,8 +115,8 @@ trait CanBeOneOfMany
                 );
             }
 
-            if (isset($closure)) {
-                $closure($subQuery);
+            if ($constraint !== null) {
+                $constraint($subQuery);
             }
 
             if (! isset($previous)) {
@@ -152,10 +151,10 @@ trait CanBeOneOfMany
     /**
      * Indicate that the relation is the latest single result of a larger one-to-many relationship.
      *
-     * @param null|array<int, string>|string $column
+     * @param array<int, string>|string $column
      * @return $this
      */
-    public function latestOfMany(string|array|null $column = 'id', ?string $relation = null): static
+    public function latestOfMany(string|array $column, ?string $relation = null): static
     {
         return $this->ofMany(Collection::wrap($column)->mapWithKeys(function ($column) {
             return [$column => 'MAX'];
@@ -165,10 +164,10 @@ trait CanBeOneOfMany
     /**
      * Indicate that the relation is the oldest single result of a larger one-to-many relationship.
      *
-     * @param null|array<int, string>|string $column
+     * @param array<int, string>|string $column
      * @return $this
      */
-    public function oldestOfMany(string|array|null $column = 'id', ?string $relation = null): static
+    public function oldestOfMany(string|array $column, ?string $relation = null): static
     {
         return $this->ofMany(Collection::wrap($column)->mapWithKeys(function ($column) {
             return [$column => 'MIN'];

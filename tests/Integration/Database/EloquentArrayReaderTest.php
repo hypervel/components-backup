@@ -77,8 +77,8 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         $this->assertSame([], $reader->findMany([])->all());
         $this->assertSame([$expected[1]->toArray()], $reader->findMany($expected[1])->all());
         $this->assertSame($expected->take(2)->toArray(), $reader->findMany($expected->take(2))->all());
-        $this->assertSame($expected->take(2)->toArray(), $reader->find([1, 2])->all());
-        $this->assertSame($expected->take(2)->toArray(), $reader->findOrFail([1, 2])->all());
+        $this->assertSame($expected->take(2)->toArray(), $reader->findMany([1, 2])->all());
+        $this->assertSame($expected->take(2)->toArray(), $reader->findManyOrFail([1, 2])->all());
         $this->assertSame($expected[4]->toArray(), $query->asArray()->sole());
 
         $records = $reader->get();
@@ -96,7 +96,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         $empty = Book::whereKey(100)->asArray();
         $this->assertNull($empty->first());
 
-        foreach ([$empty->firstOrFail(...), $empty->sole(...), fn () => Book::query()->asArray()->findOrFail([1, 100])] as $read) {
+        foreach ([$empty->firstOrFail(...), $empty->sole(...), fn () => Book::query()->asArray()->findManyOrFail([1, 100])] as $read) {
             try {
                 $read();
                 $this->fail('Expected a missing model.');
@@ -128,7 +128,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
 
     public function testWarmBatchesFilterRelationsByTheirOriginalNames(): void
     {
-        $query = HiddenAuthorBook::with('primaryAuthor', 'editor')->orderBy('id');
+        $query = HiddenAuthorBook::with(['primaryAuthor', 'editor'])->orderBy('id');
         $reader = $query->asArray();
         $expected = $reader->get()->all();
 
@@ -155,7 +155,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         }
     }
 
-    public function testEagerLoadsRunInOrderAndOnlyOnceWhenAConstraintAddsDefaults(): void
+    public function testEagerLoadsRunInOrderAndOnlyOnce(): void
     {
         $events = [];
         $query = Book::with([
@@ -167,9 +167,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
             },
             'editor' => function (BelongsTo $relation) use (&$events): void {
                 $events[] = 'second';
-                $relation->whereIn('id', $events[1])->withDefault(function (Author $author, Book $book): void {
-                    $author->name = $book->title;
-                });
+                $relation->whereIn('id', $events[1]);
             },
             'reviews',
         ])->orderBy('id');
@@ -181,7 +179,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         DB::flushQueryLog();
         $records = $query->asArray()->get()->all();
         $this->assertSame($expected, $records);
-        $this->assertSame('E', $records[4]['editor']['name']);
+        $this->assertNull($records[4]['editor']);
         $this->assertSame(['first', [1, 2], 'second'], $events);
         $this->assertSame(array_column($queries, 'query'), array_column(DB::getQueryLog(), 'query'));
         $this->assertSame(array_column($queries, 'bindings'), array_column(DB::getQueryLog(), 'bindings'));
@@ -207,10 +205,10 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         $this->assertSame('Ann', $book->getRelation('123')->name);
         $this->assertSame('local', $book->getRelation('456'));
 
-        $joined = Book::withJoined('primaryAuthor:id,name')->with('123', null)->findOrFail(1);
+        $joined = Book::withJoined('primaryAuthor:id,name')->with('123')->findOrFail(1);
         $this->assertSame('Ann', $joined->getRelation('123')->name);
 
-        $query = Book::with('123', 'reviews')->orderBy('id');
+        $query = Book::with(['123', 'reviews'])->orderBy('id');
         $expected = $query->get()->toArray();
         $this->assertSame('Ann', $expected[0][0]['name']);
         $this->assertSame($expected, $query->asArray()->get()->all());
@@ -219,8 +217,8 @@ class EloquentArrayReaderTest extends DatabaseTestCase
     public function testNestedJoinedAndNonBelongsToRelationsKeepTheirOutput(): void
     {
         foreach ([
-            Book::with('primaryAuthor.books', 'editor'),
-            Book::with('primaryAuthor', 'reviews'),
+            Book::with(['primaryAuthor.books', 'editor']),
+            Book::with(['primaryAuthor', 'reviews']),
             Book::withJoined('primaryAuthor:id,name'),
             Book::with('reviewers'),
         ] as $query) {

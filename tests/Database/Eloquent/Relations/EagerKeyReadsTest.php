@@ -65,7 +65,7 @@ class EagerKeyReadsTest extends TestCase
         }
     }
 
-    public function testCustomBelongsToKeysAndDefaultsAreUsedDuringEagerLoading(): void
+    public function testCustomBelongsToKeysAreUsedDuringEagerLoading(): void
     {
         $users = User::query()->whereKey([1, 4])->orderBy('id')->get()->keyBy(fn (User $user) => 'user-' . $user->id)->all();
         $relation = Relation::noConstraints(fn () => new class(Team::query(), new User, 'team_id', 'id', 'team') extends BelongsTo {
@@ -76,21 +76,13 @@ class EagerKeyReadsTest extends TestCase
             {
                 return $model->team_id === null ? null : 2;
             }
-
-            /**
-             * Provide a default even without withDefault().
-             */
-            protected function getDefaultFor(Model $parent): Model
-            {
-                return (new Team)->setRawAttributes(['id' => 0]);
-            }
         });
 
         $relation->addEagerConstraints($users);
         $matched = $relation->match($relation->initRelation($users, 'team'), $relation->getEager(), 'team');
 
         $this->assertSame(2, $matched['user-1']->team->id);
-        $this->assertSame(0, $matched['user-4']->team->id);
+        $this->assertNull($matched['user-4']->team);
     }
 
     public function testCustomInverseHooksRunWithoutAnExplicitChaperone(): void

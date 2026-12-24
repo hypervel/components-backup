@@ -92,12 +92,12 @@ class Post extends Model
 
     public function latestComment(): MorphOne
     {
-        return $this->comments()->one()->latestOfMany();
+        return $this->comments()->one()->latestOfMany('id');
     }
 
     public function oldestComment(): MorphOne
     {
-        return $this->comments()->one()->oldestOfMany();
+        return $this->comments()->one()->oldestOfMany('id');
     }
 }
 

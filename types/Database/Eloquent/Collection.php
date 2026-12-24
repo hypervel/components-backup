@@ -18,12 +18,12 @@ assertType('Hypervel\Support\Collection<(int|string), mixed>', $collection->dupl
 
 assertType('User|null', $collection->find(1));
 assertType("'string'|User", $collection->find(1, 'string'));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->find([1]));
+assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findMany([1]));
 assertType('User', $collection->findOrFail(1));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findOrFail([1]));
+assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findManyOrFail([1]));
 assertType('User|null', $collection->find(new User));
 assertType('User', $collection->findOrFail(new User));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findOrFail(collect([1])));
+assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->findManyOrFail(collect([1])));
 
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->load('string'));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->load(['string']));
@@ -203,10 +203,8 @@ assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->uniq
 }));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->unique('string'));
 
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->only(null));
+// REMOVED: only(null) and except(null) - the Eloquent collection takes an array of model keys.
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->only(['string']));
-
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->except(null));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->except(['string']));
 
 // REMOVED: makeHidden() and makeVisible() - a model cannot change what it hides in Hypervel.

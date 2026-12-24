@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Support\Arrayable;
@@ -16,8 +17,8 @@ use Hypervel\Pagination\Paginator;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\LazyCollection;
-
-use function is_array;
+use Stringable;
+use UnitEnum;
 
 /**
  * Read a snapshot of an Eloquent query without exposing mutation methods.
@@ -82,20 +83,15 @@ class ArrayReader
     }
 
     /**
-     * Find one or more records by primary key.
+     * Find a record by primary key.
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
-     * @return ($id is Model ? null|array<array-key, mixed> : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? BaseCollection<int, array<array-key, mixed>> : null|array<array-key, mixed>))
+     * @return null|array<array-key, mixed>
      */
-    public function find(mixed $id, array|string $columns = ['*']): BaseCollection|array|null
+    public function find(mixed $id, array|string $columns = ['*']): ?array
     {
-        if ($this->query::class === Builder::class && ! $id instanceof Model && (is_array($id) || $id instanceof Arrayable)) {
-            return $this->findMany($id, $columns);
-        }
-
-        $result = (clone $this->query)->find($id, (array) $columns);
-
-        return $result instanceof BaseCollection ? self::convert($result) : $result?->toArray();
+        return (clone $this->query)->find($id, (array) $columns)?->toArray();
     }
 
     /**
@@ -119,16 +115,27 @@ class ArrayReader
     }
 
     /**
-     * Find the requested records or throw an exception.
+     * Find a record by primary key or throw an exception.
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $id
      * @param array<array-key, Expression|string>|string $columns
-     * @return ($id is Model ? array<array-key, mixed> : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? BaseCollection<int, array<array-key, mixed>> : array<array-key, mixed>))
+     * @return array<array-key, mixed>
      */
-    public function findOrFail(mixed $id, array|string $columns = ['*']): BaseCollection|array
+    public function findOrFail(mixed $id, array|string $columns = ['*']): array
     {
-        $result = (clone $this->query)->findOrFail($id, (array) $columns);
+        return (clone $this->query)->findOrFail($id, (array) $columns)->toArray();
+    }
 
-        return $result instanceof BaseCollection ? self::convert($result) : $result->toArray();
+    /**
+     * Find multiple records by primary key or throw an exception naming the missing keys.
+     *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $ids
+     * @param array<array-key, Expression|string>|string $columns
+     * @return BaseCollection<int, array<array-key, mixed>>
+     */
+    public function findManyOrFail(Arrayable|array $ids, array|string $columns = ['*']): BaseCollection
+    {
+        return self::convert((clone $this->query)->findManyOrFail($ids, (array) $columns));
     }
 
     /**

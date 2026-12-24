@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent\Relations;
 
-use BadMethodCallException;
 use DateTimeInterface;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
@@ -72,7 +71,7 @@ class MorphTo extends BelongsTo
     private array $dateKeys = [];
 
     /**
-     * A buffer of dynamic calls to query macros.
+     * The query calls to replay on each morph target's query.
      *
      * @var list<array{method: string, parameters: array<array-key, mixed>}>
      */
@@ -134,7 +133,7 @@ class MorphTo extends BelongsTo
 
         $this->parent->ensureMorphTypeIsLoaded($this->morphType, $this->foreignKey);
 
-        return $this->getDefaultFor($this->parent);
+        return null;
     }
 
     #[Override]
@@ -374,12 +373,6 @@ class MorphTo extends BelongsTo
         }
     }
 
-    #[Override]
-    protected function newRelatedInstanceFor(Model $parent): Model
-    {
-        return $parent->{$this->getRelationName()}()->getRelated()->newInstance();
-    }
-
     /**
      * Get the foreign key "type" name.
      */
@@ -494,7 +487,7 @@ class MorphTo extends BelongsTo
      */
     public function withTrashed(): static
     {
-        $callback = static fn (Builder $query): mixed => $query->hasMacro('withTrashed') ? $query->withTrashed() : $query;
+        $callback = static fn (Builder $query): Builder => $query->getModel()::isSoftDeletable() ? $query->withTrashed() : $query;
 
         $this->macroBuffer[] = [
             'method' => 'when',
@@ -511,7 +504,7 @@ class MorphTo extends BelongsTo
      */
     public function withoutTrashed(): static
     {
-        $callback = static fn (Builder $query): mixed => $query->hasMacro('withoutTrashed') ? $query->withoutTrashed() : $query;
+        $callback = static fn (Builder $query): Builder => $query->getModel()::isSoftDeletable() ? $query->withoutTrashed() : $query;
 
         $this->macroBuffer[] = [
             'method' => 'when',
@@ -528,7 +521,7 @@ class MorphTo extends BelongsTo
      */
     public function onlyTrashed(): static
     {
-        $callback = static fn (Builder $query): mixed => $query->hasMacro('onlyTrashed') ? $query->onlyTrashed() : $query;
+        $callback = static fn (Builder $query): Builder => $query->getModel()::isSoftDeletable() ? $query->onlyTrashed() : $query;
 
         $this->macroBuffer[] = [
             'method' => 'when',
@@ -570,23 +563,14 @@ class MorphTo extends BelongsTo
      */
     public function __call(string $method, array $parameters): mixed
     {
-        try {
-            $result = parent::__call($method, $parameters);
+        $result = parent::__call($method, $parameters);
 
-            if (in_array($method, ['select', 'selectRaw', 'selectSub', 'addSelect', 'withoutGlobalScopes'])) {
-                $this->macroBuffer[] = ['method' => $method, 'parameters' => $parameters];
-            }
-
-            return $result;
-        }
-
-        // If we tried to call a method that does not exist on the parent Builder instance,
-        // we'll assume that we want to call a query macro (e.g. withTrashed) that only
-        // exists on related models. We will just store the call and replay it later.
-        catch (BadMethodCallException) {
+        // Unlike Laravel, a method the query does not have is not stored for each morph target, where a
+        // misspelled name would fail later or never run. Constrain one target with constrain().
+        if (in_array($method, ['select', 'selectRaw', 'selectSub', 'addSelect', 'withoutGlobalScopes'], true)) {
             $this->macroBuffer[] = ['method' => $method, 'parameters' => $parameters];
-
-            return $this;
         }
+
+        return $result;
     }
 }

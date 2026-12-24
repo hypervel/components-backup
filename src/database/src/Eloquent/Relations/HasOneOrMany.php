@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Relations;
 
 use Closure;
-use Hypervel\Contracts\Database\Query\Expression;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
@@ -234,22 +232,7 @@ abstract class HasOneOrMany extends Relation
         return $dictionary;
     }
 
-    /**
-     * Find a model by its primary key or return a new instance of the related model.
-     *
-     * @param array<int, Expression|string> $columns
-     * @return ($id is Model ? TRelatedModel : ($id is (array<mixed>|Arrayable<array<array-key, mixed>>) ? EloquentCollection<int, TRelatedModel> : TRelatedModel))
-     */
-    public function findOrNew(mixed $id, array $columns = ['*']): EloquentCollection|Model
-    {
-        if (is_null($instance = $this->find($id, $columns))) {
-            $instance = $this->related->newInstance();
-
-            $this->setForeignAttributesForCreate($instance);
-        }
-
-        return $instance;
-    }
+    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
 
     /**
      * Get the first related model record matching the attributes or instantiate it.

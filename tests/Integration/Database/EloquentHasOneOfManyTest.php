@@ -90,7 +90,7 @@ class EloquentHasOneOfManyTest extends DatabaseTestCase
         $this->assertSame($user->oldest_updated_state()->getResults()->id, $oldestState->id);
         $this->assertSame($user->oldest_updated_oldest_created_state()->getResults()->id, $oldestState->id);
 
-        $users = User::with('latest_updated_state', 'latest_updated_latest_created_state')->get();
+        $users = User::with(['latest_updated_state', 'latest_updated_latest_created_state'])->get();
 
         $this->assertSame($users[0]->latest_updated_state->id, $latestState->id);
         $this->assertSame($users[0]->latest_updated_latest_created_state->id, $latestState->id);
@@ -105,7 +105,7 @@ class User extends Model
 
     public function latest_login()
     {
-        return $this->hasOne(Login::class)->ofMany();
+        return $this->hasOne(Login::class)->ofMany('id');
     }
 
     public function states()

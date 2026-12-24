@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent;
 
+use Closure;
 use Hypervel\Events\QueuedClosure;
 use Hypervel\Support\Attributes\BootOnly;
 
@@ -16,8 +17,8 @@ use function is_null;
  * @method static Builder<static> withTrashed(bool $withTrashed = true)
  * @method static Builder<static> onlyTrashed()
  * @method static Builder<static> withoutTrashed()
- * @method static static restoreOrCreate(array<array-key, mixed> $attributes = [], array<array-key, mixed> $values = [])
- * @method static static createOrRestore(array<array-key, mixed> $attributes = [], array<array-key, mixed> $values = [])
+ * @method static static restoreOrCreate(array<array-key, mixed> $attributes = [], array<array-key, mixed>|Closure $values = [])
+ * @method static static createOrRestore(array<array-key, mixed> $attributes = [], array<array-key, mixed>|Closure $values = [])
  */
 trait SoftDeletes
 {

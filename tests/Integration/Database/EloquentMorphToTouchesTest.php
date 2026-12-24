@@ -60,16 +60,11 @@ class EloquentMorphToTouchesTest extends DatabaseTestCase
         $this->assertSame($partial->getKey(), $post->getKey());
 
         DB::enableQueryLog();
-        foreach ([
-            fn () => $partial->commentable()->getResults(),
-            fn () => $partial->commentable()->withDefault(['label' => 'unknown'])->getResults(),
-        ] as $read) {
-            try {
-                $read();
-                $this->fail('The missing morph type was ignored.');
-            } catch (MissingAttributeException $exception) {
-                $this->assertStringContainsString('[commentable_type]', $exception->getMessage());
-            }
+        try {
+            $partial->commentable()->getResults();
+            $this->fail('The missing morph type was ignored.');
+        } catch (MissingAttributeException $exception) {
+            $this->assertStringContainsString('[commentable_type]', $exception->getMessage());
         }
 
         $partial->commentable()->touch();

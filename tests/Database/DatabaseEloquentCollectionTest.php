@@ -17,10 +17,13 @@ use Hypervel\Database\Schema\Builder as SchemaBuilder;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Str;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use TypeError;
 
 use function get_class;
 
@@ -238,21 +241,21 @@ class DatabaseEloquentCollectionTest extends TestCase
         $model3 = (new CollectionModel)->forceFill(['id' => 3]);
 
         $c = new Collection;
-        $this->assertInstanceOf(Collection::class, $c->find([]));
-        $this->assertCount(0, $c->find([1]));
+        $this->assertInstanceOf(Collection::class, $c->findMany([]));
+        $this->assertCount(0, $c->findMany([1]));
 
         $c->push($model1);
-        $this->assertCount(1, $c->find([1]));
-        $this->assertEquals(1, $c->find([1])->first()->id);
-        $this->assertCount(0, $c->find([2]));
+        $this->assertCount(1, $c->findMany([1]));
+        $this->assertEquals(1, $c->findMany([1])->first()->id);
+        $this->assertCount(0, $c->findMany([2]));
 
         $c->push($model2)->push($model3);
-        $this->assertCount(1, $c->find([2]));
-        $this->assertEquals(2, $c->find([2])->first()->id);
-        $this->assertCount(2, $c->find([2, 3, 4]));
-        $this->assertCount(2, $c->find(collect([2, 3, 4])));
-        $this->assertEquals([2, 3], $c->find(collect([2, 3, 4]))->pluck('id')->all());
-        $this->assertEquals([2, 3], $c->find([2, 3, 4])->pluck('id')->all());
+        $this->assertCount(1, $c->findMany([2]));
+        $this->assertEquals(2, $c->findMany([2])->first()->id);
+        $this->assertCount(2, $c->findMany([2, 3, 4]));
+        $this->assertCount(2, $c->findMany(collect([2, 3, 4])));
+        $this->assertEquals([2, 3], $c->findMany(collect([2, 3, 4]))->pluck('id')->all());
+        $this->assertEquals([2, 3], $c->findMany([2, 3, 4])->pluck('id')->all());
     }
 
     public function testLookupsCompareEnumKeysByValue(): void
@@ -262,12 +265,12 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $this->assertTrue($models->contains(CollectionKey::Open));
         $this->assertSame($model, $models->findOrFail(CollectionKey::Open));
-        $this->assertSame([$model], $models->findOrFail([CollectionKey::Open, 'open'])->all());
+        $this->assertSame([$model], $models->findManyOrFail([CollectionKey::Open, 'open'])->all());
 
         $model->mergeCasts(['id' => CollectionKey::class]);
         $this->assertTrue($models->contains('open'));
         $this->assertSame($model, $models->find(CollectionKey::Open));
-        $this->assertSame([$model], $models->findOrFail($models)->all());
+        $this->assertSame([$model], $models->findManyOrFail($models)->all());
     }
 
     public function testLookupsCompareStringableKeysByValue(): void
@@ -290,8 +293,8 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame($second, $models->find('12'));
         $this->assertSame($second, $models->find(12));
         $this->assertNull($models->find('012'));
-        $this->assertSame([$second], $models->find([12])->values()->all());
-        $this->assertSame([$second], $models->findOrFail(['12'])->values()->all());
+        $this->assertSame([$second], $models->findMany([12])->values()->all());
+        $this->assertSame([$second], $models->findManyOrFail(['12'])->values()->all());
         $this->assertFalse((new Collection([$first]))->contains('12'));
     }
 
@@ -306,7 +309,7 @@ class DatabaseEloquentCollectionTest extends TestCase
 
             $this->assertSame($first, $models->find('0012'));
             $this->assertSame($order, $models->find('01'));
-            $this->assertSame([$first], $models->find(['0012'])->values()->all());
+            $this->assertSame([$first], $models->findMany(['0012'])->values()->all());
             $this->assertSame([$first], $models->only(['0012'])->all());
             $this->assertNotContains($first, $models->except(['0012'])->all());
             $this->assertCount(2, $models->except(['0012']));
@@ -315,7 +318,7 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->expectExceptionObject((new ModelNotFoundException)->setModel(CollectionModel::class, [99]));
 
         // Both models have the key "0012", which must not hide that 99 is missing.
-        (new Collection([(new CollectionModel)->forceFill(['id' => 12]), $first]))->findOrFail(['0012', 99]);
+        (new Collection([(new CollectionModel)->forceFill(['id' => 12]), $first]))->findManyOrFail(['0012', 99]);
     }
 
     public function testLookupsKeepTheFractionsOfFloatKeys(): void
@@ -323,8 +326,8 @@ class DatabaseEloquentCollectionTest extends TestCase
         $model = (new NonIncrementingModel)->setKeyType('string')->mergeCasts(['id' => 'float'])->forceFill(['id' => 1.25]);
         $models = new Collection([$model]);
 
-        $this->assertSame([], $models->find([1])->all());
-        $this->assertSame([$model], $models->find(['1.25'])->all());
+        $this->assertSame([], $models->findMany([1])->all());
+        $this->assertSame([$model], $models->findMany(['1.25'])->all());
         $this->assertSame($model, $models->find(1.25));
     }
 
@@ -360,18 +363,18 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame('default', $collection->find(new CollectionModel, fn () => 'default'));
         $this->assertSame($emptyString, $collection->find('', fn () => $this->fail()));
         $this->assertSame($zero, $collection->find(0, fn () => $this->fail()));
-        $this->assertSame([], $collection->find([null])->all());
-        $this->assertSame([$emptyString], $collection->find([''])->values()->all());
-        $this->assertSame([$zero], $collection->find([0])->values()->all());
+        $this->assertSame([], $collection->findMany([null])->all());
+        $this->assertSame([$emptyString], $collection->findMany([''])->values()->all());
+        $this->assertSame([$zero], $collection->findMany([0])->values()->all());
 
-        $this->assertSame([], (new Collection([$keyless]))->find([''])->all());
+        $this->assertSame([], (new Collection([$keyless]))->findMany([''])->all());
         $this->assertFalse($collection->contains(null));
 
         $empty = (new NonIncrementingModel)->setKeyType('string')->forceFill(['id' => '']);
 
         $this->expectException(ModelNotFoundException::class);
 
-        (new Collection([$empty]))->findOrFail(['', null]);
+        (new Collection([$empty]))->findManyOrFail(['', null]);
     }
 
     public function testFindOrFailFindsModelById(): void
@@ -397,20 +400,20 @@ class DatabaseEloquentCollectionTest extends TestCase
         $model2 = (new CollectionModel)->forceFill(['id' => 2]);
 
         $c = new Collection;
-        $this->assertInstanceOf(Collection::class, $c->findOrFail([]));
-        $this->assertCount(0, $c->findOrFail([]));
+        $this->assertInstanceOf(Collection::class, $c->findManyOrFail([]));
+        $this->assertCount(0, $c->findManyOrFail([]));
 
         $c->push($model1);
-        $this->assertCount(1, $c->findOrFail([1]));
-        $this->assertEquals(1, $c->findOrFail([1])->first()->id);
+        $this->assertCount(1, $c->findManyOrFail([1]));
+        $this->assertEquals(1, $c->findManyOrFail([1])->first()->id);
 
         $c->push($model2);
-        $this->assertCount(2, $c->findOrFail([1, 2]));
-        $this->assertSame([$model1, $model2], $c->findOrFail([1, 1, 2])->all());
+        $this->assertCount(2, $c->findManyOrFail([1, 2]));
+        $this->assertSame([$model1, $model2], $c->findManyOrFail([1, 1, 2])->all());
 
         $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentCollectionTest\CollectionModel] 3'));
 
-        $c->findOrFail([1, 2, 3]);
+        $c->findManyOrFail([1, 2, 3]);
     }
 
     public function testFindOrFailComparesDistinctKeys(): void
@@ -418,11 +421,11 @@ class DatabaseEloquentCollectionTest extends TestCase
         $model = (new CollectionModel)->forceFill(['id' => 1]);
         $models = new Collection([$model, $model]);
 
-        $this->assertSame([$model, $model], $models->findOrFail([1, '01'])->all());
+        $this->assertSame([$model, $model], $models->findManyOrFail([1, '01'])->all());
 
         $this->expectExceptionObject((new ModelNotFoundException)->setModel(CollectionModel::class, [2]));
 
-        $models->findOrFail([1, 2]);
+        $models->findManyOrFail([1, 2]);
     }
 
     public function testFindOrFailFindsManyModelsByArrayableIds(): void
@@ -431,20 +434,20 @@ class DatabaseEloquentCollectionTest extends TestCase
         $model2 = (new CollectionModel)->forceFill(['id' => 2]);
 
         $collection = new Collection;
-        $this->assertInstanceOf(Collection::class, $collection->findOrFail(new BaseCollection));
-        $this->assertCount(0, $collection->findOrFail(new BaseCollection));
+        $this->assertInstanceOf(Collection::class, $collection->findManyOrFail(new BaseCollection));
+        $this->assertCount(0, $collection->findManyOrFail(new BaseCollection));
 
         $collection->push($model1);
-        $this->assertCount(1, $collection->findOrFail(new BaseCollection([1])));
-        $this->assertEquals(1, $collection->findOrFail(new BaseCollection([1]))->first()->id);
+        $this->assertCount(1, $collection->findManyOrFail(new BaseCollection([1])));
+        $this->assertEquals(1, $collection->findManyOrFail(new BaseCollection([1]))->first()->id);
 
         $collection->push($model2);
-        $this->assertCount(2, $collection->findOrFail(new BaseCollection([1, 2])));
-        $this->assertSame([$model1, $model2], $collection->findOrFail(new BaseCollection([1, 1, 2]))->all());
+        $this->assertCount(2, $collection->findManyOrFail(new BaseCollection([1, 2])));
+        $this->assertSame([$model1, $model2], $collection->findManyOrFail(new BaseCollection([1, 1, 2]))->all());
 
         $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentCollectionTest\CollectionModel] 3'));
 
-        $collection->findOrFail(new BaseCollection([1, 3]));
+        $collection->findManyOrFail(new BaseCollection([1, 3]));
     }
 
     public function testFindOrFailFindsModelByModelInstance(): void
@@ -463,7 +466,7 @@ class DatabaseEloquentCollectionTest extends TestCase
     {
         $this->expectException(ModelNotFoundException::class);
 
-        (new Collection)->findOrFail(collect([1]));
+        (new Collection)->findManyOrFail(collect([1]));
     }
 
     public function testFindOrFailThrowsExceptionWithMessageWhenOtherModelsArePresent(): void
@@ -494,7 +497,7 @@ class DatabaseEloquentCollectionTest extends TestCase
         $builder->expects('with')->with(['bar', 'baz'])->returns($builder);
         $builder->expects('eagerLoadRelations')->with([$model])->returns(['results']);
         $c = new Collection([$model]);
-        $c->load('bar', 'baz');
+        $c->load(['bar', 'baz']);
 
         $this->assertEquals(['results'], $c->all());
     }
@@ -726,17 +729,19 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame(BaseCollection::class, $duplicates::class);
     }
 
-    public function testCollectionIntersectWithNull(): void
+    public function testCollectionIntersectAndDiffRejectNull(): void
     {
-        $one = (new CollectionModel)->forceFill(['id' => 1]);
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
 
-        $two = (new CollectionModel)->forceFill(['id' => 2]);
+        foreach (['intersect', 'diff'] as $method) {
+            try {
+                $collection->{$method}(null);
 
-        $three = (new CollectionModel)->forceFill(['id' => 3]);
-
-        $c1 = new Collection([$one, $two, $three]);
-
-        $this->assertSame([], $c1->intersect(null)->all());
+                $this->fail("{$method}(null) did not throw.");
+            } catch (TypeError $exception) {
+                $this->assertStringContainsString('must be of type Traversable|array, null given', $exception->getMessage());
+            }
+        }
     }
 
     public function testCollectionIntersectsWithGivenCollection(): void
@@ -806,8 +811,7 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $c = new Collection([$one, $two, $three]);
 
-        $this->assertEquals($c, $c->only(null));
-        $this->assertEquals(new Collection([$one]), $c->only(1));
+        $this->assertEquals(new Collection([$one]), $c->only([1]));
         $this->assertEquals(new Collection([$two, $three]), $c->only([2, 3]));
     }
 
@@ -821,9 +825,22 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $c = new Collection([$one, $two, $three]);
 
-        $this->assertEquals($c, $c->except(null));
-        $this->assertEquals(new Collection([$one, $three]), $c->except(2));
+        $this->assertEquals(new Collection([$one, $three]), $c->except([2]));
         $this->assertEquals(new Collection([$one]), $c->except([2, 3]));
+    }
+
+    #[TestWith(['only', null])]
+    #[TestWith(['only', 1])]
+    #[TestWith(['except', null])]
+    #[TestWith(['except', 1])]
+    public function testOnlyAndExceptRejectAnythingButAnArrayOfKeys(string $method, ?int $keys): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("{$method}() takes an array of model keys.");
+
+        $collection->{$method}($keys);
     }
 
     public function testOnlyAndExceptIgnoreNullKeys(): void
@@ -876,14 +893,14 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame('model-tag', $except->tag);
         $this->assertSame([$one], $except->values()->all());
 
-        $found = $collection->find([1, 2]);
+        $found = $collection->findMany([1, 2]);
         $this->assertInstanceOf(TestEloquentCollectionWithExtraState::class, $found);
         $this->assertSame('model-tag', $found->tag);
         $this->assertSame([$one, $two], $found->values()->all());
 
         $empty = new TestEloquentCollectionWithExtraState([], 'empty-tag');
 
-        $emptyFound = $empty->find([1]);
+        $emptyFound = $empty->findMany([1]);
         $this->assertInstanceOf(TestEloquentCollectionWithExtraState::class, $emptyFound);
         $this->assertSame('empty-tag', $emptyFound->tag);
         $this->assertEmpty($emptyFound->all());
@@ -1129,10 +1146,10 @@ class DatabaseEloquentCollectionTest extends TestCase
         $collection = new Collection([$foo, $bar]);
 
         $this->assertCount(1, $collection->only([$fooKey]));
-        $this->assertSame($foo, $collection->only($fooKey)->first());
+        $this->assertSame($foo, $collection->only([$fooKey])->first());
 
         $this->assertCount(1, $collection->except([$fooKey]));
-        $this->assertSame($bar, $collection->except($fooKey)->first());
+        $this->assertSame($bar, $collection->except([$fooKey])->first());
     }
 
     public function testPluck(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent;
 
 use Closure;
+use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Queue\QueueableCollection;
 use Hypervel\Contracts\Support\Arrayable;
@@ -14,6 +15,7 @@ use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Enumerable;
+use InvalidArgumentException;
 use LogicException;
 use Override;
 use ReflectionMethod;
@@ -67,34 +69,48 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Find a model in the collection by key.
      *
+     * Unlike Laravel, this takes one key. A list of keys goes to findMany().
+     *
      * @template TFindDefault
      *
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $key
      * @param TFindDefault $default
-     * @return ($key is Model ? TFindDefault|TModel : ($key is (array<mixed>|Arrayable<array<array-key, mixed>>) ? static : TFindDefault|TModel))
+     * @return TFindDefault|TModel
      */
     public function find(mixed $key, mixed $default = null): mixed
     {
+        Model::ensureSingleKey($key);
+
         $key = $this->normalizeFindKeys($key);
-
-        if (is_array($key)) {
-            $indexes = [];
-
-            return $this->filter(function ($model) use ($key, &$indexes) {
-                $type = $model->getKeyType();
-                $modelKey = $this->identifyKey($model->getKey(), $type);
-
-                // Models of different classes, such as polymorphic targets, can read the same key differently.
-                $indexes[$type] ??= $this->indexKeys($key, $type);
-
-                return $modelKey !== null && isset($indexes[$type][$modelKey]);
-            });
-        }
 
         if ($key === null) {
             return value($default);
         }
 
         return $this->findByKey($key) ?? value($default);
+    }
+
+    /**
+     * Find the models in the collection with the given keys.
+     *
+     * The models keep their collection keys, and a model that is in the collection twice is returned twice.
+     *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $keys
+     */
+    public function findMany(Arrayable|array $keys): static
+    {
+        $keys = $this->normalizeFindKeys($keys instanceof Model ? [$keys] : $keys);
+        $indexes = [];
+
+        return $this->filter(function ($model) use ($keys, &$indexes) {
+            $type = $model->getKeyType();
+            $modelKey = $this->identifyKey($model->getKey(), $type);
+
+            // Models of different classes, such as polymorphic targets, can read the same key differently.
+            $indexes[$type] ??= $this->indexKeys($keys, $type);
+
+            return $modelKey !== null && isset($indexes[$type][$modelKey]);
+        });
     }
 
     /**
@@ -152,32 +168,53 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Find a model in the collection by key or throw an exception.
      *
-     * @return ($key is Model ? TModel : ($key is (array<mixed>|Arrayable<array<array-key, mixed>>) ? static : TModel))
+     * @param null|bool|DateTimeInterface|float|int|Model|string|Stringable|UnitEnum $key
+     * @return TModel
      *
      * @throws ModelNotFoundException
      */
-    public function findOrFail(mixed $key): Model|static
+    public function findOrFail(mixed $key): Model
     {
-        $key = $this->normalizeFindKeys($key);
-        $result = $this->find($key);
-
-        if ($result instanceof self) {
-            if (($missing = $result->missingKeys($key)) === []) {
-                return $result;
-            }
-        } elseif ($result !== null) {
+        if (($result = $this->find($key)) !== null) {
             return $result;
         }
 
-        $exception = new ModelNotFoundException;
+        throw $this->modelNotFound($this->normalizeFindKeys($key));
+    }
 
-        if (! $model = head($this->items)) {
-            throw $exception;
+    /**
+     * Find the models in the collection with the given keys or throw an exception naming the missing keys.
+     *
+     * @param array<array-key, mixed>|Arrayable<array<array-key, mixed>> $keys
+     *
+     * @throws ModelNotFoundException
+     */
+    public function findManyOrFail(Arrayable|array $keys): static
+    {
+        $keys = $this->normalizeFindKeys($keys instanceof Model ? [$keys] : $keys);
+        $result = $this->findMany($keys);
+
+        if (($missing = $result->missingKeys($keys)) === []) {
+            return $result;
         }
 
-        $exception->setModel($model::class, $missing ?? $key);
+        throw $this->modelNotFound($missing);
+    }
 
-        throw $exception;
+    /**
+     * Create the exception for keys the collection does not hold.
+     *
+     * @return ModelNotFoundException<*>
+     */
+    private function modelNotFound(mixed $keys): ModelNotFoundException
+    {
+        $exception = new ModelNotFoundException;
+
+        if ($model = head($this->items)) {
+            $exception->setModel($model::class, $keys);
+        }
+
+        return $exception;
     }
 
     /**
@@ -265,8 +302,10 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function load(array|string $relations): static
     {
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
         if ($this->isNotEmpty()) {
-            $query = $this->first()->newQueryWithoutRelationships()->with(Builder::eagerLoadArguments(func_get_args()));
+            $query = $this->first()->newQueryWithoutRelationships()->with($relations);
 
             $this->items = $query->eagerLoadRelations($this->items);
         }
@@ -352,7 +391,9 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function loadCount(array|string $relations): static
     {
-        return $this->loadAggregate(Builder::eagerLoadArguments(func_get_args()), '*', 'count');
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        return $this->loadAggregate($relations, '*', 'count');
     }
 
     /**
@@ -436,9 +477,9 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function loadMissing(array|string $relations): static
     {
-        if (is_string($relations)) {
-            $relations = Builder::eagerLoadArguments(func_get_args());
-        }
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        $relations = (array) $relations;
 
         if ($this->isNotEmpty() && $relations !== []) {
             $query = $this->first()->newQueryWithoutRelationships()->with($relations);
@@ -666,6 +707,8 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function fresh(array|string $with = []): static
     {
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
         if ($this->isEmpty()) {
             return $this->newInstance();
         }
@@ -693,7 +736,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $model = $this->first();
 
         $freshModels = $model->newQueryWithoutScopes()
-            ->with(Builder::eagerLoadArguments(func_get_args()))
+            ->with($with)
             ->whereIn($model->getKeyName(), array_values($modelKeys))
             ->get()
             ->getDictionary();
@@ -721,7 +764,7 @@ class Collection extends BaseCollection implements QueueableCollection
     {
         $diff = $this->newInstance();
 
-        $dictionary = $this->getDictionary($items);
+        $dictionary = $this->buildDictionary($items);
 
         foreach ($this->items as $item) {
             $key = $this->getDictionaryKey($item->getKey());
@@ -744,11 +787,7 @@ class Collection extends BaseCollection implements QueueableCollection
     {
         $intersect = $this->newInstance();
 
-        if (empty($items)) {
-            return $intersect;
-        }
-
-        $dictionary = $this->getDictionary($items);
+        $dictionary = $this->buildDictionary($items);
 
         foreach ($this->items as $item) {
             $key = $this->getDictionaryKey($item->getKey());
@@ -779,19 +818,14 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Return only the models from the collection with the specified keys.
      *
-     * @param null|array<array-key, mixed> $keys
+     * @param array<array-key, mixed> $keys
+     *
+     * @throws InvalidArgumentException
      */
     #[Override]
     public function only($keys): static
     {
-        if (is_null($keys)) {
-            return $this->newInstance($this->items);
-        }
-
-        $dictionary = Arr::only(
-            $this->getDictionary(),
-            Arr::whereNotNull(array_map($this->getDictionaryKey(...), (array) $keys))
-        );
+        $dictionary = Arr::only($this->getDictionary(), $this->dictionaryKeysOf($keys, __FUNCTION__));
 
         return $this->newInstance(array_values($dictionary));
     }
@@ -799,22 +833,36 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Return all models in the collection except the models with specified keys.
      *
-     * @param null|array<array-key, mixed> $keys
+     * @param array<array-key, mixed> $keys
+     *
+     * @throws InvalidArgumentException
      */
     #[Override]
     public function except($keys): static
     {
-        if (is_null($keys)) {
-            return $this->newInstance($this->items);
-        }
-
         // Unlike upstream, a key such as "shop.name" is never read as a path into the model "shop".
-        $dictionary = array_diff_key(
-            $this->getDictionary(),
-            array_flip(Arr::whereNotNull(array_map($this->getDictionaryKey(...), (array) $keys)))
-        );
+        $dictionary = array_diff_key($this->getDictionary(), array_flip($this->dictionaryKeysOf($keys, __FUNCTION__)));
 
         return $this->newInstance(array_values($dictionary));
+    }
+
+    /**
+     * Get the dictionary keys of the model keys given to only() or except().
+     *
+     * The base collection's methods take any value, so these cannot require an array with a native type.
+     * Unlike Laravel, null does not mean every model: a missing list would keep or drop nothing without a word.
+     *
+     * @return list<int|string>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function dictionaryKeysOf(mixed $keys, string $method): array
+    {
+        if (! is_array($keys)) {
+            throw new InvalidArgumentException("{$method}() takes an array of model keys.");
+        }
+
+        return array_values(Arr::whereNotNull(array_map($this->getDictionaryKey(...), $keys)));
     }
 
     // Unlike Laravel, there are no makeHidden(), makeVisible(), setHidden(), setVisible(), mergeHidden() or
@@ -909,8 +957,19 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function getDictionary(?iterable $items = null): array
     {
-        $items ??= $this->items;
+        return $this->buildDictionary($items ?? $this->items);
+    }
 
+    /**
+     * Build a dictionary of the given models keyed by primary keys.
+     *
+     * diff() and intersect() pass their argument here: null is a type error, not the collection's own models.
+     *
+     * @param iterable<array-key, TModel> $items
+     * @return array<array-key, TModel>
+     */
+    private function buildDictionary(iterable $items): array
+    {
         $dictionary = [];
 
         foreach ($items as $value) {

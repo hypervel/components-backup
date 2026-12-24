@@ -41,7 +41,6 @@ use Hypervel\Testbench\TestCase;
 use Hypervel\Tests\Database\Fixtures\Enums\Bar;
 use Hypervel\Tests\Database\Fixtures\Models\Integration\Post as IgnoringTouchPost;
 use Hypervel\Tests\Database\Fixtures\Models\Integration\User as IgnoringTouchUser;
-use PHPUnit\Framework\Attributes\TestWith;
 use Stringable;
 use UnitEnum;
 
@@ -296,11 +295,11 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $missing = User::find(3);
         $this->assertNull($missing);
 
-        $collection = User::find([]);
+        $collection = User::findMany([]);
         $this->assertInstanceOf(Collection::class, $collection);
         $this->assertCount(0, $collection);
 
-        $collection = User::find([1, 2, 3]);
+        $collection = User::findMany([1, 2, 3]);
         $this->assertInstanceOf(Collection::class, $collection);
         $this->assertCount(2, $collection);
 
@@ -633,45 +632,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertFalse($model->relationLoaded('friends'));
     }
 
-    public function testHasOneWithDefaultReturnsAnUnsavedModelWithTheForeignKeySet(): void
-    {
-        $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
-
-        $post = $user->post()->withDefault()->getResults();
-
-        $this->assertInstanceOf(Post::class, $post);
-        $this->assertFalse($post->exists);
-        $this->assertSame(7, $post->user_id);
-        $this->assertSame(0, Post::count());
-    }
-
-    public function testHasOneWithDefaultCanBeCustomizedWithAClosureOrArray(): void
-    {
-        $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
-
-        $post = $user->post()->withDefault(function ($newPost, $parent) {
-            $newPost->name = $parent->email;
-        })->getResults();
-
-        $this->assertSame('taylorotwell@gmail.com', $post->name);
-        $this->assertSame(7, $post->user_id);
-
-        $post = $user->post()->withDefault(['name' => 'Default Post'])->getResults();
-
-        $this->assertSame('Default Post', $post->name);
-        $this->assertSame(7, $post->user_id);
-    }
-
-    public function testHasOneWithDefaultIsIgnoredWhenTheRelatedModelExists(): void
-    {
-        $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
-        $user->post()->create(['name' => 'Real Post']);
-
-        $post = $user->post()->withDefault(['name' => 'Default Post'])->getResults();
-
-        $this->assertTrue($post->exists);
-        $this->assertSame('Real Post', $post->name);
-    }
+    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
 
     public function testHasManyCreatingMethodsFillTheForeignKey(): void
     {
@@ -700,11 +661,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
         $existing = $user->posts()->create(['name' => 'existing']);
 
-        $this->assertTrue($user->posts()->findOrNew($existing->id)->is($existing));
-        $new = $user->posts()->findOrNew(999);
-        $this->assertFalse($new->exists);
-        $this->assertSame(7, $new->user_id);
-
+        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
         $this->assertTrue($user->posts()->firstOrNew(['name' => 'existing'])->is($existing));
         $new = $user->posts()->firstOrNew(['name' => 'new'], ['user_id' => 1]);
         $this->assertFalse($new->exists);
@@ -737,17 +694,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user->post()->save(new Post(['name' => 'saved']));
 
         $this->assertSame([7, 7, 7], Post::pluck('user_id')->all());
-    }
-
-    public function testHasOneWithDynamicDefaultReceivesTheParent(): void
-    {
-        $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
-
-        $post = $user->post()->withDefault(function ($newPost, $parent) {
-            $newPost->name = $parent->email;
-        })->getResults();
-
-        $this->assertSame('taylorotwell@gmail.com', $post->name);
     }
 
     public function testMorphManyCreatingMethodsFillTheMorphColumns(): void
@@ -785,14 +731,13 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
         $existing = $user->photos()->create(['name' => 'existing']);
 
-        $this->assertTrue($user->photos()->findOrNew($existing->id)->is($existing));
+        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
         $this->assertTrue($user->photos()->firstOrNew(['name' => 'existing'])->is($existing));
         $this->assertTrue($user->photos()->firstOrCreate(['name' => 'existing'])->is($existing));
         $this->assertTrue($user->photos()->updateOrCreate(['name' => 'existing'], ['name' => 'updated'])->is($existing));
         $this->assertSame('updated', $existing->fresh()->name);
 
         foreach ([
-            $user->photos()->findOrNew(999),
             $user->photos()->firstOrNew(['name' => 'a']),
         ] as $new) {
             $this->assertFalse($new->exists);
@@ -811,52 +756,15 @@ class DatabaseEloquentIntegrationTest extends TestCase
         }
     }
 
-    public function testFindOrReturnsTheModelOrTheCallbackResult(): void
-    {
-        $user = User::create(['id' => 1, 'email' => 'first@example.com']);
+    // REMOVED: testFindOrReturnsTheModelOrTheCallbackResult and testFindOrWithManyIdentifiersReturnsACollection -
+    // Hypervel has no findOr(); write find($id) ?? ...
 
-        $this->assertTrue($user->is(User::findOr(1, fn () => 'callback result')));
-        $this->assertSame('first@example.com', User::findOr(1, ['email'], fn () => 'callback result')->email);
-        $this->assertArrayNotHasKey('name', User::findOr(1, ['email'], fn () => 'callback result')->getAttributes());
-        $this->assertSame('callback result', User::findOr(2, fn () => 'callback result'));
-        $this->assertSame('callback result', User::findOr(2, ['email'], fn () => 'callback result'));
-    }
-
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testFindOrWithManyIdentifiersReturnsACollection(bool $useCollection): void
+    public function testFindManyOrFailWithACollectionOfModelsReturnsTheModels(): void
     {
         User::create(['id' => 1, 'email' => 'first@example.com']);
         User::create(['id' => 2, 'email' => 'second@example.com']);
 
-        $ids = $useCollection ? new Collection([1, 2]) : [1, 2];
-        $found = User::findOr($ids, fn () => 'callback result');
-
-        $this->assertInstanceOf(Collection::class, $found);
-        $this->assertSame([1, 2], $found->modelKeys());
-
-        $found = User::findOr($ids, ['email'], fn () => 'callback result');
-
-        $this->assertInstanceOf(Collection::class, $found);
-        $this->assertSame(['first@example.com', 'second@example.com'], $found->pluck('email')->all());
-        $this->assertArrayNotHasKey('name', $found->first()->getAttributes());
-
-        $missing = $useCollection ? new Collection([1, 2, 3]) : [1, 2, 3];
-        $this->assertSame('callback result', User::findOr($missing, fn () => 'callback result'));
-
-        $empty = $useCollection ? new Collection : [];
-        $found = User::findOr($empty, fn () => 'callback result');
-
-        $this->assertInstanceOf(Collection::class, $found);
-        $this->assertCount(0, $found);
-    }
-
-    public function testFindOrFailWithACollectionOfModelsReturnsTheModels(): void
-    {
-        User::create(['id' => 1, 'email' => 'first@example.com']);
-        User::create(['id' => 2, 'email' => 'second@example.com']);
-
-        $found = User::findOrFail(User::all());
+        $found = User::findManyOrFail(User::all());
 
         $this->assertInstanceOf(Collection::class, $found);
         $this->assertSame([1, 2], $found->modelKeys());
@@ -869,12 +777,12 @@ class DatabaseEloquentIntegrationTest extends TestCase
         Post::create(['id' => 3, 'user_id' => 1, 'name' => 'Third']);
 
         // Each model's user_id is another post's ID, so querying their attributes would also find post 3.
-        $this->assertSame([1, 2], Post::find(Post::whereKey([1, 2])->get())->modelKeys());
-        $this->assertSame([1, 2], Post::find([$first, $second])->modelKeys());
+        $this->assertSame([1, 2], Post::findMany(Post::whereKey([1, 2])->get())->modelKeys());
+        $this->assertSame([1, 2], Post::findMany([$first, $second])->modelKeys());
         $this->assertSame([3], Post::whereKeyNot(Post::whereKey([1, 2])->cursor())->pluck('id')->all());
     }
 
-    public function testFindOrFailAndFindOrReadLazyIdsOnce(): void
+    public function testFindManyOrFailReadsLazyIdsOnce(): void
     {
         User::create(['id' => 1, 'email' => 'first@example.com']);
         User::create(['id' => 2, 'email' => 'second@example.com']);
@@ -892,8 +800,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
             });
         };
 
-        $this->assertSame([1, 2], User::findOrFail($ids())->modelKeys());
-        $this->assertSame([1, 2], User::findOr($ids(), fn (): string => 'missing')->modelKeys());
+        $this->assertSame([1, 2], User::findManyOrFail($ids())->modelKeys());
     }
 
     // REMOVED: testDestroyAcceptsVariousIdentifierShapes, testDestroyWithNoIdentifiersDeletesNothing and testDestroyDoesNotReadAMalformedIdentifierAsAnInteger - destroy() is not supported.
@@ -1742,13 +1649,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
             User::on('second_connection')->insert(['id' => 2, 'email' => 'themsaid@gmail.com'])
         );
 
-        $user1 = User::on('second_connection')->findOrNew(1);
-        $user2 = User::on('second_connection')->findOrNew(2);
-        $this->assertFalse($user1->exists);
-        $this->assertTrue($user2->exists);
-        $this->assertSame('second_connection', $user1->getConnectionName());
-        $this->assertSame('second_connection', $user2->getConnectionName());
-
+        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? ...
         $user1 = User::on('second_connection')->firstOrNew(['email' => 'taylorotwell@gmail.com']);
         $user2 = User::on('second_connection')->firstOrNew(['email' => 'themsaid@gmail.com']);
         $this->assertFalse($user1->exists);
@@ -2242,7 +2143,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         ]);
 
         $single = User::findOrFail(1);
-        $multiple = User::findOrFail([1, 2]);
+        $multiple = User::findManyOrFail([1, 2]);
 
         $this->assertInstanceOf(User::class, $single);
         $this->assertSame('taylorotwell@gmail.com', $single->email);
@@ -2258,37 +2159,35 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $query = User::join('posts', 'users.id', '=', 'posts.user_id')->select('users.*');
 
-        $this->assertSame([1], User::findOrFail([1, '01'])->modelKeys());
-        $this->assertSame([1, 1], (clone $query)->findOrFail([1])->modelKeys());
+        $this->assertSame([1], User::findManyOrFail([1, '01'])->modelKeys());
+        $this->assertSame([1, 1], (clone $query)->findManyOrFail([1])->modelKeys());
 
         $this->expectExceptionObject((new ModelNotFoundException)->setModel(User::class, [2]));
 
-        $query->findOrFail([1, 2]);
+        $query->findManyOrFail([1, 2]);
     }
 
     public function testFindOrFailWithoutSelectingTheKeyThrowsModelNotFoundException(): void
     {
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
 
-        $this->assertSame('taylorotwell@gmail.com', User::findOrFail([1], ['email'])->sole()->email);
+        $this->assertSame('taylorotwell@gmail.com', User::findManyOrFail([1], ['email'])->sole()->email);
 
         $this->expectExceptionObject((new ModelNotFoundException)->setModel(User::class, [1, 2]));
 
-        User::findOrFail([1, 2], ['email']);
+        User::findManyOrFail([1, 2], ['email']);
     }
 
-    public function testFindOrAndFindOrFailWithBackedEnumIds(): void
+    public function testFindManyOrFailWithBackedEnumIds(): void
     {
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
         User::create(['id' => 2, 'email' => 'abigailotwell@gmail.com']);
 
-        $this->assertCount(2, User::findOr([EloquentTestUserId::One, EloquentTestUserId::Two], fn (): string => 'missing'));
-        $this->assertSame('missing', User::findOr([EloquentTestUserId::One, EloquentTestUserId::Three], fn (): string => 'missing'));
-        $this->assertCount(2, User::findOrFail([EloquentTestUserId::One, EloquentTestUserId::Two]));
+        $this->assertCount(2, User::findManyOrFail([EloquentTestUserId::One, EloquentTestUserId::Two]));
 
         $this->expectException(ModelNotFoundException::class);
 
-        User::findOrFail([EloquentTestUserId::One, EloquentTestUserId::Three]);
+        User::findManyOrFail([EloquentTestUserId::One, EloquentTestUserId::Three]);
     }
 
     public function testFindOrFailWithSingleIdThrowsModelNotFoundException(): void
@@ -2307,7 +2206,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         );
 
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
-        User::findOrFail([1, 2, 3]);
+        User::findManyOrFail([1, 2, 3]);
     }
 
     public function testFindOrFailWithMultipleIdsUsingCollectionThrowsModelNotFoundException(): void
@@ -2317,10 +2216,10 @@ class DatabaseEloquentIntegrationTest extends TestCase
         );
 
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
-        User::findOrFail(new Collection([1, 1, 2, 3]));
+        User::findManyOrFail(new Collection([1, 1, 2, 3]));
     }
 
-    public function testBelongsToManyFindOrFailAndFindOrWithEnumIds(): void
+    public function testBelongsToManyFindManyOrFailWithEnumIds(): void
     {
         $user = User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
         User::create(['id' => 5, 'email' => 'first@example.com']);
@@ -2330,21 +2229,19 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $ids = [Bar::Foo, 6, Bar::Foo, 5];
 
         foreach ([$ids, new Collection($ids)] as $ids) {
-            $this->assertEqualsCanonicalizing([5, 6], $user->friends()->findOrFail($ids)->modelKeys());
-            $this->assertEqualsCanonicalizing([5, 6], $user->friends()->findOr($ids, fn (): never => $this->fail('Unexpected callback.'))->modelKeys());
+            $this->assertEqualsCanonicalizing([5, 6], $user->friends()->findManyOrFail($ids)->modelKeys());
         }
 
         $user->friends()->detach(5);
 
         foreach ([[Bar::Foo, 6], new Collection([Bar::Foo, 6])] as $ids) {
-            $this->assertSame('missing', $user->friends()->findOr($ids, fn (): string => 'missing'));
-
             try {
-                $user->friends()->findOrFail($ids);
+                $user->friends()->findManyOrFail($ids);
                 $this->fail('Expected ModelNotFoundException was not thrown.');
             } catch (ModelNotFoundException $exception) {
                 $this->assertSame(User::class, $exception->getModel());
-                $this->assertSame([5, 6], $exception->getIds());
+                // Unlike Laravel, the exception names only the keys that were not found.
+                $this->assertSame([5], $exception->getIds());
             }
         }
     }
@@ -4043,7 +3940,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame('00000000-0000-7000-0000-000000000000', $models->firstWhere('name', 'Taylor')->uuid);
         $this->assertSame(
             ['uuid' => '22222222-0000-7000-0000-000000000000', 'role' => IntBackedRole::User],
-            $models->firstWhere('name', 'Nuno')->only('uuid', 'role')
+            $models->firstWhere('name', 'Nuno')->only(['uuid', 'role'])
         );
     }
 

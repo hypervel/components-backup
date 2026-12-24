@@ -25,12 +25,7 @@ function test(User $user, Post $post, Comment $comment, Article $article, Databa
 
         return ['string' => 'string'];
     }));
-    assertType('UserFactory', User::factory(42, function ($attributes, $model) {
-        assertType('array<mixed>', $attributes);
-        assertType('Hypervel\Database\Eloquent\Model|null', $model);
-
-        return ['string' => 'string'];
-    }));
+    // REMOVED: factory() with a count - it takes state only. Call count() on the factory.
 
     assertType('UserFactory', User::factory(fn (array $attributes, Post $post) => ['post_id' => $post->getKey()]));
 

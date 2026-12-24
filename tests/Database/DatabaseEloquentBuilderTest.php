@@ -38,6 +38,7 @@ use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use LogicException;
 use Override;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -84,10 +85,9 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame($expectedModel, $result);
     }
 
+    // REMOVED: the findOrNew() and findOr() cases - Hypervel has neither; write find($id) ?? ...
     #[TestWith(['find'])]
     #[TestWith(['findOrFail'])]
-    #[TestWith(['findOrNew'])]
-    #[TestWith(['findOr'])]
     public function testFindMethodsUseModelPrimaryKey(string $method): void
     {
         $builder = Double::for(new Builder($this->getMockQueryBuilder()))->passthru();
@@ -116,19 +116,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->findOrFail((new Stub)->forceFill(['id' => 1, 'other_id' => 2]), ['column']);
     }
 
-    public function testFindSoleMethod(): void
-    {
-        $builder = Double::for(new Builder($this->getMockQueryBuilder()))->passthru();
-        $model = $this->getMockModel();
-        $builder->setModel($model);
-        $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 'bar', 'and');
-        $expectedModel = Double::for(Model::class)->strict();
-        $builder->expects('sole')->with(['column'])->returns($expectedModel);
-
-        $result = $builder->findSole('bar', ['column']);
-        $this->assertSame($expectedModel, $result);
-    }
+    // REMOVED: testFindSoleMethod - Hypervel has no findSole(); it is whereKey($id)->sole().
 
     public function testFindManyMethod(): void
     {
@@ -214,7 +202,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
         $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', [1, 2], 'and', false);
         $builder->expects('get')->with(['column'])->returns(new Collection([$model]));
-        $builder->findOrFail([1, 2], ['column']);
+        $builder->findManyOrFail([1, 2], ['column']);
     }
 
     public function testFindOrFailMethodWithManyUsingCollectionThrowsModelNotFoundException(): void
@@ -230,7 +218,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
         $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', [1, 2], 'and', false);
         $builder->expects('get')->with(['column'])->returns(new Collection([$model]));
-        $builder->findOrFail(new Collection([1, 2]), ['column']);
+        $builder->findManyOrFail(new Collection([1, 2]), ['column']);
     }
 
     #[DataProvider('enumIdsProvider')]
@@ -245,9 +233,9 @@ class DatabaseEloquentBuilderTest extends TestCase
         $models = new Collection([$model]);
         $ids = [$id, $id, $value];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        $builder->expects('find')->with(Argument::same($ids), ['column'])->returns($models);
+        $builder->expects('findMany')->with(Argument::same($ids), ['column'])->returns($models);
 
-        $this->assertSame($models, $builder->findOrFail($ids, ['column']));
+        $this->assertSame($models, $builder->findManyOrFail($ids, ['column']));
     }
 
     #[DataProvider('enumIdsProvider')]
@@ -262,10 +250,10 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
         $ids = ['existing', $id];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        $builder->expects('find')->with(Argument::same($ids), ['*'])->returns(new Collection([$model]));
+        $builder->expects('findMany')->with(Argument::same($ids), ['*'])->returns(new Collection([$model]));
 
         try {
-            $builder->findOrFail($ids);
+            $builder->findManyOrFail($ids);
             $this->fail('Expected ModelNotFoundException was not thrown.');
         } catch (ModelNotFoundException $exception) {
             $this->assertSame(Stub::class, $exception->getModel());
@@ -294,33 +282,24 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->firstOrFail(['column']);
     }
 
-    public function testFindWithMany(): void
+    // REMOVED: testFindWithMany and testFindWithManyUsingCollection - find() takes one key in Hypervel.
+    #[TestWith(['find'])]
+    #[TestWith(['findOrFail'])]
+    public function testFindMethodsRejectAListOfKeys(string $method): void
     {
         $builder = Double::for(new Builder($this->getMockQueryBuilder()))->passthru();
-        $model = $this->getMockModel();
-        $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', [1, 2], 'and', false);
-        $builder->setModel($model);
-        $expectedCollection = new Collection(['baz']);
-        $builder->expects('get')->with(['column'])->returns($expectedCollection);
+        $builder->setModel($this->getMockModel());
+        $builder->getQuery()->expects('whereIntegerInRaw')->never();
+        $builder->expects('first')->never();
 
-        $result = $builder->find([1, 2], ['column']);
-        $this->assertSame($expectedCollection, $result);
-    }
-
-    public function testFindWithManyUsingCollection(): void
-    {
-        $ids = collect([1, 2]);
-        $builder = Double::for(new Builder($this->getMockQueryBuilder()))->passthru();
-        $model = $this->getMockModel();
-        $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', [1, 2], 'and', false);
-        $builder->setModel($model);
-        $expectedCollection = new Collection(['baz']);
-        $builder->expects('get')->with(['column'])->returns($expectedCollection);
-
-        $result = $builder->find($ids, ['column']);
-        $this->assertSame($expectedCollection, $result);
+        foreach ([[1, 2], collect([1, 2])] as $ids) {
+            try {
+                $builder->{$method}($ids);
+                $this->fail('A list of keys was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame('find() and findOrFail() take one key. Use findMany() or findManyOrFail() for a list of keys.', $exception->getMessage());
+            }
+        }
     }
 
     public function testFirstMethod(): void
@@ -926,28 +905,28 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertEquals(['bar', 'baz'], $builder->pluck('name')->all());
     }
 
-    public function testLocalMacrosAreCalledOnBuilder(): void
+    // Hypervel has no macros registered on one builder instance. This replaces testLocalMacrosAreCalledOnBuilder.
+    public function testMacrosCannotBeRegisteredOnABuilderInstance(): void
     {
-        unset($_SERVER['__test.builder']);
-        $builder = new Builder(new BaseBuilder(
-            new PdoConnection(new PDO('sqlite::memory:')),
-            Double::for(Grammar::class)->strict(),
-            new Processor
-        ));
-        $builder->macro('fooBar', function ($builder) {
-            $_SERVER['__test.builder'] = $builder;
+        $builder = $this->getBuilder();
 
-            return $builder;
-        });
-        $result = $builder->fooBar();
+        foreach ([
+            fn () => $builder->macro('fooBar', fn () => 'baz'),
+            fn () => $builder->mixin(new stdClass),
+        ] as $register) {
+            try {
+                $register();
+            } catch (LogicException $exception) {
+                $this->assertStringContainsString('statically', $exception->getMessage());
 
-        $this->assertTrue($builder->hasMacro('fooBar'));
-        $this->assertEquals($builder, $result);
-        $this->assertEquals($builder, $_SERVER['__test.builder']);
-        unset($_SERVER['__test.builder']);
+                continue;
+            }
 
-        $builder->macro(name: 'className', macro: 'get_class');
-        $this->assertSame(Builder::class, $builder->getMacro('className')($builder));
+            $this->fail('The builder instance accepted the registration.');
+        }
+
+        $this->assertFalse(Builder::hasGlobalMacro('fooBar'));
+        $this->assertFalse(BaseBuilder::hasMacro('fooBar'));
     }
 
     public function testGlobalMacrosAreCalledOnBuilder(): void
@@ -991,11 +970,11 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame('original', $this->getBuilder()->label());
     }
 
-    public function testLocalMacroRejectsNonCallableObjectsAtRegistration(): void
+    public function testMacroRejectsNonCallableObjectsAtRegistration(): void
     {
         $this->expectException(TypeError::class);
 
-        $this->getBuilder()->macro('invalid', new stdClass);
+        Builder::macro('invalid', new stdClass);
     }
 
     public function testMixinRejectsNonCallableGlobalMacrosAtRegistration(): void
@@ -1223,8 +1202,9 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertInstanceOf(Closure::class, $eagers['orders']);
         $this->assertInstanceOf(Closure::class, $eagers['orders.lines']);
 
+        // Hypervel takes one relationship name or one array, so the separate-argument cases use one string.
         $builder = $this->getBuilder();
-        $builder->with('orders', 'orders.lines');
+        $builder->with('orders.lines');
         $eagers = $builder->getEagerLoads();
 
         $this->assertEquals(['orders', 'orders.lines'], array_keys($eagers));
@@ -1232,7 +1212,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertInstanceOf(Closure::class, $eagers['orders.lines']);
 
         $builder = $this->getBuilder();
-        $builder->with('orders', null);
+        $builder->with('orders');
         $eagers = $builder->getEagerLoads();
 
         $this->assertEquals(['orders'], array_keys($eagers));
@@ -1263,16 +1243,38 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertInstanceOf(Closure::class, $eagers['orders']);
         $this->assertNull($eagers['orders']());
         $this->assertSame('foo', $eagers['orders.lines']($this->getBuilder()));
+    }
 
-        $builder = $this->getBuilder();
-        $builder->with('orders.lines', function () {
-            return 'foo';
-        });
-        $eagers = $builder->getEagerLoads();
+    public function testRelationshipNamesAndConstraintsAreRejectedAsSeparateArguments(): void
+    {
+        $model = new ModelParentStub;
 
-        $this->assertInstanceOf(Closure::class, $eagers['orders']);
-        $this->assertNull($eagers['orders']());
-        $this->assertSame('foo', $eagers['orders.lines']($this->getBuilder()));
+        foreach ([
+            'with' => fn () => $this->getBuilder()->with('orders', 'orders.lines'),
+            'with constraint' => fn () => $this->getBuilder()->with('orders', fn () => null),
+            'without' => fn () => $this->getBuilder()->without('orders', 'lines'),
+            'withCount' => fn () => $this->getBuilder()->withCount('orders', 'lines'),
+            'withJoined' => fn () => $this->getBuilder()->withJoined('author:id', fn () => null),
+            'static with' => fn () => ModelParentStub::with('foo', 'bar'),
+            'load' => fn () => $model->load('foo', 'bar'),
+            'loadMissing' => fn () => $model->loadMissing('foo', 'bar'),
+            'loadCount' => fn () => $model->loadCount('foo', 'bar'),
+            'fresh' => fn () => $model->fresh('foo', 'bar'),
+            'collection load' => fn () => (new Collection([$model]))->load('foo', 'bar'),
+            'collection loadMissing' => fn () => (new Collection([$model]))->loadMissing('foo', 'bar'),
+            'collection loadCount' => fn () => (new Collection([$model]))->loadCount('foo', 'bar'),
+            'collection fresh' => fn () => (new Collection([$model]))->fresh('foo', 'bar'),
+        ] as $form => $call) {
+            try {
+                $call();
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('takes one relationship name or one array', $exception->getMessage(), $form);
+
+                continue;
+            }
+
+            $this->fail("The {$form} form accepted separate arguments.");
+        }
     }
 
     public function testQueryPassThru(): void
@@ -1623,51 +1625,53 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertEquals(['baz'], $query->getBindings());
     }
 
-    public function testRealQueryHigherOrderOrWhereScopes(): void
+    // Hypervel has no higher-order builder proxies. These cover the closure form that replaces them.
+
+    public function testRealQueryOrWhereScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhere->two();
+        $query = $model->newQuery()->one()->orWhere(fn (Builder $query) => $query->two());
         $this->assertSame('select * from "table" where ("one" = ?) or (("two" = ?))', $query->toSql());
     }
 
-    public function testRealQueryChainedHigherOrderOrWhereScopes(): void
+    public function testRealQueryChainedOrWhereScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhere->two()->orWhere->three();
+        $query = $model->newQuery()->one()->orWhere(fn (Builder $query) => $query->two())->orWhere(fn (Builder $query) => $query->three());
         $this->assertSame('select * from "table" where ("one" = ?) or (("two" = ?)) or (("three" = ?))', $query->toSql());
     }
 
-    public function testRealQueryHigherOrderWhereNotScopes(): void
+    public function testRealQueryWhereNotScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->whereNot->two();
+        $query = $model->newQuery()->one()->whereNot(fn (Builder $query) => $query->two());
         $this->assertSame('select * from "table" where ("one" = ?) and not (("two" = ?))', $query->toSql());
     }
 
-    public function testRealQueryChainedHigherOrderWhereNotScopes(): void
+    public function testRealQueryChainedWhereNotScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->whereNot->two()->whereNot->three();
+        $query = $model->newQuery()->one()->whereNot(fn (Builder $query) => $query->two())->whereNot(fn (Builder $query) => $query->three());
         $this->assertSame('select * from "table" where ("one" = ?) and not (("two" = ?)) and not (("three" = ?))', $query->toSql());
     }
 
-    public function testRealQueryHigherOrderOrWhereNotScopes(): void
+    public function testRealQueryOrWhereNotScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhereNot->two();
+        $query = $model->newQuery()->one()->orWhereNot(fn (Builder $query) => $query->two());
         $this->assertSame('select * from "table" where ("one" = ?) or not (("two" = ?))', $query->toSql());
     }
 
-    public function testRealQueryChainedHigherOrderOrWhereNotScopes(): void
+    public function testRealQueryChainedOrWhereNotScopes(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhereNot->two()->orWhereNot->three();
+        $query = $model->newQuery()->one()->orWhereNot(fn (Builder $query) => $query->two())->orWhereNot(fn (Builder $query) => $query->three());
         $this->assertSame('select * from "table" where ("one" = ?) or not (("two" = ?)) or not (("three" = ?))', $query->toSql());
     }
 
@@ -1750,14 +1754,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame('select * from "model_far_related_stubs" where exists (select * from "model_parent_stubs" inner join "user_role" on "model_parent_stubs"."id" = "user_role"."self_id" where ("model_far_related_stubs"."id" = "user_role"."related_id") and ("model_parent_stubs"."id" in (3, 4)))', $builder->toSql());
     }
 
-    public function testDeleteOverride(): void
-    {
-        $builder = $this->getBuilder();
-        $builder->onDelete(function ($builder) {
-            return ['foo' => $builder];
-        });
-        $this->assertEquals(['foo' => $builder], $builder->delete());
-    }
+    // REMOVED: testDeleteOverride - Hypervel has no onDelete(); delete() soft deletes whenever the model does.
 
     public function testWithCount(): void
     {
@@ -3259,22 +3256,10 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertEquals([1, 1, 2, 2, 3, 3], $query->getBindings());
     }
 
-    public function testExceptMethodWithModel(): void
-    {
-        $model = new StubStringPrimaryKey;
-        $builder = $this->getBuilder()->setModel($model);
-        $keyName = $model->getQualifiedKeyName();
+    // REMOVED: testExceptMethodWithModel - except() is not ported: whereKeyNot() takes the same models, and
+    // testWhereKeyNotMethodWithModel covers one model.
 
-        $builder->getQuery()->expects('where')->with($keyName, '!=', Argument::satisfies(function (mixed $argument): bool {
-            return $argument === '1';
-        }), 'and');
-
-        $builder->except(new class extends Model {
-            protected array $attributes = ['id' => 1];
-        });
-    }
-
-    public function testExceptMethodWithCollectionOfModel(): void
+    public function testWhereKeyNotMethodWithCollectionOfModels(): void
     {
         $model = new StubStringPrimaryKey;
         $builder = $this->getBuilder()->setModel($model);
@@ -3293,10 +3278,10 @@ class DatabaseEloquentBuilderTest extends TestCase
             },
         ]);
 
-        $builder->except($models);
+        $builder->whereKeyNot($models);
     }
 
-    public function testExceptMethodWithArrayOfModel(): void
+    public function testWhereKeyNotMethodWithArrayOfModels(): void
     {
         $model = new StubStringPrimaryKey;
         $builder = $this->getBuilder()->setModel($model);
@@ -3315,7 +3300,7 @@ class DatabaseEloquentBuilderTest extends TestCase
             },
         ];
 
-        $builder->except($models);
+        $builder->whereKeyNot($models);
     }
 
     public function testWhereIn(): void
@@ -3860,7 +3845,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->mockConnectionForModel($model, '');
         FreshQueryModel::addGlobalScope('active', fn (Builder $query): Builder => $query->where('active', 1));
         $builder = $model->newQuery()->withoutGlobalScopes()->withoutEagerLoads()->where('name', 'Taylor');
-        $builder->macro('customQuery', fn (Builder $query): Builder => $query);
 
         $fresh = $builder->newQuery();
 
@@ -3868,7 +3852,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame($model, $fresh->getModel());
         $this->assertInstanceOf(FreshQueryBuilder::class, $fresh);
         $this->assertSame(['related'], array_keys($fresh->getEagerLoads()));
-        $this->assertFalse($fresh->hasMacro('customQuery'));
         $this->assertSame('select * from "table" where ("active" = ?)', $fresh->toSql());
         $this->assertSame('select * from "table" where "name" = ?', $builder->toSql());
     }

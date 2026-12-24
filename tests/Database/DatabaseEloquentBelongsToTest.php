@@ -29,49 +29,7 @@ class DatabaseEloquentBelongsToTest extends TestCase
 
     protected Model $related;
 
-    public function testBelongsToWithDefault(): void
-    {
-        // Use partial mock so newInstance() can return self (satisfies static return type)
-        // while still having real Model behavior for attribute handling
-        $relation = $this->getRelationWithPartialMock()->withDefault();
-
-        $this->builder->expects('first')->returns(null);
-        $this->related->expects('newInstance')->returns($this->related);
-
-        $result = $relation->getResults();
-
-        $this->assertSame($this->related, $result);
-    }
-
-    public function testBelongsToWithDynamicDefault(): void
-    {
-        $relation = $this->getRelationWithPartialMock()->withDefault(function (Model $newModel): void {
-            $newModel->username = 'taylor';
-        });
-
-        $this->builder->expects('first')->returns(null);
-        $this->related->expects('newInstance')->returns($this->related);
-
-        $result = $relation->getResults();
-
-        $this->assertSame($this->related, $result);
-        // Partial mock has real Model attribute behavior, so this actually tests the callback worked
-        $this->assertSame('taylor', $result->username);
-    }
-
-    public function testBelongsToWithArrayDefault(): void
-    {
-        $relation = $this->getRelationWithPartialMock()->withDefault(['username' => 'taylor']);
-
-        $this->builder->expects('first')->returns(null);
-        $this->related->expects('newInstance')->returns($this->related);
-
-        $result = $relation->getResults();
-
-        $this->assertSame($this->related, $result);
-        // Partial mock has real Model attribute behavior, so this actually tests forceFill worked
-        $this->assertSame('taylor', $result->username);
-    }
+    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
 
     public function testEagerConstraintsAreProperlyAdded(): void
     {
@@ -329,28 +287,6 @@ class DatabaseEloquentBelongsToTest extends TestCase
         $this->builder->expects('where')->with('relation.id', '=', 'foreign.value');
         $this->related = Double::for(Model::class)->strict();
         $this->related->allows('getKeyType')->returns($keyType);
-        $this->related->allows('getKeyName')->returns('id');
-        $this->related->allows('getTable')->returns('relation');
-        $this->related->allows('qualifyColumn')->resolves(fn (string $column): string => "relation.{$column}");
-        $this->builder->expects('getModel')->returns($this->related);
-        $parent = $parent ?: new ModelStub;
-
-        return new BelongsTo($this->builder, $parent, 'foreign_key', 'id', 'relation');
-    }
-
-    /**
-     * Get relation with a partial mock for the related model.
-     *
-     * Used for withDefault tests that need real Model attribute behavior.
-     * The partial mock satisfies strict `static` return types on newInstance()
-     * while retaining real __set/__get behavior for attribute assertions.
-     */
-    protected function getRelationWithPartialMock(?Model $parent = null): BelongsTo
-    {
-        $this->builder = Double::for(Builder::class)->strict();
-        $this->builder->expects('where')->with('relation.id', '=', 'foreign.value');
-        $this->related = Double::for(new ModelStub)->passthru();
-        $this->related->allows('getKeyType')->returns('int');
         $this->related->allows('getKeyName')->returns('id');
         $this->related->allows('getTable')->returns('relation');
         $this->related->allows('qualifyColumn')->resolves(fn (string $column): string => "relation.{$column}");

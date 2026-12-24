@@ -457,7 +457,7 @@ class DatabaseEloquentAsBinaryIntegrationTest extends TestCase
 
         $first->id = $second->id;
         $this->assertSame('second', AsBinaryPrimaryKeyModel::findOrFail($first)->name);
-        $this->assertSame(['first'], AsBinaryPrimaryKeyModel::query()->except([$first])->pluck('name')->all());
+        $this->assertSame(['first'], AsBinaryPrimaryKeyModel::query()->whereKeyNot([$first])->pluck('name')->all());
         $this->assertSame(1, AsBinaryPrimaryKeyModel::whereKeyNot($first)->delete());
         $this->assertSame('second', AsBinaryPrimaryKeyModel::sole()->name);
     }
@@ -467,7 +467,7 @@ class DatabaseEloquentAsBinaryIntegrationTest extends TestCase
         $model = SoftDeletingAsBinaryPrimaryKeyModel::create(['id' => '00ff7f80-4048-43c2-b80b-40491d165946', 'name' => 'first']);
         $models = SoftDeletingAsBinaryPrimaryKeyModel::all();
 
-        $this->assertSame([$model->id], SoftDeletingAsBinaryPrimaryKeyModel::findOrFail($models)->modelKeys());
+        $this->assertSame([$model->id], SoftDeletingAsBinaryPrimaryKeyModel::findManyOrFail($models)->modelKeys());
         $this->assertSame(1, $models->toQuery()->update(['name' => 'updated']));
         $this->assertSame('updated', $models->fresh()->sole()->name);
         $this->assertSame(0, $models->loadCount('identifier')->sole()->identifier_count);
@@ -494,9 +494,12 @@ class DatabaseEloquentAsBinaryIntegrationTest extends TestCase
         AsBinaryPrimaryKeyModel::create(['id' => $uuid, 'name' => 'first']);
         $missing = new BinaryParameter(Uuid::fromString('11ff7f80-4048-43c2-b80b-40491d165946')->toBinary());
 
-        foreach ([$missing, [new BinaryParameter($uuid->toBinary()), $missing]] as $ids) {
+        foreach ([
+            static fn () => AsBinaryPrimaryKeyModel::findOrFail($missing),
+            static fn () => AsBinaryPrimaryKeyModel::findManyOrFail([new BinaryParameter($uuid->toBinary()), $missing]),
+        ] as $lookup) {
             try {
-                AsBinaryPrimaryKeyModel::findOrFail($ids);
+                $lookup();
                 $this->fail('Expected a missing model.');
             } catch (ModelNotFoundException $exception) {
                 $this->assertSame(['0x11ff7f80404843c2b80b40491d165946'], array_values($exception->getIds()));

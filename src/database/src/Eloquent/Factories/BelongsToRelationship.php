@@ -10,8 +10,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Support\Collection;
 
-use function assert;
-
 class BelongsToRelationship
 {
     /**
@@ -62,8 +60,6 @@ class BelongsToRelationship
                 $instance = $this->factory instanceof Factory
                     ? ($this->factory->getRandomRecycledModel($this->factory->modelName()) ?? $this->factory->create())
                     : $this->factory;
-
-                assert($instance instanceof Model);
 
                 $this->resolvedInstance = $instance;
 

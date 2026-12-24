@@ -86,7 +86,7 @@ class EloquentMorphEagerLoadingTest extends DatabaseTestCase
 
         $comment = Comment::query()->where('commentable_type', Post::class)
             ->with(['commentable' => static function (MorphTo $relation): void {
-                $relation->with('0', static fn (BelongsTo $user) => $user->whereKey(-1));
+                $relation->with(['0' => static fn (BelongsTo $user) => $user->whereKey(-1)]);
                 $relation->morphWith([Post::class => [
                     'user',
                     '1' => static fn (BelongsTo $user) => $user->whereKey(-1),

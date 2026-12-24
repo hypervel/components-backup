@@ -11,7 +11,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Scope;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
-use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\Collection;
 use InvalidArgumentException;
 use ReflectionAttribute;
@@ -149,20 +148,8 @@ trait HasGlobalScopes
         return static::$globalScopes;
     }
 
-    /**
-     * Set the current global scopes.
-     *
-     * Replaces the worker-wide global scopes registry shared by every
-     * coroutine; per-request use changes scope behavior for every
-     * concurrent model query.
-     *
-     * @param array<class-string<Model>, array<int|string, Closure|Scope<*>>> $scopes
-     */
-    #[BootOrTestsOnly]
-    public static function setAllGlobalScopes(array $scopes): void
-    {
-        static::$globalScopes = $scopes;
-    }
+    // Unlike Laravel, there is no setAllGlobalScopes(): replacing the registry changes every model's
+    // queries in the worker. Model::flushState() resets it between tests.
 
     /**
      * Get the global scopes for this class instance.

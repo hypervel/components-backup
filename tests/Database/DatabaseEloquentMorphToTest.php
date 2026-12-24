@@ -118,50 +118,7 @@ class DatabaseEloquentMorphToTest extends TestCase
         ], $relation->getDictionary());
     }
 
-    public function testMorphToWithDefault(): void
-    {
-        $relation = $this->getRelation()->withDefault();
-
-        $this->builder->expects('first')->returns(null);
-
-        $newModel = new ModelStub;
-
-        $this->assertEquals($newModel, $relation->getResults());
-    }
-
-    public function testMorphToWithDynamicDefault(): void
-    {
-        $relation = $this->getRelation()->withDefault(function ($newModel) {
-            $newModel->username = 'taylor';
-        });
-
-        $this->builder->expects('first')->returns(null);
-
-        $newModel = new ModelStub;
-        $newModel->username = 'taylor';
-
-        $result = $relation->getResults();
-
-        $this->assertEquals($newModel, $result);
-
-        $this->assertSame('taylor', $result->username);
-    }
-
-    public function testMorphToWithArrayDefault(): void
-    {
-        $relation = $this->getRelation()->withDefault(['username' => 'taylor']);
-
-        $this->builder->expects('first')->returns(null);
-
-        $newModel = new ModelStub;
-        $newModel->username = 'taylor';
-
-        $result = $relation->getResults();
-
-        $this->assertEquals($newModel, $result);
-
-        $this->assertSame('taylor', $result->username);
-    }
+    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
 
     public function testMorphToWithZeroMorphType(): void
     {
@@ -181,20 +138,6 @@ class DatabaseEloquentMorphToTest extends TestCase
         $parent->expects($this->never())->method('morphInstanceTo');
 
         $parent->relation();
-    }
-
-    public function testMorphToWithSpecifiedClassDefault(): void
-    {
-        $parent = new ModelStub;
-        $parent->relation_type = RelatedStub::class;
-
-        $relation = $parent->relation()->withDefault();
-
-        $newModel = new RelatedStub;
-
-        $result = $relation->getResults();
-
-        $this->assertEquals($newModel, $result);
     }
 
     public function testAssociateMethodSetsForeignKeyAndTypeOnModel(): void

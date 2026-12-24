@@ -173,7 +173,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertTrue($model->isDirty());
         $this->assertFalse($model->isDirty('foo'));
         $this->assertTrue($model->isDirty('bar'));
-        $this->assertTrue($model->isDirty('foo', 'bar'));
         $this->assertTrue($model->isDirty(['foo', 'bar']));
     }
 
@@ -491,7 +490,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertFalse($model->isClean());
         $this->assertTrue($model->isClean('foo'));
         $this->assertFalse($model->isClean('bar'));
-        $this->assertFalse($model->isClean('foo', 'bar'));
         $this->assertFalse($model->isClean(['foo', 'bar']));
     }
 
@@ -548,7 +546,6 @@ class DatabaseEloquentModelTest extends TestCase
         $model->project = 'laravel';
 
         $this->assertEquals(['project' => 'laravel'], $model->only('project'));
-        $this->assertEquals(['first_name' => 'taylor', 'last_name' => 'otwell'], $model->only('first_name', 'last_name'));
         $this->assertEquals(['first_name' => 'taylor', 'last_name' => 'otwell'], $model->only(['first_name', 'last_name']));
     }
 
@@ -560,8 +557,20 @@ class DatabaseEloquentModelTest extends TestCase
         $model->project = 'laravel';
 
         $this->assertEquals(['first_name' => 'taylor', 'last_name' => 'otwell'], $model->except('project'));
-        $this->assertEquals(['project' => 'laravel'], $model->except('first_name', 'last_name'));
         $this->assertEquals(['project' => 'laravel'], $model->except(['first_name', 'last_name']));
+    }
+
+    #[TestWith(['only'])]
+    #[TestWith(['except'])]
+    #[TestWith(['isDirty'])]
+    #[TestWith(['isClean'])]
+    #[TestWith(['wasChanged'])]
+    public function testAttributeNamesAreRejectedAsSeparateArguments(string $method): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("{$method}() takes one attribute name or one array of names.");
+
+        (new ModelStub)->{$method}('first_name', 'last_name');
     }
 
     public function testNewInstanceReturnsNewInstanceWithAttributesSet(): void
@@ -658,13 +667,9 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayNotHasKey('foo', $instance->getEagerLoads());
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testEagerLoadingWithColumns(bool $useArray): void
+    public function testEagerLoadingWithColumns(): void
     {
-        $instance = $useArray
-            ? WithoutRelationStub::with(['foo:bar,baz', 'hadi'])
-            : WithoutRelationStub::with('foo:bar,baz', 'hadi');
+        $instance = WithoutRelationStub::with(['foo:bar,baz', 'hadi']);
         $this->assertNotNull($instance->getEagerLoads()['hadi']);
         $this->assertNotNull($instance->getEagerLoads()['foo']);
         $closure = $instance->getEagerLoads()['foo'];
@@ -3668,30 +3673,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame('1', $model->id);
     }
 
-    public function testScopesMethod(): void
-    {
-        $model = new ModelStub;
-        $this->addMockConnection($model);
-
-        $scopes = [
-            'published',
-            'category' => 'Laravel',
-            'framework' => ['Laravel', '5.3'],
-            'date' => CarbonImmutable::now(),
-        ];
-
-        $this->assertInstanceOf(Builder::class, $model->scopes($scopes));
-        $this->assertSame($scopes, $model->scopesCalled);
-    }
-
-    public function testScopesMethodWithString(): void
-    {
-        $model = new ModelStub;
-        $this->addMockConnection($model);
-
-        $this->assertInstanceOf(Builder::class, $model->scopes('published'));
-        $this->assertSame(['published'], $model->scopesCalled);
-    }
+    // REMOVED: testScopesMethod and testScopesMethodWithString - Hypervel has no scopes([...]); call each scope method.
 
     public function testIsWithNull(): void
     {
@@ -3947,17 +3929,6 @@ class DatabaseEloquentModelTest extends TestCase
     }
 
     // REMOVED: testUsesOverriddenHandlerWhenAccessingMissingAttributes requires a configurable missing attribute handler.
-
-    #[TestWith(['preventAccessingMissingAttributes', [false], 'remove this call'])]
-    #[TestWith(['preventsAccessingMissingAttributes', [], 'remove this check'])]
-    #[TestWith(['handleMissingAttributeViolationUsing', [null], 'exception handler'])]
-    public function testMissingAttributeChecksCannotBeConfigured(string $method, array $arguments, string $guidance): void
-    {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage($guidance);
-
-        Model::{$method}(...$arguments);
-    }
 
     public function testDoesntThrowWhenAccessingMissingAttributesOnModelThatIsNotSaved(): void
     {
@@ -5000,8 +4971,6 @@ class ModelStub extends Model
 {
     public UnitEnum|string|null $connection = null;
 
-    public array $scopesCalled = [];
-
     protected ?string $table = 'stub';
 
     protected array $guarded = [];
@@ -5092,26 +5061,6 @@ class ModelStub extends Model
     public function getAppendableAttribute()
     {
         return 'appended';
-    }
-
-    public function scopePublished(Builder $builder)
-    {
-        $this->scopesCalled[] = 'published';
-    }
-
-    public function scopeCategory(Builder $builder, $category)
-    {
-        $this->scopesCalled['category'] = $category;
-    }
-
-    public function scopeFramework(Builder $builder, $framework, $version)
-    {
-        $this->scopesCalled['framework'] = [$framework, $version];
-    }
-
-    public function scopeDate(Builder $builder, CarbonInterface $date)
-    {
-        $this->scopesCalled['date'] = $date;
     }
 }
 
@@ -5806,22 +5755,6 @@ class RecursiveRelationshipsStub extends Model
         } finally {
             $this->stepOut();
         }
-    }
-
-    public function push(): bool
-    {
-        try {
-            $this->stepIn();
-
-            return parent::push();
-        } finally {
-            $this->stepOut();
-        }
-    }
-
-    public function save(array $options = []): bool
-    {
-        return true;
     }
 
     public function relationsToArray(): array

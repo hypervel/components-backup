@@ -32,7 +32,6 @@ use function array_key_exists;
 use function array_map;
 use function count;
 use function explode;
-use function func_get_args;
 use function func_num_args;
 use function Hypervel\Support\enum_value;
 use function in_array;
@@ -663,7 +662,7 @@ trait QueriesRelationships
      * @throws ClassMorphViolationException
      * @throws InvalidArgumentException
      */
-    public function whereMorphedTo(MorphTo|string $relation, mixed $model, string $boolean = 'and'): static
+    public function whereMorphedTo(MorphTo|string $relation, iterable|Model|string|null $model, string $boolean = 'and'): static
     {
         if (is_string($relation)) {
             /** @var MorphTo<*, *> $relation */
@@ -685,7 +684,7 @@ trait QueriesRelationships
             return $this->where($morphType, $model, null, $boolean);
         }
 
-        $models = BaseCollection::wrap($model);
+        $models = new BaseCollection($model instanceof Model ? [$model] : $model);
 
         if ($models->isEmpty()) {
             throw new InvalidArgumentException('Collection given to whereMorphedTo method may not be empty.');
@@ -711,7 +710,7 @@ trait QueriesRelationships
      * @throws ClassMorphViolationException
      * @throws InvalidArgumentException
      */
-    public function whereNotMorphedTo(MorphTo|string $relation, mixed $model, string $boolean = 'and'): static
+    public function whereNotMorphedTo(MorphTo|string $relation, iterable|Model|string|null $model, string $boolean = 'and'): static
     {
         if (is_string($relation)) {
             /** @var MorphTo<*, *> $relation */
@@ -735,7 +734,7 @@ trait QueriesRelationships
             ), null, null, $boolean);
         }
 
-        $models = BaseCollection::wrap($model);
+        $models = new BaseCollection($model instanceof Model ? [$model] : $model);
 
         if ($models->isEmpty()) {
             throw new InvalidArgumentException('Collection given to whereNotMorphedTo method may not be empty.');
@@ -758,7 +757,7 @@ trait QueriesRelationships
      * @param null|iterable<int, Model>|Model|string $model
      * @return $this
      */
-    public function orWhereMorphedTo(MorphTo|string $relation, mixed $model): static
+    public function orWhereMorphedTo(MorphTo|string $relation, iterable|Model|string|null $model): static
     {
         return $this->whereMorphedTo($relation, $model, 'or');
     }
@@ -770,7 +769,7 @@ trait QueriesRelationships
      * @param null|iterable<int, Model>|Model|string $model
      * @return $this
      */
-    public function orWhereNotMorphedTo(MorphTo|string $relation, mixed $model): static
+    public function orWhereNotMorphedTo(MorphTo|string $relation, iterable|Model|string|null $model): static
     {
         return $this->whereNotMorphedTo($relation, $model, 'or');
     }
@@ -820,7 +819,7 @@ trait QueriesRelationships
      * @throws InvalidArgumentException
      * @throws RelationNotFoundException
      */
-    public function whereBelongsTo(mixed $related, ?string $relationshipName = null, string $boolean = 'and'): static
+    public function whereBelongsTo(EloquentCollection|Model $related, ?string $relationshipName = null, string $boolean = 'and'): static
     {
         if (! $related instanceof EloquentCollection) {
             $relatedCollection = $related->newCollection([$related]);
@@ -861,7 +860,7 @@ trait QueriesRelationships
      * @param EloquentCollection<array-key, *>|Model $related
      * @return $this
      */
-    public function orWhereBelongsTo(mixed $related, ?string $relationshipName = null): static
+    public function orWhereBelongsTo(EloquentCollection|Model $related, ?string $relationshipName = null): static
     {
         return $this->whereBelongsTo($related, $relationshipName, 'or');
     }
@@ -875,7 +874,7 @@ trait QueriesRelationships
      * @throws InvalidArgumentException
      * @throws RelationNotFoundException
      */
-    public function whereAttachedTo(mixed $related, ?string $relationshipName = null, string $boolean = 'and'): static
+    public function whereAttachedTo(EloquentCollection|Model $related, ?string $relationshipName = null, string $boolean = 'and'): static
     {
         $relatedCollection = $related instanceof EloquentCollection ? $related : $related->newCollection([$related]);
 
@@ -914,7 +913,7 @@ trait QueriesRelationships
      *
      * @throws RuntimeException
      */
-    public function orWhereAttachedTo(mixed $related, ?string $relationshipName = null): static
+    public function orWhereAttachedTo(EloquentCollection|Model $related, ?string $relationshipName = null): static
     {
         return $this->whereAttachedTo($related, $relationshipName, 'or');
     }
@@ -922,15 +921,12 @@ trait QueriesRelationships
     /**
      * Add subselect queries to include an aggregate value for a relationship.
      *
+     * @param array<array-key, array{}|(callable(Builder<*>): mixed)|string>|string $relations
      * @return $this
      */
-    public function withAggregate(mixed $relations, ExpressionContract|string $column, ?string $function = null): static
+    public function withAggregate(array|string $relations, ExpressionContract|string $column, ?string $function = null): static
     {
-        if (is_string($relations) ? $relations === '' : empty($relations)) {
-            return $this;
-        }
-
-        $relations = is_array($relations) ? $relations : [$relations];
+        $relations = (array) $relations;
 
         // Aggregate aliases are not relationship paths and need no eager-load parent expansion.
         foreach ($this->prepareNestedWithRelationships($relations) as $name => $constraints) {
@@ -1046,11 +1042,16 @@ trait QueriesRelationships
     /**
      * Add subselect queries to count the relations.
      *
+     * @param array<array-key, array{}|(callable(Builder<*>): mixed)|string>|string $relations
      * @return $this
+     *
+     * @throws InvalidArgumentException
      */
-    public function withCount(mixed $relations): static
+    public function withCount(array|string $relations): static
     {
-        return $this->withAggregate(Builder::eagerLoadArguments(func_get_args()), '*', 'count');
+        Builder::ensureOneRelationArgument(func_num_args(), __FUNCTION__);
+
+        return $this->withAggregate($relations, '*', 'count');
     }
 
     /**

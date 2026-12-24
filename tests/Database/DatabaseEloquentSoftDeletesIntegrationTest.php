@@ -409,16 +409,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $this->assertEquals(1, $result->id);
     }
 
-    public function testFindOrNew(): void
-    {
-        $this->createUsers();
-
-        $result = User::findOrNew(1);
-        $this->assertNull($result->id);
-
-        $result = User::withTrashed()->findOrNew(1);
-        $this->assertEquals(1, $result->id);
-    }
+    // REMOVED: testFindOrNew - Hypervel has no findOrNew(); write find($id) ?? ...
 
     public function testFirstOrCreate(): void
     {
