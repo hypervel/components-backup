@@ -193,7 +193,7 @@ class EloquentKeyTypeTest extends DatabaseTestCase
 
         $this->assertSame(['0012'], DB::table('post_store')->where('post_id', $post->id)->pluck('store_code')->all());
 
-        $store = UndeclaredStore::find('0012');
+        $store = UndeclaredStore::query()->where('code', '0012')->first();
         $store->update(['name' => 'North']);
 
         $this->assertSame(['0012' => 'North', '12' => null], Store::orderBy('code')->pluck('name', 'code')->all());

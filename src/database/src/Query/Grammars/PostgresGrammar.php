@@ -99,6 +99,19 @@ class PostgresGrammar extends Grammar
     }
 
     /**
+     * Compile a where clause that compares an integer column with an integer.
+     *
+     * Without the cast PostgreSQL gives the parameter the column's type, and a value outside the range
+     * of a smallint or integer column is an error. As a bigint it is compared and matches no row.
+     *
+     * @param array<string, mixed> $where
+     */
+    protected function whereInteger(Builder $query, array $where): string
+    {
+        return parent::whereInteger($query, $where) . '::bigint';
+    }
+
+    /**
      * Compile a bitwise operator where clause.
      *
      * @param array<string, mixed> $where

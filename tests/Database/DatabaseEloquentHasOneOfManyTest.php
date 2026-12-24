@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database\DatabaseEloquentHasOneOfManyTest;
 
-use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
 use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
@@ -16,7 +15,6 @@ use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\Schema\Builder;
 use Hypervel\Tests\TestCase;
 use InvalidArgumentException;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 
 class DatabaseEloquentHasOneOfManyTest extends TestCase
@@ -607,57 +605,31 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $this->assertSame($user->latest_updated_latest_created_state()->getResults()->id, $expectedState->id);
     }
 
-    /**
-     * @param Closure(User): HasOne<State, User> $buildRelation
-     */
-    #[DataProvider('ofManyNoColumnsAndConstraintProvider')]
-    public function testOfManyAcceptsNoColumnsAndAConstraint(Closure $buildRelation, string $expectedKey): void
+    public function testOfManyTakesAConstraint(): void
     {
         $user = User::create();
 
-        $states = [
-            'oldest' => $user->states()->create([
-                'type' => 'foo',
-                'state' => 'old',
-                'updated_at' => '2021-01-01 00:00:00',
-            ]),
-            'middleFoo' => $user->states()->create([
-                'type' => 'foo',
-                'state' => 'active',
-                'updated_at' => '2021-01-02 00:00:00',
-            ]),
-            'latestBar' => $user->states()->create([
-                'type' => 'bar',
-                'state' => 'latest',
-                'updated_at' => '2021-01-03 00:00:00',
-            ]),
-        ];
+        $user->states()->create(['type' => 'foo', 'state' => 'old', 'updated_at' => '2021-01-01 00:00:00']);
+        $middleFoo = $user->states()->create(['type' => 'foo', 'state' => 'active', 'updated_at' => '2021-01-02 00:00:00']);
+        $user->states()->create(['type' => 'bar', 'state' => 'latest', 'updated_at' => '2021-01-03 00:00:00']);
 
-        $this->assertSame($states[$expectedKey]->id, $buildRelation($user)->getResults()?->id);
+        $relation = $user->hasOne(State::class, 'user_id')->ofMany(
+            'updated_at',
+            constraint: static fn (EloquentBuilder $query) => $query->where('type', 'foo'),
+        );
+
+        $this->assertSame($middleFoo->id, $relation->getResults()?->id);
     }
 
-    /**
-     * @return array<string, array{Closure(User): HasOne<State, User>, string}>
-     */
-    public static function ofManyNoColumnsAndConstraintProvider(): array
+    #[TestWith(['ofMany'])]
+    #[TestWith(['latestOfMany'])]
+    #[TestWith(['oldestOfMany'])]
+    public function testAnEmptyColumnListIsRejected(string $method): void
     {
-        return [
-            'ofMany with no columns' => [
-                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->ofMany([]),
-                'latestBar',
-            ],
-            'oldestOfMany with no columns' => [
-                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->oldestOfMany([]),
-                'oldest',
-            ],
-            'ofMany with string column and closure constraint' => [
-                static fn (User $user): HasOne => $user->hasOne(State::class, 'user_id')->ofMany(
-                    'updated_at',
-                    constraint: static fn (EloquentBuilder $query) => $query->where('type', 'foo'),
-                ),
-                'middleFoo',
-            ],
-        ];
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('ofMany(), latestOfMany() and oldestOfMany() need a column to pick the related model by.');
+
+        (new User)->hasOne(State::class, 'user_id')->{$method}([]);
     }
 
     /**
@@ -742,7 +714,7 @@ class User extends Eloquent
     public function foo_state()
     {
         return $this->hasOne(State::class, 'user_id')->ofMany(
-            [], // should automatically add 'id' => 'max'
+            'id',
             constraint: function ($q) {
                 $q->where('type', 'foo');
             }

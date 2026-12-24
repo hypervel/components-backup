@@ -17,6 +17,7 @@ use Hypervel\Database\Eloquent\Attributes\RouteKey;
 use Hypervel\Database\Eloquent\Attributes\Table;
 use Hypervel\Database\Eloquent\Attributes\Touches;
 use Hypervel\Database\Eloquent\Attributes\Unguarded;
+use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Attributes\Visible;
 use Hypervel\Database\Eloquent\Attributes\WithoutIncrementing;
 use Hypervel\Database\Eloquent\Attributes\WithoutTimestamps;
@@ -105,6 +106,7 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'],
             'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'],
             'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'],
+            'RouteKey' => [static fn () => new #[RouteKey] class extends Model {}, 'There is no route model binding'],
             'builder' => [static fn () => new class extends Model {
                 protected static string $builder = Builder::class;
             }, '#[UseEloquentBuilder]'],
@@ -507,23 +509,27 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
     public function testClassAttributesAreNotResolvedAgainAfterClearingBootedModels(): void
     {
-        $routeKey = ModelWithAttributesResolvedOnce::routeKeyAttribute();
+        $attribute = ModelWithAttributesResolvedOnce::builderAttribute();
 
         Model::clearBootedModels();
         $model = new ModelWithAttributesResolvedOnce;
 
-        $this->assertSame($routeKey, ModelWithAttributesResolvedOnce::routeKeyAttribute());
-        $this->assertSame('slug', $model->getRouteKeyName());
+        $this->assertSame($attribute, ModelWithAttributesResolvedOnce::builderAttribute());
+        $this->assertInstanceOf(AttributesResolvedOnceBuilder::class, $model->newQuery());
     }
 }
 
-#[RouteKey('slug')]
+#[UseEloquentBuilder(AttributesResolvedOnceBuilder::class)]
 class ModelWithAttributesResolvedOnce extends Model
 {
-    public static function routeKeyAttribute(): ?RouteKey
+    public static function builderAttribute(): ?UseEloquentBuilder
     {
-        return static::resolveClassAttribute(RouteKey::class);
+        return static::resolveClassAttribute(UseEloquentBuilder::class);
     }
+}
+
+class AttributesResolvedOnceBuilder extends Builder
+{
 }
 
 enum ConnectionUnitEnum

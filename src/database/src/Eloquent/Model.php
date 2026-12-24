@@ -17,7 +17,6 @@ use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Contracts\Queue\QueueableCollection;
 use Hypervel\Contracts\Queue\QueueableEntity;
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Jsonable;
 use Hypervel\Coroutine\Mutex;
@@ -28,13 +27,10 @@ use Hypervel\Database\ConnectionResolverInterface as Resolver;
 use Hypervel\Database\DatabaseManager;
 use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
-use Hypervel\Database\Eloquent\Attributes\RouteKey;
 use Hypervel\Database\Eloquent\Attributes\Scope as LocalScope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Concerns\HasUniqueStringIds;
-use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
-use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\LazyLoadingViolationException;
@@ -79,7 +75,6 @@ use function array_values;
 use function assert;
 use function count;
 use function ctype_lower;
-use function filter_var;
 use function func_num_args;
 use function get_class_vars;
 use function get_object_vars;
@@ -99,7 +94,6 @@ use function is_string;
 use function is_subclass_of;
 use function json_encode;
 use function method_exists;
-use function preg_replace;
 use function property_exists;
 use function spl_object_id;
 use function sprintf;
@@ -115,7 +109,7 @@ use function ucfirst;
 /**
  * @implements Arrayable<array<array-key, mixed>>
  */
-abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSerializable, QueueableEntity, Transient, UrlRoutable
+abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSerializable, QueueableEntity, Transient
 {
     use Concerns\HasAttributes;
     use Concerns\HasEvents;
@@ -208,6 +202,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         'Hypervel\Database\Eloquent\Attributes\Appends' => 'Declare the model\'s $appends property instead.',
         'Hypervel\Database\Eloquent\Attributes\Touches' => 'Declare the model\'s $touches property instead.',
         'Hypervel\Database\Eloquent\Attributes\Refreshes' => 'Declare the model\'s $refreshes property instead.',
+        'Hypervel\Database\Eloquent\Attributes\RouteKey' => 'There is no route model binding. Query by the column in the controller, and pass its value to route().',
     ];
 
     /**
@@ -2029,8 +2024,20 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                 return true;
             }
 
-            // Keep array-valued attributes inside the model's single row.
-            $query->insert([$attributes]);
+            $refreshes = $this->refreshesAfterInsert($attributes);
+
+            // Keep array-valued attributes inside the model's single row. Where the database can
+            // return the columns to read back, the insert does so and no second query is needed.
+            if ($refreshes !== [] && $query->getQuery()->getGrammar()->supportsInsertReturning()) {
+                $this->setRawAttributes(array_replace(
+                    $this->attributes,
+                    (array) $query->insertReturning([$attributes], $refreshes)->first(),
+                ));
+
+                $refreshed = true;
+            } else {
+                $query->insert([$attributes]);
+            }
         }
 
         // We will go ahead and set the exists property to true, so that it is set when
@@ -2077,28 +2084,38 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             throw new LogicException('Cannot use saveOrIgnore on a model without attributes.');
         }
 
-        // Keep array-valued attributes inside the model's single row.
-        $result = $query->toBase()->insertOrIgnoreReturning(
-            [$attributes],
-            ['*'],
-            $uniqueBy
-        );
+        $keyName = $this->getKeyName();
+        $incrementing = $this->getIncrementing();
+        $refreshes = $this->refreshesAfterInsert($attributes);
 
-        if ($result->isEmpty()) {
+        // The insert returns what the model reads back, so no second query is needed. A model
+        // that reads nothing back still names a column, which tells whether the row was inserted.
+        $returning = match (true) {
+            $incrementing => [$keyName, ...$refreshes],
+            $refreshes !== [] => $refreshes,
+            default => [$keyName ?? '*'],
+        };
+
+        // Keep array-valued attributes inside the model's single row. Unlike Laravel, call the
+        // Eloquent builder so custom builders that guard inserts, such as tenant builders, apply.
+        $row = $query->insertOrIgnoreReturning([$attributes], $returning, $uniqueBy)->first();
+
+        if ($row === null) {
             return false;
         }
 
-        if ($this->getIncrementing()) {
-            $this->setAttribute(
-                $keyName = $this->getKeyName(),
-                $result->first()->{$keyName}
-            );
+        $row = (array) $row;
+
+        if ($incrementing) {
+            $this->setAttribute($keyName, $query->getQuery()->getProcessor()->normalizeInsertId($row[$keyName]));
+        }
+
+        if ($refreshes !== []) {
+            $this->setRawAttributes(array_replace($this->attributes, array_intersect_key($row, array_flip($refreshes))));
         }
 
         $this->exists = true;
         $this->wasRecentlyCreated = true;
-
-        $this->refreshSavedAttributes($this->attributes, $this->refreshesAfterInsert($attributes));
 
         $this->fireModelEvent('created', false);
 
@@ -3573,125 +3590,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         return $this->getConnectionName();
     }
 
-    /**
-     * Get the value of the model's route key.
-     */
-    public function getRouteKey(): mixed
-    {
-        return $this->getAttribute($this->getRouteKeyName());
-    }
-
-    /**
-     * Get the route key for the model.
-     */
-    public function getRouteKeyName(): string
-    {
-        return static::resolveClassAttribute(RouteKey::class, 'key')
-            ?? $this->getKeyName();
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return $this->resolveRouteBindingQuery($this, $value, $field)->first();
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     */
-    public function resolveSoftDeletableRouteBinding(mixed $value, ?string $field = null): mixed
-    {
-        return $this->resolveRouteBindingQuery($this, $value, $field)->withTrashed()->first();
-    }
-
-    /**
-     * Retrieve the child model for a bound value.
-     */
-    public function resolveChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-    {
-        return $this->resolveChildRouteBindingQuery($childType, $value, $field)->first();
-    }
-
-    /**
-     * Retrieve the child model for a bound value.
-     */
-    public function resolveSoftDeletableChildRouteBinding(string $childType, mixed $value, ?string $field): mixed
-    {
-        return $this->resolveChildRouteBindingQuery($childType, $value, $field)->withTrashed()->first();
-    }
-
-    /**
-     * Retrieve the child model query for a bound value.
-     *
-     * @return Relation<self, $this, *>
-     */
-    protected function resolveChildRouteBindingQuery(string $childType, mixed $value, ?string $field): Relation
-    {
-        $relationship = $this->{$this->childRouteBindingRelationshipName($childType)}();
-
-        $field = $field ?: $relationship->getRelated()->getRouteKeyName();
-
-        if ($relationship instanceof HasManyThrough
-            || $relationship instanceof BelongsToMany) {
-            $field = $relationship->getRelated()->qualifyColumn($field);
-        }
-
-        return $relationship instanceof Model
-            ? $relationship->resolveRouteBindingQuery($relationship, $value, $field)
-            : $relationship->getRelated()->resolveRouteBindingQuery($relationship, $value, $field);
-    }
-
-    /**
-     * Retrieve the child route model binding relationship name for the given child type.
-     */
-    protected function childRouteBindingRelationshipName(string $childType): string
-    {
-        return StrCache::plural(StrCache::camel($childType));
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     *
-     * @template TModel of self
-     * @template TQuery of Builder<*>|Relation<*, *, *>
-     *
-     * @param TModel|TQuery $query
-     * @return ($query is self ? Builder<TModel> : TQuery)
-     */
-    public function resolveRouteBindingQuery(self|Builder|Relation $query, mixed $value, ?string $field = null): Builder|Relation
-    {
-        $field ??= $this->getRouteKeyName();
-
-        if (in_array($this->getKeyType(), ['int', 'integer'], true)
-            && Str::afterLast($field, '.') === $this->getKeyName()) {
-            // An integer literal lets PostgreSQL compare keys wider than the column. An empty
-            // predicate prevents malformed keys from matching and still allows a slug fallback.
-            return $query->whereIntegerInRaw($field, $this->isValidIntegerRouteKey($value) ? [$value] : []);
-        }
-
-        // The model has no column type for non-key fields, so PostgreSQL can reject an out-of-range value.
-        return $query->where($field, $value);
-    }
-
-    /**
-     * Determine if the given value could address a row in an integer key column.
-     */
-    protected function isValidIntegerRouteKey(mixed $value): bool
-    {
-        if (! is_string($value)) {
-            return is_int($value);
-        }
-
-        if (filter_var($value, FILTER_VALIDATE_INT) !== false) {
-            return true;
-        }
-
-        $normalized = preg_replace('/^(\s*[+-]?)0+(?=\d)/', '$1', $value);
-
-        return $normalized !== $value && filter_var($normalized, FILTER_VALIDATE_INT) !== false;
-    }
+    // Unlike Laravel, a model is not UrlRoutable: there is no route model binding, so no getRouteKey(),
+    // getRouteKeyName() or resolveRouteBinding(). A controller queries with the route value, and a URL
+    // takes the value, as in route('posts.show', $post->id).
 
     /**
      * Get the default foreign key name for the model.
@@ -3877,7 +3778,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         if (($columns = static::$columnMaps[static::class] ?? false)
             && isset($columns->kinds[$key])
             && ! array_key_exists($key, $this->attributes)
-            && (! $this->exists || $this->wasRecentlyCreated)
             && ! $this->hasAnyGetMutator($key)) {
             return false;
         }

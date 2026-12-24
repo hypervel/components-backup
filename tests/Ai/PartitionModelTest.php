@@ -9,7 +9,6 @@ use Hypervel\Ai\Enums\MessageStatus;
 use Hypervel\Ai\Models\Conversation;
 use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Context\CoroutineContext;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\QueryException;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Support\Facades\DB;
@@ -115,18 +114,16 @@ class PartitionModelTest extends TestCase
     }
 
     #[DataProvider('conversationModels')]
-    public function testRouteBindingValidatesUuidsAndKeepsThePartition(string $modelClass): void
+    public function testKeyLookupsValidateUuidsAndKeepThePartition(string $modelClass): void
     {
         $conversation = $this->conversation();
         $model = $modelClass === Conversation::class ? $conversation : $this->message($conversation);
 
-        $this->assertTrue((new $modelClass)->resolveRouteBinding($model->id)->is($model));
+        $this->assertTrue($modelClass::query()->find($model->id)->is($model));
+        $this->assertNull($modelClass::query()->find('not-a-uuid'));
 
         CoroutineContext::set('ai-test.account', self::ACCOUNT_B);
-        $this->assertNull((new $modelClass)->resolveRouteBinding($model->id));
-
-        $this->expectException(ModelNotFoundException::class);
-        (new $modelClass)->resolveRouteBinding('not-a-uuid');
+        $this->assertNull($modelClass::query()->find($model->id));
     }
 
     /**

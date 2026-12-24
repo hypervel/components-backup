@@ -396,6 +396,16 @@ class Grammar extends BaseGrammar
     }
 
     /**
+     * Compile a where clause that compares an integer column with an integer.
+     *
+     * @param array<string, mixed> $where
+     */
+    protected function whereInteger(Builder $query, array $where): string
+    {
+        return $this->wrap($where['column']) . ' ' . $where['operator'] . ' ?';
+    }
+
+    /**
      * Compile a "where binary" clause.
      *
      * @param array<string, mixed> $where

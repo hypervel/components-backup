@@ -22,7 +22,6 @@ use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Events\TransactionCommitting;
@@ -186,13 +185,9 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertEqualsCanonicalizing(['created', 'manual-a'], $articleA->activitiesAsSubject()->getResults()->pluck('description')->all());
         $this->assertSame(['manual-a'], $user->activitiesAsCauser()->getResults()->pluck('description')->all());
 
-        // Route binding resolves same-tenant UUIDs, rejects foreign tenant UUIDs, and rejects non-UUIDs.
-        $this->assertSame($loggedA->id, (new Activity)->resolveRouteBinding($loggedA->id)?->getKey());
-        $this->assertNull((new Activity)->resolveRouteBinding($loggedB->id));
-        $this->assertThrows(
-            static fn () => (new Activity)->resolveRouteBinding('not-a-uuid'),
-            ModelNotFoundException::class,
-        );
+        // A key that is not a UUID matches no row, and is not sent to the database's UUID column.
+        $this->assertNull(Activity::query()->find('not-a-uuid'));
+        $this->assertSame([$loggedA->id], Activity::query()->findMany([$loggedA->id, 'not-a-uuid'])->modelKeys());
 
         // Switching tenants on a shared causer requires unloading cached relations before property read.
         $tenancy->setTenant($tenantB);

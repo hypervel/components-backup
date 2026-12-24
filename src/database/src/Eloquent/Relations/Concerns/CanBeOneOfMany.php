@@ -79,6 +79,10 @@ trait CanBeOneOfMany
      */
     public function ofMany(string|array $column, string $aggregate = 'MAX', ?string $relation = null, ?Closure $constraint = null): static
     {
+        if ($column === []) {
+            throw new InvalidArgumentException('ofMany(), latestOfMany() and oldestOfMany() need a column to pick the related model by.');
+        }
+
         $this->isOneOfMany = true;
 
         $this->relationName = $relation ?: $this->getDefaultOneOfManyJoinAlias(
@@ -93,7 +97,7 @@ trait CanBeOneOfMany
         ] : $column;
 
         if (! array_key_exists($keyName, $columns)) {
-            $columns[$keyName] = $columns === [] ? $aggregate : 'MAX';
+            $columns[$keyName] = 'MAX';
         }
 
         foreach ($columns as $column => $aggregate) {

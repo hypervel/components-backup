@@ -8,21 +8,15 @@ use Closure;
 use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Context\RequestContext;
-use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Attributes\SearchableAs;
 use Hypervel\Scout\Attributes\SearchUsing;
 use Hypervel\Scout\Console\ConcurrentImportRunner;
-use Hypervel\Scout\Contracts\SearchableInterface;
 use Hypervel\Scout\Engines\Engine;
-use Hypervel\Scout\Events\ModelsFlushed;
-use Hypervel\Scout\Events\ModelsImported;
-use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\ClassMetadataCache;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Str;
@@ -75,131 +69,10 @@ trait Searchable
      */
     public static function bootSearchable(): void
     {
+        // Unlike Laravel, the searchable macros are not registered here: the service provider registers
+        // them once at boot, since they are the same for every model and last for the worker's lifetime.
         static::whenBooted(function (): void {
             static::observe(ModelObserver::class);
-
-            (new static)->registerSearchableMacros();
-        });
-    }
-
-    /**
-     * Register the searchable macros on collections, Eloquent builders and through relations.
-     *
-     * These macros persist for the worker lifetime and affect every subsequent request.
-     */
-    #[BootOnly]
-    public function registerSearchableMacros(): void
-    {
-        EloquentBuilder::macro('searchable', function (?int $chunk = null): void {
-            /** @var EloquentBuilder<Model> $this */
-            /** @var Model&SearchableInterface $model */
-            $model = $this->getModel();
-            $scoutKeyName = $model->getScoutKeyName();
-            $chunkSize = $chunk ?? config()->integer('scout.chunk.searchable', Scout::DEFAULT_CHUNK_SIZE);
-
-            $this->chunkById($chunkSize, function (Collection $models): void {
-                /** @var Collection<int, Model> $models */
-                $searchableModels = $models->filter(function (Model $model): bool {
-                    /** @var Model&SearchableInterface $model */
-                    return $model->shouldBeSearchable();
-                });
-
-                // @phpstan-ignore method.notFound (searchable() macro is registered by the Searchable trait)
-                $searchableModels->searchable();
-
-                $events = Container::getInstance()->make(Dispatcher::class);
-                if ($events->hasListeners(ModelsImported::class)) {
-                    $events->dispatch(new ModelsImported($models));
-                }
-
-                Scout::reportImportProgress($models);
-            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
-        });
-
-        EloquentBuilder::macro('unsearchable', function (?int $chunk = null): void {
-            /** @var EloquentBuilder<Model> $this */
-            /** @var Model&SearchableInterface $model */
-            $model = $this->getModel();
-            $scoutKeyName = $model->getScoutKeyName();
-            $chunkSize = $chunk ?? config()->integer('scout.chunk.unsearchable', Scout::DEFAULT_CHUNK_SIZE);
-
-            $this->chunkById($chunkSize, function (Collection $models): void {
-                /** @var Collection<int, Model> $models */
-                // @phpstan-ignore method.notFound (unsearchable() macro is registered by the Searchable trait)
-                $models->unsearchable();
-
-                $events = Container::getInstance()->make(Dispatcher::class);
-                if ($events->hasListeners(ModelsFlushed::class)) {
-                    $events->dispatch(new ModelsFlushed($models));
-                }
-            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
-        });
-
-        BaseCollection::macro('searchable', function () {
-            if ($this->isEmpty()) {
-                return;
-            }
-            $this->first()->queueMakeSearchable($this);
-        });
-
-        BaseCollection::macro('unsearchable', function () {
-            if ($this->isEmpty()) {
-                return;
-            }
-            $this->first()->queueRemoveFromSearch($this);
-        });
-
-        BaseCollection::macro('searchableSync', function () {
-            if ($this->isEmpty()) {
-                return;
-            }
-            $this->first()->syncMakeSearchable($this);
-        });
-
-        BaseCollection::macro('unsearchableSync', function () {
-            if ($this->isEmpty()) {
-                return;
-            }
-            $this->first()->syncRemoveFromSearch($this);
-        });
-
-        HasManyThrough::macro('searchable', function (?int $chunk = null): void {
-            /** @var HasManyThrough<*, *, *> $this */
-            $chunkSize = $chunk ?? config()->integer('scout.chunk.searchable', Scout::DEFAULT_CHUNK_SIZE);
-
-            $this->chunkById($chunkSize, function (Collection $models): void {
-                /** @var Collection<int, Model> $models */
-                $searchableModels = $models->filter(function (Model $model): bool {
-                    /** @var Model&SearchableInterface $model */
-                    return $model->shouldBeSearchable();
-                });
-
-                // @phpstan-ignore method.notFound (searchable() macro is registered by the Searchable trait)
-                $searchableModels->searchable();
-
-                $events = Container::getInstance()->make(Dispatcher::class);
-                if ($events->hasListeners(ModelsImported::class)) {
-                    $events->dispatch(new ModelsImported($models));
-                }
-
-                Scout::reportImportProgress($models);
-            });
-        });
-
-        HasManyThrough::macro('unsearchable', function (?int $chunk = null): void {
-            /** @var HasManyThrough<*, *, *> $this */
-            $chunkSize = $chunk ?? config()->integer('scout.chunk.unsearchable', Scout::DEFAULT_CHUNK_SIZE);
-
-            $this->chunkById($chunkSize, function (Collection $models): void {
-                /** @var Collection<int, Model> $models */
-                // @phpstan-ignore method.notFound (unsearchable() macro is registered by the Searchable trait)
-                $models->unsearchable();
-
-                $events = Container::getInstance()->make(Dispatcher::class);
-                if ($events->hasListeners(ModelsFlushed::class)) {
-                    $events->dispatch(new ModelsFlushed($models));
-                }
-            });
         });
     }
 
@@ -411,7 +284,7 @@ trait Searchable
      */
     public function searchable(): void
     {
-        // @phpstan-ignore method.notFound (searchable() macro is registered by the Searchable trait)
+        // @phpstan-ignore method.notFound (Scout::registerSearchableMacros() registers the searchable() macro.)
         $this->newCollection([$this])->searchable();
     }
 
@@ -420,7 +293,7 @@ trait Searchable
      */
     public function searchableSync(): void
     {
-        // @phpstan-ignore method.notFound (searchableSync() macro is registered by the Searchable trait)
+        // @phpstan-ignore method.notFound (Scout::registerSearchableMacros() registers the searchableSync() macro.)
         $this->newCollection([$this])->searchableSync();
     }
 
@@ -442,7 +315,7 @@ trait Searchable
      */
     public function unsearchable(): void
     {
-        // @phpstan-ignore method.notFound (unsearchable() macro is registered by the Searchable trait)
+        // @phpstan-ignore method.notFound (Scout::registerSearchableMacros() registers the unsearchable() macro.)
         $this->newCollection([$this])->unsearchable();
     }
 
@@ -451,7 +324,7 @@ trait Searchable
      */
     public function unsearchableSync(): void
     {
-        // @phpstan-ignore method.notFound (unsearchableSync() macro is registered by the Searchable trait)
+        // @phpstan-ignore method.notFound (Scout::registerSearchableMacros() registers the unsearchableSync() macro.)
         $this->newCollection([$this])->unsearchableSync();
     }
 

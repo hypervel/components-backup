@@ -263,8 +263,11 @@ class ColumnMap
             $names = [];
 
             foreach ($type->getTypes() as $member) {
-                if ($member instanceof ReflectionNamedType && $member->getName() !== 'null') {
-                    $names[] = $member->getName();
+                $name = $member instanceof ReflectionNamedType ? $member->getName() : null;
+
+                // A member without a name, such as an intersection, fails the comparison below.
+                if ($name !== 'null') {
+                    $names[] = (string) $name;
                 }
             }
 

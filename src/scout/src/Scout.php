@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace Hypervel\Scout;
 
 use Closure;
+use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Config\Repository;
+use Hypervel\Contracts\Events\Dispatcher;
+use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\Relations\HasManyThrough;
+use Hypervel\Scout\Contracts\SearchableInterface;
 use Hypervel\Scout\Engines\Engine;
+use Hypervel\Scout\Events\ModelsFlushed;
+use Hypervel\Scout\Events\ModelsImported;
 use Hypervel\Scout\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\Scout\Jobs\MakeSearchable;
 use Hypervel\Scout\Jobs\RemoveFromSearch;
 use Hypervel\Support\Attributes\BootOnly;
+use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Str;
 
 use function class_exists;
@@ -346,6 +354,124 @@ class Scout
     public static function removeFromSearchUsing(string $class): void
     {
         static::$removeFromSearchJob = $class;
+    }
+
+    /**
+     * Register the searchable macros on collections, Eloquent builders and through relations.
+     *
+     * The service provider calls this once at boot. The macros persist for the worker lifetime and
+     * affect every subsequent request.
+     */
+    #[BootOnly]
+    public static function registerSearchableMacros(): void
+    {
+        EloquentBuilder::macro('searchable', function (?int $chunk = null): void {
+            /** @var EloquentBuilder<Model> $this */
+            /** @var Model&SearchableInterface $model */
+            $model = $this->getModel();
+            $scoutKeyName = $model->getScoutKeyName();
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.searchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (EloquentCollection $models): void {
+                /** @var EloquentCollection<int, Model> $models */
+                $searchableModels = $models->filter(function (Model $model): bool {
+                    /** @var Model&SearchableInterface $model */
+                    return $model->shouldBeSearchable();
+                });
+
+                $searchableModels->searchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsImported::class)) {
+                    $events->dispatch(new ModelsImported($models));
+                }
+
+                Scout::reportImportProgress($models);
+            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
+        });
+
+        EloquentBuilder::macro('unsearchable', function (?int $chunk = null): void {
+            /** @var EloquentBuilder<Model> $this */
+            /** @var Model&SearchableInterface $model */
+            $model = $this->getModel();
+            $scoutKeyName = $model->getScoutKeyName();
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.unsearchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (EloquentCollection $models): void {
+                /** @var EloquentCollection<int, Model> $models */
+                $models->unsearchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsFlushed::class)) {
+                    $events->dispatch(new ModelsFlushed($models));
+                }
+            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
+        });
+
+        BaseCollection::macro('searchable', function () {
+            if ($this->isEmpty()) {
+                return;
+            }
+            $this->first()->queueMakeSearchable($this);
+        });
+
+        BaseCollection::macro('unsearchable', function () {
+            if ($this->isEmpty()) {
+                return;
+            }
+            $this->first()->queueRemoveFromSearch($this);
+        });
+
+        BaseCollection::macro('searchableSync', function () {
+            if ($this->isEmpty()) {
+                return;
+            }
+            $this->first()->syncMakeSearchable($this);
+        });
+
+        BaseCollection::macro('unsearchableSync', function () {
+            if ($this->isEmpty()) {
+                return;
+            }
+            $this->first()->syncRemoveFromSearch($this);
+        });
+
+        HasManyThrough::macro('searchable', function (?int $chunk = null): void {
+            /** @var HasManyThrough<*, *, *> $this */
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.searchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (EloquentCollection $models): void {
+                /** @var EloquentCollection<int, Model> $models */
+                $searchableModels = $models->filter(function (Model $model): bool {
+                    /** @var Model&SearchableInterface $model */
+                    return $model->shouldBeSearchable();
+                });
+
+                $searchableModels->searchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsImported::class)) {
+                    $events->dispatch(new ModelsImported($models));
+                }
+
+                Scout::reportImportProgress($models);
+            });
+        });
+
+        HasManyThrough::macro('unsearchable', function (?int $chunk = null): void {
+            /** @var HasManyThrough<*, *, *> $this */
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.unsearchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (EloquentCollection $models): void {
+                /** @var EloquentCollection<int, Model> $models */
+                $models->unsearchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsFlushed::class)) {
+                    $events->dispatch(new ModelsFlushed($models));
+                }
+            });
+        });
     }
 
     /**

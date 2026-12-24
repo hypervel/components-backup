@@ -21,9 +21,9 @@ trait HasUlids
     }
 
     /**
-     * Determine if given key is valid.
+     * Determine if the given value has the format of the model's unique identifiers.
      */
-    protected function isValidUniqueId(mixed $value): bool
+    public function isValidUniqueId(mixed $value): bool
     {
         return Str::isUlid($value);
     }

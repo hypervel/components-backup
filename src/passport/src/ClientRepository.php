@@ -68,8 +68,7 @@ class ClientRepository
         return app(PassportCache::class)->findClient($model, $id, static function () use ($model, $id): ?Client {
             $client = new $model;
 
-            if (in_array($client->getKeyName(), $client->uniqueIds(), true)
-                && ! (fn () => $this->isValidUniqueId($id))->call($client)) {
+            if (in_array($client->getKeyName(), $client->uniqueIds(), true) && ! $client->isValidUniqueId($id)) {
                 return null;
             }
 
@@ -94,7 +93,7 @@ class ClientRepository
         $client = Passport::client();
 
         return ! in_array($client->getKeyName(), $client->uniqueIds(), true)
-            || ! (fn () => $this->isValidUniqueId($id))->call($client);
+            || ! $client->isValidUniqueId($id);
     }
 
     /**

@@ -15,11 +15,14 @@ use Hypervel\Contracts\Debug\ExceptionHandler;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Telescope\TelescopeTag;
 use Hypervel\Coroutine\Coroutine as FrameworkCoroutine;
+use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
+use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Pool\PoolManager;
 use Hypervel\Foundation\Application as HypervelApplication;
 use Hypervel\Scout\Engines\MeilisearchRetryPolicy;
 use Hypervel\Scout\ScoutServiceProvider;
 use Hypervel\Support\ClassInvoker;
+use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Testbench\TestCase;
 use Meilisearch\Client as MeilisearchClient;
@@ -58,6 +61,15 @@ class ScoutServiceProviderTest extends TestCase
     protected function getPackageProviders(Application $app): array
     {
         return [ScoutServiceProvider::class];
+    }
+
+    public function testTheSearchableMacrosAreRegisteredAtBoot(): void
+    {
+        // No searchable model has booted here: the provider registers the macros, not the trait.
+        $this->assertTrue(EloquentBuilder::hasGlobalMacro('searchable'));
+        $this->assertTrue(EloquentBuilder::hasGlobalMacro('unsearchable'));
+        $this->assertTrue(Collection::hasMacro('searchableSync'));
+        $this->assertTrue(HasManyThrough::hasMacro('unsearchable'));
     }
 
     public function testSdkTransportRetainsConnectionsAcrossConcurrentBursts(): void

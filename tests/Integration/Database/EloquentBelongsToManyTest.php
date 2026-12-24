@@ -16,8 +16,10 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\CarbonImmutable;
+use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
+use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Str;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
 use InvalidArgumentException;
@@ -338,6 +340,40 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         // sync() and toggle() reject the list before they detach anything.
         $this->assertSame([$tag->id], $post->tags()->pluck('tags.id')->all());
+    }
+
+    public function testPivotWritesReadAnyIterableAsAListOfIds(): void
+    {
+        $post = Post::create(['title' => Str::random()]);
+        $ids = [Tag::create(['name' => Str::random()])->id, Tag::create(['name' => Str::random()])->id];
+        $attached = fn (): array => $post->tagsWithExtraPivot()->orderBy('tags.id')->pluck('tags.id')->all();
+
+        // A lazy collection is also Stringable, and was written as one ID holding its JSON.
+        $post->tagsWithExtraPivot()->attach(new LazyCollection($ids));
+        $this->assertSame($ids, $attached());
+
+        $post->tagsWithExtraPivot()->detach((static fn () => yield from $ids)());
+        $this->assertSame([], $attached());
+
+        $post->tagsWithExtraPivot()->sync(new LazyCollection([$ids[1] => ['flag' => 'taylor']]));
+        $this->assertSame([$ids[1]], $attached());
+        $this->assertSame('taylor', $post->tagsWithExtraPivot()->first()->pivot->flag);
+    }
+
+    public function testUpdateExistingPivotTakesOneId(): void
+    {
+        $post = Post::create(['title' => Str::random()]);
+        $ids = [Tag::create(['name' => Str::random()])->id, Tag::create(['name' => Str::random()])->id];
+        $post->tagsWithExtraPivot()->attach($ids);
+
+        try {
+            $post->tagsWithExtraPivot()->updateExistingPivot(new BaseCollection($ids), ['flag' => 'taylor']);
+            $this->fail('updateExistingPivot() accepted a list of IDs.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('updateExistingPivot() and newPivotStatementForId() take one ID. Call them once for each ID in a list.', $exception->getMessage());
+        }
+
+        $this->assertSame(['', ''], $post->tagsWithExtraPivot()->get()->map(fn (Tag $tag) => $tag->pivot->flag)->all());
     }
 
     public function testDetachMethod(): void
@@ -1511,25 +1547,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         }
     }
 
-    public function testCanUpdateExistingPivotUsingArrayableOfIds(): void
-    {
-        $tags = new Collection([
-            $tag1 = Tag::create(['name' => Str::random()]),
-            $tag2 = Tag::create(['name' => Str::random()]),
-        ]);
-        $post = Post::create(['title' => Str::random()]);
-
-        DB::table('posts_tags')->insert([
-            ['post_id' => $post->id, 'tag_id' => $tag1->id, 'flag' => 'empty'],
-            ['post_id' => $post->id, 'tag_id' => $tag2->id, 'flag' => 'empty'],
-        ]);
-
-        $post->tagsWithExtraPivot()->updateExistingPivot($tags, ['flag' => 'exclude']);
-
-        foreach ($post->tagsWithExtraPivot()->getResults() as $tag) {
-            $this->assertSame('exclude', $tag->pivot->flag);
-        }
-    }
+    // REMOVED: testCanUpdateExistingPivotUsingArrayableOfIds - updateExistingPivot() takes one ID. A list
+    // updated every row on a plain pivot and only the first on a custom pivot class.
 
     public function testCanUpdateExistingPivotUsingModel(): void
     {

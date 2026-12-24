@@ -97,7 +97,20 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     public function findMany(iterable $keys): static
     {
-        $keys = array_map($this->normalizeFindKey(...), is_array($keys) ? $keys : iterator_to_array($keys, false));
+        return $this->findByKeys(array_map($this->normalizeFindKey(...), is_array($keys) ? $keys : iterator_to_array($keys, false)));
+    }
+
+    /**
+     * Find the models with the given keys, which normalizeFindKey() has already read.
+     *
+     * @param array<array-key, mixed> $keys
+     */
+    private function findByKeys(array $keys): static
+    {
+        if ($keys === []) {
+            return $this->newInstance();
+        }
+
         $indexes = [];
 
         return $this->filter(function ($model) use ($keys, &$indexes) {
@@ -191,7 +204,7 @@ class Collection extends BaseCollection implements QueueableCollection
     public function findManyOrFail(iterable $keys): static
     {
         $keys = array_map($this->normalizeFindKey(...), is_array($keys) ? $keys : iterator_to_array($keys, false));
-        $result = $this->findMany($keys);
+        $result = $this->findByKeys($keys);
 
         if (($missing = $result->missingKeys($keys)) === []) {
             return $result;

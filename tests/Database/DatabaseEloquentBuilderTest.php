@@ -16,6 +16,7 @@ use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Collection;
+use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\RelationNotFoundException;
@@ -78,11 +79,11 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = $this->getMockModel();
         $builder->setModel($model);
         $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 'bar', 'and');
+        $builder->getQuery()->expects('whereInteger')->with('foo_table.foo', '=', 1, 'and');
         $expectedModel = Double::for(Model::class)->strict();
         $builder->expects('first')->with(['column'])->returns($expectedModel);
 
-        $result = $builder->find('bar', ['column']);
+        $result = $builder->find(1, ['column']);
         $this->assertSame($expectedModel, $result);
     }
 
@@ -97,7 +98,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
 
         $target = (new Stub)->forceFill(['id' => 1, 'other_id' => 2]);
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 1, 'and');
+        $builder->getQuery()->expects('whereInteger')->with('foo_table.foo', '=', 1, 'and');
         $builder->expects('first')->with(['column'])->returns($target);
 
         $this->assertSame($target, $builder->{$method}($target, ['column']));
@@ -109,7 +110,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = $this->getMockModel();
         $model->expects('getKeyType')->returns('int');
         $builder->setModel($model);
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 1, 'and');
+        $builder->getQuery()->expects('whereInteger')->with('foo_table.foo', '=', 1, 'and');
         $builder->expects('first')->with(['column'])->returns(null);
 
         $this->expectExceptionObject((new ModelNotFoundException)->setModel($model::class, 1));
@@ -126,11 +127,11 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = $this->getMockModel();
         $model->expects('getKeyType')->returns('int');
         $builder->setModel($model);
-        $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', ['one', 'two'], 'and', false);
+        $builder->getQuery()->expects('whereIntegerInRaw')->with('foo_table.foo', [1, 2], 'and', false);
         $expectedCollection = new Collection(['baz']);
         $builder->expects('get')->with(['column'])->returns($expectedCollection);
 
-        $result = $builder->findMany(['one', 'two'], ['column']);
+        $result = $builder->findMany([1, 2], ['column']);
         $this->assertEquals($expectedCollection, $result);
 
         // ids are empty array
@@ -167,9 +168,9 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = $this->getMockModel();
         $model->expects('getKeyType')->returns('int');
         $builder->setModel($model);
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 'bar', 'and');
+        $builder->getQuery()->expects('whereInteger')->with('foo_table.foo', '=', 1, 'and');
         $builder->expects('first')->with(['column'])->returns(null);
-        $builder->findOrFail('bar', ['column']);
+        $builder->findOrFail(1, ['column']);
     }
 
     public function testFindOrFailMethodThrowsModelNotFoundExceptionWithBackedEnum(): void
@@ -234,8 +235,8 @@ class DatabaseEloquentBuilderTest extends TestCase
         $models = new Collection([$model]);
         $ids = [$id, $id, $value];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        // The IDs are read into an array once, since any iterable is accepted.
-        $builder->expects('findMany')->with([$id, $id, $value], ['column'])->returns($models);
+        // The IDs are read into an array of keys once, since any iterable is accepted.
+        $builder->expects('findMany')->with([$value, $value, $value], ['column'])->returns($models);
 
         $this->assertSame($models, $builder->findManyOrFail($ids, ['column']));
     }
@@ -252,7 +253,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->setModel($model);
         $ids = ['existing', $id];
         $ids = $useCollection ? new BaseCollection($ids) : $ids;
-        $builder->expects('findMany')->with(['existing', $id], ['*'])->returns(new Collection([$model]));
+        $builder->expects('findMany')->with(['existing', $value], ['*'])->returns(new Collection([$model]));
 
         try {
             $builder->findManyOrFail($ids);
@@ -491,9 +492,9 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = $this->getMockModel();
         $model->expects('getKeyType')->returns('int');
         $builder->setModel($model);
-        $builder->getQuery()->expects('where')->with('foo_table.foo', '=', 'bar', 'and');
+        $builder->getQuery()->expects('whereInteger')->with('foo_table.foo', '=', 1, 'and');
         $builder->expects('first')->with(['column'])->returns(null);
-        $builder->whereKey('bar')->valueOrFail('column');
+        $builder->whereKey(1)->valueOrFail('column');
     }
 
     public function testChunkWithLastChunkComplete(): void
@@ -942,8 +943,8 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder = $this->getBuilder();
 
         foreach ([
-            fn () => $builder->macro('fooBar', fn () => 'baz'),
-            fn () => $builder->mixin(new stdClass),
+            fn () => $builder->macro('fooBar', fn () => 'baz'), // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
+            fn () => $builder->mixin(new stdClass), // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
         ] as $register) {
             try {
                 $register();
@@ -3014,7 +3015,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $int = 1;
 
         $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('where')->with($keyName, '=', $int, 'and');
+        $builder->getQuery()->expects('whereInteger')->with($keyName, '=', $int, 'and');
 
         $builder->whereKey($int);
     }
@@ -3143,7 +3144,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $int = 1;
 
         $model->expects('getKeyType')->returns('int');
-        $builder->getQuery()->expects('where')->with($keyName, '!=', $int, 'and');
+        $builder->getQuery()->expects('whereInteger')->with($keyName, '!=', $int, 'and');
 
         $builder->whereKeyNot($int);
     }
@@ -3155,6 +3156,85 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $this->assertSame('select * from "table" where "table"."id" not in (1, 2, 3)', $model->newQuery()->whereKeyNot([1, 2, 3])->toSql());
         $this->assertSame('select * from "table" where "table"."id" not in (1, 2, 3)', $model->newQuery()->whereKeyNot(new Collection([1, 2, 3]))->toSql());
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['1abc'])]
+    #[TestWith([''])]
+    #[TestWith([1.5])]
+    #[TestWith(['9223372036854775808'])]
+    public function testWhereKeyMatchesNothingForAValueThatCannotBeAnIntegerKey(float|string $id): void
+    {
+        $model = new Stub;
+        $this->mockConnectionForModel($model, 'SQLite');
+
+        $this->assertSame('select * from "table" where 0 = 1', $model->newQuery()->whereKey($id)->toSql());
+        $this->assertSame('select * from "table" where 1 = 1', $model->newQuery()->whereKeyNot($id)->toSql());
+    }
+
+    public function testWhereKeyBindsWholeNumberTextAsAnInteger(): void
+    {
+        $model = new Stub;
+        $this->mockConnectionForModel($model, 'SQLite');
+
+        $query = $model->newQuery()->whereKey('12');
+
+        $this->assertSame('select * from "table" where "table"."id" = ?', $query->toSql());
+        $this->assertSame([12], $query->getBindings());
+    }
+
+    public function testWhereKeyDropsListValuesThatCannotBeAnIntegerKey(): void
+    {
+        $model = new Stub;
+        $this->mockConnectionForModel($model, 'SQLite');
+
+        $this->assertSame('select * from "table" where "table"."id" in (1, 2)', $model->newQuery()->whereKey(['1', 'abc', '1abc', 2])->toSql());
+        $this->assertSame('select * from "table" where 0 = 1', $model->newQuery()->whereKey(['abc'])->toSql());
+        $this->assertSame('select * from "table" where 1 = 1', $model->newQuery()->whereKeyNot(['abc'])->toSql());
+    }
+
+    public function testWhereKeyComparesAnIntegerKeyAsABigintOnPostgres(): void
+    {
+        $model = new Stub;
+        $this->mockConnectionForModel($model, 'Postgres');
+
+        $query = $model->newQuery()->whereKey(3000000000)->whereKeyNot(1);
+
+        $this->assertSame('select * from "table" where "table"."id" = ?::bigint and "table"."id" != ?::bigint', $query->toSql());
+        $this->assertSame([3000000000, 1], $query->getBindings());
+    }
+
+    public function testWhereKeyMatchesNothingForAMalformedUniqueIdentifier(): void
+    {
+        $model = new UuidKeyStub;
+        $this->mockConnectionForModel($model, 'SQLite');
+        $uuid = '00ff7f80-4048-43c2-b80b-40491d165946';
+
+        $this->assertSame('select * from "table" where 0 = 1', $model->newQuery()->whereKey('not-a-uuid')->toSql());
+        $this->assertSame('select * from "table" where 1 = 1', $model->newQuery()->whereKeyNot('not-a-uuid')->toSql());
+
+        $query = $model->newQuery()->whereKey($uuid);
+        $this->assertSame('select * from "table" where "table"."id" = ?', $query->toSql());
+        $this->assertSame([$uuid], $query->getBindings());
+
+        $query = $model->newQuery()->whereKey([$uuid, 'not-a-uuid']);
+        $this->assertSame('select * from "table" where "table"."id" in (?)', $query->toSql());
+        $this->assertSame([$uuid], $query->getBindings());
+    }
+
+    public function testWhereKeyKeepsBinaryBytesForAUniqueIdentifierKey(): void
+    {
+        $model = new UuidKeyStub;
+        $this->mockConnectionForModel($model, 'SQLite');
+        $binary = new BinaryParameter("\0binary-key");
+
+        $query = $model->newQuery()->whereKey($binary);
+        $this->assertSame('select * from "table" where "table"."id" = ?', $query->toSql());
+        $this->assertSame([$binary], $query->getBindings());
+
+        $query = $model->newQuery()->whereKey([$binary]);
+        $this->assertSame('select * from "table" where "table"."id" in (?)', $query->toSql());
+        $this->assertSame([$binary], $query->getBindings());
     }
 
     public function testWhereKeyNotMethodWithSubquery(): void
@@ -4223,6 +4303,11 @@ class DatabaseEloquentBuilderTest extends TestCase
 class Stub extends Model
 {
     protected ?string $table = 'table';
+}
+
+class UuidKeyStub extends Stub
+{
+    use HasUuids;
 }
 
 class CursorAliasStub extends Stub

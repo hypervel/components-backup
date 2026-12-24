@@ -214,7 +214,7 @@ class RegistrarTest extends TestCase
             public function createAuthorizationCodeGrantClient(string $name, array $redirectUris, bool $confidential = true, ?Authenticatable $user = null, bool $enableDeviceFlow = false): Model
             {
                 $client = Passport::client()->forceFill([
-                    'id' => 'test-client-id',
+                    'id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
                     'name' => $name,
                     'grant_types' => ['authorization_code'],
                     'redirect_uris' => $redirectUris,
@@ -455,7 +455,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201)->assertHeader('Cache-Control', 'no-store, private');
         $response->assertJson([
-            'client_id' => 'test-client-id',
+            'client_id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
             'client_name' => 'Test Client',
             'grant_types' => ['authorization_code'],
             'response_types' => ['code'],
@@ -464,7 +464,7 @@ class RegistrarTest extends TestCase
             'token_endpoint_auth_method' => 'none',
         ]);
 
-        $client = Passport::client()->findOrFail('test-client-id');
+        $client = Passport::client()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c');
         $this->assertTrue($client->third_party);
         $this->assertFalse($client->firstParty());
     }
@@ -879,7 +879,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
 
-        $this->assertSame('example.com', Passport::client()->findOrFail('test-client-id')->name);
+        $this->assertSame('example.com', Passport::client()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c')->name);
     }
 
     public function testReturnsInvalidClientMetadataWhenClientMetadataIsInvalid(): void
@@ -910,7 +910,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
 
-        $this->assertSame('0', Passport::client()->findOrFail('test-client-id')->name);
+        $this->assertSame('0', Passport::client()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c')->name);
     }
 
     public function testFallsBackToTheLegacyNameFieldForOauthRegistration(): void
@@ -925,7 +925,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
 
-        $this->assertSame('Legacy Client', Passport::client()->findOrFail('test-client-id')->name);
+        $this->assertSame('Legacy Client', Passport::client()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c')->name);
     }
 
     public function testPrefersClientNameOverNameForOauthRegistration(): void
@@ -941,7 +941,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
 
-        $this->assertSame('Preferred Client', Passport::client()->findOrFail('test-client-id')->name);
+        $this->assertSame('Preferred Client', Passport::client()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c')->name);
     }
 
     public function testHandlesOauthRegistrationWithAllowedDomains(): void
@@ -958,7 +958,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
         $response->assertJson([
-            'client_id' => 'test-client-id',
+            'client_id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
             'grant_types' => ['authorization_code'],
             'response_types' => ['code'],
             'redirect_uris' => ['http://localhost:3000/callback'],
@@ -1294,7 +1294,7 @@ class RegistrarTest extends TestCase
 
         $response->assertStatus(201);
         $response->assertJson([
-            'client_id' => 'test-client-id',
+            'client_id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
             'redirect_uris' => [$uri],
         ]);
     }
@@ -1936,7 +1936,7 @@ class RegistrarTest extends TestCase
             'redirect_uris' => ['http://localhost:3000/callback'],
             'token_endpoint_auth_method' => $method,
         ])->assertCreated()->assertExactJson([
-            'client_id' => 'test-client-id',
+            'client_id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
             'client_name' => 'Copilot',
             'grant_types' => ['authorization_code'],
             'response_types' => ['code'],
@@ -1947,7 +1947,7 @@ class RegistrarTest extends TestCase
             'client_secret_expires_at' => 0,
         ])->assertHeader('Cache-Control', 'no-store, private');
 
-        $stored = Passport::client()->newQuery()->findOrFail('test-client-id');
+        $stored = Passport::client()->newQuery()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c');
 
         $this->assertSame($method, $stored->token_endpoint_auth_method);
     }
@@ -1968,7 +1968,7 @@ class RegistrarTest extends TestCase
             ->assertJsonMissingPath('client_secret')
             ->assertJsonMissingPath('client_secret_expires_at');
 
-        $stored = Passport::client()->newQuery()->findOrFail('test-client-id');
+        $stored = Passport::client()->newQuery()->findOrFail('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c');
 
         $this->assertNull($stored->token_endpoint_auth_method);
     }
@@ -2012,7 +2012,7 @@ class RegistrarTest extends TestCase
             public function createAuthorizationCodeGrantClient(string $name, array $redirectUris, bool $confidential = true, ?Authenticatable $user = null, bool $enableDeviceFlow = false): Client
             {
                 $client = Passport::client()->forceFill([
-                    'id' => 'test-client-id',
+                    'id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
                     'name' => $name,
                     'grant_types' => ['authorization_code'],
                     'redirect_uris' => $redirectUris,

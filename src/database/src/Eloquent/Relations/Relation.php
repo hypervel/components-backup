@@ -32,7 +32,6 @@ use function array_map;
 use function array_search;
 use function asort;
 use function count;
-use function Hypervel\Support\enum_value;
 use function in_array;
 use function is_array;
 use function is_int;
@@ -562,17 +561,6 @@ abstract class Relation implements BuilderContract
         $this->eagerKeys = [];
 
         return $keys;
-    }
-
-    /**
-     * Get the keys that a list of keys and models stands for in a related-model lookup.
-     *
-     * @param array<array-key, mixed> $ids
-     * @return array<array-key, mixed>
-     */
-    protected function parseFindIds(array $ids): array
-    {
-        return array_map(static fn (mixed $id): mixed => enum_value($id instanceof Model ? $id->getKeyForLookup() : $id), $ids);
     }
 
     /**

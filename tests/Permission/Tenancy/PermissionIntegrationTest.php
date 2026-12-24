@@ -13,7 +13,6 @@ use Hypervel\Contracts\Config\Repository as ConfigRepository;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
@@ -140,14 +139,9 @@ class PermissionIntegrationTest extends TestCase
         $ulidRole = UlidPermissionRole::create(['name' => 'ulid-role']);
         $this->assertTrue($ulidRole->usesUniqueIds());
         $this->assertTrue(Str::isUlid((string) $ulidRole->getKey()));
-        $this->assertSame($ulidRole->id, $ulidRole->resolveRouteBindingQuery(UlidPermissionRole::query(), $ulidRole->id)->first()?->id);
-        $this->assertNull($ulidRole->resolveRouteBindingQuery(UlidPermissionRole::query(), (string) Str::ulid())->first());
-        try {
-            $ulidRole->resolveRouteBindingQuery(UlidPermissionRole::query(), 'not-a-ulid');
-            $this->fail('Expected ModelNotFoundException for invalid ULID route binding on UlidPermissionRole.');
-        } catch (ModelNotFoundException) {
-            $this->addToAssertionCount(1);
-        }
+        $this->assertSame($ulidRole->id, UlidPermissionRole::query()->find($ulidRole->id)?->id);
+        $this->assertNull(UlidPermissionRole::query()->find((string) Str::ulid()));
+        $this->assertNull(UlidPermissionRole::query()->find('not-a-ulid'));
 
         $customStringRole = new CustomStringKeyPermissionRole(['name' => 'custom-string-role']);
         $customStringRole->id = 'custom-slug';
@@ -156,8 +150,8 @@ class PermissionIntegrationTest extends TestCase
         $this->assertFalse($customStringRole->getIncrementing());
         $this->assertSame('string', $customStringRole->getKeyType());
         $this->assertNull($customStringRole->newUniqueId());
-        $this->assertSame('custom-slug', $customStringRole->resolveRouteBindingQuery(CustomStringKeyPermissionRole::query(), 'custom-slug')->first()?->id);
-        $this->assertNull($customStringRole->resolveRouteBindingQuery(CustomStringKeyPermissionRole::query(), 'missing-slug')->first());
+        $this->assertSame('custom-slug', CustomStringKeyPermissionRole::query()->find('custom-slug')?->id);
+        $this->assertNull(CustomStringKeyPermissionRole::query()->find('missing-slug'));
 
         $methodOverrideStringRole = new MethodOverrideStringKeyPermissionRole(['name' => 'method-override-role']);
         $methodOverrideStringRole->id = 'method-override-slug';
@@ -166,8 +160,8 @@ class PermissionIntegrationTest extends TestCase
         $this->assertFalse($methodOverrideStringRole->getIncrementing());
         $this->assertSame('string', $methodOverrideStringRole->getKeyType());
         $this->assertNull($methodOverrideStringRole->newUniqueId());
-        $this->assertSame('method-override-slug', $methodOverrideStringRole->resolveRouteBindingQuery(MethodOverrideStringKeyPermissionRole::query(), 'method-override-slug')->first()?->id);
-        $this->assertNull($methodOverrideStringRole->resolveRouteBindingQuery(MethodOverrideStringKeyPermissionRole::query(), 'missing-method-slug')->first());
+        $this->assertSame('method-override-slug', MethodOverrideStringKeyPermissionRole::query()->find('method-override-slug')?->id);
+        $this->assertNull(MethodOverrideStringKeyPermissionRole::query()->find('missing-method-slug'));
 
         $intOverrideRole = new ExplicitIntegerPermissionRole;
         $this->assertFalse($intOverrideRole->usesUniqueIds());
@@ -202,16 +196,10 @@ class PermissionIntegrationTest extends TestCase
 
         $nullableRole = new NullableCustomIdPermissionRole;
         $this->assertSame('custom-nullable-id', $nullableRole->newUniqueId());
-        $this->assertSame($role->id, $role->resolveRouteBindingQuery(Role::query(), $role->id)->first()?->id);
-        $this->assertSame($otherRole->id, $role->resolveRouteBindingQuery(Role::query(), $otherRole->id)->first()?->id);
-        $this->assertNull($role->resolveRouteBindingQuery(Role::query(), (string) Str::uuid7())->first());
-
-        try {
-            $role->resolveRouteBindingQuery(Role::query(), 'not-a-uuid');
-            $this->fail('Expected ModelNotFoundException for invalid UUID route binding on stock tenant Role.');
-        } catch (ModelNotFoundException) {
-            $this->addToAssertionCount(1);
-        }
+        $this->assertSame($role->id, Role::query()->find($role->id)?->id);
+        $this->assertSame($otherRole->id, Role::query()->find($otherRole->id)?->id);
+        $this->assertNull(Role::query()->find((string) Str::uuid7()));
+        $this->assertNull(Role::query()->find('not-a-uuid'));
     }
 
     public function testStockModelsPreserveNullableUniqueIdContractWithoutTenancyPartitioning(): void

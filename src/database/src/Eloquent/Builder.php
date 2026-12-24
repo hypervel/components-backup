@@ -42,6 +42,7 @@ use UnitEnum;
 
 use function array_diff;
 use function array_diff_key;
+use function array_filter;
 use function array_first;
 use function array_flip;
 use function array_intersect_key;
@@ -343,6 +344,10 @@ class Builder implements BuilderContract
      * Unlike Laravel, a key is never null or a bool, and a model given in place of its key has one: each
      * ran a query no row can match, and whereKeyNot(null) matched nothing.
      *
+     * A value that cannot be a key matches no row on every database: text that is not a whole number for
+     * an integer key, and a value the model's isValidUniqueId() rejects for a UUID or ULID key. Sent to
+     * the database, PostgreSQL rejects the query and MySQL reads "1abc" as 1.
+     *
      * @param iterable<array-key, mixed>|Builder<*>|(Closure(QueryBuilder): mixed)|DateTimeInterface|float|int|Model|QueryBuilder|Relation<*, *, *>|string|Stringable|UnitEnum $id
      * @return $this
      */
@@ -360,20 +365,44 @@ class Builder implements BuilderContract
             return $this;
         }
 
-        if (is_iterable($id)) {
-            $id = $this->normalizeFindIds($id);
+        $type = $this->model->getKeyType();
 
-            if (in_array($type = $this->model->getKeyType(), ['int', 'integer'], true)) {
-                $this->query->whereIntegerInRaw($key, $id, $boolean, $not);
+        if (in_array($type, ['int', 'integer'], true)) {
+            if (is_iterable($id)) {
+                $ids = array_filter(Model::normalizeKeyValues($this->normalizeFindIds($id), $type), is_int(...));
+
+                $this->query->whereIntegerInRaw($key, $ids, $boolean, $not);
+            } elseif (is_int($id) || is_int($id = Model::normalizeKeyValue($id, $type))) {
+                $this->query->whereInteger($key, $not ? '!=' : '=', $id, $boolean);
             } else {
-                $this->query->whereIn($key, Model::normalizeKeyValues($id, $type), $boolean, $not);
+                $this->query->whereIn($key, [], $boolean, $not);
             }
 
             return $this;
         }
 
-        if ($this->model->getKeyType() === 'string') {
+        $hasFormat = $this->model->usesUniqueIds() && in_array($this->model->getKeyName(), $this->model->uniqueIds(), true);
+
+        if (is_iterable($id)) {
+            $ids = Model::normalizeKeyValues($this->normalizeFindIds($id), $type);
+
+            if ($hasFormat) {
+                $ids = array_filter($ids, $this->fitsKeyFormat(...));
+            }
+
+            $this->query->whereIn($key, $ids, $boolean, $not);
+
+            return $this;
+        }
+
+        if ($type === 'string') {
             $id = Model::normalizeKeyValue($id, 'string');
+        }
+
+        if ($hasFormat && ! $this->fitsKeyFormat($id)) {
+            $this->query->whereIn($key, [], $boolean, $not);
+
+            return $this;
         }
 
         return $this->where($key, $not ? '!=' : '=', $id, $boolean);
@@ -410,6 +439,16 @@ class Builder implements BuilderContract
     public function orWhereKeyNot(iterable|Closure|DateTimeInterface|float|int|Model|QueryBuilder|Relation|self|string|Stringable|UnitEnum $id): static
     {
         return $this->whereKeyNot($id, 'or');
+    }
+
+    /**
+     * Determine if a value has the format of the model's unique identifier key.
+     *
+     * Bytes in a binary parameter are the stored form of a key, which the check of the text form does not cover.
+     */
+    protected function fitsKeyFormat(mixed $value): bool
+    {
+        return $value instanceof BinaryParameter || $this->model->isValidUniqueId($value);
     }
 
     // Unlike Laravel, there is no except(): it is a second name for whereKeyNot(), which takes the same models.
@@ -738,11 +777,11 @@ class Builder implements BuilderContract
     public function findManyOrFail(iterable $ids, array|string $columns = ['*']): Collection
     {
         // findMany() and the comparison below both read the IDs, which a generator produces only once.
-        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
+        $ids = $this->normalizeFindIds($ids);
 
         $result = $this->findMany($ids, $columns);
 
-        if (($missing = $result->missingKeys($this->normalizeFindIds($ids), forDatabase: true)) !== []) {
+        if (($missing = $result->missingKeys($ids, forDatabase: true)) !== []) {
             throw (new ModelNotFoundException)->setModel($this->model::class, $missing);
         }
 
@@ -757,12 +796,14 @@ class Builder implements BuilderContract
      * Unlike Laravel, a null or a bool in the list is rejected, as it is for a single key: an integer
      * key lookup dropped a null without a word and read false as the key 0.
      *
+     * @internal
+     *
      * @param iterable<array-key, mixed> $ids
      * @return array<array-key, mixed>
      *
      * @throws InvalidArgumentException
      */
-    protected function normalizeFindIds(iterable $ids): array
+    public function normalizeFindIds(iterable $ids): array
     {
         $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
 
@@ -2561,11 +2602,26 @@ class Builder implements BuilderContract
     /**
      * Apply query-time casts to the model instance.
      *
+     * The casts are for values the query computes, such as an aggregate. A column the model declares
+     * already has its type, which a cast given here would not change.
+     *
      * @param array<array-key, list{string, ...<int|string>}|string|Stringable> $casts
      * @return $this
+     *
+     * @throws LogicException
      */
     public function withCasts(array $casts): static
     {
+        $declared = array_intersect_key($casts, $this->model::columnMap()->kinds ?? []);
+
+        if ($declared !== []) {
+            throw new LogicException(sprintf(
+                'The column [%s] on [%s] takes its type from the columns class, so withCasts() cannot cast it. Select the value under another name to cast it for one query.',
+                array_key_first($declared),
+                $this->model::class,
+            ));
+        }
+
         $this->model = (clone $this->model)->mergeCasts($casts);
 
         return $this;

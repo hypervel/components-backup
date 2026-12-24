@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent;
 
-use Hypervel\Contracts\Routing\UrlRoutable;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\RecordsNotFoundException;
 use Hypervel\Support\Arr;
@@ -16,12 +15,12 @@ use function Hypervel\Support\enum_value;
 use function implode;
 
 /**
- * @template TModel of UrlRoutable
+ * @template TModel of Model
  */
 class ModelNotFoundException extends RecordsNotFoundException
 {
     /**
-     * Name of the missing model or route binding.
+     * Name of the missing model.
      *
      * @var class-string<TModel>
      */
@@ -35,7 +34,7 @@ class ModelNotFoundException extends RecordsNotFoundException
     protected array $ids = [];
 
     /**
-     * Set the missing model or route binding and its identifiers.
+     * Set the missing model and its identifiers.
      *
      * @param class-string<TModel> $model
      * @param null|array<array-key, int|string|Stringable|UnitEnum>|int|string|Stringable|UnitEnum $ids
@@ -62,7 +61,7 @@ class ModelNotFoundException extends RecordsNotFoundException
     }
 
     /**
-     * Get the class of the missing model or route binding.
+     * Get the class of the missing model.
      *
      * @return class-string<TModel>
      */

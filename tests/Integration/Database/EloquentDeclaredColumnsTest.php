@@ -24,6 +24,7 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
+use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -110,6 +111,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         Schema::create('tickets', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('subject');
+            $table->string('status')->default('open');
         });
     }
 
@@ -374,6 +376,36 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertCount(1, $queries);
     }
 
+    public function testAModelThatDoesNotIncrementReadsDatabaseDefaultsFromTheInsertItself(): void
+    {
+        $queries = [];
+        DB::listen(function (QueryExecuted $event) use (&$queries) {
+            $queries[] = $event->sql;
+        });
+
+        $ticket = Ticket::query()->create(['subject' => 'Lost luggage']);
+
+        $this->assertCount(1, $queries);
+        $this->assertSame('open', $ticket->status);
+        $this->assertFalse($ticket->isDirty());
+    }
+
+    public function testSaveOrIgnoreReadsDatabaseDefaultsFromTheInsertItself(): void
+    {
+        $queries = [];
+        DB::listen(function (QueryExecuted $event) use (&$queries) {
+            $queries[] = $event->sql;
+        });
+
+        $passenger = new Passenger(['name' => 'Taylor']);
+
+        $this->assertTrue($passenger->saveOrIgnore());
+        $this->assertCount(1, $queries);
+        $this->assertSame(1, $passenger->id);
+        $this->assertSame(0, $passenger->miles);
+        $this->assertFalse($passenger->isDirty());
+    }
+
     public function testGeneratedColumnsAreReadBackAfterEveryWrite(): void
     {
         $flight = $this->flight();
@@ -469,6 +501,14 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertSame('199.50', $max->top_price);
     }
 
+    public function testQueryCastsCannotNameADeclaredColumn(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The column [price] on [' . Flight::class . '] takes its type from the columns class, so withCasts() cannot cast it.');
+
+        Flight::query()->withCasts(['price' => 'float']);
+    }
+
     public function testPolymorphicIdsHoldIntegersOrStrings(): void
     {
         $airline = Airline::query()->create(['name' => 'Hypervel Air']);
@@ -536,6 +576,7 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertFalse($airline->is(new Airline));
         $this->assertSame(0, $airline->flights()->count());
         $this->assertCount(0, $airline->flights()->getResults());
+        $this->assertCount(0, $airline->passengersByFlight()->getResults());
 
         // Relations of a model without keys find nothing, as they do for a model that declares no columns.
         $this->assertNull((new Flight)->airline()->getResults());
@@ -573,6 +614,20 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->expectException(MissingAttributeException::class);
 
         Flight::query()->select('number')->first()->getKey();
+    }
+
+    public function testIssetIsFalseForAColumnARetrievedModelDidNotSelect(): void
+    {
+        $id = $this->flight()->id;
+
+        $flight = Flight::query()->select('number')->first();
+
+        $this->assertFalse(isset($flight->id));
+        $this->assertFalse(isset($flight->capacity));
+        $this->assertTrue(isset($flight->number));
+
+        // Without the key to compare, the rows are counted.
+        $this->assertCount(1, Flight::query()->select('number')->findManyOrFail([$id]));
     }
 
     public function testRelationsOnNamesThatAreNotColumnsAreRejected(): void
@@ -721,6 +776,9 @@ class TicketColumns extends Columns
     public string $id;
 
     public string $subject;
+
+    #[DatabaseDefault]
+    public string $status;
 }
 
 #[UseColumns(AirlineColumns::class)]
@@ -744,6 +802,12 @@ class Airline extends Model
     public function notes(): MorphMany
     {
         return $this->morphMany(Note::class, 'notable');
+    }
+
+    /** @return HasManyThrough<Passenger, Flight, $this> */
+    public function passengersByFlight(): HasManyThrough
+    {
+        return $this->hasManyThrough(Passenger::class, Flight::class, 'airline_id', 'id', 'id', 'id');
     }
 }
 

@@ -25,6 +25,8 @@ use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
 use PDO;
 
+use function array_column;
+
 #[WithConfig('ai.caching.embeddings.store', 'array')]
 class DatabaseEngineSemanticTest extends TestCase
 {
@@ -144,18 +146,17 @@ class DatabaseEngineSemanticTest extends TestCase
     {
         $model = $this->model();
 
-        $model->getConnection()->statement('create table documents (id integer primary key, name varchar(255), embedding text)');
-        $model->getConnection()->table('documents')->insert(['id' => 1, 'name' => 'Document']);
-
         $model->forceFill(['id' => 1, 'name' => 'Document', 'embedding' => [0.3, 0.7]]);
         $model->exists = true;
         DatabaseSemanticModel::updating(fn (): never => $this->fail('Embedding updates must not dispatch model events.'));
 
-        (new DatabaseEngine)->update($model->newCollection([$model]));
+        $queries = $model->getConnection()->pretend(
+            fn () => (new DatabaseEngine)->update($model->newCollection([$model]))
+        );
 
         $this->assertSame(
-            '[0.3,0.7]',
-            $model->getConnection()->table('documents')->where('id', 1)->value('embedding')
+            ['update "documents" set "embedding" = \'[0.3,0.7]\' where "documents"."id" = 1::bigint'],
+            array_column($queries, 'query')
         );
     }
 
@@ -163,8 +164,6 @@ class DatabaseEngineSemanticTest extends TestCase
     {
         $model = $this->model();
 
-        $model->getConnection()->statement('create table documents (id integer primary key, name varchar(255), embedding text)');
-        $model->getConnection()->table('documents')->insert(['id' => 1, 'name' => 'Generate this']);
         Embeddings::fake([[[0.2, 0.8]]])->preventStrayEmbeddings();
 
         $model->forceFill(['id' => 1, 'name' => 'Generate this']);
@@ -181,12 +180,14 @@ class DatabaseEngineSemanticTest extends TestCase
         $runner = new EngineOperationRunner;
         $runner->observe($observer);
 
-        (new DatabaseEngine)->setOperationRunner($runner, 'database')->runUpdate($model->newCollection([$model]));
+        $queries = $model->getConnection()->pretend(
+            fn () => (new DatabaseEngine)->setOperationRunner($runner, 'database')->runUpdate($model->newCollection([$model]))
+        );
 
         Embeddings::assertGenerated(fn (EmbeddingsPrompt $prompt): bool => $prompt->inputs === ['Generate this']);
         $this->assertSame(
-            '[0.2,0.8]',
-            $model->getConnection()->table('documents')->where('id', 1)->value('embedding')
+            ['update "documents" set "embedding" = \'[0.2,0.8]\' where "documents"."id" = 1::bigint'],
+            array_column($queries, 'query')
         );
     }
 

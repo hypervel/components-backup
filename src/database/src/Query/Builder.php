@@ -1717,6 +1717,26 @@ class Builder implements BuilderContract
     }
 
     /**
+     * Add a where clause that compares an integer column with an integer.
+     *
+     * The value is bound, and each database compares it as an integer wide enough for any integer
+     * column. PostgreSQL types a plain parameter from the column, and rejects the query when the
+     * value is outside the range of a column narrower than a bigint.
+     *
+     * @internal
+     *
+     * @return $this
+     */
+    public function whereInteger(string $column, string $operator, int $value, string $boolean = 'and'): static
+    {
+        $this->wheres[] = ['type' => 'Integer', 'column' => $column, 'operator' => $operator, 'value' => $value, 'boolean' => $boolean];
+
+        $this->addBinding($value, 'where');
+
+        return $this;
+    }
+
+    /**
      * Add a "where in raw" clause for integer values to the query.
      *
      * @param iterable<array-key, mixed> $values

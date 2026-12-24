@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Database\Eloquent\DeclaredColumnsTest;
 
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Countable;
 use DateTimeInterface;
 use Error;
 use Hypervel\Contracts\Database\Eloquent\Castable;
@@ -29,6 +30,7 @@ use Hypervel\Support\Collection;
 use Hypervel\Tests\TestCase;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Traversable;
 
 class DeclaredColumnsTest extends TestCase
 {
@@ -131,6 +133,7 @@ class DeclaredColumnsTest extends TestCase
             'default value' => [DefaultedColumns::class, 'Default values belong in the model\'s $attributes property.'],
             'no type' => [UntypedColumns::class, 'The column [name] on [' . UntypedColumns::class . '] must declare one type'],
             'union type' => [UnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
+            'intersection in an identifier union' => [IntersectionUnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
             'two markers' => [TwoMarkerColumns::class, 'can have only one of #[Cast], #[Decimal] and #[DateOnly].'],
             'cast names a type' => [TypedCastColumns::class, 'The [int] cast on the column [votes] of [' . TypedCastColumns::class . '] is declared by the property\'s type'],
             'cast names a type in another case' => [UppercaseCastColumns::class, 'The [DateTime] cast on the column [seen_at]'],
@@ -304,6 +307,11 @@ class UntypedColumns extends Columns
 class UnionColumns extends Columns
 {
     public int|float $amount;
+}
+
+class IntersectionUnionColumns extends Columns
+{
+    public (Countable&Traversable)|int|string $owner_id;
 }
 
 class TwoMarkerColumns extends Columns

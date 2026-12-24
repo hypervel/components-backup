@@ -16,7 +16,7 @@ class PassportClientRepository
     public function createAuthorizationCodeGrantClient(string $name, array $redirectUris, bool $confidential = true, ?Authenticatable $user = null, bool $enableDeviceFlow = false): Client
     {
         $client = Passport::client()->newQuery()->forceCreate([
-            'id' => 'test-client-id',
+            'id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6c',
             'name' => $name,
             'grant_types' => ['authorization_code'],
             'redirect_uris' => $redirectUris,

@@ -24,12 +24,18 @@ class DatabaseEloquentPostgresIntegrationTest extends PostgresTestCase
         }
     }
 
-    public function testIntegerRouteKeysOutsideAColumnsRangeDoNotMatch(): void
+    public function testKeyLookupsMatchNoRowForAValueTheKeyColumnCannotHold(): void
     {
         $user = DatabaseEloquentPostgresIntegrationUser::create(['id' => 3000000000, 'narrow_id' => 1, 'email' => 'test@example.com']);
 
-        $this->assertSame(3000000000, $user->resolveRouteBinding('3000000000')->getKey());
-        $this->assertNull($user->setKeyName('narrow_id')->resolveRouteBinding('3000000000'));
+        $this->assertSame(3000000000, DatabaseEloquentPostgresIntegrationUser::query()->find('3000000000')->getKey());
+        $this->assertNull(DatabaseEloquentPostgresIntegrationUser::query()->find('1abc'));
+
+        // The value is outside the range of the integer column, which PostgreSQL would reject as a plain parameter.
+        $narrow = $user->setKeyName('narrow_id');
+        $this->assertNull($narrow->newQuery()->find(3000000000));
+        $this->assertSame(1, $narrow->newQuery()->whereKeyNot(3000000000)->count());
+        $this->assertSame(1, $narrow->newQuery()->find(1)->narrow_id);
     }
 
     public function testCreateOrFirst(): void

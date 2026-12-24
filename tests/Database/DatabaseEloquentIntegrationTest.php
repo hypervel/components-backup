@@ -411,7 +411,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame(['name' => 'Taylor', 'id' => '12e45678', 'status' => 'active'], $user->getAttributes());
     }
 
-    public function testInsertOrIgnoreRefreshesAttributesChangedByTriggers(): void
+    public function testInsertOrIgnoreReadsGeneratedAttributesFromTheInsert(): void
     {
         $this->connection()->statement(
             'create trigger double_generated_total_quantity after insert on generated_totals '
@@ -421,7 +421,11 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $item = new GeneratedTotal(['price' => 2, 'quantity' => 3]);
 
         $this->assertTrue($item->saveOrIgnore());
-        $this->assertSame(12, $item->total);
+
+        // The insert returns the generated value itself, as save() does. A change an AFTER INSERT
+        // trigger makes is not part of what the insert returns, so it shows after a refresh.
+        $this->assertSame(6, $item->total);
+        $this->assertSame(12, $item->refresh()->total);
     }
 
     public function testConfiguredAttributesAreRefreshedAfterIncrementAndDecrement(): void

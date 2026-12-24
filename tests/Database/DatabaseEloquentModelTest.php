@@ -27,7 +27,6 @@ use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
 use Hypervel\Database\Eloquent\Attributes\ObservedBy;
-use Hypervel\Database\Eloquent\Attributes\RouteKey;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Builder;
@@ -1071,10 +1070,10 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame(['eloquent.saving', 'eloquent.creating'], $events->getArrayCopy());
     }
 
-    #[TestWith([true, ['tags' => ['api'], 'name' => 'taylor'], ['name'], 'insert into "stub" ("name", "tags") values (?, ?) on conflict ("name") do nothing returning *', ['taylor', ['api']]])]
-    #[TestWith([false, ['tags' => ['api'], 'name' => 'taylor'], ['name'], 'insert into "stub" ("name", "tags") values (?, ?) on conflict ("name") do nothing returning *', ['taylor', ['api']]])]
-    #[TestWith([false, ['tags' => [], 'labels' => ['region' => 'eu']], ['labels'], 'insert into "stub" ("labels", "tags") values (?, ?) on conflict ("labels") do nothing returning *', [['region' => 'eu'], []]])]
-    #[TestWith([true, ['name' => 'taylor'], ['name'], 'insert into "stub" ("name") values (?) on conflict ("name") do nothing returning *', ['taylor']])]
+    #[TestWith([true, ['tags' => ['api'], 'name' => 'taylor'], ['name'], 'insert into "stub" ("name", "tags") values (?, ?) on conflict ("name") do nothing returning "id"', ['taylor', ['api']]])]
+    #[TestWith([false, ['tags' => ['api'], 'name' => 'taylor'], ['name'], 'insert into "stub" ("name", "tags") values (?, ?) on conflict ("name") do nothing returning "id"', ['taylor', ['api']]])]
+    #[TestWith([false, ['tags' => [], 'labels' => ['region' => 'eu']], ['labels'], 'insert into "stub" ("labels", "tags") values (?, ?) on conflict ("labels") do nothing returning "id"', [['region' => 'eu'], []]])]
+    #[TestWith([true, ['name' => 'taylor'], ['name'], 'insert into "stub" ("name") values (?) on conflict ("name") do nothing returning "id"', ['taylor']])]
     public function testInsertOrIgnorePreservesOneModelRow(bool $incrementing, array $attributes, array $uniqueBy, string $sql, array $bindings): void
     {
         $connection = Double::for(Connection::class)->strict();
@@ -1086,7 +1085,7 @@ class DatabaseEloquentModelTest extends TestCase
             fn () => new BaseBuilder($connection, $grammar, $processor)
         );
         $connection->expects('selectFromWriteConnection')
-            ->with($sql, $bindings)->returns([(object) ['id' => 1, ...$attributes]]);
+            ->with($sql, $bindings)->returns([(object) ['id' => '1', ...$attributes]]);
         $connection->expects('recordsHaveBeenModified')->with(true);
 
         Model::setConnectionResolver($resolver = Double::for(ConnectionResolverInterface::class)->strict());
@@ -1101,6 +1100,28 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame($incrementing ? 1 : null, $model->getKey());
         $this->assertTrue($model->exists);
         $this->assertTrue($model->wasRecentlyCreated);
+    }
+
+    public function testInsertOrIgnoreGoesThroughTheModelsEloquentBuilder(): void
+    {
+        $this->newStubConnection();
+
+        $model = new class extends ModelStub {
+            public function newEloquentBuilder(BaseBuilder $query): Builder
+            {
+                return new class($query) extends Builder {
+                    public function insertOrIgnoreReturning(array $values, array $returning = ['*'], array|string|null $uniqueBy = null): BaseCollection
+                    {
+                        throw new LogicException('The custom builder guards this insert.');
+                    }
+                };
+            }
+        };
+        $model->name = 'taylor';
+
+        $this->expectExceptionObject(new LogicException('The custom builder guards this insert.'));
+
+        $model->saveOrIgnore();
     }
 
     public function testInsertOrIgnoreThrowsOnExistingModel(): void
@@ -2325,18 +2346,8 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals($expectedAttributes, $class->getMutatedAttributes());
     }
 
-    public function testRouteKeyIsPrimaryKey(): void
-    {
-        $model = new NonIncrementingStub;
-        $model->id = 'foo';
-        $this->assertSame('foo', $model->getRouteKey());
-    }
-
-    public function testRouteNameIsPrimaryKeyName(): void
-    {
-        $model = new ModelStub;
-        $this->assertSame('id', $model->getRouteKeyName());
-    }
+    // REMOVED: testRouteKeyIsPrimaryKey and testRouteNameIsPrimaryKeyName - Hypervel has no route model
+    // binding, so a model has no route key.
 
     public function testCloneModelMakesAFreshCopyOfTheModel(): void
     {
@@ -4725,19 +4736,8 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertNotInstanceOf(CustomBuilder::class, $eloquentBuilder);
     }
 
-    public function testRouteKeyCanBeResolvedFromAttribute(): void
-    {
-        $model = new ModelWithRouteKeyAttributeStub;
-
-        $this->assertSame('slug', $model->getRouteKeyName());
-    }
-
-    public function testRouteKeyAttributeIsInherited(): void
-    {
-        $model = new ModelInheritingRouteKeyAttributeStub;
-
-        $this->assertSame('slug', $model->getRouteKeyName());
-    }
+    // REMOVED: testRouteKeyCanBeResolvedFromAttribute and testRouteKeyAttributeIsInherited - the #[RouteKey]
+    // attribute is not supported in Hypervel.
 
     public function testDefaultsMethodSetsDefaultAttributeValues(): void
     {
@@ -4880,15 +4880,6 @@ class EloquentModelOverridingBuilderStub extends ModelWithUseEloquentBuilderAttr
 }
 
 class ModelWithoutUseEloquentBuilderAttributeStub extends Model
-{
-}
-
-#[RouteKey('slug')]
-class ModelWithRouteKeyAttributeStub extends Model
-{
-}
-
-class ModelInheritingRouteKeyAttributeStub extends ModelWithRouteKeyAttributeStub
 {
 }
 
@@ -5489,15 +5480,6 @@ class DynamicHiddenStub extends Model
     {
         return ['age', 'id'];
     }
-}
-
-class NonIncrementingStub extends Model
-{
-    protected ?string $table = 'stub';
-
-    protected array $guarded = [];
-
-    public bool $incrementing = false;
 }
 
 class NoConnectionModelStub extends ModelStub

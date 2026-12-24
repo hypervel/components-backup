@@ -11,16 +11,12 @@ use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Str;
 use Hypervel\Tenancy\Concerns\TenantScoped;
 use Hypervel\Tenancy\Models\Scopes\TenantScope;
 use Hypervel\Tenancy\TenancyManager;
-
-use function in_array;
 
 /**
  * @phpstan-require-extends Activity
@@ -129,6 +125,14 @@ trait HasActivityTenancy
     }
 
     /**
+     * Determine if the given value has the format of the model's unique identifiers.
+     */
+    public function isValidUniqueId(mixed $value): bool
+    {
+        return ! $this->usesTenantUuid() || Str::isUuid($value);
+    }
+
+    /**
      * Get the auto-incrementing key type.
      */
     public function getKeyType(): string
@@ -142,28 +146,6 @@ trait HasActivityTenancy
     public function getIncrementing(): bool
     {
         return $this->usesTenantUuid() ? false : parent::getIncrementing();
-    }
-
-    /**
-     * Retrieve the model for a bound value.
-     *
-     * @template TModel of Model
-     * @template TQuery of Builder<*>|Relation<*, *, *>
-     *
-     * @param TModel|TQuery $query
-     * @return ($query is Model ? Builder<TModel> : TQuery)
-     *
-     * @throws ModelNotFoundException
-     */
-    public function resolveRouteBindingQuery(Model|Builder|Relation $query, mixed $value, ?string $field = null): Builder|Relation
-    {
-        $column = $field === null || $field === '' ? $this->getRouteKeyName() : Str::afterLast($field, '.');
-
-        if ($this->usesTenantUuid() && in_array($column, $this->uniqueIds(), true) && ! Str::isUuid($value)) {
-            throw (new ModelNotFoundException)->setModel($this::class, $value);
-        }
-
-        return parent::resolveRouteBindingQuery($query, $value, $field);
     }
 
     /**

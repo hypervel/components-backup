@@ -9,7 +9,6 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Query\JoinClause;
-use Hypervel\Support\Collection;
 use Hypervel\Tenancy\Exceptions\TenantContextMissingException;
 use Hypervel\Tenancy\Exceptions\TenantMismatchException;
 use Hypervel\Tenancy\Support\TenantColumn;
@@ -38,7 +37,7 @@ trait GuardsTenantPivotWrites
     /**
      * Attach records within the captured tenant.
      */
-    public function attach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
+    public function attach(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         $this->ensureWritable();
         parent::attach($ids, $attributes, $touch);
@@ -69,7 +68,7 @@ trait GuardsTenantPivotWrites
     /**
      * Detach records within the captured tenant.
      */
-    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): int
+    public function detach(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $ids, bool $touch = true): int
     {
         $this->ensureWritable();
 

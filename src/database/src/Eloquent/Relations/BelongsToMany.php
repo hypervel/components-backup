@@ -901,10 +901,10 @@ class BelongsToMany extends Relation
     public function findManyOrFail(iterable $ids, array $columns = ['*']): EloquentCollection
     {
         // findMany() and the comparison below both read the IDs, which a generator produces only once.
-        $ids = is_array($ids) ? $ids : iterator_to_array($ids, false);
+        $ids = $this->query->normalizeFindIds($ids);
         $result = $this->findMany($ids, $columns);
 
-        if (($missing = $result->missingKeys($this->parseFindIds($ids), forDatabase: true)) !== []) {
+        if (($missing = $result->missingKeys($ids, forDatabase: true)) !== []) {
             throw (new ModelNotFoundException)->setModel($this->related::class, $missing);
         }
 

@@ -32,7 +32,7 @@ class DisabledTeamsMorphToMany extends MorphToMany
      *
      * @throws TeamsNotEnabled
      */
-    public function attach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, array $attributes = [], bool $touch = true): void
+    public function attach(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
         throw TeamsNotEnabled::create();
     }

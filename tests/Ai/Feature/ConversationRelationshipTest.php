@@ -251,7 +251,7 @@ class ConversationRelationshipTest extends TestCase
         config(['ai.conversations.connection' => 'secondary']);
 
         DB::connection('secondary')->table('agent_conversations')->insert([
-            'id' => 'secondary-conversation-1',
+            'id' => '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6b',
             'participant_type' => ConversationRelationshipUser::class,
             'participant_id' => 1,
             'title' => 'On Secondary DB',
@@ -259,11 +259,11 @@ class ConversationRelationshipTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $conversation = Conversation::find('secondary-conversation-1');
+        $conversation = Conversation::find('0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6b');
 
         $this->assertNotNull($conversation);
         $this->assertSame('On Secondary DB', $conversation->title);
-        $this->assertFalse(DB::table('agent_conversations')->where('id', 'secondary-conversation-1')->exists());
+        $this->assertFalse(DB::table('agent_conversations')->where('id', '0198a7a4-6c5e-7d2a-9f3b-1c2d3e4f5a6b')->exists());
     }
 }
 

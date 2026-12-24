@@ -80,6 +80,7 @@ class ScoutServiceProvider extends ServiceProvider
     public function boot(): void
     {
         SearchableSchema::register();
+        Scout::registerSearchableMacros();
 
         $this->configureAlgoliaSdk();
         $this->bootTenancy();

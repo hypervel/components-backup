@@ -113,7 +113,7 @@ trait EnforcesPermissionPartition
     /**
      * Detach pivot records within the captured permission context.
      */
-    public function detach(Collection|DateTimeInterface|Model|Stringable|UnitEnum|array|float|int|string $ids, bool $touch = true): int
+    public function detach(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $ids, bool $touch = true): int
     {
         $this->ensureMutationAllowedForPivot();
 
