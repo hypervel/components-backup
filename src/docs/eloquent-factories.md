@@ -167,7 +167,7 @@ public function suspended(): static
 <a name="trashed-state"></a>
 #### "Trashed" State
 
-If your Eloquent model can be [soft deleted](/docs/{{version}}/eloquent#soft-deleting), you may invoke the built-in `trashed` state method to indicate that the created model should already be "soft deleted". You do not need to manually define the `trashed` state as it is automatically available to all factories:
+If your Eloquent model can be [soft deleted](/docs/{{version}}/eloquent#soft-deleting), you may invoke the built-in `trashed` state method to indicate that the created model should already be "soft deleted". You do not need to manually define the `trashed` state as it is available to all factories. It accepts an optional deletion date, and throws an exception for a model that cannot be soft deleted:
 
 ```php
 use App\Models\User;
@@ -248,13 +248,13 @@ use App\Models\User;
 $user = User::factory()->make();
 ```
 
-You may create a collection of many models using the `count` method:
+The `make` method always returns a single model. To make a collection of models, set how many you need using the `count` method and call `makeMany`:
 
 ```php
-$users = User::factory()->count(3)->make();
+$users = User::factory()->count(3)->makeMany();
 ```
 
-To supply different attributes for each model, use `makeMany`. The returned collection contains models that have not been persisted:
+To supply different attributes for each model, pass them to `makeMany` instead of setting a count. The returned collection contains models that have not been persisted:
 
 ```php
 $users = User::factory()->makeMany([
@@ -263,13 +263,18 @@ $users = User::factory()->makeMany([
 ]);
 ```
 
+The `raw` and `rawMany` methods work the same way, returning the attributes of one model or of a list of models as arrays.
+
+> [!NOTE]
+> A factory with a count builds a collection, so calling `make`, `create`, `createQuietly`, `raw`, or `lazy` on it throws an exception. The `makeMany`, `createMany`, `createManyQuietly`, and `rawMany` methods need either a count or a list of attributes, and throw when given neither or both.
+
 <a name="applying-states"></a>
 #### Applying States
 
 You may also apply any of your [states](#factory-states) to the models. If you would like to apply multiple state transformations to the models, you may simply call the state transformation methods directly:
 
 ```php
-$users = User::factory()->count(5)->suspended()->make();
+$users = User::factory()->count(5)->suspended()->makeMany();
 ```
 
 <a name="overriding-attributes"></a>
@@ -297,7 +302,7 @@ $user = User::factory()->state([
 <a name="persisting-models"></a>
 ### Persisting Models
 
-The `create` method instantiates model instances and persists them to the database using Eloquent's `save` method:
+The `create` method instantiates a model instance and persists it to the database using Eloquent's `save` method. The `createMany` method does the same for a collection of models:
 
 ```php
 use App\Models\User;
@@ -306,7 +311,7 @@ use App\Models\User;
 $user = User::factory()->create();
 
 // Create three App\Models\User instances...
-$users = User::factory()->count(3)->create();
+$users = User::factory()->count(3)->createMany();
 ```
 
 You may override the factory's default model attributes by passing an array of attributes to the `create` method:
@@ -317,7 +322,7 @@ $user = User::factory()->create([
 ]);
 ```
 
-To persist multiple models with different attributes, use `createMany`:
+To persist multiple models with different attributes, pass them to `createMany`:
 
 ```php
 $users = User::factory()->createMany([
@@ -326,7 +331,7 @@ $users = User::factory()->createMany([
 ]);
 ```
 
-When you reuse a factory, `createMany`, `createManyQuietly`, and `makeMany` preserve its configured count. For example, calling `createMany()` twice on a `User::factory(3)` instance creates six users.
+A factory keeps its count, so calling `createMany()` twice on a `User::factory()->count(3)` instance creates six users.
 
 To insert multiple models in a single query, you may use the `insert` method:
 
@@ -351,7 +356,7 @@ $users = User::factory()
         ['admin' => 'Y'],
         ['admin' => 'N'],
     ))
-    ->create();
+    ->createMany();
 ```
 
 In this example, five users will be created with an `admin` value of `Y` and five users will be created with an `admin` value of `N`.
@@ -366,7 +371,7 @@ $users = User::factory()
     ->state(new Sequence(
         fn (Sequence $sequence) => ['role' => UserRoles::all()->random()],
     ))
-    ->create();
+    ->createMany();
 ```
 
 Within a sequence closure, you may access the `$index` property on the sequence instance that is injected into the closure. The `$index` property contains the number of iterations through the sequence that have occurred thus far:
@@ -377,7 +382,7 @@ $users = User::factory()
     ->state(new Sequence(
         fn (Sequence $sequence) => ['name' => 'Name '.$sequence->index],
     ))
-    ->create();
+    ->createMany();
 ```
 
 For convenience, sequences may also be applied using the `sequence` method, which simply invokes the `state` method internally. The `sequence` method accepts a closure or arrays of sequenced attributes:
@@ -389,7 +394,7 @@ $users = User::factory()
         ['name' => 'First User'],
         ['name' => 'Second User'],
     )
-    ->create();
+    ->createMany();
 ```
 
 <a name="factory-relationships"></a>
@@ -431,49 +436,6 @@ $user = User::factory()
     ->create();
 ```
 
-<a name="has-many-relationships-using-magic-methods"></a>
-#### Using Magic Methods
-
-For convenience, you may use Hypervel's magic factory relationship methods to build relationships. For example, the following example will use convention to determine that the related models should be created via a `posts` relationship method on the `User` model:
-
-```php
-$user = User::factory()
-    ->hasPosts(3)
-    ->create();
-```
-
-When using magic methods to create factory relationships, you may pass an array of attributes to override on the related models:
-
-```php
-$user = User::factory()
-    ->hasPosts(3, [
-        'published' => false,
-    ])
-    ->create();
-```
-
-You may also pass multiple attribute arrays to create related models with per-model state. Hypervel will apply each array in sequence:
-
-```php
-$user = User::factory()
-    ->hasPosts(
-        ['title' => 'First Post'],
-        ['title' => 'Second Post'],
-        ['title' => 'Third Post'],
-    )
-    ->create();
-```
-
-You may provide a closure-based state transformation if your state change requires access to the parent model:
-
-```php
-$user = User::factory()
-    ->hasPosts(3, function (array $attributes, User $user) {
-        return ['user_type' => $user->type];
-    })
-    ->create();
-```
-
 <a name="belongs-to-relationships"></a>
 ### Belongs To Relationships
 
@@ -488,7 +450,7 @@ $posts = Post::factory()
     ->for(User::factory()->state([
         'name' => 'Jessica Archer',
     ]))
-    ->create();
+    ->createMany();
 ```
 
 If you already have a parent model instance that should be associated with the models you are creating, you may pass the model instance to the `for` method:
@@ -499,24 +461,10 @@ $user = User::factory()->create();
 $posts = Post::factory()
     ->count(3)
     ->for($user)
-    ->create();
+    ->createMany();
 ```
 
 The parent is also set as the loaded relationship on each model, so accessing `$post->user` does not execute another query.
-
-<a name="belongs-to-relationships-using-magic-methods"></a>
-#### Using Magic Methods
-
-For convenience, you may use Hypervel's magic factory relationship methods to define "belongs to" relationships. For example, the following example will use convention to determine that the three posts should belong to the `user` relationship on the `Post` model:
-
-```php
-$posts = Post::factory()
-    ->count(3)
-    ->forUser([
-        'name' => 'Jessica Archer',
-    ])
-    ->create();
-```
 
 <a name="many-to-many-relationships"></a>
 ### Many to Many Relationships
@@ -581,25 +529,12 @@ $user = User::factory()
 If you already have model instances that you would like to be attached to the models you are creating, you may pass the model instances to the `hasAttached` method. In this example, the same three roles will be attached to all three users:
 
 ```php
-$roles = Role::factory()->count(3)->create();
+$roles = Role::factory()->count(3)->createMany();
 
 $users = User::factory()
     ->count(3)
     ->hasAttached($roles, ['active' => true])
-    ->create();
-```
-
-<a name="many-to-many-relationships-using-magic-methods"></a>
-#### Using Magic Methods
-
-For convenience, you may use Hypervel's magic factory relationship methods to define many to many relationships. For example, the following example will use convention to determine that the related models should be created via a `roles` relationship method on the `User` model:
-
-```php
-$user = User::factory()
-    ->hasRoles(1, [
-        'name' => 'Editor'
-    ])
-    ->create();
+    ->createMany();
 ```
 
 <a name="polymorphic-relationships"></a>
@@ -608,20 +543,23 @@ $user = User::factory()
 [Polymorphic relationships](/docs/{{version}}/eloquent-relationships#polymorphic-relationships) may also be created using factories. Polymorphic "morph many" relationships are created in the same way as typical "has many" relationships. For example, if an `App\Models\Post` model has a `morphMany` relationship with an `App\Models\Comment` model:
 
 ```php
+use App\Models\Comment;
 use App\Models\Post;
 
-$post = Post::factory()->hasComments(3)->create();
+$post = Post::factory()
+    ->has(Comment::factory()->count(3))
+    ->create();
 ```
 
 <a name="morph-to-relationships"></a>
 #### Morph To Relationships
 
-Magic methods may not be used to create `morphTo` relationships. Instead, the `for` method must be used directly and the name of the relationship must be explicitly provided. For example, imagine that the `Comment` model has a `commentable` method that defines a `morphTo` relationship. In this situation, we may create three comments that belong to a single post by using the `for` method directly:
+When using the `for` method to create a `morphTo` relationship, the name of the relationship must be explicitly provided. For example, imagine that the `Comment` model has a `commentable` method that defines a `morphTo` relationship. In this situation, we may create three comments that belong to a single post:
 
 ```php
 $comments = Comment::factory()->count(3)->for(
     Post::factory(), 'commentable'
-)->create();
+)->createMany();
 ```
 
 <a name="polymorphic-many-to-many-relationships"></a>
@@ -638,14 +576,6 @@ $video = Video::factory()
         Tag::factory()->count(3),
         ['public' => true]
     )
-    ->create();
-```
-
-Of course, the magic `has` method may also be used to create polymorphic "many to many" relationships:
-
-```php
-$video = Video::factory()
-    ->hasTags(3, ['public' => true])
     ->create();
 ```
 

@@ -137,12 +137,6 @@ To retrieve a single row by its `id` column value, use the `find` method:
 $user = DB::table('users')->find(3);
 ```
 
-The `findOr` method retrieves a single row by its `id` column value or returns the result of the given closure if no record is found:
-
-```php
-$user = DB::table('users')->findOr(3, fn () => (object) ['name' => 'Guest']);
-```
-
 <a name="retrieving-a-list-of-column-values"></a>
 #### Retrieving a List of Column Values
 

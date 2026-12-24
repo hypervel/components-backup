@@ -8376,7 +8376,7 @@ class HandleInertiaRequests extends Middleware
 
             // Lazily...
             'auth.user' => fn () => $request->user()
-                ? $request->user()->only('id', 'name', 'email')
+                ? $request->user()->only(['id', 'name', 'email'])
                 : null,
         ]);
     }
@@ -8394,7 +8394,7 @@ Inertia::share('appName', config()->string('app.name'));
 
 // Lazily...
 Inertia::share('user', fn (Request $request) => $request->user()
-    ? $request->user()->only('id', 'name', 'email')
+    ? $request->user()->only(['id', 'name', 'email'])
     : null
 );
 ```

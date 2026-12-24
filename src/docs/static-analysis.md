@@ -34,6 +34,7 @@
     - [Configuration Values](#configuration-values)
     - [Typed Configuration Getters](#typed-configuration-getters)
     - [Array Keys](#array-keys)
+    - [Array Access on Objects](#array-access-on-objects)
     - [Value and With Helpers](#value-and-with-helpers)
     - [Converting Collections to Arrays](#converting-collections-to-arrays)
     - [Mutable Dates](#mutable-dates)
@@ -54,6 +55,8 @@
     - [Worker State](#worker-state)
     - [Restricted Methods](#restricted-methods)
     - [Unsupported Methods](#unsupported-methods)
+    - [Removed Laravel Methods](#removed-laravel-methods)
+    - [Extra Arguments](#extra-arguments)
     - [Runtime Configuration](#runtime-configuration)
     - [Socialite Providers](#socialite-providers)
     - [Swoole Tables](#swoole-tables)
@@ -62,6 +65,7 @@
     - [Model Relations](#model-relations)
     - [Model Columns](#model-columns)
     - [Model Declarations](#model-declarations)
+    - [Soft Delete Methods](#soft-delete-methods)
     - [Model Scopes and Accessors](#model-scopes-and-accessors)
     - [Model Observers](#model-observers)
     - [Appended Attributes](#appended-attributes)
@@ -270,7 +274,7 @@ Use typed request helpers such as `$request->string()`, `integer()` and `boolean
 
 The `now()` and `today()` helpers and the `Date` facade return `Carbon\CarbonImmutable` when creating dates, including when the application configures an immutable subclass.
 
-Model factories retain their model types. `User::factory()->create()` returns a `User`, while `User::factory(3)->create()` returns a collection. Factories with their own `@template` declarations keep their generic types and may return either a model or a collection.
+Model factories retain their model types. `User::factory()->create()` returns a `User`, while `User::factory()->count(3)->createMany()` returns a collection. Factories with their own `@template` declarations keep their generic types.
 
 The `Arr::get` and `Arr::pull` methods return the type the array holds under the given key, including keys in "dot" notation. When the key may be missing, the type of the default is added, or `null` without one. `Arr::pull` also removes a top-level key from the type of the array it was given:
 
@@ -540,7 +544,7 @@ class ActiveCollection extends Collection
 }
 ```
 
-To describe builder macros registered by a trait's global scope, map the trait to an interface using `eloquentBuilderMacros`. Declare the macro signatures on the interface and continue registering them in the scope at runtime. A `static` return type preserves the calling builder's type; an interface with one template type receives the model:
+To describe builder macros registered by a model trait, map the trait to an interface using `eloquentBuilderMacros`. Declare the macro signatures on the interface and continue registering them with `Builder::macro` at runtime. A `static` return type preserves the calling builder's type; an interface with one template type receives the model:
 
 ```neon
 parameters:
@@ -548,7 +552,7 @@ parameters:
         App\Models\Concerns\Archivable: App\Analysis\ArchivableMacros
 ```
 
-Your entries are added to the built-in mappings for `SoftDeletes` and Scout's `Searchable` trait.
+Your entries are added to the built-in mapping for Scout's `Searchable` trait.
 
 <a name="method-attributes"></a>
 ### Method Attributes
@@ -830,6 +834,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Typed Configuration Getters](#typed-configuration-getters) | `hypervel.typedConfigGetter` |
 | [Typed Configuration Getters](#typed-configuration-getters) | `hypervel.untypedConfigRead` |
 | [Array Keys](#array-keys) | `offsetAccess.notFound` |
+| [Array Access on Objects](#array-access-on-objects) | `hypervel.objectOffsetAccess` |
 | [Value and With Helpers](#value-and-with-helpers) | `hypervel.uselessConstructs.value`, `hypervel.uselessConstructs.with` |
 | [Converting Collections to Arrays](#converting-collections-to-arrays) | `hypervel.unnecessaryEnumerableToArrayCall` |
 | [Mutable Dates](#mutable-dates) | `hypervel.mutableDate` |
@@ -850,6 +855,8 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Worker State](#worker-state) | `hypervel.workerSharedState`, `hypervel.staticStateMutation`, `hypervel.unboundedWorkerCache` |
 | [Restricted Methods](#restricted-methods) | `hypervel.restrictedCall`, `hypervel.restrictedAttribute` |
 | [Unsupported Methods](#unsupported-methods) | `hypervel.unsupportedCall` |
+| [Removed Laravel Methods](#removed-laravel-methods) | `hypervel.removedMethod` |
+| [Extra Arguments](#extra-arguments) | `hypervel.extraArguments` |
 | [Runtime Configuration](#runtime-configuration) | `hypervel.runtimeConfigMutation` |
 | [Socialite Providers](#socialite-providers) | `hypervel.socialiteProperty` |
 | [Swoole Tables](#swoole-tables) | `hypervel.swooleTableInProvider` |
@@ -858,6 +865,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Model Relations](#model-relations) | `hypervel.relationExistence` |
 | [Model Columns](#model-columns) | `argument.type` for column names |
 | [Model Declarations](#model-declarations) | `hypervel.modelDeclaration` |
+| [Soft Delete Methods](#soft-delete-methods) | `hypervel.softDeleteMethod` |
 | [Model Scopes and Accessors](#model-scopes-and-accessors) | `hypervel.legacyModelScope`, `hypervel.noPublicModelScopeMethod`, `hypervel.noPublicModelAccessorMethod` |
 | [Model Observers](#model-observers) | `hypervel.observerAttribute` |
 | [Appended Attributes](#appended-attributes) | `hypervel.modelAppends` |
@@ -983,6 +991,21 @@ $timeout = Arr::get($options, 'timeout', 30);
 ```
 
 Arrays whose keys are not known, such as `array<string, mixed>`, are not checked.
+
+<a name="array-access-on-objects"></a>
+### Array Access on Objects
+
+PHP throws when an object that does not implement `ArrayAccess` is used as an array. PHPStan reports this for a final class, but below level 7 it says nothing about a class that can be extended, since a subclass could implement `ArrayAccess`. Models and the container are such classes and neither has array access in Hypervel, so every read, write, `isset` and `unset` of an offset on them is reported here:
+
+```php
+// Cannot use App\Models\User as an array. It does not implement ArrayAccess, so PHP throws.
+// Read a model's attribute as a property, such as $model->name.
+$nickname = $user['nickname'] ?? 'Guest';
+
+$nickname = $user->nickname ?? 'Guest';
+```
+
+A value typed as an interface or as `object` is not reported. When only some subclasses of a class can be used as arrays, check the value with `instanceof ArrayAccess` first. From level 7 PHPStan reports these itself, and this check steps aside.
 
 <a name="value-and-with-helpers"></a>
 ### Value and With Helpers
@@ -1353,6 +1376,37 @@ $client->callAsync('refresh');
 
 Calls through facades are checked too. When a facade forwards calls with its own `__callStatic` method, the calls it forwards to its root are not checked, but its own marked methods still are. The call is judged by the method it reaches, so a call through an interface or base class whose method is not marked is not reported. Neither is a call inside another marked method, since an unsupported method may throw by calling another one.
 
+<a name="removed-laravel-methods"></a>
+### Removed Laravel Methods
+
+Hypervel leaves out Laravel methods that only add a second or looser way of doing something. PHPStan reports a call to one of them as an undefined method, and this diagnostic adds what to use instead:
+
+```php
+// App\Models\User::makeHidden() is a Laravel method that Hypervel does not have.
+// A model always hides the same attributes. List them in $hidden, or return the model through an API resource.
+$user->makeHidden('email');
+
+// Hypervel\Database\Eloquent\Builder::whereEmail() is a Laravel method that Hypervel does not have.
+// Dynamic where methods are not supported. Pass the column to where().
+$user = User::query()->whereEmail($email)->first();
+```
+
+A method the class does have, such as a macro or a scope with the same name, is not reported. The [Laravel porting guide](/docs/{{version}}/porting-from-laravel) describes each difference.
+
+<a name="extra-arguments"></a>
+### Extra Arguments
+
+PHPStan stops checking how many arguments a call passes once the method calls `func_num_args`, since it takes the method for one that accepts any number. A method that only counts its arguments cannot read the extra ones, so they are reported here. Eloquent's `with`, `load`, `only`, `isDirty` and similar methods take one name or one array and throw for anything more, where Laravel accepted names as separate arguments:
+
+```php
+// Hypervel\Database\Eloquent\Builder::with() is called with 2 arguments but takes at most 1. It cannot read the others, so they are dropped or the call throws.
+$posts = Post::query()->with('author', 'comments')->get();
+
+$posts = Post::query()->with(['author', 'comments'])->get();
+```
+
+A method that reads its extra arguments with `func_get_args`, such as the query builder's `select`, is not reported. Neither is a call that unpacks or names its arguments.
+
 <a name="runtime-configuration"></a>
 ### Runtime Configuration
 
@@ -1481,6 +1535,18 @@ class FlightColumns extends Columns
 ```
 
 Fix the declaration the message names. A model's own settings are checked too, such as a `$casts` property on a model whose columns class already declares each column's type, or a `$visible` property.
+
+<a name="soft-delete-methods"></a>
+### Soft Delete Methods
+
+The `withTrashed`, `withoutTrashed`, `onlyTrashed`, `restore`, `restoreOrCreate` and `createOrRestore` query methods, and a factory's `trashed` method, throw for a model that does not use the `SoftDeletes` trait. A call for such a model is reported with the message the exception would carry:
+
+```php
+// withTrashed() needs a model that uses soft deletes, and [App\Models\Post] does not.
+$posts = Post::query()->withTrashed()->get();
+```
+
+Calls on a relationship are checked against its related model. A query for an abstract model or the base `Model` class is not checked, since the model queried may be a subclass that soft deletes. Neither is a `morphTo` relationship, which decides for each model it loads, or a class that defines one of these methods itself.
 
 <a name="model-scopes-and-accessors"></a>
 ### Model Scopes and Accessors

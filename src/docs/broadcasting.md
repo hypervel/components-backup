@@ -736,7 +736,7 @@ use App\Models\Order;
 use App\Models\User;
 
 Broadcast::channel('orders.{orderId}', function (User $user, int $orderId) {
-    return $user->id === Order::findOrNew($orderId)->user_id;
+    return $user->id === Order::find($orderId)?->user_id;
 });
 ```
 
@@ -1155,7 +1155,7 @@ use App\Models\Order;
 use App\Models\User;
 
 Broadcast::channel('orders.{orderId}', function (User $user, int $orderId) {
-    return $user->id === Order::findOrNew($orderId)->user_id;
+    return $user->id === Order::find($orderId)?->user_id;
 });
 ```
 

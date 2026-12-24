@@ -1263,7 +1263,7 @@ You can still include previously loaded relationships. If a relationship callbac
 By default, relationships are only included in the response when requested via the `include` query parameter. If you would like to include all previously eager-loaded relationships regardless of the query string, you may call the `includePreviouslyLoadedRelationships` method:
 
 ```php
-return $post->load('author', 'comments')
+return $post->load(['author', 'comments'])
     ->toResource()
     ->includePreviouslyLoadedRelationships();
 ```

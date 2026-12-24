@@ -336,43 +336,13 @@ public function post(): BelongsTo
 }
 ```
 
-<a name="default-models"></a>
-#### Default Models
+<a name="missing-related-models"></a>
+#### Missing Related Models
 
-The `belongsTo`, `hasOne`, `hasOneThrough`, and `morphOne` relationships allow you to define a default model that will be returned if the given relationship is `null`. This pattern is often referred to as the [Null Object pattern](https://en.wikipedia.org/wiki/Null_Object_pattern) and can help remove conditional checks in your code. In the following example, the `user` relation will return an empty `App\Models\User` model if no user is attached to the `Post` model:
-
-```php
-/**
- * Get the author of the post.
- */
-public function user(): BelongsTo
-{
-    return $this->belongsTo(User::class)->withDefault();
-}
-```
-
-To populate the default model with attributes, you may pass an array or closure to the `withDefault` method:
+The `belongsTo`, `hasOne`, `hasOneThrough`, and `morphOne` relationships are `null` when no related model exists. You may use the null-safe operator to read from a relationship that might be empty:
 
 ```php
-/**
- * Get the author of the post.
- */
-public function user(): BelongsTo
-{
-    return $this->belongsTo(User::class)->withDefault([
-        'name' => 'Guest Author',
-    ]);
-}
-
-/**
- * Get the author of the post.
- */
-public function user(): BelongsTo
-{
-    return $this->belongsTo(User::class)->withDefault(function (User $user, Post $post) {
-        $user->name = 'Guest Author';
-    });
-}
+$author = $post->user?->name ?? 'Guest Author';
 ```
 
 <a name="querying-belongs-to-relationships"></a>
@@ -462,7 +432,7 @@ Sometimes a model may have many related models, yet you want to easily retrieve 
  */
 public function latestOrder(): HasOne
 {
-    return $this->hasOne(Order::class)->latestOfMany();
+    return $this->hasOne(Order::class)->latestOfMany('id');
 }
 ```
 
@@ -474,11 +444,11 @@ Likewise, you may define a method to retrieve the "oldest", or first, related mo
  */
 public function oldestOrder(): HasOne
 {
-    return $this->hasOne(Order::class)->oldestOfMany();
+    return $this->hasOne(Order::class)->oldestOfMany('id');
 }
 ```
 
-By default, the `latestOfMany` and `oldestOfMany` methods will retrieve the latest or oldest related model based on the model's primary key, which must be sortable. However, sometimes you may wish to retrieve a single model from a larger relationship using a different sorting criteria.
+The `latestOfMany` and `oldestOfMany` methods retrieve the latest or oldest related model based on the column you pass, which must be sortable, such as the model's primary key. However, sometimes you may wish to retrieve a single model from a larger relationship using a different sorting criteria.
 
 For example, using the `ofMany` method, you may retrieve the user's most expensive order. The `ofMany` method accepts the sortable column as its first argument and which aggregate function (`min` or `max`) to apply when querying for the related model:
 
@@ -523,7 +493,7 @@ You may also use the `one` method to convert `HasManyThrough` relationships to `
 ```php
 public function latestDeployment(): HasOneThrough
 {
-    return $this->deployments()->one()->latestOfMany();
+    return $this->deployments()->one()->latestOfMany('id');
 }
 ```
 
@@ -532,7 +502,7 @@ public function latestDeployment(): HasOneThrough
 
 It is possible to construct more advanced "has one of many" relationships. For example, a `Product` model may have many associated `Price` models that are retained in the system even after new pricing is published. In addition, new pricing data for the product may be able to be published in advance to take effect at a future date via a `published_at` column.
 
-So, in summary, we need to retrieve the latest published pricing where the published date is not in the future. In addition, if two prices have the same published date, we will prefer the price with the greatest ID. To accomplish this, we must pass an array to the `ofMany` method that contains the sortable columns which determine the latest price. In addition, a closure will be provided as the second argument to the `ofMany` method. This closure will be responsible for adding additional publish date constraints to the relationship query:
+So, in summary, we need to retrieve the latest published pricing where the published date is not in the future. In addition, if two prices have the same published date, we will prefer the price with the greatest ID. To accomplish this, we must pass an array to the `ofMany` method that contains the sortable columns which determine the latest price. In addition, a closure will be provided as the `constraint` argument to the `ofMany` method. This closure will be responsible for adding additional publish date constraints to the relationship query:
 
 ```php
 /**
@@ -543,7 +513,7 @@ public function currentPricing(): HasOne
     return $this->hasOne(Price::class)->ofMany([
         'published_at' => 'max',
         'id' => 'max',
-    ], function (Builder $query) {
+    ], constraint: function (Builder $query) {
         $query->where('published_at', '<', now());
     });
 }
@@ -1391,7 +1361,7 @@ Sometimes a model may have many related models, yet you want to easily retrieve 
  */
 public function latestImage(): MorphOne
 {
-    return $this->morphOne(Image::class, 'imageable')->latestOfMany();
+    return $this->morphOne(Image::class, 'imageable')->latestOfMany('id');
 }
 ```
 
@@ -1403,11 +1373,11 @@ Likewise, you may define a method to retrieve the "oldest", or first, related mo
  */
 public function oldestImage(): MorphOne
 {
-    return $this->morphOne(Image::class, 'imageable')->oldestOfMany();
+    return $this->morphOne(Image::class, 'imageable')->oldestOfMany('id');
 }
 ```
 
-By default, the `latestOfMany` and `oldestOfMany` methods will retrieve the latest or oldest related model based on the model's primary key, which must be sortable. However, sometimes you may wish to retrieve a single model from a larger relationship using a different sorting criteria.
+The `latestOfMany` and `oldestOfMany` methods retrieve the latest or oldest related model based on the column you pass, which must be sortable, such as the model's primary key. However, sometimes you may wish to retrieve a single model from a larger relationship using a different sorting criteria.
 
 For example, using the `ofMany` method, you may retrieve the user's most "liked" image. The `ofMany` method accepts the sortable column as its first argument and which aggregate function (`min` or `max`) to apply when querying for the related model:
 
@@ -2209,7 +2179,7 @@ When you only need a few columns from a `belongsTo` relationship, you may use `w
 $books = Book::withJoined('author:id,name')->latest()->take(50)->get();
 ```
 
-You may pass a closure as the second argument to filter the related models, or specify several relationships in an array. Eloquent builds the join before retrieving the books, so the closure may run even when no books match.
+To filter the related models or to specify several relationships, pass an array. A relationship may be mapped to a closure that constrains it. Eloquent builds the join before retrieving the books, so the closure may run even when no books match.
 
 ```php
 $books = Book::withJoined([
@@ -2365,7 +2335,7 @@ use App\Models\Book;
 $books = Book::all();
 
 if ($condition) {
-    $books->load('author', 'publisher');
+    $books->load(['author', 'publisher']);
 }
 ```
 

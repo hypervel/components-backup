@@ -715,16 +715,18 @@ $flight = Flight::where('active', 1)->first();
 $flight = Flight::firstWhere('active', 1);
 ```
 
-Sometimes you may wish to perform some other action if no results are found. The `findOr` and `firstOr` methods will return a single model instance or, if no results are found, execute the given closure. The value returned by the closure will be considered the result of the method:
+The `find` method accepts a single primary key. To retrieve several models by their primary keys, use the `findMany` method, which returns a collection:
 
 ```php
-$flight = Flight::findOr(1, function () {
-    // ...
-});
+$flights = Flight::findMany([1, 2, 3]);
+```
 
-$flight = Flight::where('legs', '>', 3)->firstOr(function () {
-    // ...
-});
+The `find` and `first` methods return `null` when no model is found, so you may use the null coalescing operator to perform some other action:
+
+```php
+$flight = Flight::find(1) ?? new Flight;
+
+$flight = Flight::where('legs', '>', 3)->first() ?? $fallbackFlight;
 ```
 
 <a name="retrieving-single-column-values"></a>
@@ -757,6 +759,12 @@ Sometimes you may wish to throw an exception if a model is not found. This is pa
 $flight = Flight::findOrFail(1);
 
 $flight = Flight::where('legs', '>', 3)->firstOrFail();
+```
+
+The `findManyOrFail` method retrieves the models for a list of primary keys. If any of them cannot be found, the exception's `getIds` method returns the missing keys:
+
+```php
+$flights = Flight::findManyOrFail([1, 2, 3]);
 ```
 
 If the `ModelNotFoundException` is not caught, a 404 HTTP response is automatically sent back to the client:
@@ -1715,12 +1723,6 @@ Combining multiple Eloquent model scopes via an `or` query operator may require 
 $users = User::popular()->orWhere(function (Builder $query) {
     $query->active();
 })->get();
-```
-
-However, since this can be cumbersome, Hypervel provides a "higher order" `orWhere` method that allows you to fluently chain scopes together without the use of closures:
-
-```php
-$users = User::popular()->orWhere->active()->get();
 ```
 
 <a name="dynamic-scopes"></a>

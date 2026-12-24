@@ -1695,7 +1695,7 @@ public function handle(Request $request): Stringable|string
 
     return new Response(
         "Order {$order->id} is {$order->status}.",
-        data: $order->only('id', 'status', 'delivery_date'),
+        data: $order->only(['id', 'status', 'delivery_date']),
     );
 }
 ```

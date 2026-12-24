@@ -65,6 +65,7 @@ Of course, manually specifying the attributes for each model seed is cumbersome.
 For example, let's create 50 users that each has one related post:
 
 ```php
+use App\Models\Post;
 use App\Models\User;
 
 /**
@@ -74,8 +75,8 @@ public function run(): void
 {
     User::factory()
         ->count(50)
-        ->hasPosts(1)
-        ->create();
+        ->has(Post::factory())
+        ->createMany();
 }
 ```
 

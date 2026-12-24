@@ -81,6 +81,8 @@ In addition, the `Hypervel\Database\Eloquent\Collection` class provides a supers
 [diff](#method-diff)
 [except](#method-except)
 [find](#method-find)
+[findMany](#method-find-many)
+[findManyOrFail](#method-find-many-or-fail)
 [findOrFail](#method-find-or-fail)
 [fresh](#method-fresh)
 [intersect](#method-intersect)
@@ -141,12 +143,30 @@ $users = $users->except([1, 2, 3]);
 <a name="method-find"></a>
 #### `find($key)` {.collection-method}
 
-The `find` method returns the model that has a primary key matching the given key. If `$key` is a model instance, `find` will attempt to return a model matching the primary key. If `$key` is an array of keys, `find` will return all models which have a primary key in the given array:
+The `find` method returns the model that has a primary key matching the given key. If `$key` is a model instance, `find` will attempt to return a model matching the primary key:
 
 ```php
 $users = User::all();
 
 $user = $users->find(1);
+```
+
+<a name="method-find-many"></a>
+#### `findMany($keys)` {.collection-method}
+
+The `findMany` method returns all of the models that have a primary key in the given list. The matching models keep their collection keys:
+
+```php
+$users = $users->findMany([1, 2, 3]);
+```
+
+<a name="method-find-many-or-fail"></a>
+#### `findManyOrFail($keys)` {.collection-method}
+
+The `findManyOrFail` method returns all of the models that have a primary key in the given list or throws a `Hypervel\Database\Eloquent\ModelNotFoundException` exception naming the keys that cannot be found in the collection:
+
+```php
+$users = $users->findManyOrFail([1, 2, 3]);
 ```
 
 <a name="method-find-or-fail"></a>
@@ -158,12 +178,6 @@ The `findOrFail` method returns the model that has a primary key matching the gi
 $users = User::all();
 
 $user = $users->findOrFail(1);
-```
-
-If `$key` is an array of keys, `findOrFail` will return all models which have a primary key in the given array or throw an exception if any of the requested keys cannot be found:
-
-```php
-$users = $users->findOrFail([1, 2, 3]);
 ```
 
 <a name="method-fresh"></a>

@@ -800,7 +800,7 @@ class PostPolicyTest extends TestCase
     public function test_edit_query_matches_policy(): void
     {
         $user = User::factory()->create();
-        $posts = Post::factory()->count(3)->create();
+        $posts = Post::factory()->count(3)->createMany();
 
         $this->assertWhereCanMatchesPolicy(
             'edit',
@@ -818,7 +818,7 @@ The `assertWithCanMatchesPolicy` method verifies that `withCan` produces the sam
 public function test_edit_annotation_matches_policy(): void
 {
     $user = User::factory()->create();
-    $posts = Post::factory()->count(3)->create();
+    $posts = Post::factory()->count(3)->createMany();
 
     $this->assertWithCanMatchesPolicy(
         'edit',
