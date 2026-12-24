@@ -289,7 +289,7 @@ class ParameterCachingController extends Controller
     /**
      * Reference types that are unavailable at server boot.
      */
-    public function deferred(#[DeferredRouteAttribute] string $name, array $options = [new DeferredRouteDefault]): void
+    public function deferred(#[DeferredRouteAttribute] string $name, array $options = [new DeferredRouteDefault]): void // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
     {
     }
 

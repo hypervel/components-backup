@@ -261,7 +261,7 @@ class DataAttributesChildFixture extends DataAttributesParentFixture
 {
 }
 
-#[MissingAttribute]
+#[MissingAttribute] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
 class DataAttributesUnknownAttributeFixture
 {
 }

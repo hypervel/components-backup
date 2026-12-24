@@ -93,7 +93,7 @@ class ToolAnnotationsTest extends TestCase
     public function testIgnoresUnavailableUnrelatedAttributes(): void
     {
         // Development-only attributes need not be installed in the running application.
-        $tool = new #[UnavailableDevelopmentAttribute] #[IsReadOnly] class extends Tool {};
+        $tool = new #[UnavailableDevelopmentAttribute] #[IsReadOnly] class extends Tool {}; // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
 
         $this->assertSame(['readOnlyHint' => true], $tool->annotations());
     }

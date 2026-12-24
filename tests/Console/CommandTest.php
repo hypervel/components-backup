@@ -650,11 +650,11 @@ class CommandTest extends TestCase
      */
     public static function unsupportedCommandAttributes(): iterable
     {
-        yield 'signature' => [fn () => new #[Signature('foo:bar')] class extends Command {}, '$signature'];
-        yield 'description' => [fn () => new #[Description('Example')] class extends Command {}, '$description'];
-        yield 'help' => [fn () => new #[Help('Example')] class extends Command {}, '$help'];
-        yield 'hidden' => [fn () => new #[Hidden] class extends Command {}, '$hidden'];
-        yield 'aliases' => [fn () => new #[Aliases(['foo:baz'])] class extends Command {}, '$aliases'];
+        yield 'signature' => [fn () => new #[Signature('foo:bar')] class extends Command {}, '$signature']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'description' => [fn () => new #[Description('Example')] class extends Command {}, '$description']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'help' => [fn () => new #[Help('Example')] class extends Command {}, '$help']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'hidden' => [fn () => new #[Hidden] class extends Command {}, '$hidden']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'aliases' => [fn () => new #[Aliases(['foo:baz'])] class extends Command {}, '$aliases']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
         yield 'Symfony command' => [fn () => new #[AsCommand('foo:bar')] class extends Command {}, '$name'];
     }
 

@@ -646,7 +646,7 @@ class AutoLazyPropertyClass
 
 class NonExistingPropertyAttributeData extends Data
 {
-    #[\Foo\Bar]
+    #[\Foo\Bar] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
     public readonly string $property;
 
     /**
@@ -660,7 +660,7 @@ class NonExistingPropertyAttributeData extends Data
 
 class PhpStormAttributeData extends Data
 {
-    #[\JetBrains\PhpStorm\Immutable]
+    #[\JetBrains\PhpStorm\Immutable] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
     public readonly string $property;
 
     /**
@@ -674,7 +674,7 @@ class PhpStormAttributeData extends Data
 
 class ModelWithPhpStormAttributePropertyData extends Data
 {
-    #[\JetBrains\PhpStorm\Immutable]
+    #[\JetBrains\PhpStorm\Immutable] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
     public int $id;
 
     /**
@@ -700,7 +700,7 @@ class ModelWithPromotedPhpStormAttributePropertyData extends Data
      * Create a model fixture whose promoted property uses an IDE attribute.
      */
     public function __construct(
-        #[\JetBrains\PhpStorm\Immutable]
+        #[\JetBrains\PhpStorm\Immutable] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
         public int $id
     ) {
     }

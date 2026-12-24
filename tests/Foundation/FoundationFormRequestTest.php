@@ -160,9 +160,9 @@ class FoundationFormRequestTest extends TestCase
     public static function unsupportedRequestAttributes(): iterable
     {
         yield 'inherited error bag' => [fn () => new class extends RequestWithErrorBagAttribute {}, '$errorBag'];
-        yield 'redirect' => [fn () => new #[RedirectTo('/login')] class extends FormRequest {}, '$redirect'];
-        yield 'route' => [fn () => new #[RedirectToRoute('login')] class extends FormRequest {}, '$redirectRoute'];
-        yield 'first failure' => [fn () => new #[StopOnFirstFailure] class extends FormRequest {}, '$stopOnFirstFailure'];
+        yield 'redirect' => [fn () => new #[RedirectTo('/login')] class extends FormRequest {}, '$redirect']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'route' => [fn () => new #[RedirectToRoute('login')] class extends FormRequest {}, '$redirectRoute']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'first failure' => [fn () => new #[StopOnFirstFailure] class extends FormRequest {}, '$stopOnFirstFailure']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
         yield 'data error bag' => [fn () => new #[DataErrorBag('login')] class extends FormRequest {}, '$errorBag'];
         yield 'data redirect' => [fn () => new #[DataRedirectTo('/login')] class extends FormRequest {}, '$redirect'];
         yield 'data route' => [fn () => new #[DataRedirectToRoute('login')] class extends FormRequest {}, '$redirectRoute'];
@@ -1161,7 +1161,7 @@ class FoundationTestFormRequestPassesWithResponseStub extends FormRequest
     }
 }
 
-#[ErrorBag('login')]
+#[ErrorBag('login')] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 abstract class RequestWithErrorBagAttribute extends FormRequest
 {
 }

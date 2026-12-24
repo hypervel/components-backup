@@ -2229,7 +2229,7 @@ class DeclaredModelUseFactoryModel extends Eloquent
     use HasFactory;
 }
 
-#[UseModel(User::class)]
+#[UseModel(User::class)] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 class UseModelAttributeFactory extends Factory
 {
     public function definition(): array

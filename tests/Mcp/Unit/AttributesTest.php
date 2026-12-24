@@ -41,14 +41,14 @@ class AttributesTest extends TestCase
     public static function unsupportedAttributes(): iterable
     {
         yield 'inherited tool name' => [fn () => (new class extends ParentToolWithAttribute {})->name(), '$name'];
-        yield 'tool title' => [fn () => (new #[Title('Title')] class extends Tool {})->title(), '$title'];
-        yield 'prompt description' => [fn () => (new #[Description('Description')] class extends Prompt {})->description(), '$description'];
+        yield 'tool title' => [fn () => (new #[Title('Title')] class extends Tool {})->title(), '$title']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'prompt description' => [fn () => (new #[Description('Description')] class extends Prompt {})->description(), '$description']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
         yield 'resource URI' => [fn () => (new #[Uri('file://test')] class extends Resource {})->uri(), '$uri'];
         yield 'resource template' => [fn () => (new #[Uri('file://test')] class extends TemplateResource {})->uri(), 'uriTemplate()'];
-        yield 'resource MIME type' => [fn () => (new #[MimeType('image/png')] class extends Resource {})->mimeType(), '$mimeType'];
-        yield 'server name' => [fn () => (new #[Name('Server')] class(new ArrayTransport) extends Server {})->createContext(), '$name'];
-        yield 'server version' => [fn () => (new #[Version('2.0.0')] class(new ArrayTransport) extends Server {})->createContext(), '$version'];
-        yield 'server instructions' => [fn () => (new #[Instructions('Read me')] class(new ArrayTransport) extends Server {})->createContext(), '$instructions'];
+        yield 'resource MIME type' => [fn () => (new #[MimeType('image/png')] class extends Resource {})->mimeType(), '$mimeType']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'server name' => [fn () => (new #[Name('Server')] class(new ArrayTransport) extends Server {})->createContext(), '$name']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'server version' => [fn () => (new #[Version('2.0.0')] class(new ArrayTransport) extends Server {})->createContext(), '$version']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+        yield 'server instructions' => [fn () => (new #[Instructions('Read me')] class(new ArrayTransport) extends Server {})->createContext(), '$instructions']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
     }
 
     public function testChildToolCanOverrideItsNameAndInheritOtherProperties(): void
@@ -134,7 +134,7 @@ class AttributesTest extends TestCase
     }
 }
 
-#[Name('parent-tool-name')]
+#[Name('parent-tool-name')] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 abstract class ParentToolWithAttribute extends Tool
 {
 }

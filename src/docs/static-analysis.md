@@ -124,7 +124,7 @@ You should load the extension whenever you analyze Hypervel code. Without it, PH
 <a name="analyzing-tests"></a>
 ### Analyzing Tests
 
-Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, a [switch for every model](#switches-for-every-model) called on one model, a [model-typed route parameter](#model-route-parameters), [array access on an object](#array-access-on-objects), and a call to an [unsupported method](#unsupported-methods). To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
+Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, a [switch for every model](#switches-for-every-model) called on one model, a [model-typed route parameter](#model-route-parameters), [array access on an object](#array-access-on-objects), a call to an [unsupported method](#unsupported-methods), and an attribute whose class does not exist, which PHP would ignore. To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
 
 ```neon
 includes:

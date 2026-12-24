@@ -74,17 +74,21 @@ class DatabaseEloquentModelAttributesTest extends TestCase
     {
         return [
             'Table' => [static fn () => new class extends ModelWithTableDeclaration {}, '$table'],
-            'Connection' => [static fn () => new #[Connection] class extends Model {}, '$connection'],
-            'DateFormat' => [static fn () => new #[DateFormat] class extends Model {}, '$dateFormat'],
-            'WithoutIncrementing' => [static fn () => new #[WithoutIncrementing] class extends Model {}, '$incrementing'],
-            'WithoutTimestamps' => [static fn () => new #[WithoutTimestamps] class extends Model {}, '$timestamps'],
-            'Fillable' => [static fn () => new #[Fillable] class extends Model {}, '$fillable'],
-            'Guarded' => [static fn () => new #[Guarded] class extends Model {}, '$guarded'],
-            'Unguarded' => [static fn () => new #[Unguarded] class extends Model {}, '$guarded'],
+            'attribute whose class does not exist' => [static fn () => new #[ObservdBy] class extends Model {}, 'The attribute #[' . __NAMESPACE__ . '\ObservdBy] on [' . Model::class . '@anonymous'], // @phpstan-ignore attribute.notFound (The test asserts that an attribute whose class does not exist is rejected.)
+            'trait attribute whose class does not exist' => [static fn () => new class extends Model {
+                use ScopesByTenant;
+            }, 'The attribute #[' . __NAMESPACE__ . '\ScopdBy] on [' . ScopesByTenant::class . '] names a class that does not exist. Check its use line and its spelling.'],
+            'Connection' => [static fn () => new #[Connection] class extends Model {}, '$connection'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'DateFormat' => [static fn () => new #[DateFormat] class extends Model {}, '$dateFormat'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'WithoutIncrementing' => [static fn () => new #[WithoutIncrementing] class extends Model {}, '$incrementing'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'WithoutTimestamps' => [static fn () => new #[WithoutTimestamps] class extends Model {}, '$timestamps'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Fillable' => [static fn () => new #[Fillable] class extends Model {}, '$fillable'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Guarded' => [static fn () => new #[Guarded] class extends Model {}, '$guarded'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Unguarded' => [static fn () => new #[Unguarded] class extends Model {}, '$guarded'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
             'Hidden' => [static fn () => new class extends Model {
                 use HidesPassword;
             }, '$hidden'],
-            'Visible' => [static fn () => new #[Visible] class extends Model {}, 'List the attributes to leave out in the $hidden property'],
+            'Visible' => [static fn () => new #[Visible] class extends Model {}, 'List the attributes to leave out in the $hidden property'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
             'visible' => [static fn () => new class extends Model {
                 protected array $visible = ['name'];
             }, 'The $visible property'],
@@ -103,10 +107,10 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'broadcastAfterCommit' => [static fn () => new class extends Model {
                 public bool $broadcastAfterCommit = true;
             }, 'The $broadcastAfterCommit property'],
-            'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'],
-            'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'],
-            'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'],
-            'RouteKey' => [static fn () => new #[RouteKey] class extends Model {}, 'There is no route model binding'],
+            'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'RouteKey' => [static fn () => new #[RouteKey] class extends Model {}, 'There is no route model binding'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
             'builder' => [static fn () => new class extends Model {
                 protected static string $builder = Builder::class;
             }, '#[UseEloquentBuilder]'],
@@ -547,13 +551,18 @@ enum ConnectionIntegerBackedEnum: int
     case Zero = 0;
 }
 
-#[Table('orders')]
+#[Table('orders')] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 class ModelWithTableDeclaration extends Model
 {
 }
 
-#[Hidden('password')]
+#[Hidden('password')] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 trait HidesPassword
+{
+}
+
+#[ScopdBy] // @phpstan-ignore attribute.notFound (The test asserts that an attribute whose class does not exist is rejected.)
+trait ScopesByTenant
 {
 }
 

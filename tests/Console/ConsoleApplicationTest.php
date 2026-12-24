@@ -597,7 +597,7 @@ class StubSignatureCommand extends Command
     }
 }
 
-#[Aliases(['test:alias'])]
+#[Aliases(['test:alias'])] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 class StubAliasesAttributeCommand extends Command
 {
     protected ?string $signature = 'test:primary {--option}';

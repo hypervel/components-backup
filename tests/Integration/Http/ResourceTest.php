@@ -1516,7 +1516,7 @@ class ResourceTest extends TestCase
      */
     public static function unsupportedResourceAttributes(): iterable
     {
-        yield 'collects' => [fn () => new #[Collects(PostResource::class)] class([]) extends ResourceCollection {}, '$collects'];
+        yield 'collects' => [fn () => new #[Collects(PostResource::class)] class([]) extends ResourceCollection {}, '$collects']; // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
         yield 'preserve keys on a collection' => [fn () => AttributedKeysResource::collection([]), '$preserveKeys'];
         yield 'preserve keys on a resource' => [fn () => (new AttributedKeysResource([7 => 'value']))->resolve(Request::create('/')), '$preserveKeys'];
     }
@@ -2190,7 +2190,7 @@ class ResourceTest extends TestCase
     }
 }
 
-#[PreserveKeys]
+#[PreserveKeys] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 class AttributedKeysResource extends JsonResource
 {
 }

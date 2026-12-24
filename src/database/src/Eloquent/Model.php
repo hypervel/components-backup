@@ -73,6 +73,7 @@ use function array_replace;
 use function array_unique;
 use function array_values;
 use function assert;
+use function class_exists;
 use function count;
 use function ctype_lower;
 use function func_num_args;
@@ -788,6 +789,15 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                         class_basename($name),
                         $declaration->name,
                         self::UNSUPPORTED_ATTRIBUTES[$name],
+                    ));
+                }
+
+                // PHP ignores an attribute it cannot resolve, so one without its use line, or misspelled, would do nothing.
+                if (! class_exists($name)) {
+                    throw new LogicException(sprintf(
+                        'The attribute #[%s] on [%s] names a class that does not exist. Check its use line and its spelling.',
+                        $name,
+                        $declaration->name,
                     ));
                 }
             }

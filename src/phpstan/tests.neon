@@ -11,6 +11,19 @@ rules:
     - Hypervel\PHPStan\Rules\RemovedMethodRule
     - Hypervel\PHPStan\Rules\RouteModelParameterRule
     - Hypervel\PHPStan\Rules\SoftDeleteMethodRule
+    # PHP ignores an attribute whose class does not exist, so a test attribute without its use line does nothing.
+    - PHPStan\Rules\Classes\ClassAttributesRule
+    - PHPStan\Rules\Classes\ClassConstantAttributesRule
+    - PHPStan\Rules\Constants\ConstantAttributesRule
+    - PHPStan\Rules\EnumCases\EnumCaseAttributesRule
+    - PHPStan\Rules\Functions\ArrowFunctionAttributesRule
+    - PHPStan\Rules\Functions\ClosureAttributesRule
+    - PHPStan\Rules\Functions\FunctionAttributesRule
+    - PHPStan\Rules\Functions\ParamAttributesRule
+    - PHPStan\Rules\Methods\MethodAttributesRule
+    - PHPStan\Rules\Properties\PropertyAttributesRule
+    - PHPStan\Rules\Properties\PropertyHookAttributesRule
+    - PHPStan\Rules\Traits\TraitAttributesRule
 
 services:
     -
@@ -33,5 +46,6 @@ services:
                 - hypervel.softDeleteMethod
                 - hypervel.objectOffsetAccess
                 - hypervel.unsupportedCall
+                - attribute.notFound
         tags:
             - phpstan.ignoreErrorExtension

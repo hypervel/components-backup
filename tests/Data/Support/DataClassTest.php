@@ -596,7 +596,7 @@ class DataClassTest extends TestCase
     }
 }
 
-#[FoundationErrorBag('login')]
+#[FoundationErrorBag('login')] // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
 class FoundationErrorBagData extends Data
 {
 }
@@ -1090,7 +1090,7 @@ class ContextualValue implements ContextualAttribute
 {
 }
 
-#[\JetBrains\PhpStorm\Immutable]
+#[\JetBrains\PhpStorm\Immutable] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
 class PhpStormClassAttributeData extends Data
 {
     public readonly string $property;
@@ -1104,7 +1104,7 @@ class PhpStormClassAttributeData extends Data
     }
 }
 
-#[\Foo\Bar]
+#[\Foo\Bar] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
 class NonExistingAttributeData extends Data
 {
     public readonly string $property;
@@ -1118,7 +1118,7 @@ class NonExistingAttributeData extends Data
     }
 }
 
-#[\JetBrains\PhpStorm\Immutable]
+#[\JetBrains\PhpStorm\Immutable] // @phpstan-ignore attribute.notFound (The test covers an attribute whose class does not exist.)
 class ModelWithPhpStormAttributeData extends Data
 {
     /**
