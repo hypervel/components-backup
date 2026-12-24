@@ -134,7 +134,7 @@ update([1, 2]);
 update({ post: 1, author: 2 });
 ```
 
-Wayfinder generates each parameter's TypeScript type from the controller method parameter that receives the route value. An `int` or `float` parameter becomes `number`, `string` becomes `string`, and `bool` becomes `boolean`. Any other parameter accepts `string | number | boolean`. Boolean path and query values are rendered as `1` and `0`, matching Hypervel's URL generator.
+Wayfinder generates each parameter's TypeScript type from the controller method parameter of the same name. An `int` or `float` parameter becomes `number`, `string` becomes `string`, `bool` becomes `boolean`, and a backed enum becomes the union of its case values, such as `"draft" | "published"`. Any other parameter, and a route parameter with no controller method parameter of the same name, accepts `string | number | boolean`. Boolean path and query values are rendered as `1` and `0`, matching Hypervel's URL generator.
 
 Optional trailing route parameters may be omitted using `undefined` or `null`. Earlier optional segments may not be skipped when a later segment is supplied, because doing so would change the segment's position:
 

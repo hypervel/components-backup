@@ -23,6 +23,7 @@ use ReflectionClass;
 use ReflectionParameter;
 
 use function array_filter;
+use function array_find;
 use function array_values;
 use function class_exists;
 use function is_a;
@@ -144,8 +145,9 @@ class Route
     {
         $routeOptionalParameters = collect($this->base->toSymfonyRoute()->getDefaults());
 
-        // Route values reach the action by position, in the parameters the container does not fill,
-        // whatever those parameters are named.
+        // Middleware can remove a route parameter before the action runs, so which value reaches
+        // which position is not known here. A parameter is typed only from the action parameter of
+        // the same name, among those the container does not fill.
         $valueParameters = array_values(array_filter(
             $this->base->signatureParameters(),
             static function (ReflectionParameter $parameter): bool {
@@ -156,7 +158,7 @@ class Route
             },
         ));
 
-        return collect($this->base->parameterNames())->map(function (string $name, int $index) use ($routeOptionalParameters, $valueParameters): Parameter {
+        return collect($this->base->parameterNames())->map(function (string $name) use ($routeOptionalParameters, $valueParameters): Parameter {
             $routeOptional = $routeOptionalParameters->has($name);
 
             return new Parameter(
@@ -164,7 +166,7 @@ class Route
                 $routeOptional || $this->paramDefaults->has($name),
                 $routeOptional,
                 $this->paramDefaults->get($name),
-                $valueParameters[$index] ?? null,
+                array_find($valueParameters, static fn (ReflectionParameter $parameter): bool => Str::snake($parameter->getName()) === Str::snake($name)),
             );
         });
     }

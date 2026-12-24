@@ -71,6 +71,7 @@ Route::middleware(UrlDefaultsMiddleware::class)
 Route::get('/users/active/{user}', [TypedParameterController::class, 'active']);
 Route::get('/users/price/{user}', [TypedParameterController::class, 'price']);
 Route::get('/users/reference/{user}', [TypedParameterController::class, 'reference']);
+Route::get('/users/role/{role}', [TypedParameterController::class, 'role']);
 Route::get('/optional-users/{user?}/{filter?}', [TypedParameterController::class, 'optional']);
 Route::get('/audit-entries/{audit_entry}', [AuditEntryController::class, 'show']);
 

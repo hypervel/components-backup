@@ -112,16 +112,16 @@ class RouteTest extends TestCase
         $this->assertSame("'/status/{status?}/members/{member?}'", $route->uri());
     }
 
-    public function testParameterTypesComeFromTheActionParameterThatReceivesTheValue(): void
+    public function testParameterTypesComeFromTheActionParameterOfTheSameName(): void
     {
         $route = new Route(
-            new BaseRoute(['GET'], 'posts/{post_id}/{slug}/{published}/{price}/{anything}/{unmatched}', [WayfinderRouteDefaultsController::class, 'typed']),
+            new BaseRoute(['GET'], '{tenant}/posts/{post_id}/{slug}/{published}/{price}/{status}/{anything}/{unmatched}', [WayfinderRouteDefaultsController::class, 'typed']),
             new Collection,
             null,
         );
 
         $this->assertSame(
-            ['number', 'string', 'boolean', 'number', 'string | number | boolean', 'string | number | boolean'],
+            ['string | number | boolean', 'number', 'string', 'boolean', 'number', '"active" | "engineering"', 'string | number | boolean', 'string | number | boolean'],
             $route->parameters()->map(fn (Parameter $parameter): string => $parameter->types)->all(),
         );
     }
@@ -153,8 +153,9 @@ class WayfinderRouteDefaultsController
     {
     }
 
-    // The names differ from the route's, and the container fills the first parameter: values go by position.
-    public function typed(stdClass $service, int $id, string $name, bool $published, float $price, mixed $anything): void
+    // Middleware may remove {tenant} before the action runs, so position says nothing. A parameter the
+    // container fills is never matched, whatever its name.
+    public function typed(stdClass $tenant, string $slug, int $postId, bool $published, float $price, WayfinderRouteDefault $status, mixed $anything): void
     {
     }
 }

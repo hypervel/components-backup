@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Hypervel\Wayfinder;
 
+use BackedEnum;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionUnionType;
 
 use function array_values;
 use function implode;
+use function is_a;
+use function json_encode;
 
 class Parameter
 {
@@ -20,7 +23,7 @@ class Parameter
     /**
      * Create a new Parameter instance.
      *
-     * @param null|ReflectionParameter $action the action parameter that receives the route value
+     * @param null|ReflectionParameter $action the action parameter with the route parameter's name
      */
     public function __construct(
         public string $name,
@@ -35,7 +38,7 @@ class Parameter
     }
 
     /**
-     * Resolve the TypeScript types for this parameter from the action parameter that receives it.
+     * Resolve the TypeScript types for this parameter from the action parameter of the same name.
      *
      * Unlike upstream, there is no route model binding, so the type is the one the action declares.
      *
@@ -54,7 +57,19 @@ class Parameter
         $types = [];
 
         foreach ($declared as $member) {
-            $scalar = match ($member instanceof ReflectionNamedType ? $member->getName() : null) {
+            $name = $member instanceof ReflectionNamedType ? $member->getName() : null;
+
+            // An enum parameter takes one of its case values.
+            if ($name !== null && is_a($name, BackedEnum::class, true)) {
+                foreach ($name::cases() as $case) {
+                    $literal = json_encode($case->value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    $types[$literal] = $literal;
+                }
+
+                continue;
+            }
+
+            $scalar = match ($name) {
                 'int', 'float' => 'number',
                 'string' => 'string',
                 'bool', 'true', 'false' => 'boolean',
@@ -62,7 +77,7 @@ class Parameter
                 default => false,
             };
 
-            // Anything that is not a scalar, such as an enum or mixed, can receive any route value.
+            // Anything else, such as mixed, can receive any route value.
             if ($scalar === false) {
                 return ['string', 'number', 'boolean'];
             }

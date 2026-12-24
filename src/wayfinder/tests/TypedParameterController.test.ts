@@ -4,12 +4,13 @@ import {
     optional,
     price,
     reference,
+    role,
     show,
 } from "./.generated/actions/Hypervel/Tests/Wayfinder/Fixtures/Controllers/TypedParameterController";
 
 // REMOVED: the model binding key forms, such as show.url({ id: 1 }) and { user: { active: false } } -
 // Hypervel has no route model binding. A parameter takes the route value, typed from the action parameter
-// that receives it.
+// of the same name.
 
 test("takes the route value in every argument shape", () => {
     expect(show.url(1)).toBe("/users/1");
@@ -42,7 +43,7 @@ test("treats null as an omission", () => {
     expectTypeOf(active.url).toBeCallableWith(null);
 });
 
-test("types a parameter from the action parameter that receives it", () => {
+test("types a parameter from the action parameter of the same name", () => {
     expect(price.url("12.50")).toBe("/users/price/12.50");
 
     // @ts-expect-error A string parameter does not take a number.
@@ -59,6 +60,12 @@ test("types a parameter from the action parameter that receives it", () => {
 
     // @ts-expect-error An int|string parameter does not take a boolean.
     expectTypeOf(reference.url).toBeCallableWith(true);
+
+    expect(role.url("admin")).toBe("/users/role/admin");
+    expect(role.url({ role: "member" })).toBe("/users/role/member");
+
+    // @ts-expect-error An enum parameter takes only its case values.
+    expectTypeOf(role.url).toBeCallableWith("owner");
 });
 
 test("validates optional gaps", () => {

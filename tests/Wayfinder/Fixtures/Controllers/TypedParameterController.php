@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Wayfinder\Fixtures\Controllers;
 
+use Hypervel\Tests\Wayfinder\Fixtures\Enums\UserRole;
+
 class TypedParameterController
 {
     public function active(bool $user): void
@@ -15,6 +17,10 @@ class TypedParameterController
     }
 
     public function reference(int|string $user): void
+    {
+    }
+
+    public function role(UserRole $role): void
     {
     }
 
