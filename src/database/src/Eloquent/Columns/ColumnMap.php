@@ -89,6 +89,13 @@ class ColumnMap
      * @param array<string, string> $casts the cast of every column that converts its stored value
      * @param list<string> $databaseDefaults the columns the database fills when an insert leaves them out
      * @param list<string> $databaseGenerated the columns the database sets on every write
+     * @param null|string $primaryKey the key column, or null when the class marks none
+     * @param bool $incrementing whether the database numbers the key
+     * @param array<string, true> $fillable the columns that may be mass assigned, as keys
+     * @param list<string> $hidden the columns left out of the model's array and JSON forms
+     * @param null|string $createdAt the column holding the creation time
+     * @param null|string $updatedAt the column holding the time of the last update
+     * @param null|string $deletedAt the column holding the time of a soft delete
      */
     public function __construct(
         public readonly array $kinds,
@@ -98,6 +105,13 @@ class ColumnMap
         public readonly array $casts,
         public readonly array $databaseDefaults,
         public readonly array $databaseGenerated,
+        public readonly ?string $primaryKey,
+        public readonly bool $incrementing,
+        public readonly array $fillable,
+        public readonly array $hidden,
+        public readonly ?string $createdAt,
+        public readonly ?string $updatedAt,
+        public readonly ?string $deletedAt,
     ) {
     }
 
@@ -114,7 +128,10 @@ class ColumnMap
             throw new LogicException(sprintf('The columns class [%s] must extend [%s].', $columns, Columns::class));
         }
 
-        $kinds = $nullable = $scales = $enums = $casts = $databaseDefaults = $databaseGenerated = [];
+        $kinds = $nullable = $scales = $enums = $casts = $databaseDefaults = $databaseGenerated = $fillable = $hidden = [];
+        $primaryKey = null;
+        $incrementing = false;
+        $timestamps = ['CreatedAt' => null, 'UpdatedAt' => null, 'DeletedAt' => null];
 
         foreach ((new ReflectionClass($columns))->getProperties() as $property) {
             $name = $property->getName();
@@ -123,6 +140,16 @@ class ColumnMap
             if (! $property->isPublic() || $property->isStatic() || ($property->hasType() && $property->hasDefaultValue())) {
                 throw new LogicException(sprintf(
                     'The column [%s] on [%s] must be a public, non-static property without a default value. Default values belong in the model\'s $attributes property.',
+                    $name,
+                    $columns,
+                ));
+            }
+
+            // A columns class is never instantiated, so PHP enforces none of these and each would claim
+            // a protection that does not exist.
+            if ($property->isReadOnly() || $property->hasHooks() || $property->isPrivateSet() || $property->isProtectedSet()) {
+                throw new LogicException(sprintf(
+                    'The column [%s] on [%s] cannot be readonly, have hooks or restrict who sets it: a columns class is only read for its declarations. Mark a column the application does not write with #[DatabaseGenerated], and compute a value in an Attribute accessor on the model.',
                     $name,
                     $columns,
                 ));
@@ -221,9 +248,94 @@ class ColumnMap
             } elseif ($generated) {
                 $databaseGenerated[] = $name;
             }
+
+            if (($key = $property->getAttributes(PrimaryKey::class)[0] ?? null) !== null) {
+                if ($primaryKey !== null) {
+                    throw new LogicException(sprintf('[%s] can mark only one column with #[PrimaryKey], and both [%s] and [%s] are marked.', $columns, $primaryKey, $name));
+                }
+
+                // Checked by kind, so a decimal, an enum, a cast and an int|string identifier are all rejected.
+                if ($nullable[$name] || ($kinds[$name] !== self::INT && $kinds[$name] !== self::STRING)) {
+                    throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable.', $name, $columns));
+                }
+
+                if ($default || $generated) {
+                    throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] cannot be #[DatabaseDefault] or #[DatabaseGenerated]. An int key the database numbers needs no other marker.', $name, $columns));
+                }
+
+                $numbered = $key->newInstance()->incrementing;
+
+                if ($numbered === true && $kinds[$name] === self::STRING) {
+                    throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] is a string, and only an int key can be incrementing.', $name, $columns));
+                }
+
+                $primaryKey = $name;
+                $incrementing = $kinds[$name] === self::INT && $numbered !== false;
+            }
+
+            if ($property->getAttributes(Fillable::class) !== []) {
+                if ($generated) {
+                    throw new LogicException(sprintf('The column [%s] on [%s] is #[DatabaseGenerated], so it cannot be #[Fillable].', $name, $columns));
+                }
+
+                $fillable[$name] = true;
+            }
+
+            if ($property->getAttributes(Hidden::class) !== []) {
+                $hidden[] = $name;
+            }
+
+            $marker = null;
+
+            foreach ([CreatedAt::class => 'CreatedAt', UpdatedAt::class => 'UpdatedAt', DeletedAt::class => 'DeletedAt'] as $markerClass => $markerName) {
+                if ($property->getAttributes($markerClass) === []) {
+                    continue;
+                }
+
+                if ($marker !== null) {
+                    throw new LogicException(sprintf('The column [%s] on [%s] can have only one of #[CreatedAt], #[UpdatedAt] and #[DeletedAt].', $name, $columns));
+                }
+
+                if ($timestamps[$markerName] !== null) {
+                    throw new LogicException(sprintf('[%s] can mark only one column with #[%s], and both [%s] and [%s] are marked.', $columns, $markerName, $timestamps[$markerName], $name));
+                }
+
+                $marker = $markerName;
+                $timestamps[$markerName] = $name;
+            }
+
+            if ($marker !== null) {
+                if ($kinds[$name] !== self::DATETIME) {
+                    throw new LogicException(sprintf('The #[%s] column [%s] on [%s] must be typed as [%s], without #[Cast] or #[DateOnly].', $marker, $name, $columns, BaseCarbonImmutable::class));
+                }
+
+                // The model writes these columns itself, so the database cannot own one.
+                if ($generated) {
+                    throw new LogicException(sprintf('The #[%s] column [%s] on [%s] is written by the model, so it cannot be #[DatabaseGenerated].', $marker, $name, $columns));
+                }
+
+                if ($marker === 'DeletedAt' && ! $nullable[$name]) {
+                    throw new LogicException(sprintf('The #[DeletedAt] column [%s] on [%s] must be nullable: it is null until the row is deleted.', $name, $columns));
+                }
+            }
         }
 
-        return new self($kinds, $nullable, $scales, $enums, $casts, $databaseDefaults, $databaseGenerated);
+        return new self(
+            $kinds,
+            $nullable,
+            $scales,
+            $enums,
+            $casts,
+            $databaseDefaults,
+            $databaseGenerated,
+            $primaryKey,
+            $incrementing,
+            $fillable,
+            $hidden,
+            $timestamps['CreatedAt'],
+            $timestamps['UpdatedAt'],
+            $timestamps['DeletedAt'],
+        );
     }
 
     /**

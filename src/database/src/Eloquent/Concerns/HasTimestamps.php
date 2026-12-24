@@ -151,7 +151,10 @@ trait HasTimestamps
      */
     public function getCreatedAtColumn(): ?string
     {
-        return static::CREATED_AT;
+        // A model that declares its columns marks the column, and has none when it marks none.
+        $columns = static::$columnMaps[static::class] ?? false;
+
+        return $columns ? $columns->createdAt : static::CREATED_AT;
     }
 
     /**
@@ -159,7 +162,9 @@ trait HasTimestamps
      */
     public function getUpdatedAtColumn(): ?string
     {
-        return static::UPDATED_AT;
+        $columns = static::$columnMaps[static::class] ?? false;
+
+        return $columns ? $columns->updatedAt : static::UPDATED_AT;
     }
 
     /**

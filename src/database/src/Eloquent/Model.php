@@ -643,6 +643,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
             static::$booting[$class] = $coroutineId;
 
+            // An unserialized model skips its initializers, so the columns the class declares are read
+            // here, before anything can ask an instance about them.
+            static::columnMap();
+
             $this->fireModelEvent('booting', false);
 
             static::booting();
@@ -743,8 +747,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Reject what the model class declares that Eloquent does not support.
      *
-     * A model runs these checks when it boots and first builds its column map. The analyzer runs them
-     * for every model, so each rejected declaration is also reported during analysis.
+     * A model runs these checks when it boots. The analyzer runs them for every model, so each
+     * rejected declaration is also reported during analysis.
      *
      * @internal
      *
@@ -913,11 +917,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         $class = $class ?: static::class;
 
-        if ($class::UPDATED_AT === null || $class::UPDATED_AT === '') {
-            return true;
-        }
-
-        if (! get_class_vars($class)['timestamps']) {
+        // A model that declares its columns has an update timestamp when it marks one.
+        if (($columns = $class::columnMap()) !== null) {
+            if ($columns->updatedAt === null) {
+                return true;
+            }
+        } elseif ($class::UPDATED_AT === null || $class::UPDATED_AT === '' || ! get_class_vars($class)['timestamps']) {
             return true;
         }
 
@@ -1004,11 +1009,14 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public function fill(array $attributes): static
     {
         $fillable = $this->fillableFromArray($attributes);
+        $declared = (bool) (static::$columnMaps[static::class] ?? false);
 
         // Unlike Laravel, an attribute that is not fillable is never left out without a word.
         if (count($attributes) !== count($fillable) && ($discarded = array_diff_key($attributes, $fillable)) !== []) {
             throw new MassAssignmentException(sprintf(
-                'Add fillable property [%s] to allow mass assignment on [%s].',
+                $declared
+                    ? 'The attributes [%s] are not marked #[Fillable] on [%s], so they cannot be mass assigned.'
+                    : 'Add fillable property [%s] to allow mass assignment on [%s].',
                 implode(', ', array_keys($discarded)),
                 $this::class
             ));
@@ -1017,7 +1025,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         foreach ($fillable as $key => $value) {
             $key = (string) $key;
 
-            if (! $this->isFillable($key)) {
+            // The marked names of a model that declares its columns were the whole filter above.
+            if (! $declared && ! $this->isFillable($key)) {
                 throw new MassAssignmentException(sprintf(
                     'Add [%s] to fillable property to allow mass assignment on [%s].',
                     $key,
@@ -3068,6 +3077,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function setKeyName(?string $key): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'The column marked #[PrimaryKey] is the key.');
+
         $this->primaryKey = $key;
 
         $this->flushCastCaches();
@@ -3080,7 +3091,13 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function getQualifiedKeyName(): string
     {
-        return $this->qualifyColumn($this->getKeyName());
+        $key = $this->getKeyName();
+
+        if ($key === null) {
+            throw new LogicException(sprintf('The [%s] model has no key, so it has no qualified key name.', static::class));
+        }
+
+        return $this->qualifyColumn($key);
     }
 
     /**
@@ -3098,6 +3115,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function setKeyType(string $type): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'The declared type of the key column is the key type.');
+
         $this->keyType = $type;
 
         $this->flushCastCaches();
@@ -3121,6 +3140,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function setIncrementing(bool $value): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'An int key is incrementing unless it is marked #[PrimaryKey(incrementing: false)].');
+
         $this->incrementing = $value;
 
         $this->flushCastCaches();
@@ -3595,6 +3616,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         static::$serializationPlans = [];
         static::$declaredCasts = [];
         static::$columnMaps = [];
+        static::$fillableNames = [];
         static::$columnReads = [];
         static::$columnWrites = [];
         static::$casterCache = [];

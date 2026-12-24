@@ -48,7 +48,7 @@ class MorphPivot extends Pivot
      */
     public function delete(): void
     {
-        if (isset($this->attributes[$this->getKeyName()])) {
+        if ($this->hasOwnKeyValue()) {
             parent::delete();
 
             return;
@@ -109,7 +109,7 @@ class MorphPivot extends Pivot
     {
         $id = parent::getQueueableId();
 
-        if (isset($this->attributes[$this->getKeyName()])) {
+        if ($this->hasOwnKeyValue()) {
             return $id;
         }
 

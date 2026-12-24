@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Database\Eloquent\DeclaredColumnsTest;
 
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Closure;
 use Countable;
 use DateTimeInterface;
 use Error;
@@ -13,24 +14,45 @@ use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
+use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\DeletedAt;
+use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\Hidden;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\MassAssignmentException;
+use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Support\CarbonImmutable as FrameworkCarbonImmutable;
 use Hypervel\Support\Collection;
+use Hypervel\Support\Exceptions\MathException;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
 use Traversable;
+
+use function array_map;
+use function explode;
+use function implode;
+use function serialize;
+use function sprintf;
+use function strtoupper;
+use function ucwords;
+use function unserialize;
 
 class DeclaredColumnsTest extends TestCase
 {
@@ -66,6 +88,13 @@ class DeclaredColumnsTest extends TestCase
         $this->assertTrue($map->nullable['subject_id']);
         $this->assertTrue($map->nullable['deleted_at']);
         $this->assertFalse($map->nullable['title']);
+        $this->assertSame('id', $map->primaryKey);
+        $this->assertTrue($map->incrementing);
+        $this->assertSame(['title' => true, 'options' => true], $map->fillable);
+        $this->assertSame(['price'], $map->hidden);
+        $this->assertSame('created_at', $map->createdAt);
+        $this->assertSame('updated_at', $map->updatedAt);
+        $this->assertSame('deleted_at', $map->deletedAt);
 
         $this->assertEquals([
             'score' => 'float',
@@ -144,6 +173,22 @@ class DeclaredColumnsTest extends TestCase
             'mutable date' => [MutableDateColumns::class, 'needs a #[Cast] for its [' . Carbon::class . '] type. Dates are typed as [' . CarbonImmutable::class . ']'],
             'enum without values' => [UnitEnumColumns::class, 'The enum column [suit] on [' . UnitEnumColumns::class . '] must be a backed enum'],
             'two database markers' => [TwoDatabaseMarkerColumns::class, 'can have only one of #[DatabaseDefault] and #[DatabaseGenerated].'],
+            'readonly property' => [ReadonlyColumns::class, 'The column [name] on [' . ReadonlyColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
+            'property with a hook' => [HookedColumns::class, 'The column [name] on [' . HookedColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
+            'asymmetric visibility' => [PrivateSetColumns::class, 'The column [name] on [' . PrivateSetColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
+            'two keys' => [TwoKeyColumns::class, '[' . TwoKeyColumns::class . '] can mark only one column with #[PrimaryKey], and both [id] and [code] are marked.'],
+            'nullable key' => [NullableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . NullableKeyColumns::class . '] must be an int or a string that is not nullable.'],
+            'identifier key' => [IdentifierKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . IdentifierKeyColumns::class . '] must be an int or a string'],
+            'decimal key' => [DecimalKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DecimalKeyColumns::class . '] must be an int or a string'],
+            'key with a database default' => [DefaultedKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DefaultedKeyColumns::class . '] cannot be #[DatabaseDefault] or #[DatabaseGenerated].'],
+            'incrementing string key' => [IncrementingTextKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . IncrementingTextKeyColumns::class . '] is a string, and only an int key can be incrementing.'],
+            'fillable generated column' => [FillableGeneratedColumns::class, 'The column [slug] on [' . FillableGeneratedColumns::class . '] is #[DatabaseGenerated], so it cannot be #[Fillable].'],
+            'two creation times' => [TwoCreatedAtColumns::class, '[' . TwoCreatedAtColumns::class . '] can mark only one column with #[CreatedAt], and both [created_at] and [made_at] are marked.'],
+            'two timestamp markers on a column' => [TwoTimestampMarkerColumns::class, 'The column [changed_at] on [' . TwoTimestampMarkerColumns::class . '] can have only one of #[CreatedAt], #[UpdatedAt] and #[DeletedAt].'],
+            'date-only timestamp' => [DateOnlyTimestampColumns::class, 'The #[UpdatedAt] column [updated_on] on [' . DateOnlyTimestampColumns::class . '] must be typed as [' . CarbonImmutable::class . '], without #[Cast] or #[DateOnly].'],
+            'string timestamp' => [StringTimestampColumns::class, 'The #[CreatedAt] column [created_at] on [' . StringTimestampColumns::class . '] must be typed as [' . CarbonImmutable::class . ']'],
+            'generated timestamp' => [GeneratedTimestampColumns::class, 'The #[UpdatedAt] column [updated_at] on [' . GeneratedTimestampColumns::class . '] is written by the model, so it cannot be #[DatabaseGenerated].'],
+            'deletion time that is not nullable' => [RequiredDeletedAtColumns::class, 'The #[DeletedAt] column [deleted_at] on [' . RequiredDeletedAtColumns::class . '] must be nullable'],
         ];
     }
 
@@ -172,31 +217,356 @@ class DeclaredColumnsTest extends TestCase
             'key type property' => [KeyTypeModel::class, 'The $keyType property is not supported on [' . KeyTypeModel::class . '], which declares its columns. The declared type of the key column is the key type.'],
             'refreshes property' => [RefreshesModel::class, 'The $refreshes property is not supported on [' . RefreshesModel::class . '], which declares its columns. Mark each column with #[DatabaseGenerated] instead.'],
             'conversion override' => [OverridingModel::class, 'Overriding getCasts() is not supported on [' . OverridingModel::class . '], which declares its columns. Use a cast class or an accessor instead.'],
-            'nullable key' => [NullableKeyModel::class, 'The key column [id] on [' . NullableKeyColumns::class . '] must be declared as an int or a string that is not nullable.'],
-            'missing key' => [MissingKeyModel::class, 'The model [' . MissingKeyModel::class . '] has the key [code], so [' . PlainColumns::class . '] must declare it. Set $primaryKey to null on a model without a key.'],
-            'float key' => [FloatKeyModel::class, 'The key column [id] on [' . FloatKeyColumns::class . '] must be declared as an int or a string'],
-            'missing timestamps' => [UntimedModel::class, 'uses timestamps, so [' . PlainColumns::class . '] must declare [created_at] as a date. Use the [' . TimestampColumns::class . '] trait there, or set $timestamps to false on the model.'],
-            'missing soft delete column' => [SoftDeletingModel::class, 'uses soft deletes, so [' . PlainColumns::class . '] must declare [deleted_at] as a nullable date. Use the [' . SoftDeleteColumns::class . '] trait there.'],
+            'key property' => [KeyPropertyModel::class, 'The $primaryKey property is not supported on [' . KeyPropertyModel::class . '], which declares its columns. Mark the key column with #[PrimaryKey] on [' . PlainColumns::class . '] instead.'],
+            'incrementing property' => [IncrementingPropertyModel::class, 'The $incrementing property is not supported on [' . IncrementingPropertyModel::class . '], which declares its columns. An int key is incrementing unless it is marked #[PrimaryKey(incrementing: false)].'],
+            'fillable property' => [FillablePropertyModel::class, 'The $fillable property is not supported on [' . FillablePropertyModel::class . '], which declares its columns. Mark each column with #[Fillable] on [' . PlainColumns::class . '] instead.'],
+            'guarded property' => [GuardedPropertyModel::class, 'The $guarded property is not supported on [' . GuardedPropertyModel::class . ']'],
+            'hidden property' => [HiddenPropertyModel::class, 'The $hidden property is not supported on [' . HiddenPropertyModel::class . '], which declares its columns. Mark each column with #[Hidden] on [' . PlainColumns::class . '] instead.'],
+            'timestamps property' => [TimestampsPropertyModel::class, 'The $timestamps property is not supported on [' . TimestampsPropertyModel::class . '], which declares its columns. Mark the columns with #[CreatedAt] and #[UpdatedAt] on [' . PlainColumns::class . '] instead.'],
+            'creation time constant' => [CreatedAtConstantModel::class, 'The CREATED_AT constant is not supported on [' . CreatedAtConstantModel::class . '], which declares its columns. Mark the column with #[CreatedAt] on [' . PlainColumns::class . '] instead.'],
+            'update time constant' => [UpdatedAtConstantModel::class, 'The UPDATED_AT constant is not supported on [' . UpdatedAtConstantModel::class . ']'],
+            'deletion time constant' => [DeletedAtConstantModel::class, 'The DELETED_AT constant is not supported on [' . DeletedAtConstantModel::class . '], which declares its columns. Mark the column with #[DeletedAt] on [' . PlainColumns::class . '] instead.'],
+            'soft deletes without a marked column' => [SoftDeletingModel::class, 'uses soft deletes, so [' . PlainColumns::class . '] must mark a column with #[DeletedAt]. Use the [' . SoftDeleteColumns::class . '] trait there.'],
+            'marked deletion time without soft deletes' => [HardDeletingModel::class, '[' . ArticleColumns::class . '] marks [deleted_at] with #[DeletedAt], so the model [' . HardDeletingModel::class . '] must use the [' . SoftDeletes::class . '] trait.'],
+            'fillable method that is no accessor' => [FillableHelperModel::class, 'The #[Fillable] method [' . FillableHelperModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
+            'fillable accessor that may be null' => [FillableNullableAccessorModel::class, 'The #[Fillable] method [' . FillableNullableAccessorModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
+            'fillable accessor of a column' => [FillableColumnAccessorModel::class, 'The #[Fillable] method [' . FillableColumnAccessorModel::class . '::name()] names the column [name]. Mark the column on [' . PlainColumns::class . '] instead.'],
         ];
     }
 
-    public function testModelsThatLeaveTheirColumnsToTheColumnsClassAreAccepted(): void
+    public function testWritesStoreTheFormTheTypeNames(): void
+    {
+        $article = new ArticleModel;
+
+        $article->subject_id = 5;
+        $article->title = 'First';
+        $article->is_draft = true;
+        $article->score = 4;
+        $article->price = '199.5';
+        $article->status = Status::Draft;
+        $article->options = ['featured' => true];
+        $article->subject_id = null;
+
+        $this->assertSame([
+            'subject_id' => null,
+            'title' => 'First',
+            'is_draft' => true,
+            'score' => 4.0,
+            'price' => '199.50',
+            'status' => 'draft',
+            'options' => '{"featured":true}',
+        ], $article->getAttributes());
+
+        $this->assertSame(Status::Draft, $article->status);
+        $this->assertSame(['featured' => true], $article->options);
+    }
+
+    #[DataProvider('rejectedWrites')]
+    public function testWritesOfAnotherTypeAreRejected(string $column, mixed $value, string $accepts, string $given): void
+    {
+        $article = new ArticleModel;
+
+        try {
+            $article->{$column} = $value;
+            $this->fail("Writing [{$column}] should have been rejected.");
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame(
+                sprintf('The column [%s] on [%s] accepts [%s], but [%s] was given.', $column, ArticleModel::class, $accepts, $given),
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertArrayNotHasKey($column, $article->getAttributes());
+    }
+
+    /**
+     * @return array<string, array{string, mixed, string, string}>
+     */
+    public static function rejectedWrites(): array
+    {
+        return [
+            'numeric string to int' => ['views', '180', 'int', 'string'],
+            'bool to int' => ['views', true, 'int', 'bool'],
+            'float to int' => ['views', 1.5, 'int', 'float'],
+            'int to string' => ['title', 100, 'string', 'int'],
+            'int to bool' => ['is_draft', 1, 'bool', 'int'],
+            'numeric string to float' => ['score', '4.5', 'float', 'string'],
+            'JSON text to array' => ['options', '["featured"]', 'array', 'string'],
+            'object to array' => ['options', new stdClass, 'array', 'stdClass'],
+            'text to date' => ['published_at', '2026-01-05 09:00:00', 'DateTimeInterface', 'string'],
+            'empty text to date' => ['published_at', '', 'DateTimeInterface', 'string'],
+            'text to day' => ['reviewed_on', '2026-01-05', 'DateTimeInterface', 'string'],
+            'float to decimal' => ['price', 199.5, 'string', 'float'],
+            'int to decimal' => ['price', 199, 'string', 'int'],
+            'backing value to enum' => ['status', 'draft', Status::class, 'string'],
+            'another enum to enum' => ['status', Mood::Calm, Status::class, Mood::class],
+        ];
+    }
+
+    public function testNullIsRejectedForColumnsThatAreNotNullable(): void
+    {
+        $article = new ArticleModel;
+
+        foreach (['title', 'status', 'price'] as $column) {
+            try {
+                $article->{$column} = null;
+                $this->fail("Writing null to [{$column}] should have been rejected.");
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame("The column [{$column}] on [" . ArticleModel::class . '] is not nullable.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testDecimalsThatAreNotNumbersAreRejected(): void
+    {
+        $article = new ArticleModel;
+
+        $this->expectException(MathException::class);
+
+        $article->price = 'free';
+    }
+
+    public function testDateOnlyColumnsKeepTheCallersDay(): void
+    {
+        $article = new ArticleModel;
+
+        $article->reviewed_on = CarbonImmutable::parse('2026-01-05 00:30:00', 'Asia/Tokyo');
+
+        $this->assertSame('2026-01-05', $article->getAttributes()['reviewed_on']);
+        $this->assertSame('2026-01-05 00:00:00', $article->reviewed_on->format('Y-m-d H:i:s'));
+    }
+
+    public function testNamesThatAreNotColumnsCannotBeWritten(): void
+    {
+        $article = new ArticleModel;
+
+        try {
+            $article->titel = 'First';
+            $this->fail('An undeclared name was written.');
+        } catch (LogicException $exception) {
+            $this->assertSame('The attribute [titel] is not a column of [' . ArticleModel::class . '].', $exception->getMessage());
+        }
+
+        try {
+            $article->forceFill(['options->code' => 'HV']);
+            $this->fail('A JSON path was written on a model.');
+        } catch (LogicException $exception) {
+            $this->assertSame('The JSON path [options->code] cannot be written on [' . ArticleModel::class . ']. Assign the whole value of [options], or update the path with a query.', $exception->getMessage());
+        }
+
+        $this->expectException(LogicException::class);
+
+        (new ArticleModel)->forceFill(['titel' => 'First']);
+    }
+
+    public function testGeneratedColumnsCannotBeWritten(): void
+    {
+        $article = new ArticleModel;
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The column [slug] on [' . ArticleModel::class . '] is generated by the database and cannot be written.');
+
+        $article->slug = 'first';
+    }
+
+    public function testUnsetColumnsThatAreNotNullableCannotBeRead(): void
+    {
+        $article = new ArticleModel;
+
+        $this->assertNull($article->options);
+        $this->assertFalse(isset($article->title));
+        $this->assertNull($article->title ?? null);
+
+        $this->expectException(MissingAttributeException::class);
+
+        $article->title;
+    }
+
+    public function testAccessorsAndMutatorsDecideTheirOwnValues(): void
+    {
+        $profile = new ProfileModel;
+
+        $profile->full_name = 'taylor otwell';
+
+        $this->assertSame('taylor otwell', $profile->getAttributes()['name']);
+        $this->assertSame('Taylor Otwell', $profile->name);
+        $this->assertSame('TO', $profile->initials);
+    }
+
+    public function testAnAccessorDecidesWhetherAnUnsetColumnIsSet(): void
+    {
+        $profile = new ProfileModel;
+
+        $this->assertSame('Untitled', $profile->title);
+        $this->assertTrue(isset($profile->title));
+        $this->assertFalse(isset($profile->summary));
+    }
+
+    public function testTheKeyComesFromTheMarkedColumn(): void
     {
         $this->assertTrue(PlainModel::declaresColumns());
+        $this->assertSame('id', (new PlainModel)->getKeyName());
         $this->assertSame('int', (new PlainModel)->getKeyType());
         $this->assertTrue((new PlainModel)->getIncrementing());
 
         $this->assertSame('string', (new TextKeyModel)->getKeyType());
         $this->assertFalse((new TextKeyModel)->getIncrementing());
 
-        // A pivot settles its timestamp columns on each instance, so its class need not declare them,
-        // and it is found by its foreign keys, so it need not declare a key.
-        $this->assertTrue(KeylessPivot::declaresColumns());
-        $this->assertInstanceOf(KeylessPivot::class, new KeylessPivot);
-
-        $this->assertNull((new KeylessModel)->getKey());
+        $this->assertSame('code', (new AssignedKeyModel)->getKeyName());
+        $this->assertSame('int', (new AssignedKeyModel)->getKeyType());
+        $this->assertFalse((new AssignedKeyModel)->getIncrementing());
 
         $this->assertFalse(UndeclaredModel::declaresColumns());
+    }
+
+    public function testAModelThatMarksNoKeyHasNone(): void
+    {
+        $model = new KeylessModel;
+
+        $this->assertNull($model->getKeyName());
+        $this->assertNull($model->getKey());
+        $this->assertFalse($model->getIncrementing());
+
+        // A pivot is found by its foreign keys, and Pivot's own $incrementing and $guarded are not the model's.
+        $this->assertNull((new KeylessPivot)->getKeyName());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The [' . KeylessModel::class . '] model has no key, so it has no qualified key name.');
+
+        $model->getQualifiedKeyName();
+    }
+
+    public function testTimestampsComeFromTheMarkedColumns(): void
+    {
+        $plain = new PlainModel;
+
+        $this->assertFalse($plain->usesTimestamps());
+        $this->assertFalse($plain->hasUpdateTimestamp());
+        $this->assertNull($plain->getCreatedAtColumn());
+        $this->assertNull($plain->getUpdatedAtColumn());
+        $this->assertTrue(PlainModel::isIgnoringTouch());
+
+        $renamed = new RenamedTimestampModel;
+
+        $this->assertTrue($renamed->usesTimestamps());
+        $this->assertNull($renamed->getCreatedAtColumn());
+        $this->assertSame('changed_at', $renamed->getUpdatedAtColumn());
+        $this->assertFalse(RenamedTimestampModel::isIgnoringTouch());
+        $this->assertSame('removed_at', $renamed->getDeletedAtColumn());
+
+        $article = new ArticleModel;
+
+        $this->assertSame('created_at', $article->getCreatedAtColumn());
+        $this->assertSame('updated_at', $article->getUpdatedAtColumn());
+        $this->assertSame('deleted_at', $article->getDeletedAtColumn());
+    }
+
+    public function testAColumnNamedLikeATimestampIsNotADateUnlessItIsMarked(): void
+    {
+        $model = new RenamedTimestampModel;
+        $model->setRawAttributes(['id' => 1, 'created_at' => 'spring'], true);
+
+        $model->created_at = 'summer';
+
+        $this->assertTrue($model->isDirty('created_at'));
+    }
+
+    public function testAnUnserializedModelKnowsWhatItsColumnsDeclare(): void
+    {
+        $serialized = serialize(new ArticleModel);
+
+        // As in a worker that has not used the class yet.
+        Model::flushState();
+
+        $model = unserialize($serialized);
+
+        $this->assertTrue($model->isFillable('title'));
+        $this->assertSame('deleted_at', $model->getDeletedAtColumn());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('setKeyName() is not supported on [' . ArticleModel::class . '], which declares its columns.');
+
+        $model->setKeyName('title');
+    }
+
+    public function testADeclaredPivotHasTimestampsWhenItMarksThem(): void
+    {
+        // Any other pivot has them only when it is given their values.
+        $pivot = StampedPivot::fromAttributes(new PlainModel, ['article_id' => 1], 'article_tag');
+
+        $this->assertTrue($pivot->usesTimestamps());
+        $this->assertSame('created_at', $pivot->getCreatedAtColumn());
+        $this->assertSame('updated_at', $pivot->getUpdatedAtColumn());
+    }
+
+    public function testOnlyMarkedNamesAreFillable(): void
+    {
+        $model = new ArticleModel;
+
+        $this->assertSame(['title', 'options', 'headline', 'summary'], $model->getFillable());
+        $this->assertTrue($model->isFillable('title'));
+        $this->assertTrue($model->isFillable('headline'));
+        $this->assertFalse($model->isFillable('price'));
+        $this->assertSame(['*'], $model->getGuarded());
+
+        $model->fill(['title' => 'First', 'headline' => 'second']);
+
+        $this->assertSame('SECOND', $model->title);
+
+        try {
+            $model->fill(['title' => 'Third', 'price' => '1.00', 'views' => 3]);
+            $this->fail('The attributes that are not fillable were not rejected.');
+        } catch (MassAssignmentException $exception) {
+            $this->assertSame('The attributes [price, views] are not marked #[Fillable] on [' . ArticleModel::class . '], so they cannot be mass assigned.', $exception->getMessage());
+        }
+
+        // A pivot's open guard does not make an unmarked column fillable.
+        $this->assertFalse((new KeylessPivot)->isFillable('name'));
+        $this->assertSame(['*'], (new KeylessPivot)->getGuarded());
+    }
+
+    public function testAFillableAccessorWithoutASetterCannotBeAssigned(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The #[Fillable] accessor for [summary] on [' . ArticleModel::class . '] has no setter, so nothing can be assigned to it.');
+
+        (new ArticleModel)->fill(['summary' => 'Short']);
+    }
+
+    public function testMarkedColumnsAreHidden(): void
+    {
+        $model = (new ArticleModel)->forceFill(['title' => 'First', 'price' => '1.00']);
+
+        $this->assertSame(['price'], $model->getHidden());
+        $this->assertSame(['title' => 'First'], $model->attributesToArray());
+    }
+
+    /**
+     * @param Closure(PlainModel): mixed $change
+     */
+    #[DataProvider('perInstanceSetters')]
+    public function testSettersOfOneInstanceAreRejected(Closure $change, string $message): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($message . '() is not supported on [' . PlainModel::class . '], which declares its columns.');
+
+        $change(new PlainModel);
+    }
+
+    /**
+     * @return array<string, array{Closure(PlainModel): mixed, string}>
+     */
+    public static function perInstanceSetters(): array
+    {
+        return [
+            'key name' => [fn (PlainModel $model) => $model->setKeyName('name'), 'setKeyName'],
+            'key type' => [fn (PlainModel $model) => $model->setKeyType('string'), 'setKeyType'],
+            'incrementing' => [fn (PlainModel $model) => $model->setIncrementing(false), 'setIncrementing'],
+            'fillable' => [fn (PlainModel $model) => $model->fillable(['name']), 'fillable'],
+            'merged fillable' => [fn (PlainModel $model) => $model->mergeFillable(['name']), 'mergeFillable'],
+            'guarded' => [fn (PlainModel $model) => $model->guard([]), 'guard'],
+            'merged guarded' => [fn (PlainModel $model) => $model->mergeGuarded(['name']), 'mergeGuarded'],
+        ];
     }
 }
 
@@ -245,15 +615,19 @@ class ArticleColumns extends BaseArticleColumns
     use SoftDeleteColumns;
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
+    #[Fillable]
     public string $title;
 
     public bool $is_draft;
 
+    #[Fillable]
     public ?array $options;
 
     #[Decimal(2)]
+    #[Hidden]
     public string $price;
 
     public Status $status;
@@ -374,8 +748,116 @@ class TwoDatabaseMarkerColumns extends Columns
     public int $votes;
 }
 
+class ReadonlyColumns extends Columns
+{
+    public readonly string $name;
+}
+
+class HookedColumns extends Columns
+{
+    public string $name {
+        get => 'Taylor';
+    }
+}
+
+class PrivateSetColumns extends Columns
+{
+    public private(set) string $name;
+}
+
+class TwoKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    #[PrimaryKey]
+    public string $code;
+}
+
+class NullableKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    public ?int $id;
+}
+
+class IdentifierKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    public int|string $id;
+}
+
+class DecimalKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Decimal(0)]
+    public string $id;
+}
+
+class DefaultedKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    #[DatabaseDefault]
+    public string $id;
+}
+
+class IncrementingTextKeyColumns extends Columns
+{
+    #[PrimaryKey(incrementing: true)]
+    public string $id;
+}
+
+class FillableGeneratedColumns extends Columns
+{
+    #[Fillable]
+    #[DatabaseGenerated]
+    public string $slug;
+}
+
+class TwoCreatedAtColumns extends Columns
+{
+    #[CreatedAt]
+    public CarbonImmutable $created_at;
+
+    #[CreatedAt]
+    public CarbonImmutable $made_at;
+}
+
+class TwoTimestampMarkerColumns extends Columns
+{
+    #[CreatedAt]
+    #[UpdatedAt]
+    public CarbonImmutable $changed_at;
+}
+
+class DateOnlyTimestampColumns extends Columns
+{
+    #[UpdatedAt]
+    #[DateOnly]
+    public CarbonImmutable $updated_on;
+}
+
+class StringTimestampColumns extends Columns
+{
+    #[CreatedAt]
+    public string $created_at;
+}
+
+class GeneratedTimestampColumns extends Columns
+{
+    #[UpdatedAt]
+    #[DatabaseGenerated]
+    public CarbonImmutable $updated_at;
+}
+
+class RequiredDeletedAtColumns extends Columns
+{
+    #[DeletedAt]
+    public CarbonImmutable $deleted_at;
+}
+
 class PlainColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 
     public string $name;
@@ -386,31 +868,129 @@ class KeylessColumns extends Columns
     public string $name;
 }
 
-class NullableKeyColumns extends Columns
+class ProfileColumns extends Columns
 {
-    public ?int $id;
-}
+    public string $name;
 
-class FloatKeyColumns extends Columns
-{
-    public float $id;
+    public ?string $title;
+
+    #[DatabaseGenerated]
+    public ?array $summary;
 }
 
 class TextKeyColumns extends Columns
 {
+    #[PrimaryKey]
     public string $id;
+}
+
+class AssignedKeyColumns extends Columns
+{
+    #[PrimaryKey(incrementing: false)]
+    public int $code;
+}
+
+class RenamedTimestampColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    #[UpdatedAt]
+    #[DatabaseDefault]
+    public CarbonImmutable $changed_at;
+
+    #[DeletedAt]
+    public ?CarbonImmutable $removed_at;
+
+    public ?string $created_at;
+}
+
+class StampedPivotColumns extends Columns
+{
+    use TimestampColumns;
+
+    public int $article_id;
+}
+
+#[UseColumns(ArticleColumns::class)]
+class ArticleModel extends Model
+{
+    use SoftDeletes;
+
+    /**
+     * @return Attribute<never, string>
+     */
+    #[Fillable]
+    protected function headline(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['title' => strtoupper($value)]);
+    }
+
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Fillable]
+    protected function summary(): Attribute
+    {
+        return Attribute::make(get: fn (): string => 'summary');
+    }
+}
+
+#[UseColumns(ProfileColumns::class)]
+class ProfileModel extends Model
+{
+    /** @return Attribute<string, never> */
+    protected function name(): Attribute
+    {
+        return Attribute::make(get: fn (string $value): string => ucwords($value));
+    }
+
+    /** @return Attribute<never, string> */
+    protected function fullName(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['name' => $value]);
+    }
+
+    /** @return Attribute<string, never> */
+    protected function initials(): Attribute
+    {
+        return Attribute::make(get: fn (): string => implode('', array_map(
+            static fn (string $word): string => strtoupper($word[0]),
+            explode(' ', $this->attributes['name']),
+        )));
+    }
+
+    /** @return Attribute<string, never> */
+    protected function title(): Attribute
+    {
+        return Attribute::make(get: fn (?string $value): string => $value ?? 'Untitled');
+    }
 }
 
 #[UseColumns(PlainColumns::class)]
 class PlainModel extends Model
 {
-    public bool $timestamps = false;
 }
 
 #[UseColumns(TextKeyColumns::class)]
 class TextKeyModel extends Model
 {
-    public bool $timestamps = false;
+}
+
+#[UseColumns(AssignedKeyColumns::class)]
+class AssignedKeyModel extends Model
+{
+}
+
+#[UseColumns(RenamedTimestampColumns::class)]
+class RenamedTimestampModel extends Model
+{
+    use SoftDeletes;
+}
+
+#[UseColumns(StampedPivotColumns::class)]
+class StampedPivot extends Pivot
+{
 }
 
 #[UseColumns(KeylessColumns::class)]
@@ -421,11 +1001,6 @@ class KeylessPivot extends Pivot
 #[UseColumns(KeylessColumns::class)]
 class KeylessModel extends Model
 {
-    protected ?string $primaryKey = null;
-
-    public bool $incrementing = false;
-
-    public bool $timestamps = false;
 }
 
 class UndeclaredModel extends Model
@@ -468,33 +1043,90 @@ class OverridingModel extends PlainModel
     }
 }
 
-#[UseColumns(NullableKeyColumns::class)]
-class NullableKeyModel extends Model
+class KeyPropertyModel extends PlainModel
+{
+    protected ?string $primaryKey = 'id';
+}
+
+class IncrementingPropertyModel extends PlainModel
+{
+    public bool $incrementing = false;
+}
+
+class FillablePropertyModel extends PlainModel
+{
+    protected array $fillable = ['name'];
+}
+
+class GuardedPropertyModel extends PlainModel
+{
+    protected array $guarded = [];
+}
+
+class HiddenPropertyModel extends PlainModel
+{
+    protected array $hidden = ['name'];
+}
+
+class TimestampsPropertyModel extends PlainModel
 {
     public bool $timestamps = false;
 }
 
-#[UseColumns(FloatKeyColumns::class)]
-class FloatKeyModel extends Model
+class CreatedAtConstantModel extends PlainModel
 {
-    public bool $timestamps = false;
+    public const ?string CREATED_AT = 'made_at';
 }
 
-#[UseColumns(PlainColumns::class)]
-class MissingKeyModel extends Model
+class UpdatedAtConstantModel extends PlainModel
 {
-    protected ?string $primaryKey = 'code';
-
-    public bool $timestamps = false;
+    public const ?string UPDATED_AT = null;
 }
 
-#[UseColumns(PlainColumns::class)]
-class UntimedModel extends Model
+class DeletedAtConstantModel extends PlainModel
 {
+    public const string DELETED_AT = 'removed_at';
 }
 
-#[UseColumns(PlainColumns::class)]
 class SoftDeletingModel extends PlainModel
 {
     use SoftDeletes;
+}
+
+#[UseColumns(ArticleColumns::class)]
+class HardDeletingModel extends Model
+{
+}
+
+class FillableHelperModel extends PlainModel
+{
+    #[Fillable]
+    public function nickname(): string
+    {
+        return 'nickname';
+    }
+}
+
+class FillableNullableAccessorModel extends PlainModel
+{
+    /**
+     * @return null|Attribute<never, string>
+     */
+    #[Fillable]
+    protected function nickname(): ?Attribute
+    {
+        return null;
+    }
+}
+
+class FillableColumnAccessorModel extends PlainModel
+{
+    /**
+     * @return Attribute<string, string>
+     */
+    #[Fillable]
+    protected function name(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): string => $value);
+    }
 }

@@ -254,6 +254,11 @@ trait SoftDeletes
      */
     public function getDeletedAtColumn(): string
     {
+        // A model that declares its columns marks the column with #[DeletedAt], which boot requires.
+        if ($columns = static::$columnMaps[static::class] ?? false) {
+            return $columns->deletedAt;
+        }
+
         return defined('static::DELETED_AT') ? static::DELETED_AT : 'deleted_at';
     }
 

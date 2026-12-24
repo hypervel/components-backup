@@ -9,7 +9,6 @@ use DateTime;
 use DateTimeZone;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
-use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
@@ -18,6 +17,8 @@ use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\HasManyThrough;
+use Hypervel\Database\Eloquent\Relations\HasOne;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -33,25 +35,17 @@ use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Carbon;
 use Hypervel\Support\Collection;
-use Hypervel\Support\Exceptions\MathException;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
 use InvalidArgumentException;
 use LogicException;
-use PHPUnit\Framework\Attributes\DataProvider;
-use stdClass;
+use PHPUnit\Framework\Attributes\TestWith;
 
 use function array_keys;
-use function array_map;
 use function date_default_timezone_get;
-use function explode;
-use function implode;
 use function serialize;
-use function sprintf;
 use function strlen;
-use function strtoupper;
-use function ucwords;
 use function unserialize;
 
 class EloquentDeclaredColumnsTest extends DatabaseTestCase
@@ -174,99 +168,6 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         });
     }
 
-    public function testWritesStoreTheFormTheTypeNames(): void
-    {
-        $flight = new Flight;
-
-        $flight->capacity = 180;
-        $flight->number = 'HV100';
-        $flight->is_charter = true;
-        $flight->rating = 4;
-        $flight->price = '199.5';
-        $flight->status = FlightStatus::Boarding;
-        $flight->tags = ['direct' => true];
-        $flight->capacity = null;
-
-        $this->assertSame([
-            'capacity' => null,
-            'number' => 'HV100',
-            'is_charter' => true,
-            'rating' => 4.0,
-            'price' => '199.50',
-            'status' => 'boarding',
-            'tags' => '{"direct":true}',
-        ], $flight->getAttributes());
-
-        $this->assertSame(FlightStatus::Boarding, $flight->status);
-        $this->assertSame(['direct' => true], $flight->tags);
-    }
-
-    #[DataProvider('rejectedWrites')]
-    public function testWritesOfAnotherTypeAreRejected(string $column, mixed $value, string $accepts, string $given): void
-    {
-        $flight = new Flight;
-
-        try {
-            $flight->{$column} = $value;
-            $this->fail("Writing [{$column}] should have been rejected.");
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame(
-                sprintf('The column [%s] on [%s] accepts [%s], but [%s] was given.', $column, Flight::class, $accepts, $given),
-                $exception->getMessage(),
-            );
-        }
-
-        $this->assertArrayNotHasKey($column, $flight->getAttributes());
-    }
-
-    /**
-     * @return array<string, array{string, mixed, string, string}>
-     */
-    public static function rejectedWrites(): array
-    {
-        return [
-            'numeric string to int' => ['capacity', '180', 'int', 'string'],
-            'bool to int' => ['capacity', true, 'int', 'bool'],
-            'float to int' => ['capacity', 1.5, 'int', 'float'],
-            'int to string' => ['number', 100, 'string', 'int'],
-            'int to bool' => ['is_charter', 1, 'bool', 'int'],
-            'numeric string to float' => ['rating', '4.5', 'float', 'string'],
-            'JSON text to array' => ['tags', '["direct"]', 'array', 'string'],
-            'object to array' => ['tags', new stdClass, 'array', 'stdClass'],
-            'text to date' => ['departed_at', '2026-01-05 09:00:00', 'DateTimeInterface', 'string'],
-            'empty text to date' => ['departed_at', '', 'DateTimeInterface', 'string'],
-            'text to day' => ['inspected_on', '2026-01-05', 'DateTimeInterface', 'string'],
-            'float to decimal' => ['price', 199.5, 'string', 'float'],
-            'int to decimal' => ['price', 199, 'string', 'int'],
-            'backing value to enum' => ['status', 'boarding', FlightStatus::class, 'string'],
-            'another enum to enum' => ['status', OtherStatus::Boarding, FlightStatus::class, OtherStatus::class],
-            'numeric string to foreign key' => ['airline_id', '1', 'int', 'string'],
-        ];
-    }
-
-    public function testNullIsRejectedForColumnsThatAreNotNullable(): void
-    {
-        $flight = new Flight;
-
-        foreach (['number', 'status', 'price'] as $column) {
-            try {
-                $flight->{$column} = null;
-                $this->fail("Writing null to [{$column}] should have been rejected.");
-            } catch (InvalidArgumentException $exception) {
-                $this->assertSame("The column [{$column}] on [" . Flight::class . '] is not nullable.', $exception->getMessage());
-            }
-        }
-    }
-
-    public function testDecimalsThatAreNotNumbersAreRejected(): void
-    {
-        $flight = new Flight;
-
-        $this->expectException(MathException::class);
-
-        $flight->price = 'free';
-    }
-
     public function testDatesAreStoredInTheDefaultTimezone(): void
     {
         $flight = new Flight;
@@ -285,63 +186,6 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
             (new DateTime('2026-01-05T09:00:00+09:00'))->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s'),
             $flight->getAttributes()['departed_at'],
         );
-    }
-
-    public function testDateOnlyColumnsKeepTheCallersDay(): void
-    {
-        $flight = new Flight;
-
-        $flight->inspected_on = CarbonImmutable::parse('2026-01-05 00:30:00', 'Asia/Tokyo');
-
-        $this->assertSame('2026-01-05', $flight->getAttributes()['inspected_on']);
-        $this->assertSame('2026-01-05 00:00:00', $flight->inspected_on->format('Y-m-d H:i:s'));
-    }
-
-    public function testNamesThatAreNotColumnsCannotBeWritten(): void
-    {
-        $flight = new Flight;
-
-        try {
-            $flight->capcity = 180;
-            $this->fail('An undeclared name was written.');
-        } catch (LogicException $exception) {
-            $this->assertSame('The attribute [capcity] is not a column of [' . Flight::class . '].', $exception->getMessage());
-        }
-
-        try {
-            $flight->forceFill(['tags->code' => 'HV']);
-            $this->fail('A JSON path was written on a model.');
-        } catch (LogicException $exception) {
-            $this->assertSame('The JSON path [tags->code] cannot be written on [' . Flight::class . ']. Assign the whole value of [tags], or update the path with a query.', $exception->getMessage());
-        }
-
-        $this->expectException(LogicException::class);
-
-        (new Flight)->forceFill(['capcity' => 180]);
-    }
-
-    public function testUnsetColumnsThatAreNotNullableCannotBeRead(): void
-    {
-        $flight = new Flight;
-
-        $this->assertNull($flight->capacity);
-        $this->assertFalse(isset($flight->number));
-        $this->assertNull($flight->number ?? null);
-
-        $this->expectException(MissingAttributeException::class);
-
-        $flight->number;
-    }
-
-    public function testAccessorsAndMutatorsDecideTheirOwnValues(): void
-    {
-        $passenger = new Passenger;
-
-        $passenger->full_name = 'taylor otwell';
-
-        $this->assertSame('taylor otwell', $passenger->getAttributes()['name']);
-        $this->assertSame('Taylor Otwell', $passenger->name);
-        $this->assertSame('TO', $passenger->initials);
     }
 
     public function testDatabaseDefaultsAreReadBackAfterAnInsertThatLeftThemOut(): void
@@ -388,6 +232,8 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertCount(1, $queries);
         $this->assertSame('open', $ticket->status);
         $this->assertFalse($ticket->isDirty());
+        $this->assertSame(36, strlen($ticket->id));
+        $this->assertSame('Lost luggage', Ticket::query()->find($ticket->id)->subject);
     }
 
     public function testSaveOrIgnoreReadsDatabaseDefaultsFromTheInsertItself(): void
@@ -416,25 +262,6 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $flight->increment('votes', 2);
         $this->assertSame(12, $flight->votes);
         $this->assertSame(24, $flight->doubled_votes);
-    }
-
-    public function testGeneratedColumnsCannotBeWritten(): void
-    {
-        $flight = $this->flight();
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The column [doubled_votes] on [' . Flight::class . '] is generated by the database and cannot be written.');
-
-        $flight->doubled_votes = 5;
-    }
-
-    public function testAnAccessorDecidesWhetherAnUnsetColumnIsSet(): void
-    {
-        $report = new Report;
-
-        $this->assertSame('Untitled', $report->title);
-        $this->assertTrue(isset($report->title));
-        $this->assertFalse(isset($report->summary));
     }
 
     public function testSavingAndDirtyChecks(): void
@@ -647,19 +474,6 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         (new Airline)->flightsByUuid()->count();
     }
 
-    public function testTheKeyTypeFollowsTheKeyColumn(): void
-    {
-        $this->assertSame('int', (new Airline)->getKeyType());
-        $this->assertTrue((new Airline)->getIncrementing());
-
-        $ticket = Ticket::query()->create(['subject' => 'Lost luggage']);
-
-        $this->assertSame('string', $ticket->getKeyType());
-        $this->assertFalse($ticket->getIncrementing());
-        $this->assertSame(36, strlen($ticket->id));
-        $this->assertSame('Lost luggage', Ticket::query()->find($ticket->id)->subject);
-    }
-
     public function testSoftDeletes(): void
     {
         $flight = $this->flight();
@@ -673,6 +487,24 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $flight->restore();
         $this->assertNull($flight->deleted_at);
     }
+
+    #[TestWith(['latest'])]
+    #[TestWith(['oldest'])]
+    public function testOrderingByCreationTimeNeedsAMarkedColumn(string $method): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($method . '() needs a column to order by: [' . Note::class . '] marks no column with #[CreatedAt].');
+
+        Note::query()->{$method}();
+    }
+
+    public function testOneOfManyNeedsAKeyOnTheRelatedModel(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ofMany() needs the key of [' . Sighting::class . '] to pick one row when several tie, and the model has none.');
+
+        (new Airline)->latestSighting();
+    }
 }
 
 enum FlightStatus: string
@@ -681,17 +513,14 @@ enum FlightStatus: string
     case Boarding = 'boarding';
 }
 
-enum OtherStatus: string
-{
-    case Boarding = 'boarding';
-}
-
 class AirlineColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
+    #[Fillable]
     public string $name;
 }
 
@@ -700,39 +529,52 @@ class FlightColumns extends Columns
     use SoftDeleteColumns;
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
+    #[Fillable]
     public int $airline_id;
 
+    #[Fillable]
     public string $number;
 
+    #[Fillable]
     public ?int $capacity;
 
+    #[Fillable]
     #[Decimal(2)]
     public string $price;
 
+    #[Fillable]
     public FlightStatus $status;
 
     /** @var null|array<array-key, mixed> */
+    #[Fillable]
     public ?array $tags;
 
     /** @var null|Collection<int, string> */
+    #[Fillable]
     #[Cast(AsCollection::class)]
     public ?Collection $crew;
 
+    #[Fillable]
     public ?float $rating;
 
+    #[Fillable]
     #[DatabaseDefault]
     public bool $is_charter;
 
+    #[Fillable]
     #[DatabaseDefault]
     public int $votes;
 
     #[DatabaseGenerated]
     public int $doubled_votes;
 
+    #[Fillable]
     public ?CarbonImmutable $departed_at;
 
+    #[Fillable]
     #[DateOnly]
     public ?CarbonImmutable $inspected_on;
 }
@@ -741,8 +583,10 @@ class PassengerColumns extends Columns
 {
     use TimestampColumns;
 
+    #[PrimaryKey]
     public int $id;
 
+    #[Fillable]
     public string $name;
 
     #[DatabaseDefault]
@@ -762,30 +606,39 @@ class SeatColumns extends Columns
 
 class NoteColumns extends Columns
 {
+    #[PrimaryKey]
     public int $id;
 
     public string $notable_type;
 
     public int|string $notable_id;
 
+    #[Fillable]
     public string $body;
 }
 
 class TicketColumns extends Columns
 {
+    #[PrimaryKey]
     public string $id;
 
+    #[Fillable]
     public string $subject;
 
     #[DatabaseDefault]
     public string $status;
 }
 
+class SightingColumns extends Columns
+{
+    public int $airline_id;
+
+    public CarbonImmutable $seen_at;
+}
+
 #[UseColumns(AirlineColumns::class)]
 class Airline extends Model
 {
-    protected array $fillable = ['name'];
-
     /** @return HasMany<Flight, $this> */
     public function flights(): HasMany
     {
@@ -804,6 +657,12 @@ class Airline extends Model
         return $this->morphMany(Note::class, 'notable');
     }
 
+    /** @return HasOne<Sighting, $this> */
+    public function latestSighting(): HasOne
+    {
+        return $this->hasOne(Sighting::class)->latestOfMany('seen_at');
+    }
+
     /** @return HasManyThrough<Passenger, Flight, $this> */
     public function passengersByFlight(): HasManyThrough
     {
@@ -815,10 +674,6 @@ class Airline extends Model
 class Flight extends Model
 {
     use SoftDeletes;
-
-    protected array $fillable = [
-        'airline_id', 'number', 'capacity', 'price', 'status', 'tags', 'crew', 'rating', 'is_charter', 'votes', 'departed_at', 'inspected_on',
-    ];
 
     /** @return BelongsTo<Airline, $this> */
     public function airline(): BelongsTo
@@ -842,8 +697,6 @@ class Flight extends Model
 #[UseColumns(PassengerColumns::class)]
 class Passenger extends Model
 {
-    protected array $fillable = ['name'];
-
     /** @return BelongsToMany<Flight, $this, Seat> */
     public function flights(): BelongsToMany
     {
@@ -855,27 +708,6 @@ class Passenger extends Model
     {
         return $this->belongsToMany(Airline::class);
     }
-
-    /** @return Attribute<string, never> */
-    protected function name(): Attribute
-    {
-        return Attribute::make(get: fn (string $value): string => ucwords($value));
-    }
-
-    /** @return Attribute<never, string> */
-    protected function fullName(): Attribute
-    {
-        return Attribute::make(set: fn (string $value): array => ['name' => $value]);
-    }
-
-    /** @return Attribute<string, never> */
-    protected function initials(): Attribute
-    {
-        return Attribute::make(get: fn (): string => implode('', array_map(
-            static fn (string $word): string => strtoupper($word[0]),
-            explode(' ', $this->attributes['name']),
-        )));
-    }
 }
 
 #[UseColumns(SeatColumns::class)]
@@ -883,35 +715,9 @@ class Seat extends Pivot
 {
 }
 
-class ReportColumns extends Columns
-{
-    public int $id;
-
-    public ?string $title;
-
-    #[DatabaseGenerated]
-    public ?array $summary;
-}
-
-#[UseColumns(ReportColumns::class)]
-class Report extends Model
-{
-    public bool $timestamps = false;
-
-    /** @return Attribute<string, never> */
-    protected function title(): Attribute
-    {
-        return Attribute::make(get: fn (?string $value): string => $value ?? 'Untitled');
-    }
-}
-
 #[UseColumns(NoteColumns::class)]
 class Note extends Model
 {
-    public bool $timestamps = false;
-
-    protected array $fillable = ['body'];
-
     /** @return MorphTo<Model, $this> */
     public function notable(): MorphTo
     {
@@ -923,8 +729,9 @@ class Note extends Model
 class Ticket extends Model
 {
     use HasUuids;
+}
 
-    public bool $timestamps = false;
-
-    protected array $fillable = ['subject'];
+#[UseColumns(SightingColumns::class)]
+class Sighting extends Model
+{
 }

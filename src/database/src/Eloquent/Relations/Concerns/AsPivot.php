@@ -82,7 +82,12 @@ trait AsPivot
         $instance = new static;
         $instance->pivotParent = $parent;
         $instance->pivotTimestamps = $timestamps;
-        $instance->timestamps = $instance->shouldUseTimestamps($attributes, $exists);
+
+        // A pivot that declares its columns has timestamps when it marks them. Any other pivot
+        // decides from the columns it was given.
+        if (! static::declaresColumns()) {
+            $instance->timestamps = $instance->shouldUseTimestamps($attributes, $exists);
+        }
 
         // The pivot model is a "dynamic" model since we will set the tables dynamically
         // for the instance. This allows it work for any intermediate tables for the
@@ -110,7 +115,9 @@ trait AsPivot
     {
         $instance = static::fromAttributes($parent, [], $table, $exists);
 
-        $instance->timestamps = $instance->shouldUseTimestamps($attributes, $exists);
+        if (! static::declaresColumns()) {
+            $instance->timestamps = $instance->shouldUseTimestamps($attributes, $exists);
+        }
 
         $original = $instance->getRawOriginal();
 
@@ -123,6 +130,17 @@ trait AsPivot
     }
 
     /**
+     * Determine if the pivot holds a value for a key column of its own, which then identifies its row.
+     */
+    protected function hasOwnKeyValue(): bool
+    {
+        // A pivot that declares its columns has a key only when it marks one.
+        $key = $this->getKeyName();
+
+        return $key !== null && isset($this->attributes[$key]);
+    }
+
+    /**
      * Set the keys for a select query.
      *
      * @param Builder<static> $query
@@ -130,7 +148,7 @@ trait AsPivot
      */
     protected function setKeysForSelectQuery(Builder $query): Builder
     {
-        if (isset($this->attributes[$this->getKeyName()])) {
+        if ($this->hasOwnKeyValue()) {
             return parent::setKeysForSelectQuery($query);
         }
 
@@ -160,7 +178,7 @@ trait AsPivot
      */
     public function delete(): void
     {
-        if (isset($this->attributes[$this->getKeyName()])) {
+        if ($this->hasOwnKeyValue()) {
             parent::delete();
 
             return;
@@ -393,6 +411,11 @@ trait AsPivot
      */
     public function getCreatedAtColumn(): ?string
     {
+        // A pivot that declares its columns marks its own, whatever its relation or parent uses.
+        if ($columns = static::$columnMaps[static::class] ?? false) {
+            return $columns->createdAt;
+        }
+
         if ($this->pivotTimestamps !== null) {
             return $this->pivotTimestamps[0];
         }
@@ -407,6 +430,10 @@ trait AsPivot
      */
     public function getUpdatedAtColumn(): ?string
     {
+        if ($columns = static::$columnMaps[static::class] ?? false) {
+            return $columns->updatedAt;
+        }
+
         if ($this->pivotTimestamps !== null) {
             return $this->pivotTimestamps[1];
         }
@@ -423,7 +450,7 @@ trait AsPivot
      */
     public function getQueueableId(): mixed
     {
-        if (isset($this->attributes[$this->getKeyName()])) {
+        if ($this->hasOwnKeyValue()) {
             $key = parent::getQueueableId();
 
             // A compound ID starts with a column name, never a colon.

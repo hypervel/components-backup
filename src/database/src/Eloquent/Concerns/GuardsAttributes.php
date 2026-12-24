@@ -10,6 +10,7 @@ use Hypervel\Support\Str;
 
 use function array_flip;
 use function array_intersect_key;
+use function array_keys;
 use function array_merge;
 use function array_unique;
 use function array_values;
@@ -52,6 +53,11 @@ trait GuardsAttributes
      */
     public function getFillable(): array
     {
+        // A model that declares its columns marks its fillable names, which are the same for every instance.
+        if (static::$columnMaps[static::class] ?? false) {
+            return array_keys(static::$fillableNames[static::class]);
+        }
+
         return $this->fillable;
     }
 
@@ -63,6 +69,8 @@ trait GuardsAttributes
      */
     public function fillable(array $fillable): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Mark each column with #[Fillable] on its columns class.');
+
         $this->fillable = $fillable;
 
         return $this;
@@ -76,6 +84,8 @@ trait GuardsAttributes
      */
     public function mergeFillable(array $fillable): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Mark each column with #[Fillable] on its columns class.');
+
         if ($fillable === []) {
             return $this;
         }
@@ -110,6 +120,8 @@ trait GuardsAttributes
      */
     public function guard(array $guarded): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Mark each column that may be mass assigned with #[Fillable] on its columns class.');
+
         $this->guarded = $guarded;
 
         return $this;
@@ -123,6 +135,8 @@ trait GuardsAttributes
      */
     public function mergeGuarded(array $guarded): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Mark each column that may be mass assigned with #[Fillable] on its columns class.');
+
         $this->guarded = array_values(array_unique(array_merge($this->guarded, $guarded)));
 
         return $this;
@@ -188,6 +202,12 @@ trait GuardsAttributes
     {
         if (static::isUnguarded()) {
             return true;
+        }
+
+        // The marked names of a model that declares its columns are the whole answer: nothing is guessed
+        // from the guard, which would ask the database for the table's columns.
+        if (static::$columnMaps[static::class] ?? false) {
+            return isset(static::$fillableNames[static::class][$key]);
         }
 
         // If the key is in the "fillable" array, we can of course assume that it's
@@ -302,6 +322,10 @@ trait GuardsAttributes
      */
     protected function fillableFromArray(array $attributes): array
     {
+        if ((static::$columnMaps[static::class] ?? false) && ! static::isUnguarded()) {
+            return array_intersect_key($attributes, static::$fillableNames[static::class]);
+        }
+
         if ($attributes !== [] && ($fillable = $this->getFillable()) !== [] && ! static::isUnguarded()) {
             return array_intersect_key($attributes, array_flip($fillable));
         }

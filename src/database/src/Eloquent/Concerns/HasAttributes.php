@@ -33,13 +33,12 @@ use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\InvalidCastException;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
-use Hypervel\Database\Eloquent\Relations\Relation;
+use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SerializationPass;
 use Hypervel\Database\Eloquent\SerializationPlan;
 use Hypervel\Database\Eloquent\SoftDeletes;
@@ -63,6 +62,7 @@ use InvalidArgumentException;
 use JsonException;
 use LogicException;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionProperty;
@@ -94,7 +94,6 @@ use function constant;
 use function count;
 use function ctype_lower;
 use function date_default_timezone_get;
-use function defined;
 use function enum_exists;
 use function explode;
 use function filter_var;
@@ -409,6 +408,13 @@ trait HasAttributes
     protected static array $columnMaps = [];
 
     /**
+     * The names each model class that declares its columns may mass assign, as keys.
+     *
+     * @var array<class-string, array<string, true>>
+     */
+    protected static array $fillableNames = [];
+
+    /**
      * The built-in conversion of each declared column a model class reads without an accessor.
      *
      * @var array<class-string, array<string, int>>
@@ -595,11 +601,15 @@ trait HasAttributes
 
         $this->casts = $columns->casts;
         $this->refreshes = $columns->databaseGenerated;
+        $this->primaryKey = $columns->primaryKey;
+        $this->incrementing = $columns->incrementing;
+        $this->hidden = $columns->hidden;
+        $this->timestamps = $columns->createdAt !== null || $columns->updatedAt !== null;
+        // Pivot opens its guard, and nothing reads the guard of a model whose fillable names are marked.
+        $this->guarded = ['*'];
 
-        // The key column's declared type is the key type, and only an integer key can be incrementing.
-        if (($kind = $columns->kinds[$this->primaryKey ?? ''] ?? null) !== null) {
-            $this->keyType = $kind === ColumnMap::INT ? 'int' : 'string';
-            $this->incrementing = $this->incrementing && $kind === ColumnMap::INT;
+        if ($columns->primaryKey !== null) {
+            $this->keyType = $columns->kinds[$columns->primaryKey] === ColumnMap::INT ? 'int' : 'string';
         }
 
         static::$declaredCasts[static::class] ??= $columns->casts;
@@ -626,6 +636,7 @@ trait HasAttributes
 
             if ($map !== false) {
                 self::ensureModelSuitsDeclaredColumns($map, $columns);
+                static::$fillableNames[static::class] = $map->fillable + self::fillableMethodNames($map, $columns);
             }
 
             static::$columnMaps[static::class] = $map;
@@ -645,6 +656,18 @@ trait HasAttributes
     }
 
     /**
+     * Ensure a setter of one instance is not used for a setting the model's columns class declares.
+     *
+     * @throws LogicException
+     */
+    protected function ensureColumnsAreNotDeclared(string $method, string $replacement): void
+    {
+        if (static::$columnMaps[static::class] ?? false) {
+            throw new LogicException(sprintf('%s() is not supported on [%s], which declares its columns. %s', $method, static::class, $replacement));
+        }
+    }
+
+    /**
      * Ensure the model class leaves to its columns class everything that class declares.
      *
      * @param class-string $columns
@@ -659,10 +682,30 @@ trait HasAttributes
             'casts' => "Declare each column's type on [{$columns}] instead.",
             'keyType' => 'The declared type of the key column is the key type.',
             'refreshes' => 'Mark each column with #[DatabaseGenerated] instead.',
+            'primaryKey' => "Mark the key column with #[PrimaryKey] on [{$columns}] instead. A model without a key marks none.",
+            'incrementing' => 'An int key is incrementing unless it is marked #[PrimaryKey(incrementing: false)].',
+            'fillable' => "Mark each column with #[Fillable] on [{$columns}] instead.",
+            'guarded' => "Mark each column that may be mass assigned with #[Fillable] on [{$columns}] instead.",
+            'hidden' => "Mark each column with #[Hidden] on [{$columns}] instead.",
+            'timestamps' => "Mark the columns with #[CreatedAt] and #[UpdatedAt] on [{$columns}] instead. A model that marks neither has no timestamps.",
         ] as $property => $replacement) {
-            if ((new ReflectionProperty($class, $property))->getDeclaringClass()->getName() !== self::class) {
+            $declarer = (new ReflectionProperty($class, $property))->getDeclaringClass()->getName();
+
+            // Pivot sets defaults of its own for $incrementing and $guarded.
+            if ($declarer !== self::class && $declarer !== Pivot::class) {
                 throw new LogicException("The \${$property} property is not supported on [{$class}], which declares its columns. {$replacement}");
             }
+        }
+
+        foreach (['CREATED_AT' => 'CreatedAt', 'UPDATED_AT' => 'UpdatedAt'] as $constant => $marker) {
+            if ((new ReflectionClassConstant($class, $constant))->getDeclaringClass()->getName() !== self::class) {
+                throw new LogicException("The {$constant} constant is not supported on [{$class}], which declares its columns. Mark the column with #[{$marker}] on [{$columns}] instead.");
+            }
+        }
+
+        // Neither the model nor the soft delete trait declares this one.
+        if ((new ReflectionClass($class))->hasConstant('DELETED_AT')) {
+            throw new LogicException("The DELETED_AT constant is not supported on [{$class}], which declares its columns. Mark the column with #[DeletedAt] on [{$columns}] instead.");
         }
 
         if (! static::inheritsModelMethods(['casts'])) {
@@ -675,49 +718,82 @@ trait HasAttributes
             }
         }
 
-        $defaults = (new ReflectionClass($class))->getDefaultProperties();
-        $traits = class_uses_recursive($class);
-        $key = $defaults['primaryKey'];
+        $softDeletes = isset(class_uses_recursive($class)[SoftDeletes::class]);
 
-        if ($key !== null) {
-            if (! isset($map->kinds[$key])) {
-                // A pivot is found by its foreign keys, so a key column of its own is optional.
-                if (! isset($traits[AsPivot::class])) {
-                    throw new LogicException("The model [{$class}] has the key [{$key}], so [{$columns}] must declare it. Set \$primaryKey to null on a model without a key.");
-                }
-            } elseif ($map->nullable[$key] || ! in_array($map->kinds[$key], [ColumnMap::INT, ColumnMap::STRING], true)) {
-                throw new LogicException("The key column [{$key}] on [{$columns}] must be declared as an int or a string that is not nullable.");
-            }
+        if ($softDeletes && $map->deletedAt === null) {
+            throw new LogicException(sprintf(
+                'The model [%s] uses soft deletes, so [%s] must mark a column with #[DeletedAt]. Use the [%s] trait there.',
+                $class,
+                $columns,
+                SoftDeleteColumns::class,
+            ));
         }
 
-        // A pivot, like any class with timestamp getters of its own, settles its timestamp columns on each instance.
-        if ($defaults['timestamps'] && static::inheritsModelMethods(['usesTimestamps', 'getCreatedAtColumn', 'getUpdatedAtColumn'])) {
-            foreach ([static::CREATED_AT, static::UPDATED_AT] as $column) {
-                if ($column !== null && ! in_array($map->kinds[$column] ?? null, [ColumnMap::DATETIME, ColumnMap::CAST], true)) {
-                    throw new LogicException(sprintf(
-                        'The model [%s] uses timestamps, so [%s] must declare [%s] as a date. Use the [%s] trait there, or set $timestamps to false on the model.',
-                        $class,
-                        $columns,
-                        $column,
-                        TimestampColumns::class,
-                    ));
-                }
-            }
+        if (! $softDeletes && $map->deletedAt !== null) {
+            throw new LogicException(sprintf(
+                '[%s] marks [%s] with #[DeletedAt], so the model [%s] must use the [%s] trait.',
+                $columns,
+                $map->deletedAt,
+                $class,
+                SoftDeletes::class,
+            ));
         }
+    }
 
-        if (isset($traits[SoftDeletes::class])) {
-            $column = defined('static::DELETED_AT') ? static::DELETED_AT : 'deleted_at';
+    /**
+     * Get the names the model's #[Fillable] accessor methods add to its fillable columns, as keys.
+     *
+     * Only the declarations are read. Whether an accessor has a setter is known once it is called,
+     * so that is checked when the name is first written.
+     *
+     * @param class-string $columns
+     * @return array<string, true>
+     *
+     * @throws LogicException
+     */
+    private static function fillableMethodNames(ColumnMap $map, string $columns): array
+    {
+        $names = [];
 
-            if (! ($map->nullable[$column] ?? false) || ! in_array($map->kinds[$column], [ColumnMap::DATETIME, ColumnMap::CAST], true)) {
+        foreach ((new ReflectionClass(static::class))->getMethods() as $method) {
+            // The base model's own methods carry no marker, and they are most of the list.
+            if ($method->class === self::class || $method->getAttributes(Fillable::class) === []) {
+                continue;
+            }
+
+            $returnType = $method->getReturnType();
+
+            if ($method->isStatic()
+                || $method->isPrivate()
+                || $method->getNumberOfRequiredParameters() > 0
+                || ! $returnType instanceof ReflectionNamedType
+                || $returnType->allowsNull()
+                || $returnType->getName() !== Attribute::class) {
                 throw new LogicException(sprintf(
-                    'The model [%s] uses soft deletes, so [%s] must declare [%s] as a nullable date. Use the [%s] trait there.',
-                    $class,
-                    $columns,
-                    $column,
-                    SoftDeleteColumns::class,
+                    'The #[Fillable] method [%s::%s()] must be a public or protected instance method without required parameters that returns [%s].',
+                    static::class,
+                    $method->name,
+                    Attribute::class,
                 ));
             }
+
+            // The same spelling the accessor is found under.
+            $name = lcfirst(static::$snakeAttributes ? StrCache::snake($method->name) : $method->name);
+
+            if (isset($map->kinds[$name])) {
+                throw new LogicException(sprintf(
+                    'The #[Fillable] method [%s::%s()] names the column [%s]. Mark the column on [%s] instead.',
+                    static::class,
+                    $method->name,
+                    $name,
+                    $columns,
+                ));
+            }
+
+            $names[$name] = true;
         }
+
+        return $names;
     }
 
     /**
@@ -745,9 +821,14 @@ trait HasAttributes
             return;
         }
 
-        throw str_contains($key, '->')
-            ? $this->jsonPathWriteError($key)
-            : new LogicException(sprintf('The attribute [%s] is not a column of [%s].', $key, static::class));
+        if (str_contains($key, '->')) {
+            throw $this->jsonPathWriteError($key);
+        }
+
+        // A name that is fillable, is not a column and has no set mutator comes from a marked accessor.
+        throw new LogicException(isset(static::$fillableNames[static::class][$key])
+            ? sprintf('The #[Fillable] accessor for [%s] on [%s] has no setter, so nothing can be assigned to it.', $key, static::class)
+            : sprintf('The attribute [%s] is not a column of [%s].', $key, static::class));
     }
 
     /**
@@ -2636,8 +2717,9 @@ trait HasAttributes
 
             if ($kind !== null) {
                 // While the model uses timestamps its timestamp columns are dates, whatever their cast.
+                // A model that declares its columns marks them, and a marked column is always a date.
                 if ($value !== null
-                    && ($kind === 'date' || (($key === static::UPDATED_AT || $key === static::CREATED_AT) && $this->usesTimestamps()))) {
+                    && ($kind === 'date' || (! $columns && ($key === static::UPDATED_AT || $key === static::CREATED_AT) && $this->usesTimestamps()))) {
                     $value = $this->fromDateTime($value);
                 }
 
@@ -4145,9 +4227,10 @@ trait HasAttributes
         }
 
         // While the model uses timestamps its timestamp columns are dates, whatever their cast.
+        // A model that declares its columns marks them, and a marked column is always a date.
         if ($kind === null
             ? $this->isDateAttribute($key) || $this->isDateCastableWithCustomFormat($key)
-            : $kind === 'date' || (($key === static::UPDATED_AT || $key === static::CREATED_AT) && $this->usesTimestamps())) {
+            : $kind === 'date' || (($key === static::UPDATED_AT || $key === static::CREATED_AT) && $this->usesTimestamps() && ! (static::$columnMaps[static::class] ?? false))) {
             // A stored UTC timestamp, null and '' each convert to themselves, and the two values already differ.
             // serializeStoredDate() accepts only such timestamps.
             if (is_string($attribute)

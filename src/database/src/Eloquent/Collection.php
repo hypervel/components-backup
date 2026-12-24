@@ -347,7 +347,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw new MissingAttributeException($item, $item->getKeyName());
+                throw $this->missingKeyError($item);
             }
 
             $modelKeys[$collectionKey] = $key;
@@ -762,7 +762,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw new MissingAttributeException($item, $item->getKeyName());
+                throw $this->missingKeyError($item);
             }
 
             $modelKeys[$collectionKey] = $key;
@@ -1000,6 +1000,18 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         return $dictionary;
+    }
+
+    /**
+     * Create the exception for a model whose key a query needs and that has none.
+     */
+    private function missingKeyError(Model $model): LogicException|MissingAttributeException
+    {
+        $keyName = $model->getKeyName();
+
+        return $keyName === null
+            ? new LogicException('No primary key defined on model.')
+            : new MissingAttributeException($model, $keyName);
     }
 
     /**
@@ -1317,7 +1329,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw new MissingAttributeException($item, $item->getKeyName());
+                throw $this->missingKeyError($item);
             }
 
             $modelKeys[] = $key;

@@ -539,6 +539,34 @@ class Builder implements BuilderContract
     }
 
     /**
+     * Get the creation time column latest() and oldest() order by when they are given no column.
+     *
+     * @throws LogicException
+     */
+    protected function creationTimeColumn(string $method): string
+    {
+        $column = $this->model->getCreatedAtColumn();
+
+        if ($column === null) {
+            // A model that declares its columns has no creation time unless it marks one. Other models
+            // keep the old fallback until they declare theirs.
+            if ($this->model::declaresColumns()) {
+                throw new LogicException(sprintf(
+                    '%s() needs a column to order by: [%s] marks no column with #[CreatedAt].',
+                    $method,
+                    $this->model::class,
+                ));
+            }
+
+            $column = 'created_at';
+        }
+
+        return ! empty($this->query->joins) && empty($this->query->unions) && is_string($this->query->from)
+            ? $this->qualifyColumn($column)
+            : $column;
+    }
+
+    /**
      * Add an "order by" clause for a timestamp to the query.
      *
      * @param null|Closure|Builder<*>|QueryBuilder|Relation<*, *, *>|Expression|string $column
@@ -546,13 +574,7 @@ class Builder implements BuilderContract
      */
     public function latest(Closure|self|QueryBuilder|Relation|Expression|string|null $column = null): static
     {
-        if (is_null($column)) {
-            $column = $this->model->getCreatedAtColumn() ?? 'created_at';
-
-            if (! empty($this->query->joins) && empty($this->query->unions) && is_string($this->query->from)) {
-                $column = $this->qualifyColumn($column);
-            }
-        }
+        $column ??= $this->creationTimeColumn(__FUNCTION__);
 
         $this->query->latest($column);
 
@@ -567,13 +589,7 @@ class Builder implements BuilderContract
      */
     public function oldest(Closure|self|QueryBuilder|Relation|Expression|string|null $column = null): static
     {
-        if (is_null($column)) {
-            $column = $this->model->getCreatedAtColumn() ?? 'created_at';
-
-            if (! empty($this->query->joins) && empty($this->query->unions) && is_string($this->query->from)) {
-                $column = $this->qualifyColumn($column);
-            }
-        }
+        $column ??= $this->creationTimeColumn(__FUNCTION__);
 
         $this->query->oldest($column);
 

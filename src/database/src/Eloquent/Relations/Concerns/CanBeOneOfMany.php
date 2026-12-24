@@ -11,6 +11,7 @@ use Hypervel\Database\Query\JoinClause;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection;
 use InvalidArgumentException;
+use LogicException;
 
 use function array_key_exists;
 use function array_key_last;
@@ -19,6 +20,7 @@ use function debug_backtrace;
 use function in_array;
 use function is_null;
 use function is_string;
+use function sprintf;
 use function str_contains;
 use function strtolower;
 
@@ -90,6 +92,14 @@ trait CanBeOneOfMany
         );
 
         $keyName = $this->query->getModel()->getKeyName();
+
+        // Rows that tie on the given columns are told apart by their key.
+        if ($keyName === null) {
+            throw new LogicException(sprintf(
+                'ofMany() needs the key of [%s] to pick one row when several tie, and the model has none.',
+                $this->query->getModel()::class,
+            ));
+        }
 
         $columns = is_string($column) ? [
             $column => $aggregate,
