@@ -136,6 +136,39 @@ class ImplicitModelRouteBindingTest extends TestCase
         $this->getJson("/page/{$value}")->assertNotFound();
     }
 
+    #[TestWith(['abc'])]
+    #[TestWith(['01.5'])]
+    #[TestWith(['+1.5'])]
+    #[TestWith(['1.'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['1e3'])]
+    public function testARouteValueThatIsNotAPlainNumberIsNotFoundForAFloatParameter(string $value): void
+    {
+        Route::get('/price/{price}', fn (float $price) => ['price' => $price]);
+        Route::get('/rate/{rate?}', fn (?float $rate = null) => ['rate' => $rate]);
+
+        $this->getJson('/price/12.50')->assertOk()->assertExactJson(['price' => 12.5]);
+        $this->getJson('/price/-3')->assertOk()->assertExactJson(['price' => -3]);
+        $this->getJson("/price/{$value}")->assertNotFound();
+
+        $this->getJson('/rate')->assertOk()->assertExactJson(['rate' => null]);
+        $this->getJson("/rate/{$value}")->assertNotFound();
+    }
+
+    #[TestWith(['true'])]
+    #[TestWith(['false'])]
+    #[TestWith(['yes'])]
+    #[TestWith(['2'])]
+    #[TestWith(['01'])]
+    public function testARouteValueThatIsNotOneOrZeroIsNotFoundForABoolParameter(string $value): void
+    {
+        Route::get('/active/{active}', fn (bool $active) => ['active' => $active]);
+
+        $this->getJson('/active/1')->assertOk()->assertExactJson(['active' => true]);
+        $this->getJson('/active/0')->assertOk()->assertExactJson(['active' => false]);
+        $this->getJson("/active/{$value}")->assertNotFound();
+    }
+
     public function testAModelTypedClosureParameterIsRejected(): void
     {
         Route::get('/user/{user}', fn (ImplicitBindingUser $user) => $user); // @phpstan-ignore hypervel.routeModelParameter (The test checks that the action is rejected.)

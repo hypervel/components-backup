@@ -13,6 +13,8 @@ use ReflectionNamedType;
 use ReflectionParameter;
 
 use function is_a;
+use function is_finite;
+use function preg_match;
 use function sprintf;
 
 /**
@@ -21,11 +23,12 @@ use function sprintf;
 final readonly class RouteActionParameters
 {
     /**
-     * Marks a plain int parameter, whose route value is checked to be a whole number.
+     * The scalar types a route value is checked against. A dependency holding one of these names marks
+     * a parameter declared as that type and nothing else.
      */
-    public const string INTEGER = 'int';
+    public const array SCALAR_TYPES = ['int' => true, 'float' => true, 'bool' => true];
 
-    /** @var array<int, class-string|ReflectionParameter|self::INTEGER> */
+    /** @var array<int, class-string|key-of<self::SCALAR_TYPES>|ReflectionParameter> */
     public array $dependencies;
 
     /**
@@ -59,8 +62,8 @@ final readonly class RouteActionParameters
                 $dependencies[$index] = $parameter;
             } elseif ($class !== null) {
                 $dependencies[$index] = $class;
-            } elseif (self::isInteger($parameter)) {
-                $dependencies[$index] = self::INTEGER;
+            } elseif (($type = self::scalarType($parameter)) !== null) {
+                $dependencies[$index] = $type;
             }
         }
 
@@ -68,13 +71,36 @@ final readonly class RouteActionParameters
     }
 
     /**
-     * Determine whether the parameter is declared as int or ?int and nothing else.
+     * Get the scalar type the parameter declares, alone or nullable: int, float or bool.
+     *
+     * @return null|key-of<self::SCALAR_TYPES>
      */
-    public static function isInteger(ReflectionParameter $parameter): bool
+    public static function scalarType(ReflectionParameter $parameter): ?string
     {
         $type = $parameter->getType();
 
-        return $type instanceof ReflectionNamedType && $type->getName() === 'int';
+        return $type instanceof ReflectionNamedType && isset(self::SCALAR_TYPES[$name = $type->getName()]) ? $name : null;
+    }
+
+    /**
+     * Convert a route or channel value to the scalar type its parameter declares.
+     *
+     * Returns null unless the value is the one plain spelling of that type, so /posts/01 and /posts/+1
+     * are not second URLs for /posts/1. A bool is 1 or 0, the form URL generation writes.
+     *
+     * @param key-of<self::SCALAR_TYPES> $type
+     */
+    public static function scalarValue(string $type, string $value): bool|float|int|null
+    {
+        return match ($type) {
+            'int' => $value === (string) ($integer = (int) $value) ? $integer : null,
+            'float' => preg_match('/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/', $value) === 1 && is_finite($float = (float) $value) ? $float : null,
+            'bool' => match ($value) {
+                '1' => true,
+                '0' => false,
+                default => null,
+            },
+        };
     }
 
     /**

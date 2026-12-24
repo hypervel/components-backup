@@ -1172,7 +1172,7 @@ php artisan channel:list
 <a name="authorization-callback-parameters"></a>
 #### Authorization Callback Parameters
 
-Wildcard parameters are passed to the callback as strings. When the callback types a parameter as `int`, as the `$orderId` parameter above does, Hypervel passes an integer and denies authorization when the value is not a whole number.
+Wildcard parameters are passed to the callback as strings. When the callback types a parameter as `int`, as the `$orderId` parameter above does, Hypervel passes an integer and denies authorization when the value is not a whole number. A `float` parameter receives a plain number and a `bool` parameter receives `1` or `0` in the same way.
 
 Hypervel does not have [route model binding](/docs/{{version}}/routing#fetching-models), so an authorization callback may not type-hint an Eloquent model after the user. Instead, the callback should receive the wildcard value and query for the model it needs.
 
@@ -2079,13 +2079,13 @@ So, for example, an update to the `App\Models\Post` model would broadcast an eve
 
 The deletion of the `App\Models\User` model would broadcast an event named `UserDeleted`.
 
-If you would like, you may define a custom broadcast name and payload by adding a `broadcastAs` and `broadcastWith` method to your model. These methods receive the name of the model event / operation that is occurring, allowing you to customize the event's name and payload for each model operation. If `null` is returned from the `broadcastAs` method, Hypervel will use the model broadcasting event name conventions discussed above when broadcasting the event:
+If you would like, you may define a custom broadcast name and payload by overriding the `broadcastAs` and `broadcastWith` methods on your model. These methods receive the name of the model event / operation that is occurring, allowing you to customize the event's name and payload for each model operation. If `null` is returned from the `broadcastAs` method, Hypervel will use the model broadcasting event name conventions discussed above when broadcasting the event, and if `null` is returned from the `broadcastWith` method, the default payload is broadcast:
 
 ```php
 /**
  * The model event's broadcast name.
  */
-public function broadcastAs(string $event): string|null
+public function broadcastAs(string $event): ?string
 {
     return match ($event) {
         'created' => 'post.created',

@@ -167,6 +167,23 @@ class BroadcasterTest extends TestCase
         $this->broadcaster->verifyAccess($request, "accounts.{$key}");
     }
 
+    #[TestWith(['rates.abc.1'])]
+    #[TestWith(['rates.012.1'])]
+    #[TestWith(['rates.12.true'])]
+    #[TestWith(['rates.12.2'])]
+    public function testFloatAndBoolChannelKeysAreConvertedOrDenied(string $channel): void
+    {
+        // The callback runs under strict types, so it must be handed a float and a bool.
+        $callback = function (mixed $user, float $price, bool $active): void {
+        };
+
+        $this->assertSame([12.0, false], $this->broadcaster->extractAuthParameters('rates.{price}.{active}', 'rates.12.0', $callback));
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->broadcaster->extractAuthParameters('rates.{price}.{active}', $channel, $callback);
+    }
+
     public function testCanRegisterChannelsWithoutOptions(): void
     {
         $this->broadcaster->channel('somechannel', function (): void {

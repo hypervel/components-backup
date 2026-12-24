@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Routing;
 
 use Attribute;
 use Hypervel\Container\Container;
+use Hypervel\Contracts\Container\BindingResolutionException;
 use Hypervel\Contracts\Container\Transient;
 use Hypervel\Http\Request;
 use Hypervel\Routing\CallableDispatcher;
@@ -13,7 +14,6 @@ use Hypervel\Routing\Controller;
 use Hypervel\Routing\ControllerDispatcher;
 use Hypervel\Routing\Route;
 use Hypervel\Tests\TestCase;
-use ReflectionException;
 use ReflectionFunction;
 use ReflectionParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -127,7 +127,7 @@ class RouteDependencyResolverTest extends TestCase
             try {
                 $dispatcher->dispatch($route, $callback);
                 $this->fail('Missing dependency was not reported.');
-            } catch (ReflectionException $exception) {
+            } catch (BindingResolutionException $exception) {
                 $this->assertStringContainsString(MissingRouteService::class, $exception->getMessage());
             }
         }

@@ -11,9 +11,14 @@ use Hypervel\Routing\ImplicitRouteBinding;
 use Hypervel\Routing\Route;
 use Hypervel\Tests\Routing\Fixtures\CategoryBackedEnum;
 use Hypervel\Tests\Routing\Fixtures\CategoryEnum;
+use Hypervel\Tests\Routing\Fixtures\IntegerEnum;
 use Hypervel\Tests\TestCase;
+use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionProperty;
 use WeakMap;
+
+use function sprintf;
 
 class ImplicitRouteBindingTest extends TestCase
 {
@@ -119,6 +124,71 @@ class ImplicitRouteBindingTest extends TestCase
         ImplicitRouteBinding::resolveForRoute($route);
     }
 
+    public function testAnEnumParameterTakesTheRouteValueInItsPosition(): void
+    {
+        // The names differ, and the container fills the request: only the position counts.
+        $route = new Route('GET', '/test/{first}/{second}', fn (Request $request, string $name, CategoryBackedEnum $category) => null);
+        $route->bind(Request::create('/test/people/fruits'));
+
+        ImplicitRouteBinding::resolveForRoute($route);
+
+        $this->assertSame('people', $route->parameter('first'));
+        $this->assertSame(CategoryBackedEnum::Fruits, $route->parameter('second'));
+    }
+
+    public function testAnEnumParameterIsPairedWithTheParametersLeftOnTheRoute(): void
+    {
+        $route = new Route('GET', '/{tenant}/test/{category}', fn (CategoryBackedEnum $category) => null);
+        $route->bind(Request::create('/acme/test/fruits'));
+        // A middleware that identifies the tenant removes its parameter before the action runs.
+        $route->forgetParameter('tenant');
+
+        ImplicitRouteBinding::resolveForRoute($route);
+
+        $this->assertSame(CategoryBackedEnum::Fruits, $route->parameter('category'));
+    }
+
+    public function testAnIntBackedEnumParameterIsBound(): void
+    {
+        $route = new Route('GET', '/test/{number}', fn (IntegerEnum $number) => null);
+        $route->bind(Request::create('/test/2'));
+
+        ImplicitRouteBinding::resolveForRoute($route);
+
+        $this->assertSame(IntegerEnum::Two, $route->parameter('number'));
+    }
+
+    #[TestWith(['3'])]
+    #[TestWith(['02'])]
+    #[TestWith(['+2'])]
+    #[TestWith(['two'])]
+    public function testAnIntBackedEnumTakesOnlyThePlainFormOfACase(string $value): void
+    {
+        $route = new Route('GET', '/test/{number}', fn (IntegerEnum $number) => null);
+        $route->bind(Request::create("/test/{$value}"));
+
+        $this->expectExceptionObject(new BackedEnumCaseNotFoundException(IntegerEnum::class, $value));
+
+        ImplicitRouteBinding::resolveForRoute($route);
+    }
+
+    public function testAnEnumParameterNoRouteParameterCanReachIsRejected(): void
+    {
+        ImplicitRouteBinding::ensureEnumsHaveValues(new Route('GET', '/test/{category}', fn (CategoryBackedEnum $category) => null));
+        ImplicitRouteBinding::ensureEnumsHaveValues(new Route('GET', '/test', fn (?CategoryBackedEnum $category = null) => null));
+        ImplicitRouteBinding::ensureEnumsHaveValues(
+            (new Route('GET', '/test', fn (CategoryBackedEnum $category) => null))->defaults('category', 'fruits')
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(sprintf(
+            'The action of route [test/{name}] takes the enum [%s] as $category, but the route has no parameter in that position.',
+            CategoryBackedEnum::class,
+        ));
+
+        ImplicitRouteBinding::ensureEnumsHaveValues(new Route('GET', '/test/{name}', fn (string $name, CategoryBackedEnum $category) => null));
+    }
+
     // REMOVED: testItCanResolveTheImplicitModelRouteBindingsForTheGivenRoute,
     // testItResolvesTrashedBindingsForNonModelBindings, testItResolvesScopedTrashedBindingsThroughNonModelParents,
     // testMissingNullBindingsReportNoIdentifiers and testItUsesAFreshModelForEachImplicitRouteBinding - Hypervel
@@ -164,7 +234,7 @@ class ImplicitRouteBindingTest extends TestCase
         $this->assertInstanceOf(WeakMap::class, $cache);
         $this->assertCount(2, $cache);
         $this->assertSame([], $cache[$closureWithNoParameters]);
-        $this->assertSame(['category' => CategoryBackedEnum::class], $cache[$closureWithEnumParameter]);
+        $this->assertSame([[CategoryBackedEnum::class, false]], $cache[$closureWithEnumParameter]);
     }
 
     protected function seedImplicitBindingSignatureCache(

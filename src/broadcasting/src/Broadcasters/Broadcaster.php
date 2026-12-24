@@ -11,6 +11,7 @@ use Hypervel\Contracts\Broadcasting\HasBroadcastChannel;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
+use Hypervel\Routing\RouteActionParameters;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
@@ -19,7 +20,6 @@ use Hypervel\Support\Reflector;
 use LogicException;
 use ReflectionClass;
 use ReflectionFunction;
-use ReflectionNamedType;
 use ReflectionParameter;
 use Stringable;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -266,7 +266,7 @@ abstract class Broadcaster implements BroadcasterContract
     /**
      * Extract the parameters from the given pattern and channel.
      *
-     * @return list<int|string>
+     * @return list<bool|float|int|string>
      *
      * @throws AccessDeniedHttpException
      */
@@ -291,11 +291,12 @@ abstract class Broadcaster implements BroadcasterContract
             }
 
             // Values are passed by position after the user, whatever the parameters are named. The
-            // callback runs under strict types, so a value for an int parameter is converted here.
-            $type = ($callbackParameters[count($values) + 1] ?? null)?->getType();
+            // callback runs under strict types, so a value for an int, float or bool parameter is
+            // converted here.
+            $parameter = $callbackParameters[count($values) + 1] ?? null;
 
-            if ($type instanceof ReflectionNamedType && $type->getName() === 'int') {
-                $value = $value === (string) ($integer = (int) $value) ? $integer : throw new AccessDeniedHttpException;
+            if ($parameter !== null && ($type = RouteActionParameters::scalarType($parameter)) !== null) {
+                $value = RouteActionParameters::scalarValue($type, $value) ?? throw new AccessDeniedHttpException;
             }
 
             $values[] = $value;

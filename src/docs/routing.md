@@ -9,7 +9,7 @@
 - [Route Parameters](#route-parameters)
     - [Required Parameters](#required-parameters)
     - [Optional Parameters](#parameters-optional-parameters)
-    - [Integer Parameters](#parameters-integer-parameters)
+    - [Typed Parameters](#parameters-typed-parameters)
     - [Regular Expression Constraints](#parameters-regular-expression-constraints)
 - [Named Routes](#named-routes)
 - [Route Metadata](#route-metadata)
@@ -346,10 +346,10 @@ Route::get('/user/{name?}', function (?string $name = 'John') {
 });
 ```
 
-<a name="parameters-integer-parameters"></a>
-### Integer Parameters
+<a name="parameters-typed-parameters"></a>
+### Typed Parameters
 
-Route parameters are strings. When a route callback or controller method types a parameter as `int`, Hypervel passes the value as an integer and returns a 404 HTTP response when the URI segment is not a whole number:
+Route parameters are strings. When a route callback or controller method types a parameter as `int`, `float`, or `bool`, Hypervel converts the value and returns a 404 HTTP response when the URI segment does not have the form of that type:
 
 ```php
 Route::get('/user/{id}', function (int $id) {
@@ -357,7 +357,15 @@ Route::get('/user/{id}', function (int $id) {
 });
 ```
 
-Only the plain form of a number is accepted, so `/user/7` reaches the route while `/user/07`, `/user/+7`, `/user/7.0` and a number too large for a PHP integer all receive a 404 response.
+Only the plain form of a value is accepted:
+
+| Type | Accepted | Receives a 404 response |
+| --- | --- | --- |
+| `int` | `7`, `-7` | `07`, `+7`, `7.0`, a number too large for a PHP integer |
+| `float` | `7`, `7.5`, `-0.25` | `.5`, `7.`, `1e3`, `07.5` |
+| `bool` | `1`, `0` | `true`, `false`, `yes` |
+
+These are the forms the `route` helper writes, so a URL generated from an integer, a float, or a boolean always reaches its route.
 
 <a name="parameters-regular-expression-constraints"></a>
 ### Regular Expression Constraints
@@ -753,7 +761,7 @@ Route::get('/users/{id}', function (int $id) {
 <a name="implicit-enum-binding"></a>
 ## Implicit Enum Binding
 
-PHP 8.1 introduced support for [Enums](https://www.php.net/manual/en/language.enumerations.backed.php). To complement this feature, Hypervel allows you to type-hint a [string-backed Enum](https://www.php.net/manual/en/language.enumerations.backed.php) on your route definition and Hypervel will only invoke the route if that route segment corresponds to a valid Enum value. Otherwise, a 404 HTTP response will be returned automatically. For example, given the following Enum:
+PHP 8.1 introduced support for [Enums](https://www.php.net/manual/en/language.enumerations.backed.php). To complement this feature, Hypervel allows you to type-hint a [backed Enum](https://www.php.net/manual/en/language.enumerations.backed.php) on your route definition and Hypervel will only invoke the route if that route segment corresponds to a valid Enum value. Otherwise, a 404 HTTP response will be returned automatically. For example, given the following Enum:
 
 ```php
 <?php
@@ -777,6 +785,16 @@ Route::get('/categories/{category}', function (Category $category) {
     return $category->value;
 });
 ```
+
+Like every other route value, an enum receives the route parameter in its position, so the names of the route parameter and the action parameter do not need to match. In the following example, `$category` receives the first segment and `$page` the second:
+
+```php
+Route::get('/categories/{slug}/{page}', function (Category $category, int $page) {
+    // ...
+});
+```
+
+Integer-backed enums are supported as well. Their route segment must be the plain form of a whole number, such as `2`.
 
 <a name="fallback-routes"></a>
 ## Fallback Routes

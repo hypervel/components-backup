@@ -1510,6 +1510,7 @@ class Router implements RegistrarContract
 
             // 3. Pre-warm route signature reflection for every supported action shape.
             RouteSignatureParameters::fromAction($route->getAction());
+            ImplicitRouteBinding::ensureEnumsHaveValues($route);
 
             // 4. Pre-warm ControllerDispatcher reflection cache for controller actions
             if ($class !== null) {

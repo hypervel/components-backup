@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Hypervel\Routing;
 
+use BackedEnum;
 use Hypervel\Container\Util;
 use Hypervel\Support\Reflector;
+use LogicException;
 use ReflectionClass;
 use ReflectionParameter;
 use stdClass;
@@ -14,12 +16,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use function array_key_exists;
 use function array_splice;
 use function array_values;
+use function is_a;
 use function is_string;
+use function sprintf;
 
 trait ResolvesRouteDependencies
 {
     /**
-     * Cached isEnum results keyed by class name.
+     * Whether each type-hinted class is a backed enum, keyed by class name.
      *
      * Persists for the worker lifetime — enum status never changes at runtime.
      * Bounded by the number of unique type-hinted classes in controller parameters.
@@ -68,9 +72,10 @@ trait ResolvesRouteDependencies
      * Resolve dependencies at their original positions in the action signature.
      *
      * @param array<array-key, mixed> $parameters
-     * @param array<int, class-string|ReflectionParameter|RouteActionParameters::INTEGER> $dependencies
+     * @param array<int, class-string|key-of<RouteActionParameters::SCALAR_TYPES>|ReflectionParameter> $dependencies
      * @return array<array-key, mixed>
      *
+     * @throws LogicException
      * @throws NotFoundHttpException
      */
     private function resolveDependencies(array $parameters, array $dependencies): array
@@ -80,15 +85,14 @@ trait ResolvesRouteDependencies
         $originalParameters = $parameters;
 
         foreach ($dependencies as $key => $parameter) {
-            if ($parameter === RouteActionParameters::INTEGER) {
-                $values ??= array_values($originalParameters);
-                $this->ensureWholeNumber($values[$key - $instanceCount] ?? null);
-
-                continue;
-            }
-
             if (is_string($parameter)) {
-                if (! $this->alreadyInParameters($parameter, $parameters)) {
+                if (isset(RouteActionParameters::SCALAR_TYPES[$parameter])) {
+                    $values ??= array_values($originalParameters);
+                    $this->ensureScalarForm($parameter, $values[$key - $instanceCount] ?? null);
+                } elseif ($this->isBackedEnum($parameter)) {
+                    $values ??= array_values($originalParameters);
+                    $this->ensureEnum($parameter, $values[$key - $instanceCount] ?? null);
+                } elseif (! $this->alreadyInParameters($parameter, $parameters)) {
                     ++$instanceCount;
                     $this->spliceIntoParameters($parameters, $key, $this->resolveClassParameter($parameter));
                 }
@@ -110,8 +114,10 @@ trait ResolvesRouteDependencies
             } elseif (array_key_exists($key - $instanceCount, $values)) {
                 $instance = $values[$key - $instanceCount];
 
-                if (RouteActionParameters::isInteger($parameter)) {
-                    $this->ensureWholeNumber($instance);
+                if (($type = RouteActionParameters::scalarType($parameter)) !== null) {
+                    $this->ensureScalarForm($type, $instance);
+                } elseif (($class = Reflector::getParameterClassName($parameter)) !== null && $this->isBackedEnum($class)) {
+                    $this->ensureEnum($class, $instance);
                 }
             } else {
                 continue;
@@ -126,18 +132,49 @@ trait ResolvesRouteDependencies
     }
 
     /**
-     * Ensure a route value given to an int parameter is a whole number that fits in an int.
+     * Ensure a route value given to an int, float or bool parameter is the plain spelling of that type.
      *
-     * Without this PHP would throw a TypeError for a URL such as /posts/abc, which is a 500. Only the
-     * plain spelling passes, so /posts/01 and /posts/+1 are not second URLs for /posts/1.
+     * Without this PHP would throw a TypeError for a URL such as /posts/abc, which is a 500, and would
+     * read any text as true for a bool.
+     *
+     * @param key-of<RouteActionParameters::SCALAR_TYPES> $type
      *
      * @throws NotFoundHttpException
      */
-    private function ensureWholeNumber(mixed $value): void
+    private function ensureScalarForm(string $type, mixed $value): void
     {
-        if (is_string($value) && $value !== (string) (int) $value) {
+        if (is_string($value) && RouteActionParameters::scalarValue($type, $value) === null) {
             throw new NotFoundHttpException;
         }
+    }
+
+    /**
+     * Ensure a backed enum parameter was given one of its cases.
+     *
+     * An enum takes the route value in its position, as an int or a string parameter does. Looking for
+     * a case anywhere among the parameters would let a second parameter of the same enum go unfilled,
+     * and would hand a parameter with a default that default whatever the URL says.
+     *
+     * @param class-string $enum
+     *
+     * @throws LogicException
+     */
+    private function ensureEnum(string $enum, mixed $value): void
+    {
+        if (! $value instanceof $enum) {
+            throw new LogicException(sprintf(
+                'The action parameter typed [%s] was not given an enum. A backed enum takes the route value in its position, which the SubstituteBindings middleware converts.',
+                $enum,
+            ));
+        }
+    }
+
+    /**
+     * Determine whether the class is a backed enum, which takes a route value and is never built.
+     */
+    private function isBackedEnum(string $className): bool
+    {
+        return static::$enumCache[$className] ??= is_a($className, BackedEnum::class, true);
     }
 
     /**
@@ -154,9 +191,10 @@ trait ResolvesRouteDependencies
         $className = Reflector::getParameterClassName($parameter);
 
         // If the parameter has a type-hinted class, we will check to see if it is already in
-        // the list of parameters. If it is we will just skip it, as a bound enum or an object
-        // a middleware set on the route takes that position; otherwise, we resolve it here.
-        if ($className && ! $this->alreadyInParameters($className, $parameters)) {
+        // the list of parameters. If it is we will just skip it, as an object a middleware set
+        // on the route takes that position; otherwise, we resolve it here. A backed enum is a
+        // route value, so it is skipped too.
+        if ($className && ! $this->isBackedEnum($className) && ! $this->alreadyInParameters($className, $parameters)) {
             return $this->resolveClassParameter($className, $parameter);
         }
 
@@ -164,14 +202,12 @@ trait ResolvesRouteDependencies
     }
 
     /**
-     * Resolve a class dependency or its optional enum default.
+     * Resolve a class dependency, or its default when it declares one.
      */
     private function resolveClassParameter(string $className, ?ReflectionParameter $parameter = null): mixed
     {
-        $isEnum = static::$enumCache[$className] ??= (new ReflectionClass($className))->isEnum();
-
         return $parameter?->isDefaultValueAvailable()
-            ? ($isEnum ? $parameter->getDefaultValue() : null)
+            ? $parameter->getDefaultValue()
             : $this->container->make($className);
     }
 

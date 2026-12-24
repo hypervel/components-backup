@@ -15,7 +15,9 @@ use Hypervel\Routing\RouteActionParameters;
 use Hypervel\Routing\RouteCollection;
 use Hypervel\Routing\Router;
 use Hypervel\Routing\RouteSignatureParameters;
+use Hypervel\Tests\Routing\Fixtures\CategoryBackedEnum;
 use Hypervel\Tests\TestCase;
+use LogicException;
 use ReflectionParameter;
 use ReflectionProperty;
 
@@ -172,6 +174,18 @@ class RouteWarmupTest extends TestCase
         $reflectionProperty = new ReflectionProperty(ControllerDispatcher::class, 'reflectionCache');
         $cache = $reflectionProperty->getValue();
         $this->assertEmpty($cache);
+    }
+
+    public function testWarmUpRejectsAnEnumParameterNoRouteParameterCanReach(): void
+    {
+        $router = $this->createRouter();
+
+        $router->get('/reports', fn (CategoryBackedEnum $category) => $category->value);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('but the route has no parameter in that position');
+
+        $router->compileAndWarm();
     }
 
     public function testCompileAndWarmConvertsRouteCollectionToCompiled(): void
