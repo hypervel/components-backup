@@ -28,6 +28,8 @@ class RemovedMethodRuleTest extends RuleTestCase
         $factory = 'Dynamic relationship methods are not supported. Use has() and for().';
         $through = 'Dynamic through and has methods are not supported. Pass the relationships, as in through($this->cars())->has(fn (Car $car) => $car->owner()).';
         $with = "Dynamic with methods are not supported. Use with('name', \$value).";
+        $quietly = 'Wrap the write in Model::withoutEvents(), as in Model::withoutEvents(fn () => $model->save()).';
+        $has = "Every relationship filter starts with where: use whereHas(), whereDoesntHave(), whereHasMorph(), whereDoesntHaveMorph() and their orWhere forms, as in whereHas('comments', count: 3).";
         $builder = 'Hypervel\Database\Eloquent\Builder';
         $relations = 'Hypervel\Database\Eloquent\Relations';
 
@@ -51,7 +53,7 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error("{$relations}\\BelongsTo::withDefault", 'A relationship with no related model is null. Use the null-safe operator, as in $post->author?->name.', 47),
             $error("{$relations}\\BelongsTo::disassociate", 'Use dissociate().', 48),
             $error('Database\Factories\UserFactory::times', 'Use count().', 49),
-            $error('Database\Factories\UserFactory::createOne', 'create(), createQuietly() and make() build one model.', 50),
+            $error('Database\Factories\UserFactory::createOne', 'create() and make() build one model.', 50),
             $error('Hypervel\Database\Eloquent\Casts\Json::encodeUsing', 'Use a custom cast on the column that needs its own encoding.', 51),
             $error('RemovedMethods\ApiUser::token', 'Use currentAccessToken().', 52),
             $error("{$builder}::whereTitle", $where, 60),
@@ -85,6 +87,17 @@ class RemovedMethodRuleTest extends RuleTestCase
             ],
             $error('Hypervel\Contracts\Foundation\Application::abort', 'Call the abort() helper.', 151),
             $error('Hypervel\Support\Facades\App::abort', 'Call the abort() helper.', 152),
+            $error('App\User::saveQuietly', $quietly, 161),
+            $error("{$relations}\\HasMany::createQuietly", $quietly, 162),
+            $error('Database\Factories\UserFactory::createManyQuietly', $quietly, 163),
+            $error("{$builder}::has", $has, 164),
+            $error('App\User::orDoesntHave', $has, 165),
+            $error("{$relations}\\HasMany::hasMorph", $has, 166),
+            $error("{$builder}::firstWhere", 'Use where(...)->first().', 167),
+            $error("{$relations}\\BelongsToMany::syncWithoutDetaching", 'Pass detaching: false to sync() or syncOrFail(), as in sync($ids, detaching: false).', 168),
+            $error("{$relations}\\HasMany::rawUpdate", 'Use withoutGlobalScopes()->update().', 169),
+            $error('App\User::toPrettyJson', 'Use toJson(JSON_PRETTY_PRINT).', 170),
+            $error('Database\Factories\UserFactory::lazy', 'Write the closure, as in fn () => $factory->create().', 171),
         ]);
     }
 

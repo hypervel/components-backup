@@ -29,7 +29,7 @@ use function array_merge;
 /**
  * The builder type a polymorphic relationship query passes to its callback, written morph-query-of<TType, TFallback>.
  *
- * QueriesRelationships::hasMorph() maps each target through Relation::getMorphedModel() before instantiating it,
+ * QueriesRelationships::addMorphRelationCondition() maps each target through Relation::getMorphedModel() before instantiating it,
  * so morph aliases take precedence over class names while wildcards and unknown targets fall back to the relation's
  * declared builder.
  */

@@ -37,10 +37,6 @@ class RelationExistenceRule implements Rule
 
     // These pass the relation name to the existence query as written.
     private const array QUERY_METHODS = [
-        'has',
-        'orhas',
-        'doesnthave',
-        'ordoesnthave',
         'wherehas',
         'orwherehas',
         'wheredoesnthave',
@@ -49,10 +45,6 @@ class RelationExistenceRule implements Rule
 
     // These also get the relation by its name directly, so a dotted name is not a path.
     private const array MORPH_METHODS = [
-        'hasmorph',
-        'orhasmorph',
-        'doesnthavemorph',
-        'ordoesnthavemorph',
         'wherehasmorph',
         'orwherehasmorph',
         'wheredoesnthavemorph',

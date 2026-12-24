@@ -34,7 +34,6 @@ function test(
     assertType('Hypervel\Support\Collection<string, array<mixed>|int>', $stringKeys->mergeRecursive($map));
     assertType('Hypervel\Support\Collection<(int|string), mixed>', $arrayKeys->mergeRecursive([1]));
     assertType('Hypervel\Support\LazyCollection<string, int>', $lazy->merge($map));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $users->merge($keyedUsers));
 
     assertType('Hypervel\Support\Collection<int|string, int>', $stringKeys->concat($map));
     assertType('Hypervel\Support\Collection<int, int>', $intKeys->concat($map));

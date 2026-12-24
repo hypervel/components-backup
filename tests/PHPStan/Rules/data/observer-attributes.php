@@ -45,7 +45,6 @@ class ObserverServiceProvider extends ServiceProvider
     {
         Payment::observe([PaymentObserver::class, InvoiceObserver::class]);
         Payment::observe(self::PAYMENT_OBSERVERS);
-        Invoice::observe(new InvoiceObserver);
         Invoice::observe($this->observers());
         Refund::observe(InvoiceObserver::class);
         AuditEntry::observe(InvoiceObserver::class);

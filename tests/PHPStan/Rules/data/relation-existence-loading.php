@@ -44,7 +44,6 @@ function loading(User $user, Collection $users, string $name): void
     $user->loadExists('accounts');
     $users->load('accounts.transactions');
     $users->loadCount('accounts as total');
-    $users->has('not_a_relation');
     $user->load($name);
     $user->loadMissing([$name]);
     $user->loadCount([$name => static function () {}]);
@@ -65,10 +64,6 @@ function otherApis(User $user): void
     User::withMin('missing', 'id');
     User::withAvg('missing', 'id');
     User::withExists('missing');
-    User::hasMorph('missing', [User::class]);
-    User::orHasMorph('missing', [User::class]);
-    User::doesntHaveMorph('missing', [User::class]);
-    User::orDoesntHaveMorph('missing', [User::class]);
     User::whereHasMorph('missing', [User::class]);
     User::orWhereHasMorph('missing', [User::class]);
     User::whereDoesntHaveMorph('missing', [User::class]);

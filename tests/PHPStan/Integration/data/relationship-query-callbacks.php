@@ -17,11 +17,11 @@ use Hypervel\Database\Query\Expression;
 
 function ordinaryCallbacks(User $user): void
 {
-    User::query()->has('accounts', callback: function (Builder $query) {
+    User::query()->whereHas('accounts', callback: function (Builder $query) {
         $query->whereKey(1);
     });
 
-    User::doesntHave('posts', callback: function (PostBuilder $query) {
+    User::whereDoesntHave('posts', callback: function (PostBuilder $query) {
         $query->whereKey(1);
     });
 
@@ -151,6 +151,6 @@ function genericMorphCallbacks(string $postType, Closure $postCallback, string $
 function forwardRelationships(Relation $relation, Closure $callback, Relation $unknown, Relation $either): void
 {
     User::query()->whereHas($relation, $callback);
-    User::query()->has($unknown);
-    User::query()->has($either);
+    User::query()->whereHas($unknown);
+    User::query()->whereHas($either);
 }

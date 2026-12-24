@@ -204,12 +204,9 @@ function test(
 
     assertType('int|false', $user->increment('counter'));
     assertType('int|false', $user->decrement('counter'));
-    assertType('int', $user->incrementQuietly('counter'));
-    assertType('int', $user->decrementQuietly('counter'));
+    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('int|false', $user->incrementEach(['counter' => 1]));
     assertType('int|false', $user->decrementEach(['counter' => 1]));
-    assertType('int', $user->incrementEachQuietly(['counter' => 1]));
-    assertType('int', $user->decrementEachQuietly(['counter' => 1]));
 
     assertType('App\User|null', User::first());
     assertType('App\User', User::make([]));
@@ -247,7 +244,6 @@ function test(
     assertType('App\User', User::onlyTrashed()->findOrFail(5));
     assertType('bool', $user->restore());
     assertType('App\User', User::restoreOrCreate(['id' => 1]));
-    assertType('App\User|null', User::firstWhere(['email' => 'foo@bar.com']));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $user->with('accounts'));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $user->with('accounts')->with('group'));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $user->with(['accounts' => function (Relation $relation) {
@@ -278,22 +274,8 @@ function test(
     assertType('Hypervel\Database\Query\Builder', Thread::valid()->dumpRawSql());
     assertType('stdClass|null', Thread::valid()->dumpRawSql()->first());
 
-    User::has('accounts', '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Post::has('users', '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    User::doesntHave('accounts', 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Post::doesntHave('users', 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
+    // REMOVED: the has(), doesntHave(), hasMorph(), doesntHaveMorph() and firstWhere() cases - Hypervel has only
+    // the whereHas() forms, and no firstWhere() on a query or relationship.
     User::where(function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });
@@ -331,22 +313,6 @@ function test(
     });
 
     Post::orWhereHas('users', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Comment::hasMorph('commentable', [Account::class], '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Comment::hasMorph('commentable', [User::class], '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Comment::doesntHaveMorph('commentable', [Account::class], 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Comment::doesntHaveMorph('commentable', [User::class], 'and', function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });
 
@@ -396,13 +362,5 @@ function test(
 
     Post::orWhereDoesntHave('users', function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    User::firstWhere(function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Post::firstWhere(function (PostBuilder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
     });
 }

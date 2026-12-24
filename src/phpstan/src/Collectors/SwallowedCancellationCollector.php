@@ -183,25 +183,22 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase Eloquent builder methods beyond the query builder's that run a query.
      */
     private const array ELOQUENT_METHODS = [
-        'firstwhere' => true, 'findorfail' => true, 'findmany' => true, 'findmanyorfail' => true,
-        'valueorfail' => true, 'getmodels' => true, 'fromquery' => true, 'fillandinsert' => true,
-        'fillandinsertorignore' => true, 'fillandinsertgetid' => true, 'create' => true, 'createquietly' => true,
-        'forcecreate' => true, 'forcecreatequietly' => true, 'firstorcreate' => true, 'firstornew' => true,
-        'updateorcreate' => true, 'createorfirst' => true, 'incrementorcreate' => true, 'touch' => true,
-        'forcedelete' => true, 'restore' => true, 'restoreorcreate' => true, 'createorrestore' => true,
+        'findorfail' => true, 'findmany' => true, 'findmanyorfail' => true, 'valueorfail' => true,
+        'getmodels' => true, 'fromquery' => true, 'fillandinsert' => true, 'fillandinsertorignore' => true,
+        'fillandinsertgetid' => true, 'create' => true, 'forcecreate' => true, 'firstorcreate' => true,
+        'firstornew' => true, 'updateorcreate' => true, 'createorfirst' => true, 'incrementorcreate' => true,
+        'touch' => true, 'forcedelete' => true, 'restore' => true, 'restoreorcreate' => true,
+        'createorrestore' => true,
     ];
 
     /**
      * The lowercase model methods that run a query, including the protected increments its __call() runs.
      */
     private const array MODEL_METHODS = [
-        'all' => true, 'save' => true, 'savequietly' => true,
-        'saveorfail' => true, 'saveorignore' => true, 'update' => true, 'updatequietly' => true, 'updateorfail' => true,
-        'delete' => true, 'deletequietly' => true, 'deleteorfail' => true,
-        'forcedelete' => true, 'refresh' => true, 'refreshforupdate' => true, 'fresh' => true, 'touch' => true,
-        'touchquietly' => true, 'increment' => true, 'incrementquietly' => true, 'incrementeach' => true,
-        'incrementeachquietly' => true, 'decrement' => true, 'decrementquietly' => true, 'decrementeach' => true,
-        'decrementeachquietly' => true, 'load' => true, 'loadmissing' => true, 'loadaggregate' => true,
+        'all' => true, 'save' => true, 'saveorfail' => true, 'saveorignore' => true, 'update' => true,
+        'updateorfail' => true, 'delete' => true, 'deleteorfail' => true, 'forcedelete' => true, 'refresh' => true,
+        'refreshforupdate' => true, 'fresh' => true, 'touch' => true, 'increment' => true, 'incrementeach' => true,
+        'decrement' => true, 'decrementeach' => true, 'load' => true, 'loadmissing' => true, 'loadaggregate' => true,
         'loadcount' => true, 'loadmax' => true, 'loadmin' => true, 'loadsum' => true, 'loadavg' => true,
         'loadexists' => true, 'loadmorph' => true, 'loadmorphaggregate' => true, 'loadmorphcount' => true,
         'loadmorphmax' => true, 'loadmorphmin' => true, 'loadmorphsum' => true, 'loadmorphavg' => true,
@@ -228,9 +225,7 @@ class SwallowedCancellationCollector implements Collector
      * The lowercase relation methods that save related models, on the relations that declare them.
      */
     private const array RELATION_SAVE_METHODS = [
-        'save' => true, 'savequietly' => true, 'savemany' => true, 'savemanyquietly' => true, 'create' => true,
-        'createquietly' => true, 'createmany' => true, 'createmanyquietly' => true, 'forcecreate' => true,
-        'forcecreatequietly' => true,
+        'save' => true, 'savemany' => true, 'create' => true, 'createmany' => true, 'forcecreate' => true,
     ];
 
     /**
@@ -238,7 +233,7 @@ class SwallowedCancellationCollector implements Collector
      */
     private const array RELATION_QUERY_METHODS = [
         'find' => true, 'findmany' => true, 'findorfail' => true, 'findmanyorfail' => true,
-        'firstwhere' => true, 'first' => true, 'firstorfail' => true, 'get' => true,
+        'first' => true, 'firstorfail' => true, 'get' => true,
         'paginate' => true, 'simplepaginate' => true, 'cursorpaginate' => true, 'chunk' => true, 'chunkmap' => true,
         'chunkbyid' => true, 'chunkbyiddesc' => true, 'each' => true, 'eachbyid' => true, 'touch' => true,
         'allrelatedids' => true,
@@ -267,8 +262,7 @@ class SwallowedCancellationCollector implements Collector
      */
     private const array PIVOT_METHODS = [
         'attach' => true, 'attachorfail' => true, 'detach' => true, 'detachorfail' => true, 'detachall' => true,
-        'detachallorfail' => true, 'sync' => true, 'syncorfail' => true, 'syncwithoutdetaching' => true,
-        'syncwithoutdetachingorfail' => true,
+        'detachallorfail' => true, 'sync' => true, 'syncorfail' => true,
         'syncwithpivotvalues' => true, 'syncwithpivotvaluesorfail' => true, 'toggle' => true, 'toggleorfail' => true,
         'updateexistingpivot' => true, 'updateexistingpivotorfail' => true,
     ];
@@ -293,17 +287,13 @@ class SwallowedCancellationCollector implements Collector
         QueryBuilder::class => [self::DATABASE, self::QUERY_METHODS],
         EloquentBuilder::class => [self::DATABASE, self::QUERY_METHODS + self::ELOQUENT_METHODS],
         Model::class => [self::DATABASE, self::MODEL_METHODS],
-        SoftDeletes::class => [self::DATABASE, [
-            'restore' => true, 'restorequietly' => true, 'forcedelete' => true, 'forcedeletequietly' => true,
-        ]],
+        SoftDeletes::class => [self::DATABASE, ['restore' => true, 'forcedelete' => true]],
         Prunable::class => [self::DATABASE, ['prune' => true, 'pruneall' => true]],
         MassPrunable::class => [self::DATABASE, ['pruneall' => true]],
         EloquentCollection::class => [self::DATABASE, self::COLLECTION_METHODS],
-        Relation::class => [self::DATABASE, [
-            'get' => true, 'geteager' => true, 'sole' => true, 'touch' => true, 'rawupdate' => true,
-        ]],
+        Relation::class => [self::DATABASE, ['get' => true, 'geteager' => true, 'sole' => true, 'touch' => true]],
         HasOneOrMany::class => [self::DATABASE, self::RELATION_CREATE_METHODS + self::RELATION_SAVE_METHODS + [
-            'forcecreatemany' => true, 'forcecreatemanyquietly' => true, 'upsert' => true,
+            'forcecreatemany' => true, 'upsert' => true,
         ]],
         HasOne::class => [self::DATABASE, ['getresults' => true]],
         HasMany::class => [self::DATABASE, ['getresults' => true]],

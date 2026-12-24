@@ -34,22 +34,9 @@ function test(
     Builder $userOrTeamBuilder,
     Builder $templateBuilder,
 ): void {
-    User::query()->has('accounts', '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
 
-    Post::query()->has('users', '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    User::query()->doesntHave('accounts', 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Post::query()->doesntHave('users', 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
+    // REMOVED: the has(), doesntHave(), hasMorph(), doesntHaveMorph() and firstWhere() cases - Hypervel has only
+    // the whereHas() forms, and no firstWhere() on a query or relationship.
     User::query()->whereHas('accounts', function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
     });
@@ -63,22 +50,6 @@ function test(
     });
 
     Post::query()->orWhereHas('users', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Comment::query()->hasMorph('commentable', [Account::class], '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Comment::query()->hasMorph('commentable', [User::class], '=', 1, 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Comment::query()->doesntHaveMorph('commentable', [Account::class], 'and', function (Builder $query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
-    });
-
-    Comment::query()->doesntHaveMorph('commentable', [User::class], 'and', function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });
 
@@ -130,12 +101,8 @@ function test(
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });
 
-    User::query()->firstWhere(function (Builder $query) {
+    User::query()->where(function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    });
-
-    Post::query()->firstWhere(function (PostBuilder $query) {
-        assertType('App\PostBuilder<App\Post>', $query);
     });
 
     Post::query()->where(static function (PostBuilder $query) {
@@ -268,7 +235,6 @@ function test(
         ->orWhere('name', 'baz')
         ->first()
     );
-    assertType('App\User|null', User::query()->firstWhere(['email' => 'foo@bar.com']));
     assertType('App\User|null', User::with('accounts')
         ->orWhere(\Hypervel\Support\Facades\DB::raw('name'), 'like', '%john%')
         ->first()
@@ -276,9 +242,6 @@ function test(
     assertType('App\User|null', User::with('accounts')
         ->where(\Hypervel\Support\Facades\DB::raw('name'), 'like', '%john%')
         ->first()
-    );
-    assertType('App\User|null', User::with('accounts')
-        ->firstWhere(\Hypervel\Support\Facades\DB::raw('name'), 'like', '%john%')
     );
     assertType('mixed', User::with('accounts')
         ->value(\Hypervel\Support\Facades\DB::raw('name'))

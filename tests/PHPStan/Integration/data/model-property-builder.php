@@ -12,14 +12,13 @@ use Hypervel\Support\Facades\DB;
  */
 function test(Builder $builder, User $user, string $union): void
 {
-    User::query()->firstWhere('foo', 'bar');
-    User::query()->firstWhere($union, 'bar');
+    User::query()->where($union, 'bar');
     User::query()->where('foo', 'bar')->get();
 
     $builder->where('foo', 'bar');
     $user->where('foo', 'bar');
 
-    User::query()->firstWhere(DB::raw('name LIKE \'%john%\''));
+    User::query()->where(DB::raw('name LIKE \'%john%\''));
 
     User::query()->where(getKey(), '=', 'foo');
     User::query()->orWhere('foo', '=', 'foo');
@@ -40,9 +39,6 @@ function test(Builder $builder, User $user, string $union): void
 
     User::query()->get(DB::raw('name'));
     User::query()->get([DB::raw('name')]);
-
-    User::query()->createQuietly(['foo' => 'bar']);
-    User::query()->createQuietly(['id' => 1]);
 }
 
 User::query()->whereHas('accounts', function (Builder $query) {

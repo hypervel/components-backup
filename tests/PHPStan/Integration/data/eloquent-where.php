@@ -25,18 +25,12 @@ function callbacks(User $user, ?string $maybeOperator, CustomWhereNotBuilder $cu
     $nested = static fn (EloquentBuilder $query) => $query->whereKey(1);
 
     User::where($subquery, 2);
-    $user->firstWhere($subquery, '=', 2);
     User::query()->whereNot($subquery, '=', 2);
     User::query()->orWhereNot($subquery, '=', 2);
     $user->posts()->where($subquery, '=', 2);
-    $user->posts()->firstWhere($subquery, null);
-    $user->posts()->firstWhere($subquery, null, 2);
-    $user->transactions()->firstWhere($subquery, null);
-    $user->transactions()->firstWhere($subquery, null, 2);
     Post::where($subquery, '=', 2);
 
     User::query()->where($nested);
-    User::firstWhere($nested);
     User::query()->whereNot($nested);
     User::query()->orWhereNot($nested);
     User::query()->orWhereNot($nested, null, null);
@@ -47,8 +41,6 @@ function callbacks(User $user, ?string $maybeOperator, CustomWhereNotBuilder $cu
     User::query()->whereNot(column: $nested, boolean: 'or');
     User::query()->whereNot(static fn (EloquentBuilder|QueryBuilder $query) => $query, $maybeOperator, null);
     User::query()->orWhereNot($subquery, null);
-    $user->posts()->firstWhere(static fn (PostBuilder $query) => $query->whereKey(1));
-    $user->transactions()->firstWhere(static fn (EloquentBuilder $query) => $query->whereKey(1));
     Post::where(static fn (PostBuilder $query) => $query->whereKey(1));
     $customBuilder->whereNot($subquery);
 
@@ -62,11 +54,8 @@ function callbacks(User $user, ?string $maybeOperator, CustomWhereNotBuilder $cu
     Post::orWhere(static fn (PostBuilder $query) => $query->whereKey(1));
 
     User::query()->where($subquery);
-    User::query()->firstWhere($subquery);
     User::query()->where(column: $nested, value: 2);
     User::query()->whereNot($nested, null, 2);
-    $user->posts()->firstWhere(static fn (PostBuilder $query) => $query->whereKey(1), '=', 2);
-    $user->transactions()->firstWhere(static fn (EloquentBuilder $query) => $query->whereKey(1), null, 2);
 
     User::query()->whereNot($subquery);
     User::query()->whereNot(static function (QueryBuilder $query): void {});
@@ -77,11 +66,8 @@ function callbacks(User $user, ?string $maybeOperator, CustomWhereNotBuilder $cu
     User::query()->orWhereNot($subquery, null, null);
     User::orWhere($subquery);
     $user->posts()->whereNot($subquery);
-    $user->posts()->firstWhere($nested, null);
-    $user->transactions()->firstWhere($subquery);
 
     User::query()->where($nested, '=', 2);
-    User::query()->firstWhere($nested, '=', 2);
     User::query()->whereNot($nested, '=', 2);
     User::query()->orWhereNot($nested, '=', 2);
     User::query()->orWhere($nested, '=', 2);

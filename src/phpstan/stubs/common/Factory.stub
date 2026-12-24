@@ -67,17 +67,6 @@ abstract class Factory
     public function createMany(?iterable $records = null, ?Model $parent = null);
 
     /**
-     * Create a collection of models and persist them to the database without dispatching any model events.
-     *
-     * @template TParent of Model|null
-     *
-     * @param null|iterable<array-key, array<model-property-key<TModel>, mixed>> $records
-     * @param TParent $parent
-     * @return collection-of<int, TModel>
-     */
-    public function createManyQuietly(?iterable $records = null, ?Model $parent = null);
-
-    /**
      * Create a single model and persist it to the database.
      *
      * @template TParent of Model|null
@@ -87,17 +76,6 @@ abstract class Factory
      * @return TModel
      */
     public function create(callable|array $attributes = [], ?Model $parent = null): Model;
-
-    /**
-     * Create a single model and persist it to the database without dispatching any model events.
-     *
-     * @template TParent of Model|null
-     *
-     * @param array<model-property-key<TModel>, mixed>|(callable(array<array-key, mixed>, TParent): array<array-key, mixed>) $attributes
-     * @param TParent $parent
-     * @return TModel
-     */
-    public function createQuietly(callable|array $attributes = [], ?Model $parent = null): Model;
 
     /**
      * Make a single instance of the model.

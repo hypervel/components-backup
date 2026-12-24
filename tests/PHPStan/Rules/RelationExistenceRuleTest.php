@@ -18,6 +18,8 @@ class RelationExistenceRuleTest extends RuleTestCase
 
     public function testRule(): void
     {
+        // REMOVED: the has(), orHas(), doesntHave() and orDoesntHave() cases of the fixture - Hypervel has only
+        // the whereHas() forms.
         $this->analyse([__DIR__ . '/data/relation-existence-rule.php'], [
             [
                 'Relation \'foo\' is not found in App\User model.',
@@ -40,180 +42,116 @@ class RelationExistenceRuleTest extends RuleTestCase
                 9,
             ],
             [
-                'Relation \'foo\' is not found in App\User model.',
-                10,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
+                'Relation \'foo\' is not found in App\Group model.',
                 11,
             ],
             [
-                'Relation \'foo\' is not found in App\User model.',
+                'Relation \'foo\' is not found in App\Group model.',
                 12,
             ],
             [
-                'Relation \'foo\' is not found in App\User model.',
+                'Relation \'foo\' is not found in App\Group model.',
                 13,
+            ],
+            [
+                'Relation \'foo\' is not found in App\Group model.',
+                14,
             ],
             [
                 'Relation \'foo\' is not found in App\Group model.',
                 15,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
-                16,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Account model.',
                 17,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Account model.',
                 18,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Account model.',
                 19,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Account model.',
                 20,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Account model.',
                 21,
             ],
             [
-                'Relation \'foo\' is not found in App\Group model.',
-                22,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Group model.',
+                'Relation \'foo\' is not found in App\Transaction model.',
                 23,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\Transaction model.',
+                24,
+            ],
+            [
+                'Relation \'foo\' is not found in App\Transaction model.',
                 25,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\Transaction model.',
                 26,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\Transaction model.',
                 27,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
-                28,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\User model.',
                 29,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\User model.',
                 30,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\User model.',
                 31,
             ],
             [
-                'Relation \'foo\' is not found in App\Account model.',
+                'Relation \'foo\' is not found in App\User model.',
                 32,
+            ],
+            [
+                'Relation \'foo\' is not found in App\User model.',
+                33,
             ],
             [
                 'Relation \'foo\' is not found in App\Account model.',
                 33,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
-                35,
+                'Relation \'foo\' is not found in App\User model.',
+                34,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
-                36,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Transaction model.',
+                'Relation \'foo\' is not found in App\User model.',
                 37,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
+                'Relation \'foo\' is not found in App\User model.',
                 38,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
+                'Relation \'foo\' is not found in App\User model.',
                 39,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
+                'Relation \'foo\' is not found in App\User model.',
                 40,
             ],
             [
-                'Relation \'foo\' is not found in App\Transaction model.',
-                41,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Transaction model.',
-                42,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Transaction model.',
+                'Relation \'foo\' is not found in App\User model.',
                 43,
             ],
             [
-                'Relation \'foo\' is not found in App\User model.',
-                45,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                46,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                47,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                48,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                49,
-            ],
-            [
-                'Relation \'foo\' is not found in App\Account model.',
-                49,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                50,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                53,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                54,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                55,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                56,
-            ],
-            [
-                'Relation \'foo\' is not found in App\User model.',
-                59,
-            ],
-            [
                 'Relation \'bar\' is not found in App\User model.',
-                59,
+                43,
             ],
         ]);
     }
@@ -257,6 +195,7 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'accounts.transactions' is not found in App\\User model.", 35],
             ["Relation 'accounts  as  total' is not found in App\\User model.", 36],
             ["Relation 'accounts as total' is not found in App\\User model.", 37],
+            ["Relation 'missing' is not found in App\\User model.", 62],
             ["Relation 'missing' is not found in App\\User model.", 63],
             ["Relation 'missing' is not found in App\\User model.", 64],
             ["Relation 'missing' is not found in App\\User model.", 65],
@@ -268,14 +207,9 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'missing' is not found in App\\User model.", 71],
             ["Relation 'missing' is not found in App\\User model.", 72],
             ["Relation 'missing' is not found in App\\User model.", 73],
-            ["Relation 'missing' is not found in App\\User model.", 74],
-            ["Relation 'missing' is not found in App\\User model.", 75],
-            ["Relation 'missing' is not found in App\\User model.", 76],
-            ["Relation 'missing' is not found in App\\User model.", 77],
-            ["Relation 'missing' is not found in App\\User model.", 78],
-            ["Relation 'save' is not found in App\\User model.", 79],
-            ["Relation 'missing' is not found in App\\User model.", 104],
-            ["Relation 'missing' is not found in App\\Comment model.", 111],
+            ["Relation 'save' is not found in App\\User model.", 74],
+            ["Relation 'missing' is not found in App\\User model.", 99],
+            ["Relation 'missing' is not found in App\\Comment model.", 106],
         ]);
     }
 

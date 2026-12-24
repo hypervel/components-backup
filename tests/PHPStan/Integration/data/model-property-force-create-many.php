@@ -4,11 +4,9 @@ use App\User;
 
 /** @var User $user */
 $user->accounts()->forceCreateMany([['foo' => 'bar']]);
-$user->accounts()->forceCreateManyQuietly([['foo' => 'bar']]);
 $user->address()->forceCreateMany([['foo' => 'bar']]);
 
 $user->accounts()->forceCreateMany([['name' => 'foo']]);
-$user->accounts()->forceCreateManyQuietly([['name' => 'foo']]);
 $user->address()->forceCreateMany([]);
 
 /** @param array<int, array{name: string}> $records */

@@ -73,8 +73,7 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\User, App\User>', $appUser->children());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $appUser->__children);
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\User, App\User>', $appUser->parent());
-    assertType('App\Account|null', $appUser->accounts()->firstWhere('name', 'bar'));
-    assertType('App\Group|null', $appUser->group()->firstWhere('name', 'bar'));
+    // REMOVED: the firstWhere() cases in this file - Hypervel has no firstWhere() on a query or relationship.
     assertType('App\Account|null', $appUser->accounts->first());
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $appUser->group()->withTrashed());
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $appUser->group()->onlyTrashed());
@@ -137,11 +136,10 @@ function test(
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel);
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->makeMany([['name' => 'Main']]));
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->createMany([['name' => 'Main']]));
-    assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->createManyQuietly([['name' => 'Main']]));
+    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('App\Account', $user->accountsCamel()->make());
     assertType('App\Account', $user->accountsCamel()->create());
     assertType('App\Account|false', $user->accountsCamel()->save(new Account()));
-    assertType('App\Account|false', $user->accountsCamel()->saveQuietly(new Account()));
 
     assertType('Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role, App\User, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>', $user->roles());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
@@ -152,7 +150,6 @@ function test(
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->firstWhere('foo'));
     assertType('App\Role', $user->roles()->firstOrNew());
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
     assertType('App\Role', $user->roles()->firstOrCreate());
@@ -160,15 +157,12 @@ function test(
     assertType('App\Role', $user->roles()->createOrFirst());
     assertType('App\Role', $user->roles()->updateOrCreate([]));
     assertType('App\Role', $user->roles()->save(new Role()));
-    assertType('App\Role', $user->roles()->saveQuietly(new Role()));
     $roles = $user->roles()->getResults();
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles));
     assertType('array<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->all()));
-    assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveManyQuietly($roles));
-    assertType('array<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveManyQuietly($roles->all()));
-    assertType('array<int, App\Role>', $user->roles()->createMany([['name' => 'Admin']]));
+    assertType('App\RoleCollection<int, App\Role>', $user->roles()->createMany([['name' => 'Admin']]));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles));
-    assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->syncWithoutDetaching($roles));
+    assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles, detaching: false));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->syncWithPivotValues($roles, []));
     assertType('Hypervel\Support\LazyCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->lazyById());
@@ -335,7 +329,7 @@ class CustomBuilderBelongsToMany extends \Hypervel\Database\Eloquent\Relations\B
         assertType('App\ChildTeamBuilder', $this->getRelationQuery());
         assertType('App\ChildTeamBuilder', $this->getRelationExistenceCountQuery(\App\Team::query(), User::query()));
 
-        $this->firstWhere(function ($query) {
+        $this->where(function ($query) {
             assertType('App\ChildTeamBuilder', $query);
         });
     }
@@ -351,43 +345,35 @@ class CustomBuilderHasManyThrough extends \Hypervel\Database\Eloquent\Relations\
     }
 }
 
-function firstWhereCallbacks(User $user, string|null $operator): void
+function relationWhereCallbacks(User $user, string|null $operator): void
 {
-    assertType('(App\Post&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->posts()->firstWhere(function ($query) {
+    $user->posts()->where(function ($query) {
         assertType('App\PostBuilder<App\Post>', $query);
-    }));
+    });
 
-    $user->roles()->firstWhere(function ($query) {
+    $user->roles()->where(function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\Role>', $query);
     });
 
-    $user->posts()->firstWhere(function ($query) {
-        assertType('Hypervel\Database\Query\Builder', $query);
-    }, null);
-
-    $user->posts()->firstWhere(function ($query) {
+    $user->posts()->where(function ($query) {
         assertType('Hypervel\Database\Query\Builder', $query);
     }, '=', 2);
 
-    $user->posts()->firstWhere(value: 2, column: function ($query) {
+    $user->posts()->where(value: 2, column: function ($query) {
         assertType('Hypervel\Database\Query\Builder', $query);
     }, operator: null);
 
-    $user->posts()->firstWhere(function ($query) {
+    $user->posts()->where(function ($query) {
         assertType('Hypervel\Database\Query\Builder', $query);
     }, $operator, 2);
 
-    $user->posts()->firstWhere(function ($query) {
+    $user->posts()->where(function ($query) {
         assertType('App\PostBuilder<App\Post>|Hypervel\Database\Query\Builder', $query);
     }, $operator, null);
 
-    $user->transactions()->firstWhere(function ($query) {
+    $user->transactions()->where(function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\Transaction>', $query);
     });
-
-    $user->transactions()->firstWhere(function ($query) {
-        assertType('Hypervel\Database\Query\Builder', $query);
-    }, null);
 }
 
 function chunkCallbacks(User $user): void

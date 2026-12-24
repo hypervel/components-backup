@@ -57,7 +57,7 @@ class BoundClosureThisExtension implements MethodParameterClosureThisExtension, 
             'directive', 'bindDirective' => $name === 'handler',
             'factory' => $name === 'state' && isset($methodReflection->getDeclaringClass()->getTraits(true)[HasFactory::class]),
             'state', 'prependState' => $name === 'state' && $methodReflection->getDeclaringClass()->is(Factory::class),
-            'new', 'raw', 'make', 'create', 'createQuietly' => $name === 'attributes' && $methodReflection->getDeclaringClass()->is(Factory::class),
+            'new', 'raw', 'make', 'create' => $name === 'attributes' && $methodReflection->getDeclaringClass()->is(Factory::class),
             default => false,
         };
     }

@@ -45,7 +45,7 @@ class GenericModel extends Model
 function receivers(string $modelClass, ScopedBuilder $scopedBuilder): void
 {
     $modelClass::with('missing');
-    $scopedBuilder->has('missing');
+    $scopedBuilder->whereHas('missing');
     Team::query()->whereHas('missing');
 }
 
@@ -64,8 +64,8 @@ function columnSelections(): void
 
 function morphPaths(): void
 {
-    Comment::hasMorph('commentable', Post::class);
-    Comment::hasMorph('commentable.user', Post::class);
+    Comment::whereHasMorph('commentable', Post::class);
+    Comment::whereHasMorph('commentable.user', Post::class);
 }
 
 /**

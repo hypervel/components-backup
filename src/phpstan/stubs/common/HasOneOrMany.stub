@@ -105,7 +105,7 @@ abstract class HasOneOrMany extends Relation
      * @param  array<model-property-key<TRelatedModel>, mixed>  $extra
      * @return TRelatedModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model;
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
 
     /**
      * Insert new records or update the existing ones.
@@ -125,28 +125,12 @@ abstract class HasOneOrMany extends Relation
     public function create(array $attributes = []): Model;
 
     /**
-     * Create a new instance of the related model without raising any events to the parent model.
-     *
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @return TRelatedModel
-     */
-    public function createQuietly(array $attributes = []): Model;
-
-    /**
      * Create a new instance of the related model. Allow mass-assignment.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
      * @return TRelatedModel
      */
     public function forceCreate(array $attributes = []): Model;
-
-    /**
-     * Create a new instance of the related model with mass assignment without raising model events.
-     *
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @return TRelatedModel
-     */
-    public function forceCreateQuietly(array $attributes = []): Model;
 
     /**
      * Create a Collection of new instances of the related model.
@@ -157,14 +141,6 @@ abstract class HasOneOrMany extends Relation
     public function createMany(iterable $records);
 
     /**
-     * Create a Collection of new instances of the related model without raising any events to the parent model.
-     *
-     * @param  iterable<array<model-property-key<TRelatedModel>, mixed>>  $records
-     * @return collection-of<int, TRelatedModel>
-     */
-    public function createManyQuietly(iterable $records);
-
-    /**
      * Create a Collection of new instances of the related model, allowing mass-assignment.
      *
      * @param  iterable<array<model-property-key<TRelatedModel>, mixed>>  $records
@@ -172,11 +148,4 @@ abstract class HasOneOrMany extends Relation
      */
     public function forceCreateMany(iterable $records);
 
-    /**
-     * Create a Collection of new instances of the related model, allowing mass-assignment and without raising any events to the parent model.
-     *
-     * @param  iterable<array<model-property-key<TRelatedModel>, mixed>>  $records
-     * @return collection-of<int, TRelatedModel>
-     */
-    public function forceCreateManyQuietly(iterable $records);
 }

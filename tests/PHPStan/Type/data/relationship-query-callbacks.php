@@ -52,8 +52,7 @@ function ordinaryRelationships(string $relation, string $unknown, User $user): v
     });
 
     $builder = User::query();
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', $builder->has('accounts'));
-    assertType('Hypervel\Database\Eloquent\Builder<App\User>', $builder->doesntHave('accounts', callback: null));
+    assertType('Hypervel\Database\Eloquent\Builder<App\User>', $builder->whereHas('accounts'));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $builder->whereDoesntHave('accounts'));
 
     $builder->orWhereHas(relation: 'posts.comments', count: 2, callback: function ($query) {
@@ -185,7 +184,7 @@ function morphCallForms(PostComment $comment): void
         assertType('App\PostBuilder<App\Post>|Hypervel\Database\Eloquent\Builder<App\Account>', $query);
     });
 
-    PostComment::query()->hasMorph(callback: function (Builder $query) {
+    PostComment::query()->whereHasMorph(callback: function (Builder $query) {
         assertType('App\PostBuilder<App\Post>', $query);
     }, types: Post::class, relation: 'commentable');
 
@@ -193,8 +192,8 @@ function morphCallForms(PostComment $comment): void
         assertType('Hypervel\Database\Eloquent\Builder<App\Account>', $query);
     });
 
-    assertType('Hypervel\Database\Eloquent\Builder<App\PostComment>', PostComment::hasMorph('commentable', Post::class));
-    assertType('Hypervel\Database\Eloquent\Builder<App\PostComment>', PostComment::query()->doesntHaveMorph('commentable', '*', callback: null));
+    assertType('Hypervel\Database\Eloquent\Builder<App\PostComment>', PostComment::whereHasMorph('commentable', Post::class));
+    assertType('Hypervel\Database\Eloquent\Builder<App\PostComment>', PostComment::query()->whereDoesntHaveMorph('commentable', '*', callback: null));
     assertType('Hypervel\Database\Eloquent\Builder<App\PostComment>', PostComment::whereDoesntHaveMorph('commentable', []));
 }
 

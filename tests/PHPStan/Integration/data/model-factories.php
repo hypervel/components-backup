@@ -9,7 +9,6 @@ use Hypervel\Database\Eloquent\Factories\Sequence;
 
 function test(): void {
     User::factory()->create(new Sequence());
-    User::factory()->createQuietly(new Sequence());
     User::factory()->make(new Sequence());
 
     User::factory()->trashed(new DateTimeImmutable('2026-01-01 00:00:00'));

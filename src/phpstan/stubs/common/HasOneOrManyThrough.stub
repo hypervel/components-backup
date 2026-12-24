@@ -125,15 +125,7 @@ abstract class HasOneOrManyThrough extends Relation
      * @param  array<model-property-key<TRelatedModel>, mixed>  $extra
      * @return TRelatedModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model;
-
-    /**
-     * Add a basic where clause to the query, and return the first result.
-     *
-     * @param  array<int|model-property<TRelatedModel>, mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<model-query-of<TRelatedModel>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|model-property<TRelatedModel>  $column
-     * @return null|TRelatedModel
-     */
-    public function firstWhere(Closure|string|array $column, mixed $operator = null, mixed $value = null, string $boolean = 'and'): ?Model;
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
 
     /**
      * Execute the query and get the first related model.

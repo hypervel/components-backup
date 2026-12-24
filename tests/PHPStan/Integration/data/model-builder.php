@@ -44,6 +44,4 @@ function test(User|Account $userOrAccount): void
 
     assertType('int|false', $userOrAccount->increment('counter'));
     assertType('int|false', $userOrAccount->decrement('counter'));
-    assertType('int', $userOrAccount->incrementQuietly('counter'));
-    assertType('int', $userOrAccount->decrementQuietly('counter'));
 }

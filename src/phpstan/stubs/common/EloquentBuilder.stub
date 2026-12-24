@@ -49,34 +49,6 @@ use UnitEnum;
 class Builder
 {
     /**
-     * Add a relationship count / exists condition to the query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  null|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)  $callback
-     * @return $this
-     *
-     * @throws RuntimeException
-     */
-    public function has(Relation|string $relation, string $operator = '>=', Expression|int $count = 1, string $boolean = 'and', ?Closure $callback = null): static;
-
-    /**
-     * Add a relationship count / exists condition to the query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of Relation<*, *, *>
-     *
-     * @param  TRelation|TRelationObject|Relation<TRelatedModel, *, *>  $relation
-     * @param  null|(Closure(($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)): mixed)  $callback
-     * @return $this
-     */
-    public function doesntHave(Relation|string $relation, string $boolean = 'and', ?Closure $callback = null): static;
-
-    /**
      * Add a relationship count / exists condition to the query with where clauses.
      *
      * @template TRelation of string
@@ -127,36 +99,6 @@ class Builder
      * @return $this
      */
     public function orWhereDoesntHave(Relation|string $relation, ?Closure $callback = null): static;
-
-    /**
-     * Add a polymorphic relationship count / exists condition to the query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  null|(Closure(morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>, string): mixed)  $callback
-     * @return $this
-     */
-    public function hasMorph(MorphTo|string $relation, string|array $types, string $operator = '>=', Expression|int $count = 1, string $boolean = 'and', ?Closure $callback = null): static;
-
-    /**
-     * Add a polymorphic relationship count / exists condition to the query.
-     *
-     * @template TRelation of string
-     * @template TRelatedModel of Model
-     * @template TRelationObject of MorphTo<*, *>
-     * @template TType of string
-     *
-     * @param  TRelation|TRelationObject|MorphTo<TRelatedModel, *>  $relation
-     * @param  array<int, TType>|TType  $types
-     * @param  null|(Closure(morph-query-of<TType, ($relation is string ? model-query-of<TModel, TRelation> : model-query-of<TRelatedModel>)>, string): mixed)  $callback
-     * @return $this
-     */
-    public function doesntHaveMorph(MorphTo|string $relation, string|array $types, string $boolean = 'and', ?Closure $callback = null): static;
 
     /**
      * Add a polymorphic relationship count / exists condition to the query with where clauses.
@@ -267,14 +209,6 @@ class Builder
      * @return TModel
      */
     public function create(array $attributes = []): Model;
-
-    /**
-     * Save a new model and return the instance without raising model events.
-     *
-     * @param  array<model-property-key<TModel>, mixed>  $attributes
-     * @return TModel
-     */
-    public function createQuietly(array $attributes = []): Model;
 
     /**
      * Create a collection of models from plain arrays.
@@ -412,7 +346,7 @@ class Builder
      * @param  array<model-property-key<TModel>, mixed>  $extra
      * @return TModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model;
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
 
     /**
      * Save a new model and return the instance. Allow mass-assignment.
@@ -421,14 +355,6 @@ class Builder
      * @return TModel
      */
     public function forceCreate(array $attributes): Model;
-
-    /**
-     * Save a new model instance with mass assignment without raising model events.
-     *
-     * @param  array<model-property-key<TModel>, mixed>  $attributes
-     * @return TModel
-     */
-    public function forceCreateQuietly(array $attributes = []): Model;
 
     /**
      * Update records in the database.
@@ -504,14 +430,6 @@ class Builder
      * @return $this
      */
     public function orWhere(array|Closure|self|QueryBuilder|Relation|Expression|string $column, mixed $operator = null, mixed $value = null): static;
-
-    /**
-     * Add a basic where clause to the query, and return the first result.
-     *
-     * @param  array<int|model-property<TModel>, mixed>|(Closure(($operator is null ? ($value is null ? model-query-of<TModel> : QueryBuilder) : QueryBuilder)): mixed)|Builder<*>|QueryBuilder|Relation<*, *, *>|Expression|model-property<TModel>  $column
-     * @return null|TModel
-     */
-    public function firstWhere(array|Closure|self|QueryBuilder|Relation|Expression|string $column, mixed $operator = null, mixed $value = null, string $boolean = 'and'): ?Model;
 
     /**
      * Add a basic "where not" clause to the query.

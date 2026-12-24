@@ -95,7 +95,6 @@ class NoUnnecessaryCollectionCallRule implements Rule
      * The builder methods that only filter the rows a query returns.
      */
     private const array FILTERS = [
-        'doesnthave', 'doesnthavemorph', 'has', 'hasmorph', 'ordoesnthave', 'ordoesnthavemorph', 'orhas', 'orhasmorph',
         'orwhere', 'orwhereaftertoday', 'orwhereall', 'orwhereany', 'orwhereattachedto', 'orwherebeforetoday',
         'orwherebelongsto', 'orwherebetween', 'orwherebetweencolumns', 'orwherebinary', 'orwherecolumn', 'orwheredate',
         'orwhereday', 'orwheredoesnthave', 'orwheredoesnthavemorph', 'orwhereexists', 'orwherefulltext',

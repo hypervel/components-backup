@@ -44,7 +44,6 @@ function renumberedKeys(array $list, array $map, array $mixed, User $user): void
     assertType('Hypervel\Support\LazyCollection<int, 1|2|3>', LazyCollection::make([1, 2, 3])->multiply(2));
 
     assertType('Hypervel\Database\Eloquent\Collection<0, App\User>', new EloquentCollection([$user]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', (new EloquentCollection([$user]))->merge([$user]));
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', (new EloquentCollection([$user]))->concat([$user]));
     // Hypervel: the callback returns arrays, so Eloquent's map() and collapse() return a base collection.
     assertType('Hypervel\Support\Collection<int, App\User>', (new EloquentCollection([$user]))->flatMap(fn (User $user) => [$user, $user]));

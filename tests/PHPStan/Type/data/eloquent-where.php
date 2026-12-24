@@ -32,14 +32,7 @@ function callbacks(User $user, string|null $operator, mixed $unknown): void
         assertType('Hypervel\Database\Query\Builder', $query);
     }, '=', null);
 
-    assertType('App\User|null', User::query()->firstWhere(function ($query) {
-        assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
-    }));
-
-    assertType('App\User|null', User::firstWhere(function ($query) {
-        assertType('Hypervel\Database\Query\Builder', $query);
-    }, '=', 2));
-
+    // REMOVED: the firstWhere() cases - Hypervel has no firstWhere() on a query or relationship.
     User::query()->whereNot(function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });

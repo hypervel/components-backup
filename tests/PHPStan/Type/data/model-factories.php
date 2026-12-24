@@ -36,17 +36,15 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     // factory() - Hypervel has none of them.
 
     assertType('App\User', User::factory()->create());
-    assertType('App\User', User::factory()->createQuietly());
+    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('App\User', User::factory()->make());
 
     assertType('App\User', User::factory()->configure()->create());
-    assertType('App\User', User::factory()->configure()->createQuietly());
     assertType('App\User', User::factory()->configure()->make());
 
     // Hypervel: a count does not change what a method returns. The single methods return a model and the
     // "many" methods return a collection.
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count(2)->createMany());
-    assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count(2)->createManyQuietly());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count(2)->makeMany());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count($foo)->createMany());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->forEachSequence(['name' => 'a'], ['name' => 'b'])->createMany());

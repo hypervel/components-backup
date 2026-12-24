@@ -29,12 +29,8 @@ class ForwardedModelMethodExtension implements MethodsClassReflectionExtension
     private const array MODEL_CALL_FORWARDED_METHODS = [
         'increment',
         'decrement',
-        'incrementQuietly',
-        'decrementQuietly',
         'incrementEach',
         'decrementEach',
-        'incrementEachQuietly',
-        'decrementEachQuietly',
     ];
 
     /** @var array<string, false|MethodReflection> */

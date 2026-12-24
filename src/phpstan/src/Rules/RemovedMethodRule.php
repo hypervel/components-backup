@@ -104,12 +104,23 @@ class RemovedMethodRule implements Rule
             'Dispatch an event class from a model hook or an observer.',
         ],
         [[Model::class], ['setallglobalscopes'], 'Register scopes with addGlobalScope().'],
+        [[Model::class], ['toprettyjson'], 'Use toJson(JSON_PRETTY_PRINT).'],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class, Factory::class],
+            [
+                'savequietly', 'updatequietly', 'deletequietly', 'forcedeletequietly', 'restorequietly', 'touchquietly',
+                'replicatequietly', 'incrementquietly', 'decrementquietly', 'incrementeachquietly', 'decrementeachquietly',
+                'createquietly', 'forcecreatequietly', 'savemanyquietly', 'createmanyquietly', 'forcecreatemanyquietly',
+            ],
+            'Wrap the write in Model::withoutEvents(), as in Model::withoutEvents(fn () => $model->save()).',
+        ],
         [
             [EloquentBuilder::class, Relation::class, Model::class, QueryBuilder::class],
             ['findor'],
             'find() returns null for a miss. Use find($id) ?? ...',
         ],
         [[EloquentBuilder::class, Relation::class, Model::class], ['firstor'], 'first() returns null for a miss. Use first() ?? ...'],
+        [[EloquentBuilder::class, Relation::class, Model::class], ['firstwhere'], 'Use where(...)->first().'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['findornew'], 'Use find($id) ?? new Flight, with the model class.'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['findsole'], 'Use whereKey($id)->sole().'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['scopes'], 'Call each scope method on the query.'],
@@ -119,6 +130,11 @@ class RemovedMethodRule implements Rule
             [EloquentBuilder::class],
             ['ondelete', 'getmacro', 'hasmacro'],
             "Put a model's query methods on its builder class, or register a macro for every builder with the static Builder::macro().",
+        ],
+        [
+            [EloquentBuilder::class, Relation::class, Model::class],
+            ['has', 'orhas', 'doesnthave', 'ordoesnthave', 'hasmorph', 'orhasmorph', 'doesnthavemorph', 'ordoesnthavemorph'],
+            "Every relationship filter starts with where: use whereHas(), whereDoesntHave(), whereHasMorph(), whereDoesntHaveMorph() and their orWhere forms, as in whereHas('comments', count: 3).",
         ],
         [
             [EloquentBuilder::class, Relation::class, Model::class],
@@ -151,14 +167,21 @@ class RemovedMethodRule implements Rule
             'A relationship with no related model is null. Use the null-safe operator, as in $post->author?->name.',
         ],
         [[BelongsTo::class], ['disassociate'], 'Use dissociate().'],
+        [
+            [Relation::class],
+            ['syncwithoutdetaching', 'syncwithoutdetachingorfail'],
+            'Pass detaching: false to sync() or syncOrFail(), as in sync($ids, detaching: false).',
+        ],
         [[Relation::class], ['chaperone'], "Use inverse() with the name of the inverse relationship, as in inverse('post')."],
         [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
+        [[Relation::class], ['rawupdate'], 'Use withoutGlobalScopes()->update().'],
         [[Factory::class], ['times'], 'Use count().'],
+        [[Factory::class], ['lazy'], 'Write the closure, as in fn () => $factory->create().'],
         [[Factory::class], ['set'], 'Use state() with an array, as in state([\'name\' => $value]).'],
         [
             [Factory::class],
             ['createone', 'createonequietly', 'makeone'],
-            'create(), createQuietly() and make() build one model.',
+            'create() and make() build one model.',
         ],
         [
             [Factory::class],

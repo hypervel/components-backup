@@ -151,3 +151,22 @@ function testAbortForms(Application $app, ?User $user): void
     $app->abort(404);
     App::abort(404);
 }
+
+/**
+ * @param Builder<Post> $posts
+ * @param HasMany<Post, User> $relation
+ */
+function testSecondSpellings(User $user, Builder $posts, HasMany $relation): void
+{
+    $user->saveQuietly();
+    $relation->createQuietly();
+    User::factory()->createManyQuietly();
+    $posts->has('comments');
+    User::orDoesntHave('posts');
+    $relation->hasMorph('commentable', [Post::class]);
+    $posts->firstWhere('title', 'First');
+    $user->roles()->syncWithoutDetaching([1]);
+    $relation->rawUpdate(['title' => 'First']);
+    $user->toPrettyJson();
+    User::factory()->lazy();
+}
