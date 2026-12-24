@@ -1,6 +1,13 @@
+includes:
+    - tests/Tenancy/Fixtures/PHPStan/bootstrap.neon
+    - src/phpstan/extension.neon
+    - src/tenancy/extension.neon
+    - src/phpstan/tests.neon
+
 parameters:
-    customRulesetUsed: true
     tmpDir: .cache/phpstan-tests
+    disableMigrationScan: true
+    disableSchemaScan: true
     paths:
         - tests
     # Analyzer fixtures exercise other rules and type configurations.
@@ -11,13 +18,5 @@ parameters:
             - tests/PHPStan/application
     # Inline ignores in shared test files may belong to the other configurations.
     reportUnmatchedIgnoredErrors: false
-    ignoreErrors:
-        # PHPStan API compatibility is separate from the test authoring checks.
-        -
-            identifiers:
-                - phpstanApi.method
-                - phpstanApi.classConstant
-            path: tests/PHPStan/*
-
-rules:
-    - Hypervel\PHPStan\Rules\Testing\RequireExplicitDoubleModeRule
+    # Tests ported from upstream keep their ignores, which have no reason.
+    reportIgnoresWithoutComments: false

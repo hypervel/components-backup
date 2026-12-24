@@ -1,0 +1,31 @@
+# The checks that apply to test code. Include this file, together with extension.neon, from the
+# configuration that analyzes a tests directory.
+parameters:
+    customRulesetUsed: true
+
+rules:
+    - Hypervel\PHPStan\Rules\Testing\RequireExplicitDoubleModeRule
+    # Test code calls the framework like any other code, so the removed and rejected forms are reported here too.
+    - Hypervel\PHPStan\Rules\ExtraArgumentsRule
+    - Hypervel\PHPStan\Rules\RemovedMethodRule
+    - Hypervel\PHPStan\Rules\SoftDeleteMethodRule
+
+services:
+    -
+        class: Hypervel\PHPStan\Rules\ObjectOffsetAccessRule
+        arguments:
+            reportMaybes: false
+        tags:
+            - phpstan.rules.rule
+    # The extension's other rules are services, which run with any ruleset. This keeps only the checks above.
+    -
+        class: Hypervel\PHPStan\Support\ReportOnlyIdentifiers
+        arguments:
+            identifiers:
+                - hypervel.implicitDoubleMode
+                - hypervel.extraArguments
+                - hypervel.removedMethod
+                - hypervel.softDeleteMethod
+                - hypervel.objectOffsetAccess
+        tags:
+            - phpstan.ignoreErrorExtension

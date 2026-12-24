@@ -366,7 +366,7 @@ class HttpRedirectResponseTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the key instead.');
 
-        (new RedirectResponse('foo.bar'))->withFoo('bar');
+        (new RedirectResponse('foo.bar'))->withFoo('bar'); // @phpstan-ignore hypervel.removedMethod (The test checks that the call is rejected.)
     }
 
     public function testMagicCallException(): void

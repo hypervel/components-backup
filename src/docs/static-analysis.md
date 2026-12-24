@@ -2,7 +2,7 @@
 
 - [Introduction](#introduction)
 - [Installation](#installation)
-    - [Checking Test Doubles](#checking-test-doubles)
+    - [Analyzing Tests](#analyzing-tests)
     - [Runtime Requirements](#runtime-requirements)
 - [Configuration](#configuration)
 - [What the Analysis Knows](#what-the-analysis-knows)
@@ -119,23 +119,22 @@ If you disable the installer, add `vendor/hypervel/phpstan/extension.neon` and `
 
 You should load the extension whenever you analyze Hypervel code. Without it, PHPStan cannot resolve some framework PHPDoc types, such as eager loading arrays, and falls back to the native declarations.
 
-<a name="checking-test-doubles"></a>
-### Checking Test Doubles
+<a name="analyzing-tests"></a>
+### Analyzing Tests
 
-Double accepts unexpected calls by default. To check that your tests choose `strict()` or `passthru()` before using a double, add a separate `phpstan.tests.neon.dist` file:
+Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, and [array access on an object](#array-access-on-objects). To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
 
 ```neon
+includes:
+    - vendor/hypervel/phpstan/tests.neon
+
 parameters:
-    customRulesetUsed: true
     tmpDir: .cache/phpstan-tests
     paths:
         - tests
-
-rules:
-    - Hypervel\PHPStan\Rules\Testing\RequireExplicitDoubleModeRule
 ```
 
-Run `vendor/bin/phpstan analyse -c phpstan.tests.neon.dist`. If a test intentionally ignores unrelated calls, explain why with a local ignore:
+Run `vendor/bin/phpstan analyse -c phpstan.tests.neon.dist`. If a test calls a rejected form on purpose, or intentionally uses a double that ignores unrelated calls, explain why with a local ignore:
 
 ```php
 // @phpstan-ignore hypervel.implicitDoubleMode (Logging is incidental to this test.)
@@ -1491,7 +1490,7 @@ The check detects request reads through the `request` helper, `Request` facade, 
 <a name="model-relations"></a>
 ### Model Relations
 
-Eager loading, relationship queries and relationship aggregates report a relation the model does not define. Eager loading and the `has`, `whereHas` and `whereRelation` families also check each segment of a nested path:
+Eager loading, relationship queries and relationship aggregates report a relation the model does not define. Eager loading and the `has` and `whereHas` families also check each segment of a nested path:
 
 ```php
 // Relation 'comment' is not found in App\Models\Post model.

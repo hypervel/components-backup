@@ -5556,7 +5556,7 @@ class DatabaseQueryBuilderTest extends TestCase
                 $names = [];
 
                 foreach ($query->cursor() as $row) {
-                    $names[] = $row['name'];
+                    $names[] = $row['name']; // @phpstan-ignore hypervel.objectOffsetAccess (The recording connection returns its rows as arrays.)
                     $query->afterQuery(fn (Collection $rows) => $rows->map(fn (array $row) => ['name' => Str::upper($row['name'])]));
                 }
 
@@ -7884,7 +7884,7 @@ SQL, ['"John"'])->returns(1);
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('Dynamic where methods are not supported in Hypervel. Use where() with the column name instead.');
 
-        $this->getBuilder()->whereFooAndBar('baz', 'qux');
+        $this->getBuilder()->whereFooAndBar('baz', 'qux'); // @phpstan-ignore hypervel.removedMethod (The test checks that the call is rejected.)
     }
 
     public function testBuilderThrowsExpectedExceptionWithUndefinedMethod(): void

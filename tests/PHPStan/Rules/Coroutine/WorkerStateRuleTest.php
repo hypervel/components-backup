@@ -192,6 +192,17 @@ class WorkerStateRuleTest extends RuleTestCase
         yield 'no checks' => [[false, false, false, false], []];
     }
 
+    public function testCacheStoreNamedByAnEnumThatCannotBeAutoloaded(): void
+    {
+        $this->analyse([__DIR__ . '/data/worker-state-enum-cache-store.php'], [
+            [
+                sprintf(self::SHARED_STATE, 'Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerStateEnumCacheStore\EnumStoreService', 'request', 'the current request'),
+                33,
+                self::SHARED_STATE_TIP,
+            ],
+        ]);
+    }
+
     public function testRouteClosures(): void
     {
         $static = [sprintf(self::STATIC_WRITE, self::NAMESPACE . 'CountingMiddleware', 'seen', self::REQUEST), self::STATIC_TIP];

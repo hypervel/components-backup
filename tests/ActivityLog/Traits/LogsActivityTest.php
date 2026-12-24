@@ -234,7 +234,7 @@ class LogsActivityTest extends TestCase
     {
         $article = $this->createArticle();
         $article->delete();
-        $article->restore();
+        $article->restore(); // @phpstan-ignore hypervel.softDeleteMethod (The fixture class this test case creates uses SoftDeletes.)
         $activity = $this->lastActivity();
 
         $this->assertSame(3, Activity::query()->count());

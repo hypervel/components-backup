@@ -45,7 +45,7 @@ class ViewTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.');
 
-        $this->getView()->withFoo('bar');
+        $this->getView()->withFoo('bar'); // @phpstan-ignore hypervel.removedMethod (The test checks that the call is rejected.)
     }
 
     public function testRenderProperlyRendersView(): void

@@ -81,7 +81,6 @@ use function array_values;
 use function explode;
 use function in_array;
 use function is_array;
-use function is_bool;
 use function is_object;
 use function is_string;
 use function preg_match;
@@ -1363,7 +1362,7 @@ class WorkerLifetimes
     {
         $scoped = false;
 
-        foreach ($class->getNativeReflection()->getConstructor()?->getParameters() ?? [] as $parameter) {
+        foreach ($class->getNativeReflection()->getConstructor()?->getParameters() ?? [] as $position => $parameter) {
             $attribute = $this->getContextualAttribute($parameter);
             $attributeClass = $attribute === null ? null : $this->getClass($attribute->getName());
 
@@ -1371,13 +1370,9 @@ class WorkerLifetimes
                 continue;
             }
 
-            $decidedBy = $attributeClass->getNativeMethod('isExecutionScoped')->getDeclaringClass()->getName();
-            $arguments = $decidedBy === Cache::class ? $attribute->getArguments() : [];
-            $memo = $arguments['memo'] ?? $arguments[1] ?? false;
-
-            $decision = match ($decidedBy) {
+            $decision = match ($attributeClass->getNativeMethod('isExecutionScoped')->getDeclaringClass()->getName()) {
                 Authenticated::class, Context::class, Database::class, RequestAttribute::class, RouteParameter::class => true,
-                Cache::class => is_bool($memo) ? $memo : null,
+                Cache::class => $this->usesMemoizedCache($class, $position, $attribute->getName()),
                 default => null,
             };
 
@@ -1389,6 +1384,32 @@ class WorkerLifetimes
         }
 
         return $scoped;
+    }
+
+    /**
+     * Determine whether a constructor parameter's cache attribute asks for the memoized store, or null
+     * when its memo argument is not a constant.
+     *
+     * The argument's type is read, since evaluating the attribute's arguments fails for a store named by
+     * an enum that PHPStan's process cannot autoload.
+     */
+    private function usesMemoizedCache(ClassReflection $class, int $position, string $attributeName): ?bool
+    {
+        foreach ($class->getConstructor()->getOnlyVariant()->getParameters()[$position]->getAttributes() as $attribute) {
+            if ($attribute->getName() !== $attributeName) {
+                continue;
+            }
+
+            $memo = $attribute->getArgumentTypes()['memo'] ?? null;
+
+            return match (true) {
+                $memo === null, $memo->isFalse()->yes() => false,
+                $memo->isTrue()->yes() => true,
+                default => null,
+            };
+        }
+
+        return null;
     }
 
     /**

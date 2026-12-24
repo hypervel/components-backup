@@ -593,7 +593,7 @@ class MailMailableTest extends TestCase
         $this->expectException(BadMethodCallException::class);
         $this->expectExceptionMessage('Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.');
 
-        (new WelcomeMailableStub)->withLastName('Otwell');
+        (new WelcomeMailableStub)->withLastName('Otwell'); // @phpstan-ignore hypervel.removedMethod (The test checks that the call is rejected.)
     }
 
     public function testViewDataReadsInitializedPropertiesFromEachMessage(): void
