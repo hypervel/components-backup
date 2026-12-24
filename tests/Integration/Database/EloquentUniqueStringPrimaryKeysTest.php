@@ -94,7 +94,7 @@ class EloquentUniqueStringPrimaryKeysTest extends DatabaseTestCase
     {
         $user = new ModelWithUuidPrimaryKey;
 
-        ModelWithUuidPrimaryKey::withoutEvents(fn () => $user->save());
+        Eloquent::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUuid($user->id));
         $this->assertTrue(Str::isUuid($user->foo));
@@ -105,7 +105,7 @@ class EloquentUniqueStringPrimaryKeysTest extends DatabaseTestCase
     {
         $user = new ModelWithUlidPrimaryKey;
 
-        ModelWithUlidPrimaryKey::withoutEvents(fn () => $user->save());
+        Eloquent::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUlid($user->id));
         $this->assertTrue(Str::isUlid($user->foo));
@@ -116,7 +116,7 @@ class EloquentUniqueStringPrimaryKeysTest extends DatabaseTestCase
     {
         $user = new ModelWithoutUuidPrimaryKey;
 
-        ModelWithoutUuidPrimaryKey::withoutEvents(fn () => $user->save());
+        Eloquent::withoutEvents(fn () => $user->save());
 
         $this->assertIsInt($user->id);
         $this->assertTrue(Str::isUuid($user->foo));
@@ -127,7 +127,7 @@ class EloquentUniqueStringPrimaryKeysTest extends DatabaseTestCase
     {
         $user = new ModelWithCustomUuidPrimaryKeyName;
 
-        ModelWithCustomUuidPrimaryKeyName::withoutEvents(fn () => $user->save());
+        Eloquent::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUuid($user->uuid));
     }

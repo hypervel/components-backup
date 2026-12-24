@@ -8,6 +8,7 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\StrCache;
+use LogicException;
 
 use function array_key_exists;
 use function array_replace;
@@ -155,26 +156,27 @@ trait AsPivot
     /**
      * Delete the pivot model record from the database.
      *
-     * Returns affected row count (int) rather than bool|null because pivots
-     * use query builder deletion with compound keys.
+     * @throws LogicException
      */
-    public function delete(): int
+    public function delete(): void
     {
         if (isset($this->attributes[$this->getKeyName()])) {
-            return (int) parent::delete();
+            parent::delete();
+
+            return;
         }
 
-        if ($this->fireModelEvent('deleting') === false) {
-            return 0;
-        }
+        $this->ensureStored(__FUNCTION__);
+
+        $this->fireModelEvent('deleting');
 
         $this->touchOwners();
 
-        return tap($this->getDeleteQuery()->delete(), function () {
-            $this->exists = false;
+        $this->getDeleteQuery()->delete();
 
-            $this->fireModelEvent('deleted', false);
-        });
+        $this->exists = false;
+
+        $this->fireModelEvent('deleted', false);
     }
 
     /**

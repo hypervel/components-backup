@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database\DatabaseEloquentGlobalScopesTest;
 
+use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
 use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Builder;
@@ -12,6 +13,7 @@ use Hypervel\Database\Eloquent\Scope;
 use Hypervel\Tests\TestCase;
 
 use function array_key_first;
+use function array_keys;
 
 class DatabaseEloquentGlobalScopesTest extends TestCase
 {
@@ -65,6 +67,14 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertEquals([1], $query->getBindings());
     }
 
+    public function testGlobalScopeInAttributeOnATraitUsedByATraitIsApplied(): void
+    {
+        $model = new GlobalScopeInNestedTraitAttributeModel;
+        $query = $model->newQuery();
+        $this->assertSame('select * from "table" where ("active" = ?)', $query->toSql());
+        $this->assertEquals([1], $query->getBindings());
+    }
+
     public function testGlobalScopeInParentClassAttributeIsApplied(): void
     {
         $model = new GlobalScopeInAttributeChildModel;
@@ -111,6 +121,17 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
 
         $this->assertSame('select * from "table" where ("active" = ?)', $query->toSql());
         $this->assertSame([1], $query->getBindings());
+    }
+
+    public function testGlobalScopeWithADotInItsNameCanBeRetrievedAndRemoved(): void
+    {
+        $model = new DottedGlobalScopeModel;
+
+        $this->assertTrue($model::hasGlobalScope('app.active'));
+        $this->assertInstanceOf(Closure::class, $model::getGlobalScope('app.active'));
+        $this->assertSame(['app.active'], array_keys($model->getGlobalScopes()));
+        $this->assertSame('select * from "table" where ("active" = ?)', $model->newQuery()->toSql());
+        $this->assertSame('select * from "table"', $model->newQueryWithoutScope('app.active')->toSql());
     }
 
     public function testGlobalScopeCanBeRemovedAfterTheQueryIsExecuted(): void
@@ -344,6 +365,32 @@ class GlobalScopeInInheritedAttributeModel extends Model
     use GlobalScopeInInheritedAttributeTrait;
 
     protected ?string $table = 'table';
+}
+
+trait GlobalScopeInNestedTraitAttributeTrait
+{
+    use GlobalScopeInInheritedAttributeTrait;
+}
+
+class GlobalScopeInNestedTraitAttributeModel extends Model
+{
+    use GlobalScopeInNestedTraitAttributeTrait;
+
+    protected ?string $table = 'table';
+}
+
+class DottedGlobalScopeModel extends Model
+{
+    protected ?string $table = 'table';
+
+    public static function boot(): void
+    {
+        static::addGlobalScope('app.active', function (Builder $query): void {
+            $query->where('active', 1);
+        });
+
+        parent::boot();
+    }
 }
 
 #[ScopedBy(ActiveScope::class)]

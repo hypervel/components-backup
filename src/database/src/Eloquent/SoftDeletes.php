@@ -7,6 +7,7 @@ namespace Hypervel\Database\Eloquent;
 use Closure;
 use Hypervel\Events\QueuedClosure;
 use Hypervel\Support\Attributes\BootOnly;
+use LogicException;
 
 use function array_key_exists;
 use function array_keys;
@@ -56,27 +57,25 @@ trait SoftDeletes
 
     /**
      * Force a hard delete on a soft deleted model.
+     *
+     * @throws LogicException
      */
-    public function forceDelete(): int|bool|null
+    public function forceDelete(): void
     {
-        if ($this->fireModelEvent('forceDeleting') === false) {
-            return false;
-        }
+        $this->ensureStored(__FUNCTION__);
+
+        $this->fireModelEvent('forceDeleting');
 
         $this->forceDeleting = true;
 
         // Reset the flag even when deletion throws, so a later delete() stays a soft delete.
         try {
-            $deleted = $this->delete();
+            $this->delete();
         } finally {
             $this->forceDeleting = false;
         }
 
-        if ($deleted) {
-            $this->fireModelEvent('forceDeleted', false);
-        }
-
-        return $deleted;
+        $this->fireModelEvent('forceDeleted', false);
     }
 
     /**
@@ -123,37 +122,28 @@ trait SoftDeletes
 
     /**
      * Restore a soft-deleted model instance.
+     *
+     * @throws LogicException
      */
-    public function restore(): bool
+    public function restore(): void
     {
-        // If the restoring event does not return false, we will proceed with this
-        // restore operation. Otherwise, we bail out so the developer will stop
-        // the restore totally. We will clear the deleted timestamp and save.
-        if ($this->fireModelEvent('restoring') === false) {
-            return false;
-        }
+        // Unlike Laravel, a model that is not stored is not marked as existing and then updated.
+        $this->ensureStored(__FUNCTION__);
+
+        $this->fireModelEvent('restoring');
 
         $this->{$this->getDeletedAtColumn()} = null;
-
-        // Once we have saved the model, we will fire the "restored" event so this
-        // developer will do anything they need to after a restore operation is
-        // totally finished. Then we will return the result of the save call.
-        $this->exists = true;
 
         $previous = $this->beingRestored;
         $this->beingRestored = true;
 
         try {
-            $result = $this->save();
+            $this->save();
         } finally {
             $this->beingRestored = $previous;
         }
 
-        if ($result) {
-            $this->fireModelEvent('restored', false);
-        }
-
-        return $result;
+        $this->fireModelEvent('restored', false);
     }
 
     /**

@@ -19,6 +19,9 @@ use Hypervel\Pagination\CursorPaginator;
 use Hypervel\Pagination\Paginator;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Tests\TestCase;
+use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 use function count;
 
@@ -254,13 +257,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $this->assertFalse($user->isForceDeleting());
     }
 
-    public function testForceDeleteWrappersPreserveIntegerDeleteResult(): void
-    {
-        $model = new IntegerDeleteResultModelStub;
-        $model->exists = true;
-
-        $this->assertSame(1, $model->forceDelete());
-    }
+    // REMOVED: testForceDeleteWrappersPreserveIntegerDeleteResult - delete() and forceDelete() return nothing.
 
     // REMOVED: testForceDestroyFullyDeletesRecord, testForceDestroyDeletesAlreadyDeletedRecord, testForceDestroyDeletesMultipleRecords, testForceDestroyDeletesRecordsFromCollection and testForceDestroyDeletesRecordsFromEloquentCollection - forceDestroy() is not supported.
 
@@ -299,44 +296,68 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $this->assertNull($users->find(2)->deleted_at);
     }
 
-    public function testRestoreIsCancelledWhenRestoringEventReturnsFalse(): void
+    public function testRestoreIsStoppedWhenARestoringListenerThrows(): void
     {
         Eloquent::setEventDispatcher(new Dispatcher);
 
         $this->createUsers();
 
-        User::restoring(function () {
-            return false;
-        });
+        $exception = new RuntimeException('Stopped.');
+        User::restoring(fn () => throw $exception);
 
         $user = User::withTrashed()->find(1);
 
-        $this->assertFalse($user->restore());
+        try {
+            $user->restore();
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
+
         $this->assertNotNull($user->deleted_at);
         $this->assertNotNull(User::withTrashed()->find(1)->deleted_at);
         $this->assertNull(User::find(1));
     }
 
-    public function testAClassListenerCanCancelRestoration(): void
+    public function testAClassListenerCanStopRestoration(): void
     {
         Eloquent::setEventDispatcher(new Dispatcher);
         $listener = new class {
             /**
              * Block restoration of trashed users.
              */
-            public function allowRestore(User $user): bool
+            public function rejectRestore(User $user): void
             {
-                return ! $user->trashed();
+                if ($user->trashed()) {
+                    throw new RuntimeException('A trashed user stays trashed.');
+                }
             }
         };
 
-        User::restoring([$listener::class, 'allowRestore']);
+        User::restoring([$listener::class, 'rejectRestore']);
         [$user] = $this->createUsers();
 
-        $this->assertFalse($user->restore());
+        try {
+            $user->restore();
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('A trashed user stays trashed.', $exception->getMessage());
+        }
+
+        $this->assertNotNull(User::withTrashed()->find(1)->deleted_at);
     }
 
-    public function testRestoreDoesNotFireRestoredEventWhenSavingEventCancelsSave(): void
+    #[TestWith(['restore'])]
+    #[TestWith(['forceDelete'])]
+    public function testRestoreAndForceDeleteRejectAModelThatIsNotStored(string $method): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("Cannot call {$method}() on a [" . User::class . '] model that is not stored.');
+
+        (new User)->{$method}();
+    }
+
+    public function testRestoreDoesNotFireRestoredEventWhenASavingListenerStopsTheSave(): void
     {
         $previousDispatcher = Eloquent::getEventDispatcher();
 
@@ -347,9 +368,8 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
             $restored = false;
 
-            User::saving(function () {
-                return false;
-            });
+            $exception = new RuntimeException('Stopped.');
+            User::saving(fn () => throw $exception);
 
             User::restored(function () use (&$restored) {
                 $restored = true;
@@ -357,7 +377,13 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
 
             $user = User::withTrashed()->find(1);
 
-            $this->assertFalse($user->restore());
+            try {
+                $user->restore();
+                $this->fail('The listener exception was not thrown.');
+            } catch (RuntimeException $caught) {
+                $this->assertSame($exception, $caught);
+            }
+
             $this->assertFalse($restored);
             $this->assertNotNull(User::withTrashed()->find(1)->deleted_at);
             $this->assertNull(User::find(1));
@@ -1225,18 +1251,5 @@ class Group extends Eloquent
     public function users()
     {
         $this->hasMany(User::class);
-    }
-}
-
-class IntegerDeleteResultModelStub extends Eloquent
-{
-    use SoftDeletes;
-
-    /**
-     * Return a simulated affected-row count.
-     */
-    public function delete(): int
-    {
-        return 1;
     }
 }

@@ -90,7 +90,7 @@ class EloquentConnectionRoleTest extends TestCase
                     }
 
                     $model = new User(['name' => 'created']);
-                    $this->assertTrue($model->{$creation}());
+                    $model->{$creation}();
 
                     return $model;
                 });

@@ -543,13 +543,13 @@ class FiringPost extends Post
     /**
      * Fire the given event for the model.
      */
-    protected function fireModelEvent(string $event, bool $halt = true): mixed
+    protected function fireModelEvent(string $event, bool $halt = true): void
     {
         if ($event === 'retrieved') {
             static::$fired[] = $event;
         }
 
-        return parent::fireModelEvent($event, $halt);
+        parent::fireModelEvent($event, $halt);
     }
 }
 
@@ -559,15 +559,15 @@ class CustomFiringPost extends Post
     public static array $fired = [];
 
     /**
-     * Fire a custom model event for the given event.
+     * Fire the given event for the model.
      */
-    protected function fireCustomModelEvent(string $event, string $method): mixed
+    protected function fireModelEvent(string $event, bool $halt = true): void
     {
         if ($event === 'retrieved') {
             static::$fired[] = $event;
         }
 
-        return parent::fireCustomModelEvent($event, $method);
+        parent::fireModelEvent($event, $halt);
     }
 }
 

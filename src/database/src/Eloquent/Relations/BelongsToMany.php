@@ -819,7 +819,7 @@ class BelongsToMany extends Relation
             if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values));
 
-                $instance->save(['touch' => false]);
+                $instance->save(touch: false);
             }
         });
     }
@@ -1368,7 +1368,8 @@ class BelongsToMany extends Relation
      */
     public function touchIfTouching(): void
     {
-        if ($this->touchingParent()) {
+        // A parent without an update timestamp is skipped, as Relation::touch() skips such a model.
+        if ($this->touchingParent() && $this->getParent()->hasUpdateTimestamp()) {
             $this->getParent()->touch();
         }
 
@@ -1441,7 +1442,10 @@ class BelongsToMany extends Relation
      */
     public function save(Model $model, array $pivotAttributes = [], bool $touch = true): Model
     {
-        $model->save(['touch' => false]);
+        // Checked first, so a parent that is not stored cannot leave the related row without its link.
+        $this->ensureParentHasKey();
+
+        $model->save(touch: false);
 
         $this->attach($model, $pivotAttributes, $touch);
 
@@ -1459,6 +1463,8 @@ class BelongsToMany extends Relation
      */
     public function saveMany(iterable $models, array $pivotAttributes = []): iterable
     {
+        $this->ensureParentHasKey();
+
         foreach ($models as $key => $model) {
             $this->save($model, $pivotAttributes[$key] ?? [], false);
         }
@@ -1479,12 +1485,15 @@ class BelongsToMany extends Relation
     {
         $attributes = array_replace($this->getQuery()->pendingAttributes, $attributes);
 
+        // Checked first, so a parent that is not stored cannot leave the related row without its link.
+        $this->ensureParentHasKey();
+
         $instance = $this->related->newInstance($attributes);
 
         // Once we save the related model, we need to attach it to the base model via
         // through intermediate table so we'll use the existing "attach" method to
         // accomplish this which will insert the record and any more attributes.
-        $instance->save(['touch' => false]);
+        $instance->save(touch: false);
 
         $this->attach($instance, $joining, $touch);
 
@@ -1502,6 +1511,8 @@ class BelongsToMany extends Relation
      */
     public function createMany(iterable $records, array $joinings = []): EloquentCollection
     {
+        $this->ensureParentHasKey();
+
         $instances = $this->related->newCollection();
 
         foreach ($records as $key => $record) {
@@ -1524,9 +1535,11 @@ class BelongsToMany extends Relation
     {
         $attributes = array_replace($this->getQuery()->pendingAttributes, $attributes);
 
+        $this->ensureParentHasKey();
+
         $instance = $this->related->newInstance()->forceFill($attributes);
 
-        $instance->save(['touch' => false]);
+        $instance->save(touch: false);
 
         $this->attach($instance, $joining, $touch);
 

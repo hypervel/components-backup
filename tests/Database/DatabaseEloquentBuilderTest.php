@@ -3843,44 +3843,23 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertEquals(2, $result);
     }
 
-    public function testTouchWithCustomColumn(): void
-    {
-        CarbonImmutable::setTestNow('2017-10-10 10:10:10');
+    // REMOVED: testTouchWithCustomColumn and testTouchWithMultipleColumns - touch() takes no column. Use update(['column' => now()]).
 
+    public function testTouchRejectsAColumnArgument(): void
+    {
         $query = Double::for(BaseBuilder::class)->strict();
         $query->expects('from')->with('foo_table')->returns($query);
         $query->from = 'foo_table';
 
         $builder = new Builder($query);
-        $model = new StubStringPrimaryKey;
-        $builder->setModel($model);
+        $builder->setModel(new StubStringPrimaryKey);
 
-        $query->expects('update')->with(['published_at' => CarbonImmutable::now()])->returns(2);
+        $query->expects('update')->never();
 
-        $result = $builder->touch('published_at');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("touch() takes no arguments. Use update(['column' => now()]).");
 
-        $this->assertEquals(2, $result);
-    }
-
-    public function testTouchWithMultipleColumns(): void
-    {
-        CarbonImmutable::setTestNow('2017-10-10 10:10:10');
-
-        $query = Double::for(BaseBuilder::class)->strict();
-        $query->expects('from')->with('foo_table')->returns($query);
-        $query->from = 'foo_table';
-
-        $builder = new Builder($query);
-        $model = new StubStringPrimaryKey;
-        $builder->setModel($model);
-
-        $query->expects('update')
-            ->with(['published_at' => CarbonImmutable::now(), 'verified_at' => CarbonImmutable::now()])
-            ->returns(2);
-
-        $result = $builder->touch(['published_at', 'verified_at']);
-
-        $this->assertSame(2, $result);
+        $builder->touch('published_at'); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testTouchWithoutUpdatedAtColumn(): void
@@ -3895,9 +3874,24 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $query->expects('update')->never();
 
-        $result = $builder->touch();
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Cannot touch [' . StubWithoutTimestamp::class . '] models: they have no update timestamp.');
 
-        $this->assertFalse($result);
+        $builder->touch();
+    }
+
+    public function testTouchIsSkippedInsideWithoutTimestamps(): void
+    {
+        $query = Double::for(BaseBuilder::class)->strict();
+        $query->expects('from')->with('foo_table')->returns($query);
+        $query->from = 'foo_table';
+
+        $builder = new Builder($query);
+        $builder->setModel(new StubStringPrimaryKey);
+
+        $query->expects('update')->never();
+
+        $this->assertSame(0, StubStringPrimaryKey::withoutTimestamps(fn (): int => $builder->touch()));
     }
 
     public function testClone(): void

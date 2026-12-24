@@ -245,13 +245,9 @@ class Post extends Model
 {
     protected ?string $table = 'posts';
 
-    public function save(array $options = []): bool
+    public function save(bool $touch = true): void
     {
-        if ($this->fireModelEvent('saving') === false) {
-            return false;
-        }
-
-        return true;
+        $this->fireModelEvent('saving');
     }
 }
 

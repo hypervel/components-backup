@@ -177,18 +177,22 @@ trait EloquentTransactionWithAfterCommitTests
         $this->assertTrue($observer::$updatedCalled, 'updated should fire after commit');
     }
 
-    public function testAfterCommitObserverCreatingCanCancelOperation(): void
+    public function testAfterCommitObserverCreatingCanStopOperation(): void
     {
-        $observer = EloquentTransactionWithAfterCommitTestsCancellingObserver::resetting();
+        $observer = EloquentTransactionWithAfterCommitTestsStoppingObserver::resetting();
         User::observe($observer::class);
+        $attributes = UserFactory::new()->raw();
 
-        $user = DB::transaction(
-            fn () => User::unguarded(fn () => User::create(UserFactory::new()->raw()))
-        );
+        try {
+            DB::transaction(fn () => User::unguarded(fn () => User::create($attributes)));
+            $this->fail('The observer exception was not thrown.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Creation stopped.', $exception->getMessage());
+        }
 
-        $this->assertFalse($user->exists, 'Model should not be persisted when creating returns false');
-        $this->assertTrue($observer::$creatingCalled, 'creating should have been called');
-        $this->assertFalse($observer::$createdCalled, 'created should not fire when creating was cancelled');
+        $this->assertDatabaseMissing('users', ['email' => $attributes['email']]);
+        $this->assertTrue($observer::$creatingCalled, 'creating should fire immediately inside the transaction');
+        $this->assertFalse($observer::$createdCalled, 'created should not fire when creating stopped the write');
     }
 
     public function testTransactionCallbackExceptions(): void
@@ -327,7 +331,7 @@ class EloquentTransactionWithAfterCommitTestsUpdatingObserver
     }
 }
 
-class EloquentTransactionWithAfterCommitTestsCancellingObserver
+class EloquentTransactionWithAfterCommitTestsStoppingObserver
 {
     public static bool $creatingCalled = false;
 
@@ -343,11 +347,11 @@ class EloquentTransactionWithAfterCommitTestsCancellingObserver
         return new static;
     }
 
-    public function creating(User $user): bool
+    public function creating(User $user): void
     {
         static::$creatingCalled = true;
 
-        return false;
+        throw new RuntimeException('Creation stopped.');
     }
 
     public function created(User $user): void

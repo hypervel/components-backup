@@ -705,32 +705,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame('select "diaa", "fares"', $builder->toSql());
     }
 
-    public function testSaveIsCanceledIfSavingEventReturnsFalse(): void
-    {
-        $model = $this->getMockBuilder(ModelStub::class)->onlyMethods(['newModelQuery'])->getMock();
-        $query = $this->newBuilder();
-        $model->expects($this->once())->method('newModelQuery')->willReturn($query);
-        $events = new EventDispatcher;
-        $events->listen('eloquent.saving: ' . $model::class, fn (): bool => false);
-        $model::setEventDispatcher($events);
-        $model->exists = true;
-
-        $this->assertFalse($model->save());
-    }
-
-    public function testUpdateIsCanceledIfUpdatingEventReturnsFalse(): void
-    {
-        $model = $this->getMockBuilder(ModelStub::class)->onlyMethods(['newModelQuery'])->getMock();
-        $query = $this->newBuilder();
-        $model->expects($this->once())->method('newModelQuery')->willReturn($query);
-        $events = new EventDispatcher;
-        $events->listen('eloquent.updating: ' . $model::class, fn (): bool => false);
-        $model::setEventDispatcher($events);
-        $model->exists = true;
-        $model->foo = 'bar';
-
-        $this->assertFalse($model->save());
-    }
+    // REMOVED: testSaveIsCanceledIfSavingEventReturnsFalse and testUpdateIsCanceledIfUpdatingEventReturnsFalse - a listener stops a write by throwing, and one that returns a value throws.
 
     public function testEventsCanBeFiredWithCustomEventObjects(): void
     {
@@ -738,11 +713,34 @@ class DatabaseEloquentModelTest extends TestCase
         $query = $this->newBuilder();
         $model->expects($this->once())->method('newModelQuery')->willReturn($query);
         $events = new EventDispatcher;
+        $fired = [];
+        $events->listen(SavingEventStub::class, function () use (&$fired): void {
+            $fired[] = 'custom';
+        });
+        // Unlike Laravel, the model's own listeners and observers run after the custom event.
+        $events->listen('eloquent.saving: ' . $model::class, function () use (&$fired): void {
+            $fired[] = 'eloquent';
+        });
+        $model::setEventDispatcher($events);
+        $model->exists = true;
+
+        $model->save();
+
+        $this->assertSame(['custom', 'eloquent'], $fired);
+    }
+
+    public function testCustomEventListenerThatReturnsAValueThrows(): void
+    {
+        $model = new EventObjectStub;
+        $events = new EventDispatcher;
         $events->listen(SavingEventStub::class, fn (): bool => false);
         $model::setEventDispatcher($events);
         $model->exists = true;
 
-        $this->assertFalse($model->save());
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('A [saving] listener of [' . EventObjectStub::class . '] returned a value.');
+
+        $model->save();
     }
 
     public function testTimestampsAreReturnedAsObjects(): void
@@ -926,7 +924,7 @@ class DatabaseEloquentModelTest extends TestCase
 
         $model = new ModelStub;
         $model->name = 'taylor';
-        $this->assertTrue($model->save());
+        $model->save();
         $this->assertSame(1, $model->id);
         $this->assertTrue($model->exists);
         $this->assertSame('taylor', $connection->scalar('select "name" from "stub" where "id" = 1'));
@@ -935,7 +933,7 @@ class DatabaseEloquentModelTest extends TestCase
         $model = new ModelStub;
         $model->setIncrementing(false);
         $model->name = 'taylor';
-        $this->assertTrue($model->save());
+        $model->save();
         $this->assertNull($model->id);
         $this->assertTrue($model->exists);
         $this->assertSame(2, $connection->table('stub')->count());
@@ -985,25 +983,22 @@ class DatabaseEloquentModelTest extends TestCase
         $query = new Builder($baseQuery);
         $model->expects($this->once())->method('newModelQuery')->willReturn($query);
 
-        $this->assertTrue($model->save());
+        // Unlike Laravel, a save that stores nothing is not reported as made.
+        try {
+            $model->save();
+            $this->fail('The empty insert was not rejected.');
+        } catch (LogicException $exception) {
+            $this->assertSame(
+                'Cannot insert a [' . $model::class . '] model without attributes: its key does not increment.',
+                $exception->getMessage(),
+            );
+        }
+
         $this->assertFalse($model->exists);
         $this->assertFalse($model->wasRecentlyCreated);
     }
 
-    public function testInsertIsCanceledIfCreatingEventReturnsFalse(): void
-    {
-        $connection = $this->newStubConnection();
-        $events = new EventDispatcher;
-        $events->listen('eloquent.creating: ' . ModelStub::class, fn (): bool => false);
-        Model::setEventDispatcher($events);
-
-        $model = new ModelStub;
-        $model->name = 'taylor';
-
-        $this->assertFalse($model->save());
-        $this->assertFalse($model->exists);
-        $this->assertSame(0, $connection->table('stub')->count());
-    }
+    // REMOVED: testInsertIsCanceledIfCreatingEventReturnsFalse - a listener stops a write by throwing, and one that returns a value throws.
 
     public function testInsertOrIgnoreProcessWithIncrementing(): void
     {
@@ -1063,7 +1058,7 @@ class DatabaseEloquentModelTest extends TestCase
         $model = new ModelStub;
         $model->name = 'taylor';
 
-        $this->assertFalse($model->saveOrIgnore([], ['name']));
+        $this->assertFalse($model->saveOrIgnore(uniqueBy: ['name']));
         $this->assertFalse($model->exists);
         $this->assertFalse($model->wasRecentlyCreated);
         $this->assertSame(1, $connection->table('stub')->count());
@@ -1143,8 +1138,8 @@ class DatabaseEloquentModelTest extends TestCase
         $model->expects($this->once())->method('updateTimestamps');
 
         $model::setEventDispatcher($events = Double::for(Dispatcher::class)->strict());
-        $events->expects('until')->with('eloquent.saving: ' . $model::class, Argument::same($model))->returns(true);
-        $events->expects('until')->with('eloquent.creating: ' . $model::class, Argument::same($model))->returns(true);
+        $events->expects('until')->with('eloquent.saving: ' . $model::class, Argument::same($model))->returns(null);
+        $events->expects('until')->with('eloquent.creating: ' . $model::class, Argument::same($model))->returns(null);
 
         $this->expectExceptionObject(new LogicException('Cannot use saveOrIgnore on a model without attributes.'));
 
@@ -2527,6 +2522,28 @@ class DatabaseEloquentModelTest extends TestCase
         ModelWithObserveAttributeGrandchildStub::flushEventListeners();
     }
 
+    public function testModelObserversCanBeAttachedThroughAttributesOnTraits(): void
+    {
+        $events = Double::for(Dispatcher::class)->strict();
+        $events->expects('dispatch')->times(2);
+        // The model uses one trait directly and through another trait, and each observer is registered once.
+        $events->expects('listen')->with('eloquent.creating: ' . ModelWithObserveAttributeOnTraitsStub::class, TestObserverStub::class . '@creating');
+        $events->expects('listen')->with('eloquent.saved: ' . ModelWithObserveAttributeOnTraitsStub::class, TestObserverStub::class . '@saved');
+        $events->expects('listen')->with('eloquent.creating: ' . ModelWithObserveAttributeOnTraitsStub::class, TestAnotherObserverStub::class . '@creating');
+        $events->expects('listen')->with('eloquent.saved: ' . ModelWithObserveAttributeOnTraitsStub::class, TestAnotherObserverStub::class . '@saved');
+        $events->allows('forget');
+        ModelWithObserveAttributeOnTraitsStub::setEventDispatcher($events);
+        ModelWithObserveAttributeOnTraitsStub::flushEventListeners();
+    }
+
+    public function testObserverOnATraitSharedWithAParentModelIsRegisteredOnce(): void
+    {
+        $this->assertSame(
+            [TestAnotherObserverStub::class, TestObserverStub::class],
+            ModelSharingObserverTraitWithParentStub::resolveObserveAttributes(),
+        );
+    }
+
     public function testBootingModelWithoutObserveAttributeCreatesNoOtherInstance(): void
     {
         ModelCountingInstancesStub::$instances = 0;
@@ -2589,14 +2606,14 @@ class DatabaseEloquentModelTest extends TestCase
         $events->allows('forget');
         SaveStub::observe(TestObserverStub::class);
 
-        $model = SaveStub::withoutEvents(function (): SaveStub {
+        $model = Model::withoutEvents(function (): SaveStub {
             $model = new SaveStub;
             $model->save();
 
             return $model;
         });
 
-        $model->withoutEvents(function () use ($model): void {
+        Model::withoutEvents(function () use ($model): void {
             $model->first_name = 'Taylor';
             $model->save();
         });
@@ -2618,6 +2635,18 @@ class DatabaseEloquentModelTest extends TestCase
 
     // REMOVED: testGetModelAttributeMethodThrowsExceptionIfNotRelation - reading a property never calls a
     // relation method in Hypervel, so a method that returns no relation is not found out by reading it.
+
+    #[TestWith(['withoutEvents'])]
+    #[TestWith(['withoutBroadcasting'])]
+    public function testSwitchesForEveryModelRejectACallOnAModelSubclass(string $method): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            "{$method}() applies to every model, not only [" . ModelStub::class . "]. Call it as Model::{$method}()."
+        );
+
+        ModelStub::{$method}(fn () => null);
+    }
 
     public function testModelIsBootedOnUnserialize(): void
     {
@@ -2851,7 +2880,7 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        $replicated = ModelStub::withoutEvents(fn () => $model->replicate());
+        $replicated = Model::withoutEvents(fn () => $model->replicate());
 
         $this->assertNull($replicated->id);
         $this->assertSame('bar', $replicated->foo);
@@ -2860,19 +2889,26 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame([], $events->getArrayCopy());
     }
 
-    public function testIncrementReturnsFalseWhenUpdatingEventIsCancelled(): void
+    public function testIncrementRunsNoQueryWhenAnUpdatingListenerThrows(): void
     {
         $model = Double::for(new ModelStub)->passthru();
         $model->exists = true;
         $model->foo = 1;
         $model->expects('newQueryWithoutScopes')->never();
 
+        $exception = new RuntimeException('Stopped.');
         $model->setEventDispatcher($events = Double::for(Dispatcher::class)->strict());
         $events->expects('until')
             ->with('eloquent.updating: ' . $model::class, Argument::same($model))
-            ->returns(false);
+            ->throws($exception);
 
-        $this->assertFalse($model->publicIncrement('foo'));
+        try {
+            $model->publicIncrement('foo');
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
+
         $this->assertSame(2, $model->foo);
     }
 
@@ -2892,13 +2928,13 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        ModelStub::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1, 'bar' => 2]));
+        Model::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1, 'bar' => 2]));
 
         $this->assertSame(3, $model->foo);
         $this->assertSame(7, $model->bar);
         $this->assertFalse($model->isDirty());
 
-        ModelStub::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1], ['category' => 1]));
+        Model::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1], ['category' => 1]));
 
         $this->assertSame(4, $model->foo);
         $this->assertSame(1, $model->category);
@@ -2922,13 +2958,13 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        ModelStub::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 3, 'bar' => 2]));
+        Model::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 3, 'bar' => 2]));
 
         $this->assertSame(7, $model->foo);
         $this->assertSame(3, $model->bar);
         $this->assertFalse($model->isDirty());
 
-        ModelStub::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 1], ['category' => 1]));
+        Model::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 1], ['category' => 1]));
 
         $this->assertSame(6, $model->foo);
         $this->assertSame(1, $model->category);
@@ -3619,7 +3655,11 @@ class DatabaseEloquentModelTest extends TestCase
     public function testUpdatingNonExistentModelFails(): void
     {
         $model = new ModelStub;
-        $this->assertFalse($model->update());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Cannot call update() on a [' . ModelStub::class . '] model that is not stored.');
+
+        $model->update();
     }
 
     public function testIssetBehavesCorrectlyWithAttributesAndRelationships(): void
@@ -3661,7 +3701,7 @@ class DatabaseEloquentModelTest extends TestCase
 
         $model = new ModelStub;
 
-        $this->assertTrue($model->save());
+        $model->save();
         $this->assertSame(1, $model->id);
     }
 
@@ -3671,7 +3711,7 @@ class DatabaseEloquentModelTest extends TestCase
 
         $model = new KeyTypeModelStub;
 
-        $this->assertTrue($model->save());
+        $model->save();
         $this->assertSame('1', $model->id);
     }
 
@@ -4114,18 +4154,17 @@ class DatabaseEloquentModelTest extends TestCase
         });
     }
 
-    public function testTouchMethodWithMultipleAttributes(): void
+    // REMOVED: testTouchMethodWithMultipleAttributes - touch() takes no column. Assign the column and call save().
+
+    public function testTouchRejectsAColumnArgument(): void
     {
-        CarbonImmutable::setTestNow($now = CarbonImmutable::now());
+        $model = new ModelStub;
+        $model->exists = true;
 
-        $model = Double::for(new ModelStub)->passthru();
-        $model->expects('save')->returns(true);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('touch() takes no arguments. Assign the column and call save().');
 
-        $result = $model->touch(['published_at', 'verified_at']);
-
-        $this->assertTrue($result);
-        $this->assertEquals($now->toDateTimeString(), $model->published_at->toDateTimeString());
-        $this->assertEquals($now->toDateTimeString(), $model->verified_at->toDateTimeString());
+        $model->touch('published_at'); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testTouchingModelWithTimestamps(): void
@@ -5124,17 +5163,13 @@ class SaveStub extends Model
 
     protected array $guarded = [];
 
-    public function save(array $options = []): bool
+    public function save(bool $touch = true): void
     {
-        if ($this->fireModelEvent('saving') === false) {
-            return false;
-        }
+        $this->fireModelEvent('saving');
 
         $_SERVER['__eloquent.saved'] = true;
 
         $this->fireModelEvent('saved', false);
-
-        return true;
     }
 
     public function setIncrementing(bool $value): static
@@ -5566,6 +5601,28 @@ class ModelWithObserveAttributeParentStub extends ModelWithObserveAttributeGrand
 #[ObservedBy([TestThirdObserverStub::class])]
 class ModelWithObserveAttributeGrandchildStub extends ModelWithObserveAttributeParentStub
 {
+}
+
+#[ObservedBy(TestObserverStub::class)]
+trait ObservedByTraitStub
+{
+}
+
+#[ObservedBy(TestAnotherObserverStub::class)]
+trait ObservedByNestedTraitStub
+{
+    use ObservedByTraitStub;
+}
+
+class ModelWithObserveAttributeOnTraitsStub extends ModelStub
+{
+    use ObservedByNestedTraitStub;
+    use ObservedByTraitStub;
+}
+
+class ModelSharingObserverTraitWithParentStub extends ModelWithObserveAttributeOnTraitsStub
+{
+    use ObservedByNestedTraitStub;
 }
 
 class SavingEventStub

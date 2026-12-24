@@ -126,10 +126,9 @@ class EloquentDeleteTest extends DatabaseTestCase
         Post::deleting(fn () => $_SERVER['(-_-)'] = null);
         Post::deleted(fn () => $_SERVER['(-_-)'] = null);
         $post = Post::query()->create([]);
-        $result = Post::withoutEvents(fn () => $post->delete());
+        Model::withoutEvents(fn () => $post->delete());
 
         $this->assertSame('\(^_^)/', $_SERVER['(-_-)']);
-        $this->assertTrue($result);
         $this->assertFalse($post->exists);
 
         // For a soft-deleted model:
@@ -137,8 +136,8 @@ class EloquentDeleteTest extends DatabaseTestCase
         Role::deleted(fn () => $_SERVER['(-_-)'] = null);
         Role::softDeleted(fn () => $_SERVER['(-_-)'] = null);
         $role = Role::create([]);
-        $result = Role::withoutEvents(fn () => $role->delete());
-        $this->assertTrue($result);
+        Model::withoutEvents(fn () => $role->delete());
+        $this->assertTrue($role->trashed());
         $this->assertSame('\(^_^)/', $_SERVER['(-_-)']);
 
         unset($_SERVER['(-_-)']);

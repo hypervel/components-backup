@@ -80,10 +80,10 @@ trait HasBuilder
     /**
      * Get a new query instance without a given scope.
      *
-     * @param Scope<*>|int|string $scope
+     * @param int|string $scope the scope's class name, or the name it was registered under
      * @return TBuilder
      */
-    public function newQueryWithoutScope(Scope|int|string $scope): Builder
+    public function newQueryWithoutScope(int|string $scope): Builder
     {
         return parent::newQueryWithoutScope($scope);
     }

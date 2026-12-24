@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Database\Eloquent;
 
+use Closure;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 class EventsTest extends DatabaseTestCase
 {
@@ -18,6 +23,7 @@ class EventsTest extends DatabaseTestCase
             $table->string('name');
             $table->string('email')->unique();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 
@@ -140,11 +146,13 @@ class EventsTest extends DatabaseTestCase
         $this->assertContains('deleted:' . $userId, EventsTestUser::$eventLog);
     }
 
-    public function testCreatingEventCanPreventCreation(): void
+    public function testCreatingListenerStopsCreationByThrowing(): void
     {
-        EventsTestUser::creating(function (EventsTestUser $user) {
+        $exception = new RuntimeException('Blocked users are not stored.');
+
+        EventsTestUser::creating(function (EventsTestUser $user) use ($exception): void {
             if ($user->name === 'Blocked') {
-                return false;
+                throw $exception;
             }
         });
 
@@ -153,11 +161,67 @@ class EventsTest extends DatabaseTestCase
             'email' => 'blocked@example.com',
         ]);
 
-        $result = $user->save();
+        try {
+            $user->save();
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
 
-        $this->assertFalse($result);
         $this->assertFalse($user->exists);
         $this->assertNull(EventsTestUser::where('email', 'blocked@example.com')->first());
+    }
+
+    #[DataProvider('beforeEventWrites')]
+    public function testBeforeEventListenerThatReturnsAValueThrows(string $event, mixed $response, Closure $write): void
+    {
+        $user = EventsTestTrashableUser::create(['name' => 'Stored', 'email' => 'stored@example.com']);
+
+        EventsTestTrashableUser::{$event}(fn (): mixed => $response);
+
+        try {
+            $write($user);
+            $this->fail('The listener response was not rejected.');
+        } catch (LogicException $exception) {
+            $this->assertSame(
+                "A [{$event}] listener of [" . EventsTestTrashableUser::class . '] returned a value. '
+                . 'A model event listener returns nothing: throw an exception to stop a write.',
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertDatabaseCount('tmp_users', 1);
+        $this->assertDatabaseHas('tmp_users', ['name' => 'Stored', 'email' => 'stored@example.com', 'deleted_at' => null]);
+    }
+
+    /**
+     * @return array<string, array{string, mixed, Closure(EventsTestTrashableUser): void}>
+     */
+    public static function beforeEventWrites(): array
+    {
+        $create = fn () => EventsTestTrashableUser::create(['name' => 'New', 'email' => 'new@example.com']);
+
+        return [
+            'saving' => ['saving', false, fn (EventsTestTrashableUser $user) => $user->update(['name' => 'Changed'])],
+            'creating' => ['creating', false, $create],
+            'updating' => ['updating', false, fn (EventsTestTrashableUser $user) => $user->update(['name' => 'Changed'])],
+            'deleting' => ['deleting', false, fn (EventsTestTrashableUser $user) => $user->delete()],
+            'restoring' => ['restoring', false, fn (EventsTestTrashableUser $user) => $user->restore()],
+            'forceDeleting' => ['forceDeleting', false, fn (EventsTestTrashableUser $user) => $user->forceDelete()],
+            // A value other than false used to skip the listeners after it without a word.
+            'a value other than false' => ['creating', true, $create],
+        ];
+    }
+
+    public function testAfterEventListenerMayReturnAValue(): void
+    {
+        EventsTestUser::created(fn (): bool => false);
+        EventsTestUser::saved(fn (): string => 'saved');
+
+        $user = EventsTestUser::create(['name' => 'Stored', 'email' => 'stored@example.com']);
+
+        $this->assertTrue($user->exists);
+        $this->assertDatabaseHas('tmp_users', ['email' => 'stored@example.com']);
     }
 
     public function testObserverMethodsAreCalled(): void
@@ -181,6 +245,15 @@ class EventsTestUser extends Model
     protected array $fillable = ['name', 'email'];
 
     public static array $eventLog = [];
+}
+
+class EventsTestTrashableUser extends Model
+{
+    use SoftDeletes;
+
+    protected ?string $table = 'tmp_users';
+
+    protected array $fillable = ['name', 'email'];
 }
 
 class EventsTestUserObserver

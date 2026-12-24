@@ -657,7 +657,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             $creating[] = $tag->name;
         });
 
-        [$tag, $tags] = Tag::withoutEvents(fn (): array => [
+        [$tag, $tags] = Model::withoutEvents(fn (): array => [
             $post->tags()->create(['name' => 'quiet'], ['flag' => 'taylor']),
             $post->tags()->createMany(
                 [['name' => 'first'], ['name' => 'second']],
@@ -694,7 +694,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         GuardedTag::creating(fn () => false);
 
-        $tag = GuardedTag::withoutEvents(
+        $tag = Model::withoutEvents(
             fn () => $post->belongsToMany(GuardedTag::class, 'posts_tags', 'post_id', 'tag_id')
                 ->forceCreate(['name' => 'wavez', 'type' => 'featured'])
         );
@@ -1081,6 +1081,22 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $tag->update(['name' => Str::random()]);
         $this->assertSame('2017-10-10 10:10:10', $post->fresh()->updated_at->toDateTimeString());
+    }
+
+    public function testAttachingSkipsTouchingAParentWithoutAnUpdateTimestamp(): void
+    {
+        CarbonImmutable::setTestNow('2017-10-10 08:10:10');
+
+        $post = Post::create(['title' => Str::random()]);
+        $tag = TouchingTag::create(['name' => Str::random()]);
+
+        CarbonImmutable::setTestNow('2017-10-10 09:10:10');
+
+        $post->timestamps = false;
+        $post->touchingTags()->attach([$tag->id]);
+
+        $this->assertSame(1, $post->touchingTags()->count());
+        $this->assertSame('2017-10-10 08:10:10', $post->fresh()->updated_at->toDateTimeString());
     }
 
     public function testModelsThatTouchEachOtherAreEachTouchedOnce(): void

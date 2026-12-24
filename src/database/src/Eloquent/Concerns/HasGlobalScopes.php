@@ -9,9 +9,9 @@ use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Scope;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Collection;
+use Hypervel\Support\Reflector;
 use InvalidArgumentException;
 use ReflectionAttribute;
 use ReflectionClass;
@@ -19,7 +19,6 @@ use ReflectionClass;
 use function class_exists;
 use function get_parent_class;
 use function is_null;
-use function is_object;
 use function is_string;
 use function is_subclass_of;
 use function spl_object_id;
@@ -41,18 +40,17 @@ trait HasGlobalScopes
      */
     public static function resolveGlobalScopeAttributes(): array
     {
-        $reflectionClass = new ReflectionClass(static::class);
+        $attributes = [];
 
-        $attributes = (new Collection($reflectionClass->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF)));
-
-        foreach ($reflectionClass->getTraits() as $trait) {
-            $attributes->push(...$trait->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF));
+        // Read from the class and from every trait it uses, including a trait used by another trait.
+        foreach (Reflector::classAndTraits(new ReflectionClass(static::class)) as $source) {
+            $attributes = [...$attributes, ...$source->getAttributes(ScopedBy::class, ReflectionAttribute::IS_INSTANCEOF)];
         }
 
         $isEloquentGrandchild = is_subclass_of(static::class, Model::class)
             && get_parent_class(static::class) !== Model::class;
 
-        return $attributes->map(fn ($attribute) => $attribute->getArguments())
+        return (new Collection($attributes))->map(fn ($attribute) => $attribute->getArguments())
             ->flatten()
             ->when($isEloquentGrandchild, function (Collection $attributes) {
                 // @phpstan-ignore staticMethod.nonObject ($isEloquentGrandchild guarantees parent exists and is Model subclass)
@@ -116,9 +114,9 @@ trait HasGlobalScopes
     /**
      * Determine if a model has a global scope.
      *
-     * @param Scope<*>|int|string $scope
+     * @param int|string $scope the scope's class name, or the name it was registered under
      */
-    public static function hasGlobalScope(Scope|int|string $scope): bool
+    public static function hasGlobalScope(int|string $scope): bool
     {
         return ! is_null(static::getGlobalScope($scope));
     }
@@ -126,16 +124,15 @@ trait HasGlobalScopes
     /**
      * Get a global scope registered with the model.
      *
-     * @param Scope<*>|int|string $scope
+     * Unlike Laravel, a scope object is not accepted: only its class name was read.
+     *
+     * @param int|string $scope the scope's class name, or the name it was registered under
      * @return null|(Closure(Builder<static>): mixed)|Scope<static>
      */
-    public static function getGlobalScope(Scope|int|string $scope): Scope|Closure|null
+    public static function getGlobalScope(int|string $scope): Scope|Closure|null
     {
-        if (is_object($scope)) {
-            $scope = $scope::class;
-        }
-
-        return Arr::get(static::$globalScopes, static::class . '.' . $scope);
+        // Read directly: a dot path would split a scope name that contains a dot.
+        return static::$globalScopes[static::class][$scope] ?? null;
     }
 
     /**
@@ -158,6 +155,6 @@ trait HasGlobalScopes
      */
     public function getGlobalScopes(): array
     {
-        return Arr::get(static::$globalScopes, static::class, []);
+        return static::$globalScopes[static::class] ?? [];
     }
 }

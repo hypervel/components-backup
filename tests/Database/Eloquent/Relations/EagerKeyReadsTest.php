@@ -15,6 +15,7 @@ use Hypervel\Database\Eloquent\Relations\HasOneThrough;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Tests\Database\Concerns\InteractsWithInMemoryConnection;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use WeakReference;
 
@@ -148,7 +149,15 @@ class EagerKeyReadsTest extends TestCase
 
         $roles = (new User)->roles();
         $this->assertFalse($roles->exists());
-        $this->assertSame(0, $roles->detachAll());
+
+        try {
+            $roles->detachAll();
+            $this->fail('A pivot write through a parent that is not stored was not rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('has no [id] value', $exception->getMessage());
+        }
+
+        $this->assertSame(1, $connection->table('role_user')->whereNull('user_id')->count());
     }
 
     public function testEmptyRelationshipKeysUseTheConventionalColumns(): void

@@ -42,6 +42,7 @@ use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\Attributes\TestsOnly;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Number;
+use Hypervel\Support\Reflector;
 use Hypervel\Support\Str;
 use Hypervel\Support\StrCache;
 use Hypervel\Support\Traits\ForwardsCalls;
@@ -55,7 +56,6 @@ use ReflectionProperty;
 use ReflectionReference;
 use RuntimeException;
 use Stringable;
-use Throwable;
 use UnitEnum;
 
 use function array_any;
@@ -947,15 +947,33 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     // MissingAttributeException: report it from the exception handler.
 
     /**
+     * Ensure a switch that applies to every model is called on the base model.
+     *
+     * Unlike Laravel, User::withoutEvents() throws: it reads as muting one model and mutes them all.
+     *
+     * @throws LogicException
+     */
+    protected static function ensureCalledOnModel(string $method): void
+    {
+        if (static::class !== self::class) {
+            throw new LogicException(sprintf('%1$s() applies to every model, not only [%2$s]. Call it as Model::%1$s().', $method, static::class));
+        }
+    }
+
+    /**
      * Execute a callback without broadcasting any model events for all model types.
      *
      * @template TReturn
      *
      * @param callable(): TReturn $callback
      * @return TReturn
+     *
+     * @throws LogicException
      */
     public static function withoutBroadcasting(callable $callback): mixed
     {
+        static::ensureCalledOnModel(__FUNCTION__);
+
         $wasBroadcasting = CoroutineContext::get(self::BROADCASTING_CONTEXT_KEY, true);
 
         CoroutineContext::set(self::BROADCASTING_CONTEXT_KEY, false);
@@ -1422,7 +1440,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @param mixed $amount a number, or a value the column's cast class adds itself
      * @param array<array-key, mixed> $extra
      */
-    protected function increment(string $column, mixed $amount = 1, array $extra = []): int|false
+    protected function increment(string $column, mixed $amount = 1, array $extra = []): int
     {
         return $this->incrementOrDecrement($column, $amount, $extra, 'increment');
     }
@@ -1433,7 +1451,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @param mixed $amount a number, or a value the column's cast class subtracts itself
      * @param array<array-key, mixed> $extra
      */
-    protected function decrement(string $column, mixed $amount = 1, array $extra = []): int|false
+    protected function decrement(string $column, mixed $amount = 1, array $extra = []): int
     {
         return $this->incrementOrDecrement($column, $amount, $extra, 'decrement');
     }
@@ -1443,11 +1461,11 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      *
      * @param array<array-key, mixed> $extra
      */
-    protected function incrementOrDecrement(string $column, mixed $amount, array $extra, string $method): int|false
+    protected function incrementOrDecrement(string $column, mixed $amount, array $extra, string $method): int
     {
-        if (! $this->exists) {
-            return $this->newQueryWithoutRelationships()->{$method}($column, $amount, $extra);
-        }
+        // Unlike Laravel, a model that is not stored does not run the statement on every row of the table.
+        // That is also what a static call such as User::increment('votes') did.
+        $this->ensureStored($method, " Call query()->{$method}() to update the rows a query matches.");
 
         if (! array_key_exists($column, $this->attributes)) {
             throw new MissingAttributeException($this, $column);
@@ -1467,9 +1485,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // The statement stores these values even if an updating listener changes them, so compare them now.
         $extraChanges = $this->getDirtyFromAttributes($extra);
 
-        if ($this->fireModelEvent('updating') === false) {
-            return false;
-        }
+        $this->fireModelEvent('updating');
 
         if ($this->isClassDeviable($column)) {
             $amount = (clone $this)->setAttribute($column, $amount)->getAttributeFromArray($column);
@@ -1500,33 +1516,18 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * Update the model in the database.
      *
      * @param array<array-key, mixed> $attributes
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
+     *
+     * @throws LogicException
      */
-    public function update(array $attributes = [], array $options = []): bool
+    public function update(array $attributes = [], bool $touch = true): void
     {
-        if (! $this->exists) {
-            return false;
-        }
+        $this->ensureStored(__FUNCTION__);
 
-        return $this->fill($attributes)->save($options);
+        $this->fill($attributes)->save($touch);
     }
 
-    /**
-     * Update the model in the database within a transaction.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
-     *
-     * @throws Throwable
-     */
-    public function updateOrFail(array $attributes = [], array $options = []): bool
-    {
-        if (! $this->exists) {
-            return false;
-        }
-
-        return $this->fill($attributes)->saveOrFail($options);
-    }
+    // Unlike Laravel, there is no saveOrFail(), updateOrFail() or deleteOrFail(). They only wrapped the
+    // write in a transaction, and save(), update() and delete() already throw when the write fails.
 
     /**
      * Increment each given column's value by the given amounts.
@@ -1534,7 +1535,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @param array<string, float|int> $columns
      * @param array<array-key, mixed> $extra
      */
-    protected function incrementEach(array $columns, array $extra = []): int|false
+    protected function incrementEach(array $columns, array $extra = []): int
     {
         return $this->incrementOrDecrementEach($columns, $extra, 'incrementEach');
     }
@@ -1545,7 +1546,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @param array<string, float|int> $columns
      * @param array<array-key, mixed> $extra
      */
-    protected function decrementEach(array $columns, array $extra = []): int|false
+    protected function decrementEach(array $columns, array $extra = []): int
     {
         return $this->incrementOrDecrementEach($columns, $extra, 'decrementEach');
     }
@@ -1556,11 +1557,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @param array<string, float|int> $columns
      * @param array<array-key, mixed> $extra
      */
-    protected function incrementOrDecrementEach(array $columns, array $extra, string $method): int|false
+    protected function incrementOrDecrementEach(array $columns, array $extra, string $method): int
     {
-        if (! $this->exists) {
-            return $this->newQueryWithoutRelationships()->{$method}($columns, $extra);
-        }
+        $this->ensureStored($method, " Call query()->{$method}() to update the rows a query matches.");
 
         foreach ($columns as $column => $amount) {
             if (! array_key_exists($column, $this->attributes)) {
@@ -1586,9 +1585,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // The statement stores these values even if an updating listener changes them, so compare them now.
         $extraChanges = $this->getDirtyFromAttributes($extra);
 
-        if ($this->fireModelEvent('updating') === false) {
-            return false;
-        }
+        $this->fireModelEvent('updating');
 
         $dbColumns = $columns;
 
@@ -1662,64 +1659,61 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     // no transaction, so a failure partway left some rows written. Save each model inside DB::transaction().
 
     // Unlike Laravel, no method has a "Quietly" form. Each was a one-line wrapper, and the family was
-    // incomplete. Wrap the write, or several, in static::withoutEvents().
+    // incomplete. Wrap the write, or several, in Model::withoutEvents().
 
     /**
      * Save the model to the database.
      *
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
+     * Unlike Laravel, this returns nothing: a save that does not throw was made. A listener
+     * stops a save by throwing, and can no longer do it by returning false.
+     *
+     * @param bool $touch whether to touch the owning relations
      */
-    public function save(array $options = []): bool
+    public function save(bool $touch = true): void
     {
         $this->mergeAttributesFromCachedCasts();
 
         $query = $this->newModelQuery();
 
-        // If the "saving" event returns false we'll bail out of the save and return
-        // false, indicating that the save failed. This provides a chance for any
-        // listeners to cancel save operations if validations fail or whatever.
-        if ($this->fireModelEvent('saving') === false) {
-            return false;
-        }
+        $this->fireModelEvent('saving');
 
         // If the model already exists in the database we can just update our record
         // that is already in this database using the current IDs in this "where"
         // clause to only update this model. Otherwise, we'll just insert them.
         if ($this->exists) {
-            $saved = $this->isDirty()
-                ? $this->performUpdate($query) : true;
+            if ($this->isDirty()) {
+                $this->performUpdate($query);
+            }
         }
 
         // If the model is brand new, we'll insert it into our database and set the
         // ID attribute on the model to the value of the newly inserted row's ID
         // which is typically an auto-increment value managed by the database.
         else {
-            $saved = $this->performInsert($query);
+            $this->performInsert($query);
 
             if (in_array($this->getConnectionName(), [null, ''], true)) {
                 $this->setConnection($query->getConnection()->getWritableName());
             }
         }
 
-        // If the model is successfully saved, we need to do a few more things once
-        // that is done. We will call the "saved" method here to run any actions
-        // we need to happen after a model gets successfully saved right here.
-        if ($saved) {
-            $this->finishSave($options);
-        }
-
-        return $saved;
+        // Now that the model is saved, we need to do a few more things. We will
+        // call the "saved" method here to run any actions we need to happen
+        // after a model gets successfully saved right here.
+        $this->finishSave($touch);
     }
 
     /**
      * Save the model to the database, ignoring specific unique constraint conflicts.
      *
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
+     * Returns false when the row was not inserted because of the conflict.
+     *
+     * @param bool $touch whether to touch the owning relations
      * @param null|non-empty-array<int, non-empty-string>|non-empty-string $uniqueBy
      *
      * @throws LogicException
      */
-    public function saveOrIgnore(array $options = [], array|string|null $uniqueBy = null): bool
+    public function saveOrIgnore(bool $touch = true, array|string|null $uniqueBy = null): bool
     {
         if ($this->exists) {
             throw new LogicException('Cannot use saveOrIgnore on an existing model.');
@@ -1729,9 +1723,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $query = $this->newModelQuery();
 
-        if ($this->fireModelEvent('saving') === false) {
-            return false;
-        }
+        $this->fireModelEvent('saving');
 
         $saved = $this->performInsertOrIgnore($query, $uniqueBy);
 
@@ -1740,35 +1732,21 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         }
 
         if ($saved) {
-            $this->finishSave($options);
+            $this->finishSave($touch);
         }
 
         return $saved;
     }
 
     /**
-     * Save the model to the database within a transaction.
-     *
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
-     *
-     * @throws Throwable
-     */
-    public function saveOrFail(array $options = []): bool
-    {
-        return $this->getConnection()->transaction(fn () => $this->save($options));
-    }
-
-    /**
      * Perform any actions that are necessary after the model is saved.
-     *
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
      */
-    protected function finishSave(array $options): void
+    protected function finishSave(bool $touch): void
     {
         $this->fireModelEvent('saved', false);
 
         // The framework's touchOwners() does nothing without touched relations, so the changes are not looked for.
-        if (($options['touch'] ?? true)
+        if ($touch
             && ($this->getTouchedRelations() !== [] || ! (static::$defaultOwnerTouching[static::class] ??= static::inheritsModelMethods(['touchOwners'])))
             && $this->isDirty()) {
             $this->touchOwners();
@@ -1778,18 +1756,25 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
+     * Ensure the model is stored, for a method that works on its row.
+     *
+     * @throws LogicException
+     */
+    protected function ensureStored(string $method, string $advice = ''): void
+    {
+        if (! $this->exists) {
+            throw new LogicException(sprintf('Cannot call %s() on a [%s] model that is not stored.%s', $method, static::class, $advice));
+        }
+    }
+
+    /**
      * Perform a model update operation.
      *
      * @param Builder<static> $query
      */
-    protected function performUpdate(Builder $query): bool
+    protected function performUpdate(Builder $query): void
     {
-        // If the updating event returns false, we will cancel the update operation so
-        // developers can hook Validation systems into their models and cancel this
-        // operation if the model does not pass validation. Otherwise, we update.
-        if ($this->fireModelEvent('updating') === false) {
-            return false;
-        }
+        $this->fireModelEvent('updating');
 
         // First we need to create a fresh query instance and touch the creation and
         // update timestamp on the model which are maintained by us for developer
@@ -1822,8 +1807,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
             $this->fireModelEvent('updated', false);
         }
-
-        return true;
     }
 
     /**
@@ -1919,15 +1902,13 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      *
      * @param Builder<static> $query
      */
-    protected function performInsert(Builder $query): bool
+    protected function performInsert(Builder $query): void
     {
         if ($this->usesUniqueIds()) {
             $this->setUniqueIds();
         }
 
-        if ($this->fireModelEvent('creating') === false) {
-            return false;
-        }
+        $this->fireModelEvent('creating');
 
         // First we'll need to create a fresh query instance and touch the creation and
         // update timestamps on this model, which are maintained by us for developer
@@ -1951,8 +1932,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // are. These attribute arrays must contain an "id" column previously placed
         // there by the developer as the manually determined key for these models.
         else {
-            if (empty($attributes)) {
-                return true;
+            // Unlike Laravel, this is not a save that quietly inserts nothing and still fires "saved".
+            if ($attributes === []) {
+                throw new LogicException(sprintf('Cannot insert a [%s] model without attributes: its key does not increment.', static::class));
             }
 
             $refreshes = $this->refreshesAfterInsert($attributes);
@@ -1983,8 +1965,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         }
 
         $this->fireModelEvent('created', false);
-
-        return true;
     }
 
     /**
@@ -2001,9 +1981,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             $this->setUniqueIds();
         }
 
-        if ($this->fireModelEvent('creating') === false) {
-            return false;
-        }
+        $this->fireModelEvent('creating');
 
         if ($this->usesTimestamps()) {
             $this->updateTimestamps();
@@ -2142,11 +2120,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Delete the model from the database.
      *
-     * Returns bool|null for standard models, int (affected rows) for pivot models.
+     * Unlike Laravel, this returns nothing, and a model that is not stored throws. A listener
+     * stops a delete by throwing, and can no longer do it by returning false.
      *
      * @throws LogicException
      */
-    public function delete(): int|bool|null
+    public function delete(): void
     {
         $this->mergeAttributesFromCachedCasts();
 
@@ -2154,16 +2133,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             throw new LogicException('No primary key defined on model.');
         }
 
-        // If the model doesn't exist, there is nothing to delete so we'll just return
-        // immediately and not do anything else. Otherwise, we will continue with a
-        // deletion process on the model, firing the proper events, and so forth.
-        if (! $this->exists) {
-            return null;
-        }
+        $this->ensureStored(__FUNCTION__);
 
-        if ($this->fireModelEvent('deleting') === false) {
-            return false;
-        }
+        $this->fireModelEvent('deleting');
 
         // Here, we'll touch the owning models, verifying these timestamps get updated
         // for the models. This will allow any caching to get broken on the parents
@@ -2173,25 +2145,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $this->performDeleteOnModel();
 
         // Once the model has been deleted, we will fire off the deleted event so that
-        // the developers may hook into post-delete operations. We will then return
-        // a boolean true as the delete is presumably successful on the database.
+        // the developers may hook into post-delete operations.
         $this->fireModelEvent('deleted', false);
-
-        return true;
-    }
-
-    /**
-     * Delete the model from the database within a transaction.
-     *
-     * @throws Throwable
-     */
-    public function deleteOrFail(): int|bool|null
-    {
-        if (! $this->exists) {
-            return false;
-        }
-
-        return $this->getConnection()->transaction(fn () => $this->delete());
     }
 
     /**
@@ -2200,9 +2155,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * A model without soft deletes is always deleted permanently, so code that handles any
      * model can call this whether or not the model soft deletes.
      */
-    public function forceDelete(): int|bool|null
+    public function forceDelete(): void
     {
-        return $this->delete();
+        $this->delete();
     }
 
     /**
@@ -2288,10 +2243,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Get a new query instance without a given scope.
      *
-     * @param Scope<*>|int|string $scope
+     * @param int|string $scope the scope's class name, or the name it was registered under
      * @return Builder<static>
      */
-    public function newQueryWithoutScope(Scope|int|string $scope): Builder
+    public function newQueryWithoutScope(int|string $scope): Builder
     {
         return $this->newQuery()->withoutGlobalScope($scope);
     }
@@ -2684,12 +2639,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * Reload the current model instance with fresh attributes from the database.
      *
      * @return $this
+     *
+     * @throws LogicException
      */
     public function refresh(): static
     {
-        if (! $this->exists) {
-            return $this;
-        }
+        $this->ensureStored(__FUNCTION__);
 
         return $this->refreshUsingQuery($this->newQueryWithoutScopes());
     }
@@ -2698,12 +2653,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * Reload the current model instance with fresh attributes from the database while locking it for updating.
      *
      * @return $this
+     *
+     * @throws LogicException
      */
     public function refreshForUpdate(): static
     {
-        if (! $this->exists) {
-            return $this;
-        }
+        $this->ensureStored(__FUNCTION__);
 
         return $this->refreshUsingQuery(
             $this->newQueryWithoutScopes()->lockForUpdate()
@@ -3053,15 +3008,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             $reflection = new ReflectionClass($class);
 
             do {
-                $attributes = $reflection->getAttributes($attributeClass);
-
-                if ($attributes !== []) {
-                    $instance = $attributes[0]->newInstance();
-                    break;
-                }
-
-                foreach ($reflection->getTraits() as $trait) {
-                    $attributes = $trait->getAttributes($attributeClass);
+                foreach (Reflector::classAndTraits($reflection) as $source) {
+                    $attributes = $source->getAttributes($attributeClass);
 
                     if ($attributes !== []) {
                         $instance = $attributes[0]->newInstance();

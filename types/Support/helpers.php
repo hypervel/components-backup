@@ -106,7 +106,7 @@ assertType('true', transform('', fn () => 1, true));
 assertType('true', transform('', fn () => 1, fn () => true));
 
 assertType('User', with(new User)); // @phpstan-ignore hypervel.uselessConstructs.with (asserts the helper's own type)
-assertType('bool', with(new User)->save()); // @phpstan-ignore hypervel.uselessConstructs.with (asserts the helper's own type)
+assertType('bool', with(new User)->saveOrIgnore()); // @phpstan-ignore hypervel.uselessConstructs.with (asserts the helper's own type)
 assertType('10', with(new User, function ($user) {
     assertType('User', $user);
 

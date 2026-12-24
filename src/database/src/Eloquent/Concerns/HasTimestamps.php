@@ -7,13 +7,16 @@ namespace Hypervel\Database\Eloquent\Concerns;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Hypervel\Context\CoroutineContext;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\Date;
+use InvalidArgumentException;
+use LogicException;
 
 use function array_merge;
 use function array_values;
+use function func_num_args;
 use function is_null;
 use function is_subclass_of;
+use function sprintf;
 
 trait HasTimestamps
 {
@@ -32,27 +35,31 @@ trait HasTimestamps
     /**
      * Update the model's update timestamp.
      *
-     * @param null|array<int, string>|string $attribute
+     * @throws InvalidArgumentException
+     * @throws LogicException
      */
-    public function touch(array|string|null $attribute = null): bool
+    public function touch(): void
     {
-        if ($attribute !== null && $attribute !== '' && $attribute !== []) {
-            $time = $this->freshTimestamp();
-
-            foreach (Arr::wrap($attribute) as $column) {
-                $this->{$column} = $time;
-            }
-
-            return $this->save();
+        // Unlike Laravel, there is no column argument: it was a second spelling of assigning the column and
+        // saving. PHP ignores extra arguments, so an old call would touch the update timestamp instead.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException('touch() takes no arguments. Assign the column and call save().');
         }
 
-        if (! $this->usesTimestamps()) {
-            return false;
+        $this->ensureStored(__FUNCTION__);
+
+        if (! $this->hasUpdateTimestamp()) {
+            throw new LogicException(sprintf('Cannot touch a [%s] model: it has no update timestamp.', static::class));
+        }
+
+        // Inside withoutTimestamps() the model keeps its column and the touch is skipped.
+        if (static::isIgnoringTimestamps($this::class)) {
+            return;
         }
 
         $this->updateTimestamps();
 
-        return $this->save();
+        $this->save();
     }
 
     /**
@@ -127,6 +134,16 @@ trait HasTimestamps
     public function usesTimestamps(): bool
     {
         return $this->timestamps && ! static::isIgnoringTimestamps($this::class);
+    }
+
+    /**
+     * Determine if the model has an update timestamp, whether or not timestamps are being skipped.
+     */
+    public function hasUpdateTimestamp(): bool
+    {
+        $column = $this->getUpdatedAtColumn();
+
+        return $this->timestamps && $column !== null && $column !== '';
     }
 
     /**

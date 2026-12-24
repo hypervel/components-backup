@@ -109,17 +109,17 @@ class DeferEventsTest extends TestCase
 
 class TestModel extends Model
 {
-    public function fireModelEvent(string $event, bool $halt = true): mixed
+    public function fireModelEvent(string $event, bool $halt = true): void
     {
-        return parent::fireModelEvent($event, $halt);
+        parent::fireModelEvent($event, $halt);
     }
 }
 
 class AnotherTestModel extends Model
 {
-    public function fireModelEvent(string $event, bool $halt = true): mixed
+    public function fireModelEvent(string $event, bool $halt = true): void
     {
-        return parent::fireModelEvent($event, $halt);
+        parent::fireModelEvent($event, $halt);
     }
 }
 

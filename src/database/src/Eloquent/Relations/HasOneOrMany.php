@@ -12,6 +12,7 @@ use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Eloquent\Relations\Concerns\SupportsInverseRelations;
 use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Support\Arr;
+use InvalidArgumentException;
 
 use function array_first;
 use function array_key_exists;
@@ -79,6 +80,8 @@ abstract class HasOneOrMany extends Relation
      */
     public function makeMany(iterable $records): EloquentCollection
     {
+        $this->getRequiredParentKey();
+
         $instances = $this->related->newCollection();
 
         foreach ($records as $record) {
@@ -369,8 +372,10 @@ abstract class HasOneOrMany extends Relation
             $values = [$values];
         }
 
+        $parentKey = $this->getRequiredParentKey();
+
         foreach ($values as $key => $value) {
-            $values[$key][$this->getForeignKeyName()] = $this->getParentKey();
+            $values[$key][$this->getForeignKeyName()] = $parentKey;
         }
 
         return $this->getQuery()->upsert($values, $uniqueBy, $update);
@@ -380,13 +385,15 @@ abstract class HasOneOrMany extends Relation
      * Attach a model instance to the parent model.
      *
      * @param TRelatedModel $model
-     * @return false|TRelatedModel
+     * @return TRelatedModel
      */
-    public function save(Model $model): Model|false
+    public function save(Model $model): Model
     {
         $this->setForeignAttributesForCreate($model);
 
-        return $model->save() ? $model : false;
+        $model->save();
+
+        return $model;
     }
 
     /**
@@ -399,6 +406,8 @@ abstract class HasOneOrMany extends Relation
      */
     public function saveMany(iterable $models): iterable
     {
+        $this->getRequiredParentKey();
+
         foreach ($models as $model) {
             $this->save($model);
         }
@@ -432,7 +441,7 @@ abstract class HasOneOrMany extends Relation
     public function forceCreate(array $attributes = []): Model
     {
         // Pending-attribute mutators may read the relationship key.
-        $attributes = [$this->getForeignKeyName() => $this->getParentKey()]
+        $attributes = [$this->getForeignKeyName() => $this->getRequiredParentKey()]
             + array_replace($this->getQuery()->pendingAttributes, $attributes);
 
         return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
@@ -446,6 +455,8 @@ abstract class HasOneOrMany extends Relation
      */
     public function createMany(iterable $records): EloquentCollection
     {
+        $this->getRequiredParentKey();
+
         $instances = $this->related->newCollection();
 
         foreach ($records as $record) {
@@ -463,6 +474,8 @@ abstract class HasOneOrMany extends Relation
      */
     public function forceCreateMany(iterable $records): EloquentCollection
     {
+        $this->getRequiredParentKey();
+
         $instances = $this->related->newCollection();
 
         foreach ($records as $record) {
@@ -479,7 +492,7 @@ abstract class HasOneOrMany extends Relation
      */
     protected function setForeignAttributesForCreate(Model $model): void
     {
-        $model->setAttribute($this->getForeignKeyName(), $this->getParentKey());
+        $model->setAttribute($this->getForeignKeyName(), $this->getRequiredParentKey());
 
         foreach ($this->getQuery()->pendingAttributes as $key => $value) {
             $attributes ??= $model->getAttributes();
@@ -563,6 +576,18 @@ abstract class HasOneOrMany extends Relation
     public function getParentKey(): mixed
     {
         return $this->parent->getIdentifier($this->localKey);
+    }
+
+    /**
+     * Get the parent's local key value for a related model that is being made or written.
+     *
+     * Unlike Laravel, a parent that is not stored throws. It used to give the related model a null foreign key.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function getRequiredParentKey(): mixed
+    {
+        return $this->parent->getRequiredIdentifier($this->localKey);
     }
 
     /**

@@ -130,12 +130,11 @@ function test(User $user, Post $post, Comment $comment, Article $article, Databa
         assertType('User', $user->loadMorphAvg('parentable', [$alias => ['comments' => []]], $expression));
     }
 
-    assertType('bool', $user->restore());
     assertType('User', $user->restoreOrCreate());
     assertType('User', $user->createOrRestore());
 
-    assertType("'foo'", User::withoutEvents(fn () => 'foo'));
-    assertType("'foo'", User::withoutBroadcasting(fn () => 'foo'));
+    assertType("'foo'", Model::withoutEvents(fn () => 'foo'));
+    assertType("'foo'", Model::withoutBroadcasting(fn () => 'foo'));
     assertType("'foo'", User::withoutTimestampsOn([], fn () => 'foo'));
     assertType("'foo'", User::withoutTimestamps(fn () => 'foo'));
 

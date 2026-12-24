@@ -21,7 +21,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         $callbackExecuted = false;
         $expectedResult = 'test result';
 
-        $result = TestModel::withoutEvents(function () use (&$callbackExecuted, $expectedResult) {
+        $result = Model::withoutEvents(function () use (&$callbackExecuted, $expectedResult) {
             $callbackExecuted = true;
             return $expectedResult;
         });
@@ -35,7 +35,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         // Events should be enabled initially
         $this->assertFalse(TestModel::eventsDisabled());
 
-        TestModel::withoutEvents(function () {
+        Model::withoutEvents(function () {
             // Events should be disabled within callback
             $this->assertTrue(TestModel::eventsDisabled());
         });
@@ -48,10 +48,10 @@ class EloquentModelWithoutEventsTest extends TestCase
     {
         $this->assertFalse(TestModel::eventsDisabled());
 
-        TestModel::withoutEvents(function () {
+        Model::withoutEvents(function () {
             $this->assertTrue(TestModel::eventsDisabled());
 
-            TestModel::withoutEvents(function () {
+            Model::withoutEvents(function () {
                 // Still disabled in nested call
                 $this->assertTrue(TestModel::eventsDisabled());
             });
@@ -72,7 +72,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         $caughtException = null;
 
         try {
-            TestModel::withoutEvents(function () use ($expectedException, &$eventsDisabledInsideCallback): never {
+            Model::withoutEvents(function () use ($expectedException, &$eventsDisabledInsideCallback): never {
                 $eventsDisabledInsideCallback = TestModel::eventsDisabled();
 
                 throw $expectedException;
@@ -95,7 +95,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         $this->assertFalse(TestModel::eventsDisabled());
         $this->assertFalse(AnotherTestModel::eventsDisabled());
 
-        TestModel::withoutEvents(function () {
+        Model::withoutEvents(function () {
             // Both model classes see events as disabled
             $this->assertTrue(TestModel::eventsDisabled());
             $this->assertTrue(AnotherTestModel::eventsDisabled());
@@ -112,7 +112,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         // Initially not set
         $this->assertNull(CoroutineContext::get($contextKey));
 
-        TestModel::withoutEvents(function () use ($contextKey) {
+        Model::withoutEvents(function () use ($contextKey) {
             // Set to true within callback
             $this->assertTrue(CoroutineContext::get($contextKey));
         });
@@ -123,13 +123,13 @@ class EloquentModelWithoutEventsTest extends TestCase
 
     public function testWithoutEventsReturnsCallbackResult(): void
     {
-        $result = TestModel::withoutEvents(fn () => 42);
+        $result = Model::withoutEvents(fn () => 42);
         $this->assertSame(42, $result);
 
-        $result = TestModel::withoutEvents(fn () => ['foo' => 'bar']);
+        $result = Model::withoutEvents(fn () => ['foo' => 'bar']);
         $this->assertSame(['foo' => 'bar'], $result);
 
-        $result = TestModel::withoutEvents(fn () => null);
+        $result = Model::withoutEvents(fn () => null);
         $this->assertNull($result);
     }
 
@@ -143,7 +143,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         $this->assertSame($realDispatcher, $dispatcher);
         $this->assertNotInstanceOf(NullDispatcher::class, $dispatcher);
 
-        TestModel::withoutEvents(function () use ($realDispatcher) {
+        Model::withoutEvents(function () use ($realDispatcher) {
             // Inside withoutEvents, should return a NullDispatcher
             $dispatcher = TestModel::getEventDispatcher();
             $this->assertInstanceOf(NullDispatcher::class, $dispatcher);
@@ -173,7 +173,7 @@ class EloquentModelWithoutEventsTest extends TestCase
         $eventFired = false;
 
         // Manual dispatch inside withoutEvents should be suppressed
-        TestModel::withoutEvents(function () {
+        Model::withoutEvents(function () {
             TestModel::getEventDispatcher()->dispatch('test.event');
         });
         $this->assertFalse($eventFired, 'Event should be suppressed inside withoutEvents');

@@ -20,7 +20,7 @@ class EloquentModelWithoutEventsTest extends DatabaseTestCase
 
     public function testWithoutEventsRegistersBootedListenersForLater(): void
     {
-        $model = AutoFilledModel::withoutEvents(function () {
+        $model = Model::withoutEvents(function () {
             return AutoFilledModel::create();
         });
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Database\DatabaseEloquentIntegrationTest;
 
 use ArrayObject;
+use Closure;
 use DateTimeInterface;
 use Exception;
 use Generator;
@@ -25,7 +26,6 @@ use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Eloquent\SoftDeletingScope;
 use Hypervel\Database\Query\Expression;
-use Hypervel\Database\QueryException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\Schema\Builder as SchemaBuilder;
 use Hypervel\Database\UniqueConstraintViolationException;
@@ -41,6 +41,10 @@ use Hypervel\Testbench\TestCase;
 use Hypervel\Tests\Database\Fixtures\Enums\Bar;
 use Hypervel\Tests\Database\Fixtures\Models\Integration\Post as IgnoringTouchPost;
 use Hypervel\Tests\Database\Fixtures\Models\Integration\User as IgnoringTouchUser;
+use InvalidArgumentException;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Stringable;
 use UnitEnum;
 
@@ -383,7 +387,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
             $table->string('status')->default('active');
         });
 
-        $this->assertTrue($user->save());
+        $user->save();
         $this->assertSame(['id' => 1, 'status' => 'active'], $user->getAttributes());
     }
 
@@ -407,7 +411,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $user->name = 'Taylor';
 
-        $this->assertTrue($user->save());
+        $user->save();
         $this->assertSame(['name' => 'Taylor', 'id' => '12e45678', 'status' => 'active'], $user->getAttributes());
     }
 
@@ -884,14 +888,97 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame(7, $counter->fresh()->foo);
     }
 
-    public function testIncrementEachOnANonExistingModelUpdatesEveryRow(): void
+    // REMOVED: testIncrementEachOnANonExistingModelUpdatesEveryRow - a write on a model that is not stored throws.
+
+    #[DataProvider('writesOnAModelThatIsNotStored')]
+    public function testAWriteOnAModelThatIsNotStoredThrows(string $method, Closure $write): void
     {
         Counter::create(['foo' => 1]);
-        Counter::create(['foo' => 2]);
+        $counter = new Counter(['foo' => 5, 'bar' => 5]);
 
-        $this->assertSame(2, (new Counter)->incrementEach(['foo' => 1]));
+        try {
+            $write($counter);
+            $this->fail('The write was not rejected.');
+        } catch (LogicException $exception) {
+            $this->assertStringStartsWith(
+                "Cannot call {$method}() on a [" . Counter::class . '] model that is not stored.',
+                $exception->getMessage(),
+            );
+        }
 
-        $this->assertSame([2, 3], Counter::orderBy('id')->pluck('foo')->all());
+        $this->assertSame([1], Counter::orderBy('id')->pluck('foo')->all());
+    }
+
+    /**
+     * @return array<string, array{string, Closure(Counter): mixed}>
+     */
+    public static function writesOnAModelThatIsNotStored(): array
+    {
+        return [
+            'update' => ['update', fn (Counter $counter) => $counter->update(['foo' => 2])],
+            'delete' => ['delete', fn (Counter $counter) => $counter->delete()],
+            'forceDelete' => ['delete', fn (Counter $counter) => $counter->forceDelete()],
+            'touch' => ['touch', fn (Counter $counter) => $counter->touch()],
+            'increment' => ['increment', fn (Counter $counter) => $counter->increment('foo')],
+            'decrement' => ['decrement', fn (Counter $counter) => $counter->decrement('foo')],
+            'incrementEach' => ['incrementEach', fn (Counter $counter) => $counter->incrementEach(['foo' => 1])],
+            'decrementEach' => ['decrementEach', fn (Counter $counter) => $counter->decrementEach(['foo' => 1])],
+            'refresh' => ['refresh', fn (Counter $counter) => $counter->refresh()],
+            'refreshForUpdate' => ['refreshForUpdate', fn (Counter $counter) => $counter->refreshForUpdate()],
+        ];
+    }
+
+    #[DataProvider('writesThroughAParentWithoutAKey')]
+    public function testAWriteThroughARelationOfAParentWithoutAKeyThrows(Closure $write): void
+    {
+        $stored = User::create(['email' => 'taylorotwell@gmail.com']);
+
+        try {
+            $write(new User(['email' => 'unsaved@example.com']), $stored);
+            $this->fail('The write was not rejected.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame(
+                'The [' . User::class . '] model has no [id] value, so it cannot be used in place of its key. Save it first.',
+                $exception->getMessage(),
+            );
+        }
+
+        // The parent is checked before anything is written, so no related row is left without its link.
+        $this->assertSame(1, User::count());
+        $this->assertSame(0, Post::count());
+        $this->assertSame(0, Photo::count());
+        $this->assertSame(0, $this->connection()->table('friends')->count());
+    }
+
+    /**
+     * @return array<string, array{Closure(User, User): mixed}>
+     */
+    public static function writesThroughAParentWithoutAKey(): array
+    {
+        return [
+            'has many make' => [fn (User $user) => $user->posts()->make(['name' => 'Post'])],
+            'has many create' => [fn (User $user) => $user->posts()->create(['name' => 'Post'])],
+            'has many save' => [fn (User $user) => $user->posts()->save(new Post(['name' => 'Post']))],
+            'has many upsert' => [fn (User $user) => $user->posts()->upsert([['name' => 'Post']], ['id'])],
+            'morph many create' => [fn (User $user) => $user->photos()->create(['name' => 'Photo'])],
+            // A batch write checks the parent before it reads its list, so an empty list throws too.
+            'has many make many' => [fn (User $user) => $user->posts()->makeMany([])],
+            'has many create many' => [fn (User $user) => $user->posts()->createMany([])],
+            'has many force create many' => [fn (User $user) => $user->posts()->forceCreateMany([])],
+            'has many save many' => [fn (User $user) => $user->posts()->saveMany([])],
+            'has many upsert nothing' => [fn (User $user) => $user->posts()->upsert([], ['id'])],
+            'belongs to many save many' => [fn (User $user) => $user->friends()->saveMany([])],
+            'belongs to many create many' => [fn (User $user) => $user->friends()->createMany([])],
+            'attach' => [fn (User $user, User $stored) => $user->friends()->attach($stored)],
+            'detach' => [fn (User $user, User $stored) => $user->friends()->detach($stored)],
+            'detach all' => [fn (User $user) => $user->friends()->detachAll()],
+            'sync' => [fn (User $user, User $stored) => $user->friends()->sync([$stored->id])],
+            'toggle' => [fn (User $user, User $stored) => $user->friends()->toggle([$stored->id])],
+            'update existing pivot' => [fn (User $user, User $stored) => $user->friends()->updateExistingPivot($stored->id, ['friend_level_id' => 1])],
+            'belongs to many save' => [fn (User $user) => $user->friends()->save(new User(['email' => 'friend@example.com']))],
+            'belongs to many create' => [fn (User $user) => $user->friends()->create(['email' => 'friend@example.com'])],
+            'belongs to many force create' => [fn (User $user) => $user->friends()->forceCreate(['email' => 'friend@example.com'])],
+        ];
     }
 
     public function testIncrementAndDecrementFireModelEvents(): void
@@ -917,7 +1004,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $counter = Counter::create(['foo' => 4, 'bar' => 4]);
         $events = $this->recordEvents();
 
-        Counter::withoutEvents(function () use ($counter): void {
+        Model::withoutEvents(function () use ($counter): void {
             $counter->increment('foo', 1);
             $counter->decrement('foo', 2);
             $counter->incrementEach(['bar' => 1]);
@@ -937,7 +1024,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $counter = Counter::create(['foo' => 4, 'bar' => 4]);
         $events = $this->recordEvents();
 
-        Counter::withoutEvents(fn () => $counter->increment('foo', 1, ['category' => 1]));
+        Model::withoutEvents(fn () => $counter->increment('foo', 1, ['category' => 1]));
 
         $this->assertSame(5, $counter->foo);
         $this->assertSame(1, $counter->category);
@@ -945,13 +1032,13 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertFalse($counter->isDirty('category'));
         $this->assertFalse($counter->isDirty('foo'));
 
-        Counter::withoutEvents(fn () => $counter->decrement('foo', 1, ['category' => 2]));
+        Model::withoutEvents(fn () => $counter->decrement('foo', 1, ['category' => 2]));
 
         $this->assertSame(4, $counter->foo);
         $this->assertSame(2, $counter->category);
         $this->assertFalse($counter->isDirty());
 
-        Counter::withoutEvents(fn () => $counter->decrementEach(['bar' => 1], ['category' => 3]));
+        Model::withoutEvents(fn () => $counter->decrementEach(['bar' => 1], ['category' => 3]));
 
         $this->assertSame(3, $counter->bar);
         $this->assertSame(3, $counter->category);
@@ -959,15 +1046,21 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame([], $events->getArrayCopy());
     }
 
-    public function testIncrementEachReturnsFalseWhenTheUpdatingEventIsCancelled(): void
+    public function testIncrementEachRunsNoQueryWhenAnUpdatingListenerThrows(): void
     {
         $counter = Counter::create(['foo' => 1]);
 
+        $exception = new RuntimeException('Stopped.');
         $events = new Dispatcher;
-        $events->listen('eloquent.updating: ' . Counter::class, fn () => false);
+        $events->listen('eloquent.updating: ' . Counter::class, fn () => throw $exception);
         Eloquent::setEventDispatcher($events);
 
-        $this->assertFalse($counter->incrementEach(['foo' => 1]));
+        try {
+            $counter->incrementEach(['foo' => 1]);
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
 
         // Attributes are set before the event fires, matching increment() behavior.
         // The in-memory value changes but the database is not updated.
@@ -986,7 +1079,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $counter->name = 'abigail';
 
-        $this->assertTrue($counter->save());
+        $counter->save();
         $this->assertSame(['eloquent.saving', 'eloquent.updating', 'eloquent.updated', 'eloquent.saved'], $events->getArrayCopy());
         $this->assertSame('abigail', $counter->fresh()->name);
         $this->assertSame(99, $counter->fresh()->foo);
@@ -1000,7 +1093,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $counter->id = 100;
         $counter->foo = 2;
 
-        $this->assertTrue($counter->save());
+        $counter->save();
         $this->assertNull(Counter::find($originalKey));
         $this->assertSame(2, Counter::find(100)->foo);
     }
@@ -1077,7 +1170,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame(2, $replica->id);
         $this->assertSame('Taylor Otwell', $replica->name);
 
-        $quietReplica = GeneratedUser::withoutEvents(fn () => $user->replicate());
+        $quietReplica = Model::withoutEvents(fn () => $user->replicate());
         $quietReplica->save();
 
         $this->assertSame(3, $quietReplica->id);
@@ -1671,10 +1764,13 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
     public function testCreatingModelWithEmptyAttributes(): void
     {
-        $model = NonIncrementing::create([]);
+        // Unlike Laravel, this does not return a model that was never stored.
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            'Cannot insert a [' . NonIncrementing::class . '] model without attributes: its key does not increment.'
+        );
 
-        $this->assertFalse($model->exists);
-        $this->assertFalse($model->wasRecentlyCreated);
+        NonIncrementing::create([]);
     }
 
     public function testChunk(): void
@@ -2950,16 +3046,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertNull($photo->imageable()->getResults());
     }
 
-    public function testSaveOrFail(): void
-    {
-        $date = '1970-01-01';
-        $post = new Post([
-            'user_id' => 1, 'name' => 'Post', 'created_at' => $date, 'updated_at' => $date,
-        ]);
-
-        $this->assertTrue($post->saveOrFail());
-        $this->assertEquals(1, Post::count());
-    }
+    // REMOVED: testSaveOrFail and testSaveOrFailWithDuplicatedEntry - saveOrFail() is not supported. save() throws when the write fails.
 
     public function testSavingJSONFields(): void
     {
@@ -2972,23 +3059,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         WithJSON::query()->whereKey($model->getKey())->update(['json->a->b' => 3]);
         $this->assertEquals(['x' => 0, 'y' => 1, 'a' => ['b' => 3]], $model->fresh()->json);
-    }
-
-    public function testSaveOrFailWithDuplicatedEntry(): void
-    {
-        $this->expectException(QueryException::class);
-        $this->expectExceptionMessageIsOrContains('SQLSTATE[23000]:');
-
-        $date = '1970-01-01';
-        Post::create([
-            'id' => 1, 'user_id' => 1, 'name' => 'Post', 'created_at' => $date, 'updated_at' => $date,
-        ]);
-
-        $post = new Post([
-            'id' => 1, 'user_id' => 1, 'name' => 'Post', 'created_at' => $date, 'updated_at' => $date,
-        ]);
-
-        $post->saveOrFail();
     }
 
     public function testMultiInsertsWithDifferentValues(): void
@@ -3033,40 +3103,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         });
     }
 
-    public function testNestedTransactionsUsingSaveOrFailWillSucceed(): void
-    {
-        $user = User::create(['email' => 'taylor@laravel.com']);
-        $this->connection()->transaction(function () use ($user) {
-            try {
-                $user->email = 'otwell@laravel.com';
-                $user->saveOrFail();
-            } catch (Exception) {
-                // ignore the exception
-            }
-
-            $user = User::first();
-            $this->assertSame('otwell@laravel.com', $user->email);
-            $this->assertEquals(1, $user->id);
-        });
-    }
-
-    public function testNestedTransactionsUsingSaveOrFailWillFails(): void
-    {
-        $user = User::create(['email' => 'taylor@laravel.com']);
-        $this->connection()->transaction(function () use ($user) {
-            try {
-                $user->id = 'invalid';
-                $user->email = 'otwell@laravel.com';
-                $user->saveOrFail();
-            } catch (Exception) {
-                // ignore the exception
-            }
-
-            $user = User::first();
-            $this->assertSame('taylor@laravel.com', $user->email);
-            $this->assertEquals(1, $user->id);
-        });
-    }
+    // REMOVED: testNestedTransactionsUsingSaveOrFailWillSucceed and testNestedTransactionsUsingSaveOrFailWillFails - saveOrFail() is not supported.
 
     public function testToArrayIncludesDefaultFormattedTimestamps(): void
     {
@@ -3521,6 +3558,29 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $this->assertTrue($future->isSameDay($post->fresh()->updated_at), 'It is not touching model own timestamps.');
         $this->assertTrue($future->isSameDay($user->fresh()->updated_at), 'It is not touching models related timestamps.');
+    }
+
+    public function testTouchingAModelWithoutAnUpdateTimestampThrows(): void
+    {
+        $counter = Counter::create(['foo' => 1]);
+        $counter->timestamps = false;
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Cannot touch a [' . Counter::class . '] model: it has no update timestamp.');
+
+        $counter->touch();
+    }
+
+    public function testTouchingAModelInsideWithoutTimestampsWritesNothing(): void
+    {
+        $counter = Counter::create(['foo' => 1]);
+        $stored = $counter->getRawOriginal('updated_at');
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addDays(3));
+
+        Counter::withoutTimestamps(fn () => $counter->touch());
+
+        $this->assertSame($stored, $counter->fresh()->getRawOriginal('updated_at'));
     }
 
     public function testTouchingChildModelRespectsParentNoTouching(): void
@@ -4307,7 +4367,7 @@ class GeneratedUser extends Eloquent
     /**
      * Record the name seen by the created and updated events.
      */
-    protected function fireModelEvent(string $event, bool $halt = true): mixed
+    protected function fireModelEvent(string $event, bool $halt = true): void
     {
         if ($event === 'created') {
             static::$createdName = $this->name;
@@ -4315,7 +4375,7 @@ class GeneratedUser extends Eloquent
             static::$updatedName = $this->name;
         }
 
-        return parent::fireModelEvent($event, $halt);
+        parent::fireModelEvent($event, $halt);
     }
 }
 
@@ -4367,14 +4427,14 @@ class IncrementedGeneratedTotal extends GeneratedTotal
     /**
      * Change the key once while the model is updating.
      */
-    protected function fireModelEvent(string $event, bool $halt = true): mixed
+    protected function fireModelEvent(string $event, bool $halt = true): void
     {
         if ($event === 'updating' && static::$updatingKey !== null) {
             $this->id = static::$updatingKey;
             static::$updatingKey = null;
         }
 
-        return parent::fireModelEvent($event, $halt);
+        parent::fireModelEvent($event, $halt);
     }
 }
 

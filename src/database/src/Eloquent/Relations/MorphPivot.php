@@ -6,6 +6,7 @@ namespace Hypervel\Database\Eloquent\Relations;
 
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\MissingAttributeException;
+use LogicException;
 
 class MorphPivot extends Pivot
 {
@@ -42,28 +43,28 @@ class MorphPivot extends Pivot
 
     /**
      * Delete the pivot model record from the database.
+     *
+     * @throws LogicException
      */
-    public function delete(): int
+    public function delete(): void
     {
         if (isset($this->attributes[$this->getKeyName()])) {
-            return (int) parent::delete();
+            parent::delete();
+
+            return;
         }
 
-        if ($this->fireModelEvent('deleting') === false) {
-            return 0;
-        }
+        $this->ensureStored(__FUNCTION__);
+
+        $this->fireModelEvent('deleting');
 
         $this->touchOwners();
 
-        $query = $this->getDeleteQuery();
+        $this->getDeleteQuery()->where($this->morphType, $this->morphClass)->delete();
 
-        $query->where($this->morphType, $this->morphClass);
+        $this->exists = false;
 
-        return tap($query->delete(), function () {
-            $this->exists = false;
-
-            $this->fireModelEvent('deleted', false);
-        });
+        $this->fireModelEvent('deleted', false);
     }
 
     /**

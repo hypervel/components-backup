@@ -7,7 +7,6 @@ namespace Hypervel\Database\Eloquent;
 use BadMethodCallException;
 use Closure;
 use DateTimeInterface;
-use Exception;
 use Hypervel\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Hypervel\Contracts\Database\Eloquent\SupportsPartialRelations;
 use Hypervel\Contracts\Database\Query\Expression;
@@ -26,7 +25,6 @@ use Hypervel\Pagination\Cursor;
 use Hypervel\Pagination\CursorPaginator;
 use Hypervel\Pagination\LengthAwarePaginator;
 use Hypervel\Pagination\Paginator;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Str;
@@ -276,15 +274,13 @@ class Builder implements BuilderContract
     /**
      * Remove a registered global scope.
      *
-     * @param Scope<*>|int|string $scope
+     * Unlike Laravel, a scope object is not accepted: only its class name was read.
+     *
+     * @param int|string $scope the scope's class name, or the name it was registered under
      * @return $this
      */
-    public function withoutGlobalScope(Scope|int|string $scope): static
+    public function withoutGlobalScope(int|string $scope): static
     {
-        if (is_object($scope)) {
-            $scope = $scope::class;
-        }
-
         unset($this->scopes[$scope]);
 
         $this->removedScopes[] = $scope;
@@ -295,7 +291,7 @@ class Builder implements BuilderContract
     /**
      * Remove all or passed registered global scopes.
      *
-     * @param null|array<int, Scope<*>|int|string> $scopes
+     * @param null|array<int, int|string> $scopes
      * @return $this
      */
     public function withoutGlobalScopes(?array $scopes = null): static
@@ -1663,27 +1659,29 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Update the column's update timestamp.
+     * Update the update timestamp of the matching rows.
      *
-     * @param null|array<int, string>|string $column
+     * @throws InvalidArgumentException
+     * @throws LogicException
      */
-    public function touch(array|string|null $column = null): false|int
+    public function touch(): int
     {
-        $time = $this->model->freshTimestamp();
+        // Unlike Laravel, there is no column argument: it was a second spelling of update(). PHP ignores
+        // extra arguments, so an old call would touch the update timestamp instead.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException("touch() takes no arguments. Use update(['column' => now()]).");
+        }
 
-        if ($column !== null && $column !== '' && $column !== []) {
-            $columns = (new BaseCollection(Arr::wrap($column)))
-                ->mapWithKeys(fn ($column) => [$column => $time])
-                ->all();
+        if (! $this->model->hasUpdateTimestamp()) {
+            throw new LogicException(sprintf('Cannot touch [%s] models: they have no update timestamp.', $this->model::class));
+        }
 
-            return $this->toBase()->update($columns);
+        // Inside withoutTimestamps() the model keeps its column and the touch is skipped.
+        if ($this->model::isIgnoringTimestamps($this->model::class)) {
+            return 0;
         }
 
         $column = $this->model->getUpdatedAtColumn();
-
-        if (! $this->model->usesTimestamps() || is_null($column)) {
-            return false;
-        }
 
         // Global scopes may add joins or alias the table, so qualify against the scoped builder.
         $builder = $this->applyScopes()->withoutGlobalScopes();
@@ -1693,7 +1691,7 @@ class Builder implements BuilderContract
             $column = $builder->qualifyColumn($column);
         }
 
-        return $query->update([$column => $time]);
+        return $query->update([$column => $this->model->freshTimestamp()]);
     }
 
     /**

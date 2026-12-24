@@ -59,7 +59,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Post', $user->posts()->make());
     // REMOVED: findOr(), firstOr(), findOrNew() and disassociate() are not ported, and find() takes one key.
     assertType('Hypervel\Types\Relations\Post', $user->posts()->create());
-    assertType('Hypervel\Types\Relations\Post|false', $user->posts()->save(new Post));
+    assertType('Hypervel\Types\Relations\Post', $user->posts()->save(new Post));
     $posts = $user->posts()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->saveMany($posts));
 

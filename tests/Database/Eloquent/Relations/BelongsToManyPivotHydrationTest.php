@@ -208,7 +208,9 @@ class BelongsToManyPivotHydrationTest extends TestCase
                 ->mergeCasts(['tag_id' => AsBinary::uuid()]);
 
             $this->assertSame($bytes, $pivot->newQueryForRestoration($pivot->getQueueableId())->toBase()->value('tag_id'));
-            $this->assertSame(1, $pivot->delete());
+            $rows = Model::resolveConnection()->table('post_tag')->count();
+            $pivot->delete();
+            $this->assertSame($rows - 1, Model::resolveConnection()->table('post_tag')->count());
         } finally {
             fclose($stream);
         }

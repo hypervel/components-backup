@@ -76,7 +76,7 @@ abstract class MorphOneOrMany extends HasOneOrMany
     {
         // Pending-attribute mutators may read the relationship keys.
         $attributes = [
-            $this->getForeignKeyName() => $this->getParentKey(),
+            $this->getForeignKeyName() => $this->getRequiredParentKey(),
             $this->getMorphType() => $this->morphClass,
         ] + array_replace($this->getQuery()->pendingAttributes, $attributes);
 
@@ -90,7 +90,7 @@ abstract class MorphOneOrMany extends HasOneOrMany
      */
     protected function setForeignAttributesForCreate(Model $model): void
     {
-        $model->{$this->getForeignKeyName()} = $this->getParentKey();
+        $model->{$this->getForeignKeyName()} = $this->getRequiredParentKey();
 
         $model->{$this->getMorphType()} = $this->morphClass;
 

@@ -161,7 +161,7 @@ class SearchableScopeTest extends TestCase
         $modelIds = [];
 
         for ($i = 1; $i <= 3; ++$i) {
-            $modelIds[] = ScoutThroughSearchableModel::withoutEvents(fn () => ScoutThroughSearchableModel::create([
+            $modelIds[] = Model::withoutEvents(fn () => ScoutThroughSearchableModel::create([
                 'intermediate_id' => $intermediate->getKey(),
                 'title' => "Model {$i}",
             ]))->getKey();

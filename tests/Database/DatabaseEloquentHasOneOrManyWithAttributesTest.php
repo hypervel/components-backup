@@ -111,6 +111,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $value = 'the value';
 
         $parent = new RelatedWithAttributesModel;
+        $parent->id = 123;
 
         $relationship = $parent
             ->hasMany(RelatedWithAttributesModel::class, 'relatable')
@@ -144,6 +145,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
     public function testAttributesCanBeAppended(): void
     {
         $parent = new RelatedWithAttributesModel;
+        $parent->id = 123;
 
         $relationship = $parent
             ->hasMany(RelatedWithAttributesModel::class, 'parent_id')

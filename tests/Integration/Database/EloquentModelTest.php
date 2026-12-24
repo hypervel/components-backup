@@ -11,6 +11,7 @@ use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 
 use function str_contains;
 
@@ -207,7 +208,7 @@ class EloquentModelTest extends DatabaseTestCase
         ];
     }
 
-    public function testDirtyFreeAndVetoedPartialModelMutationsDoNotRequireThePrimaryKey(): void
+    public function testDirtyFreeAndListenerStoppedPartialModelMutationsDoNotRequireThePrimaryKey(): void
     {
         $storedModel = TestModel2::create([
             'name' => 'original',
@@ -218,17 +219,29 @@ class EloquentModelTest extends DatabaseTestCase
             ->select('name', 'title', 'count')
             ->findOrFail($storedModel->id);
 
-        $this->assertTrue($partialModel->save());
+        $partialModel->save();
 
-        TestModel2::updating(fn () => false);
+        $exception = new RuntimeException('Stopped.');
+        TestModel2::updating(fn () => throw $exception);
 
         $partialModel->name = 'changed';
 
-        $this->assertFalse($partialModel->save());
+        try {
+            $partialModel->save();
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
 
-        TestModel2::deleting(fn () => false);
+        TestModel2::deleting(fn () => throw $exception);
 
-        $this->assertFalse($partialModel->delete());
+        try {
+            $partialModel->delete();
+            $this->fail('The listener exception was not thrown.');
+        } catch (RuntimeException $caught) {
+            $this->assertSame($exception, $caught);
+        }
+
         $this->assertDatabaseHas('test_model2', [
             'id' => $storedModel->id,
             'name' => 'original',

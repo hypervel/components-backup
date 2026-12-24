@@ -109,6 +109,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
         $value = 'the value';
 
         $parent = new RelatedPendingAttributesModel;
+        $parent->id = 123;
 
         $relationship = $parent
             ->hasMany(RelatedPendingAttributesModel::class, 'relatable')
@@ -142,6 +143,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
     public function testAttributesCanBeAppended(): void
     {
         $parent = new RelatedPendingAttributesModel;
+        $parent->id = 123;
 
         $relationship = $parent
             ->hasMany(RelatedPendingAttributesModel::class, 'parent_id')

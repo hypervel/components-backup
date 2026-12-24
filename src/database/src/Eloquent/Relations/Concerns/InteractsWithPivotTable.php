@@ -61,6 +61,8 @@ trait InteractsWithPivotTable
      */
     public function toggle(iterable|Model|Stringable|UnitEnum|float|int|string $ids, bool $touch = true): array
     {
+        $this->ensureParentHasKey();
+
         $changes = [
             'attached' => [], 'detached' => [],
         ];
@@ -128,6 +130,8 @@ trait InteractsWithPivotTable
      */
     public function sync(iterable|Model|Stringable|UnitEnum|float|int|string $ids, bool $detaching = true): array
     {
+        $this->ensureParentHasKey();
+
         $changes = [
             'attached' => [], 'detached' => [], 'updated' => [],
         ];
@@ -353,6 +357,7 @@ trait InteractsWithPivotTable
     public function updateExistingPivot(DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $id, array $attributes, bool $touch = true): int
     {
         $this->ensureSingleId($id);
+        $this->ensureParentHasKey();
 
         if ($this->using) {
             return $this->updateExistingPivotUsingCustomClass($id, $attributes, $touch);
@@ -415,6 +420,8 @@ trait InteractsWithPivotTable
      */
     public function attach(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string $ids, array $attributes = [], bool $touch = true): void
     {
+        $this->ensureParentHasKey();
+
         if ($this->using) {
             $this->attachUsingCustomClass($ids, $attributes);
         } else {
@@ -631,6 +638,8 @@ trait InteractsWithPivotTable
      */
     private function detachPivots(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string|null $ids, bool $touch): int
     {
+        $this->ensureParentHasKey();
+
         if ($this->using) {
             $results = $this->detachUsingCustomClass($ids);
         } else {
@@ -663,14 +672,33 @@ trait InteractsWithPivotTable
     }
 
     /**
+     * Ensure the parent has the key its pivot rows are written under.
+     *
+     * Unlike Laravel, a pivot write through a parent that is not stored throws. It used to insert a
+     * null key, or match no row and report nothing.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function ensureParentHasKey(): void
+    {
+        $this->parent->getRequiredIdentifier($this->parentKey);
+    }
+
+    /**
      * Detach models from the relationship using a custom class.
      *
      * @param null|DateTimeInterface|float|int|iterable<array-key, mixed>|Model|string|Stringable|UnitEnum $ids
      */
     protected function detachUsingCustomClass(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string|null $ids): int
     {
-        return $this->getCurrentlyAttachedPivotsForIds($ids)
-            ->reduce(fn (int $carry, Model $record): int => $carry + $record->delete(), 0);
+        $pivots = $this->getCurrentlyAttachedPivotsForIds($ids);
+
+        // Each pivot is one row that was found, so the count of them is the number of rows detached.
+        foreach ($pivots as $pivot) {
+            $pivot->delete();
+        }
+
+        return $pivots->count();
     }
 
     /**

@@ -17,16 +17,16 @@ use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\Attributes\TestsOnly;
 use Hypervel\Support\Collection;
+use Hypervel\Support\Reflector;
 use InvalidArgumentException;
+use LogicException;
 use ReflectionClass;
 
-use function array_filter;
 use function class_exists;
 use function get_parent_class;
-use function is_array;
-use function is_null;
 use function is_subclass_of;
 use function method_exists;
+use function sprintf;
 
 trait HasEvents
 {
@@ -60,12 +60,18 @@ trait HasEvents
      */
     public static function resolveObserveAttributes(): array
     {
-        $reflectionClass = new ReflectionClass(static::class);
+        $attributes = [];
+
+        // Unlike Laravel, a trait can carry the attribute, so a concern registers its observer without a
+        // deferred observe() call. It is read from every trait the class uses, directly or through another.
+        foreach (Reflector::classAndTraits(new ReflectionClass(static::class)) as $source) {
+            $attributes = [...$attributes, ...$source->getAttributes(ObservedBy::class)];
+        }
 
         $isEloquentGrandchild = is_subclass_of(static::class, Model::class)
             && get_parent_class(static::class) !== Model::class;
 
-        return (new Collection($reflectionClass->getAttributes(ObservedBy::class)))
+        return (new Collection($attributes))
             ->map(fn ($attribute) => $attribute->getArguments())
             ->flatten()
             ->when($isEloquentGrandchild, function (Collection $attributes) {
@@ -73,6 +79,9 @@ trait HasEvents
                 return (new Collection(get_parent_class(static::class)::resolveObserveAttributes()))
                     ->merge($attributes);
             })
+            // A model can reach a trait its parent also uses, and an observer registered twice runs twice.
+            ->unique()
+            ->values()
             ->all();
     }
 
@@ -164,30 +173,37 @@ trait HasEvents
 
     /**
      * Fire the given event for the model.
+     *
+     * A halting event is one fired before a write. Unlike Laravel, its listeners cannot stop the
+     * write by returning false, and a returned value no longer skips the listeners after it: a
+     * listener returns nothing, and throws to stop the write.
+     *
+     * @throws LogicException
      */
-    protected function fireModelEvent(string $event, bool $halt = true): mixed
+    protected function fireModelEvent(string $event, bool $halt = true): void
     {
         if (! isset(static::$dispatcher) || static::eventsDisabled()) {
-            return true;
+            return;
         }
 
-        // First, we will get the proper method to call on the event dispatcher, and then we
-        // will attempt to fire a custom, object based event for the given event. If that
-        // returns a result we can return that result, or we'll call the string events.
         $method = $halt ? 'until' : 'dispatch';
 
-        $result = $this->filterModelEventResults(
-            $this->fireCustomModelEvent($event, $method)
-        );
+        $response = isset($this->dispatchesEvents[$event])
+            ? static::$dispatcher->{$method}(new $this->dispatchesEvents[$event]($this))
+            : null;
 
-        if ($result === false) {
-            return false;
+        // Unlike Laravel, a response to the custom event does not skip the model's own listeners and observers.
+        if (! $halt || $response === null) {
+            $response = static::$dispatcher->{$method}("eloquent.{$event}: " . static::class, $this);
         }
 
-        return ! empty($result) ? $result : static::$dispatcher->{$method}(
-            "eloquent.{$event}: " . static::class,
-            $this
-        );
+        if ($halt && $response !== null) {
+            throw new LogicException(sprintf(
+                'A [%s] listener of [%s] returned a value. A model event listener returns nothing: throw an exception to stop a write.',
+                $event,
+                static::class,
+            ));
+        }
     }
 
     /**
@@ -197,7 +213,7 @@ trait HasEvents
      */
     protected function ignoresModelEvent(string $event): bool
     {
-        if (! (static::$defaultEventFiring[static::class] ??= static::inheritsModelMethods(['fireModelEvent', 'fireCustomModelEvent', 'filterModelEventResults']))) {
+        if (! (static::$defaultEventFiring[static::class] ??= static::inheritsModelMethods(['fireModelEvent']))) {
             return false;
         }
 
@@ -213,38 +229,6 @@ trait HasEvents
             && static::$dispatcher->ignores("eloquent.{$event}: " . static::class))
             // Asked last: it reads coroutine context, and an event nothing listens to never needs the answer.
             || static::eventsDisabled();
-    }
-
-    /**
-     * Fire a custom model event for the given event.
-     *
-     * @param 'dispatch'|'until' $method
-     */
-    protected function fireCustomModelEvent(string $event, string $method): mixed
-    {
-        if (! isset($this->dispatchesEvents[$event])) {
-            return null;
-        }
-
-        $result = static::$dispatcher->{$method}(new $this->dispatchesEvents[$event]($this));
-
-        if (! is_null($result)) {
-            return $result;
-        }
-
-        return null;
-    }
-
-    /**
-     * Filter the model event results.
-     */
-    protected function filterModelEventResults(mixed $result): mixed
-    {
-        if (is_array($result)) {
-            $result = array_filter($result, fn ($response) => ! is_null($response));
-        }
-
-        return $result;
     }
 
     /**
@@ -470,9 +454,13 @@ trait HasEvents
      *
      * @param callable(): TReturn $callback
      * @return TReturn
+     *
+     * @throws LogicException
      */
     public static function withoutEvents(callable $callback): mixed
     {
+        static::ensureCalledOnModel(__FUNCTION__);
+
         $wasDisabled = CoroutineContext::get(self::EVENTS_DISABLED_CONTEXT_KEY, false);
         CoroutineContext::set(self::EVENTS_DISABLED_CONTEXT_KEY, true);
 

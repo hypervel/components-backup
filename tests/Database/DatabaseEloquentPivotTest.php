@@ -8,7 +8,6 @@ use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionResolverInterface;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Prunable;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Query\Grammars\Grammar;
@@ -126,35 +125,18 @@ class DatabaseEloquentPivotTest extends TestCase
         $pivot->setPivotKeys('foreign', 'other');
         $pivot->foreign = 'foreign.value';
         $pivot->other = 'other.value';
+        $pivot->exists = true;
         $query = Double::for(Builder::class)->strict();
         $query->expects('where')->with(['foreign' => 'foreign.value', 'other' => 'other.value'])->returns($query);
         $query->expects('delete')->returns(1);
         $pivot->expects($this->once())->method('newQueryWithoutRelationships')->willReturn($query);
 
-        $rowsAffected = $pivot->delete();
-        $this->assertEquals(1, $rowsAffected);
+        $pivot->delete();
+
+        $this->assertFalse($pivot->exists);
     }
 
-    public function testModelDeleteWrappersReturnAffectedRowCountForPivots(): void
-    {
-        $pivot = new DeleteReturnPivotStub;
-        $pivot->exists = true;
-
-        $pivot->setConnectionResolver($resolver = Double::for(ConnectionResolverInterface::class)->strict());
-        $resolver->expects('connection')->returns($connection = Double::for(Connection::class)->strict());
-        $connection->expects('transaction')->resolves(fn ($callback) => $callback());
-
-        $this->assertSame(1, $pivot->deleteOrFail());
-        $this->assertSame(1, $pivot->forceDelete());
-    }
-
-    public function testPrunableReturnsAffectedRowCountForPivots(): void
-    {
-        $pivot = new PrunableDeleteReturnPivotStub;
-        $pivot->exists = true;
-
-        $this->assertSame(1, $pivot->prune());
-    }
+    // REMOVED: testModelDeleteWrappersReturnAffectedRowCountForPivots and testPrunableReturnsAffectedRowCountForPivots - delete(), forceDelete() and prune() return nothing, and deleteOrFail() is not supported.
 
     public function testPivotModelTableNameIsSingular(): void
     {
@@ -269,22 +251,6 @@ class JsonCastStub extends Pivot
     protected array $casts = [
         'foo' => 'json',
     ];
-}
-
-class DeleteReturnPivotStub extends Pivot
-{
-    /**
-     * Return a simulated affected-row count.
-     */
-    public function delete(): int
-    {
-        return 1;
-    }
-}
-
-class PrunableDeleteReturnPivotStub extends DeleteReturnPivotStub
-{
-    use Prunable;
 }
 
 class DummyModel extends Model
