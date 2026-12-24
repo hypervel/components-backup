@@ -25,12 +25,14 @@ use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Traits\Conditionable;
 use Hypervel\Support\Traits\Macroable;
 use Hypervel\Support\Traits\Tappable;
+use LogicException;
 
 use function call_user_func;
 use function count;
 use function func_num_args;
 use function max;
 use function min;
+use function sprintf;
 use function strtolower;
 use function trim;
 
@@ -300,13 +302,30 @@ class Builder
     }
 
     /**
+     * Get the creation time column latest() and oldest() order by when they are given no column.
+     *
+     * @throws LogicException
+     */
+    protected function creationTimeColumn(string $method): string
+    {
+        // As on the Eloquent builder: a model that declares its columns has no creation time unless it marks one.
+        return $this->model->getCreatedAtColumn() ?? ($this->model::declaresColumns()
+            ? throw new LogicException(sprintf(
+                '%s() needs a column to order by: [%s] marks no column with #[CreatedAt].',
+                $method,
+                $this->model::class,
+            ))
+            : 'created_at');
+    }
+
+    /**
      * Add an "order by" clause for a timestamp to the query (descending).
      *
      * @return $this
      */
     public function latest(?string $column = null): static
     {
-        $column ??= $this->model->getCreatedAtColumn() ?? 'created_at';
+        $column ??= $this->creationTimeColumn(__FUNCTION__);
 
         return $this->orderBy($column, 'desc');
     }
@@ -318,7 +337,7 @@ class Builder
      */
     public function oldest(?string $column = null): static
     {
-        $column ??= $this->model->getCreatedAtColumn() ?? 'created_at';
+        $column ??= $this->creationTimeColumn(__FUNCTION__);
 
         return $this->orderBy($column, 'asc');
     }

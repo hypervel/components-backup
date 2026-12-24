@@ -80,8 +80,12 @@ class RemoveFromSearch implements ShouldQueue
                 /** @var Model&SearchableInterface $model */
                 $model = (new $class)->setConnection($value->connection);
 
-                return $model->setKeyType(is_string($id) ? 'string' : 'int')
-                    ->forceFill([$model->getScoutKeyName() => $id]);
+                // A model that declares its columns takes its key type from the key column.
+                if (! $model::declaresColumns()) {
+                    $model->setKeyType(is_string($id) ? 'string' : 'int');
+                }
+
+                return $model->forceFill([$model->getScoutKeyName() => $id]);
             },
             $ids
         ));

@@ -7,8 +7,11 @@ namespace Hypervel\Tests\Scout\Unit;
 use Closure;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Pagination\LengthAwarePaginator;
@@ -32,6 +35,8 @@ use JMac\Testing\Double;
 use JMac\Testing\DoubleInterface;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
 
 use function count;
 use function range;
@@ -203,6 +208,18 @@ class BuilderTest extends TestCase
 
         $this->assertSame($builder, $result);
         $this->assertSame([['column' => 'created_at', 'direction' => 'asc']], $builder->orders);
+    }
+
+    #[TestWith(['latest'])]
+    #[TestWith(['oldest'])]
+    public function testOrderingByCreationTimeNeedsAMarkedColumnOnADeclaredModel(string $method): void
+    {
+        $builder = new Builder(new BuilderTestDeclaredModel, 'query');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($method . '() needs a column to order by: [' . BuilderTestDeclaredModel::class . '] marks no column with #[CreatedAt].');
+
+        $builder->{$method}();
     }
 
     public function testOptionsSetsOptions(): void
@@ -1111,5 +1128,16 @@ abstract class BuilderTestPaginatingEngine extends Engine implements PaginatesEl
 }
 
 abstract class BuilderTestDatabasePaginatingEngine extends Engine implements PaginatesEloquentModelsUsingDatabase
+{
+}
+
+class BuilderTestDeclaredColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+}
+
+#[UseColumns(BuilderTestDeclaredColumns::class)]
+class BuilderTestDeclaredModel extends Model
 {
 }

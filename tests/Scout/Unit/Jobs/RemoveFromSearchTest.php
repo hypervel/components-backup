@@ -6,13 +6,18 @@ namespace Hypervel\Tests\Scout\Unit\Jobs;
 
 use Hypervel\Contracts\Database\ModelIdentifier;
 use Hypervel\Contracts\Queue\ShouldBeUniqueUntilProcessing;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Collection;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Scout\EngineManager;
 use Hypervel\Scout\Engines\Engine;
 use Hypervel\Scout\Jobs\RemoveableScoutCollection;
 use Hypervel\Scout\Jobs\RemoveFromSearch;
 use Hypervel\Scout\Jobs\RemoveFromSearchUniquely;
+use Hypervel\Scout\Searchable;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Tests\Scout\Fixtures\Models\CustomScoutKeyModel;
 use Hypervel\Tests\Scout\Fixtures\Models\SearchableModel;
@@ -120,6 +125,20 @@ class RemoveFromSearchTest extends TestCase
         $this->assertSame('custom-key-42', $restoredModel->getAttribute('id'));
     }
 
+    public function testAModelThatDeclaresItsColumnsIsRestoredWithItsDeclaredKey(): void
+    {
+        $model = new RemoveFromSearchDeclaredModel;
+        $model->id = 'first';
+
+        /** @var RemoveFromSearch $restored */
+        $restored = unserialize(serialize(new RemoveFromSearch(Collection::make([$model]))));
+        $restoredModel = $restored->models->first();
+
+        $this->assertInstanceOf(RemoveFromSearchDeclaredModel::class, $restoredModel);
+        $this->assertSame('string', $restoredModel->getKeyType());
+        $this->assertSame('first', $restoredModel->getAttribute('id'));
+    }
+
     public function testMorphAliasesAreResolvedWhileRestoringModels(): void
     {
         Relation::morphMap(['searchable' => SearchableModel::class]);
@@ -222,10 +241,27 @@ class RemoveFromSearchTest extends TestCase
         );
     }
 
+    /**
+     * Create a searchable model with the given key.
+     */
     private function model(int $id): SearchableModel
     {
         return (new SearchableModel)->setAttribute('id', $id);
     }
+}
+
+class RemoveFromSearchDeclaredColumns extends Columns
+{
+    #[PrimaryKey]
+    public string $id;
+}
+
+#[UseColumns(RemoveFromSearchDeclaredColumns::class)]
+class RemoveFromSearchDeclaredModel extends Model
+{
+    use Searchable;
+
+    protected ?string $table = 'searchable_models';
 }
 
 class OverriddenRemoveFromSearch extends RemoveFromSearch
