@@ -1847,7 +1847,7 @@ class Builder implements BuilderContract
         foreach ($this->model->uniqueIds() as $uniqueIdAttribute) {
             foreach ($values as &$row) {
                 if (! array_key_exists($uniqueIdAttribute, $row)) {
-                    $row = array_replace([$uniqueIdAttribute => $this->model->newUniqueId()], $row);
+                    $row = array_replace([$uniqueIdAttribute => $this->model->newUniqueIdFor($uniqueIdAttribute)], $row);
                 }
             }
         }

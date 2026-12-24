@@ -13,6 +13,7 @@ use Error;
 use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
@@ -29,7 +30,10 @@ use Hypervel\Database\Eloquent\Columns\DeletedAt;
 use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\Columns\Hidden;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\Ulid;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\Columns\Uuid;
+use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\MassAssignmentException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
@@ -38,11 +42,15 @@ use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Support\CarbonImmutable as FrameworkCarbonImmutable;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Exceptions\MathException;
+use Hypervel\Support\Str;
 use Hypervel\Tests\TestCase;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
+use Symfony\Component\Uid\Uuid as SymfonyUuid;
+use Symfony\Component\Uid\UuidV4;
+use Symfony\Component\Uid\UuidV7;
 use Traversable;
 
 use function array_map;
@@ -50,6 +58,7 @@ use function explode;
 use function implode;
 use function serialize;
 use function sprintf;
+use function strlen;
 use function strtoupper;
 use function ucwords;
 use function unserialize;
@@ -157,9 +166,21 @@ class DeclaredColumnsTest extends TestCase
     {
         return [
             'not a columns class' => [NotColumns::class, 'must extend [' . Columns::class . ']'],
-            'protected property' => [ProtectedColumns::class, 'The column [name] on [' . ProtectedColumns::class . '] must be a public, non-static property without a default value.'],
+            'protected property' => [ProtectedColumns::class, 'The column [name] on [' . ProtectedColumns::class . '] must be a public, non-static property.'],
             'static property' => [StaticColumns::class, 'The column [name] on [' . StaticColumns::class . '] must be a public, non-static property'],
-            'default value' => [DefaultedColumns::class, 'Default values belong in the model\'s $attributes property.'],
+            'null default' => [NullDefaultColumns::class, 'The column [note] on [' . NullDefaultColumns::class . '] cannot default to null: a nullable column is null until it is set.'],
+            'default on a cast column' => [CastDefaultColumns::class, 'The column [mood] on [' . CastDefaultColumns::class . '] has a cast, so its default cannot be stored without a model. Set it in a creating hook.'],
+            'default on the key' => [KeyDefaultColumns::class, 'The column [code] on [' . KeyDefaultColumns::class . '] cannot have a default value'],
+            'default with a database default' => [DatabaseDefaultedColumns::class, 'The column [votes] on [' . DatabaseDefaultedColumns::class . '] cannot have a default value'],
+            'decimal default without its scale' => [DecimalDefaultColumns::class, 'The default of the #[Decimal] column [price] on [' . DecimalDefaultColumns::class . '] must be a number written with 2 decimal places.'],
+            'default that cannot be encoded' => [UnencodableDefaultColumns::class, 'The default of the column [ratios] on [' . UnencodableDefaultColumns::class . '] cannot be encoded as JSON.'],
+            'nullable generated id' => [NullableUuidColumns::class, 'The #[Uuid] column [token] on [' . NullableUuidColumns::class . '] must be a string that is not nullable'],
+            'two id markers' => [TwoIdMarkerColumns::class, 'The column [token] on [' . TwoIdMarkerColumns::class . '] can have only one of #[Uuid] and #[Ulid].'],
+            'unknown uuid version' => [UuidVersionColumns::class, 'The #[Uuid] column [token] on [' . UuidVersionColumns::class . '] can be version 7 or version 4, and [6] was given.'],
+            'generated id with a database default' => [DatabaseDefaultedUuidColumns::class, 'The #[Uuid] column [token] on [' . DatabaseDefaultedUuidColumns::class . '] is filled by the model'],
+            'generated id stored as another binary format' => [MismatchedBinaryIdColumns::class, 'The #[Uuid] column [id] on [' . MismatchedBinaryIdColumns::class . '] must be a string that is not nullable, stored as text or with #[Cast(AsBinary::class, \'uuid\')].'],
+            'fillable numbered key' => [FillableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . FillableKeyColumns::class . '] is numbered by the database, so it cannot be #[Fillable].'],
+            'fillable timestamp' => [FillableTimestampColumns::class, 'The #[CreatedAt] column [created_at] on [' . FillableTimestampColumns::class . '] is written by the model, so it cannot be #[Fillable].'],
             'no type' => [UntypedColumns::class, 'The column [name] on [' . UntypedColumns::class . '] must declare one type'],
             'union type' => [UnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
             'intersection in an identifier union' => [IntersectionUnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
@@ -230,6 +251,10 @@ class DeclaredColumnsTest extends TestCase
             'marked deletion time without soft deletes' => [HardDeletingModel::class, '[' . ArticleColumns::class . '] marks [deleted_at] with #[DeletedAt], so the model [' . HardDeletingModel::class . '] must use the [' . SoftDeletes::class . '] trait.'],
             'fillable method that is no accessor' => [FillableHelperModel::class, 'The #[Fillable] method [' . FillableHelperModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
             'fillable accessor that may be null' => [FillableNullableAccessorModel::class, 'The #[Fillable] method [' . FillableNullableAccessorModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
+            'attributes property' => [AttributesPropertyModel::class, 'The $attributes property is not supported on [' . AttributesPropertyModel::class . '], which declares its columns. Give each column its default value on [' . PlainColumns::class . '] instead'],
+            'unique id flag' => [UniqueIdFlagModel::class, 'The $usesUniqueIds property is not supported on [' . UniqueIdFlagModel::class . '], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [' . PlainColumns::class . '] instead.'],
+            'defaults method' => [DefaultsMethodModel::class, 'The defaults() method is not supported on [' . DefaultsMethodModel::class . ']'],
+            'unique id trait' => [UniqueIdTraitModel::class, 'using a unique id trait is not supported on [' . UniqueIdTraitModel::class . '], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [' . TextKeyColumns::class . '] instead'],
             'fillable accessor of a column' => [FillableColumnAccessorModel::class, 'The #[Fillable] method [' . FillableColumnAccessorModel::class . '::name()] names the column [name]. Mark the column on [' . PlainColumns::class . '] instead.'],
         ];
     }
@@ -499,6 +524,77 @@ class DeclaredColumnsTest extends TestCase
         $this->assertSame('updated_at', $pivot->getUpdatedAtColumn());
     }
 
+    public function testTheMapHoldsDefaultsGeneratedIdsAndRequiredColumns(): void
+    {
+        $map = ColumnMap::fromClass(DefaultedColumns::class);
+
+        // Each default is held as the column stores it.
+        $this->assertSame([
+            'votes' => 0,
+            'rating' => 1.0,
+            'is_active' => true,
+            'locale' => 'en',
+            'tags' => '["new"]',
+            'price' => '0.00',
+            'status' => 'draft',
+        ], $map->defaults);
+        $this->assertSame(['id' => ColumnMap::UUID_V7, 'public_id' => ColumnMap::ULID, 'token' => ColumnMap::UUID_V4], $map->generatedIds);
+        $this->assertSame(ColumnMap::UUID_V7, $map->keyIdKind());
+        $this->assertSame(['name' => true], $map->required);
+    }
+
+    public function testANewModelStartsWithItsDefaults(): void
+    {
+        // A class's later instances are copies of a recorded first state, which carries the defaults too.
+        new DefaultedModel;
+        new DefaultedModel;
+
+        $model = new DefaultedModel;
+
+        $this->assertSame(0, $model->votes);
+        $this->assertSame(1.0, $model->rating);
+        $this->assertSame(['new'], $model->tags);
+        $this->assertSame(Status::Draft, $model->status);
+        $this->assertSame('en', $model->locale);
+        $this->assertFalse($model->isDirty());
+    }
+
+    public function testEachMarkedColumnReceivesTheIdItsMarkerNames(): void
+    {
+        $model = new DefaultedModel;
+        $model->token = '5d2b7a6e-8a1f-4c1b-9d0a-3f6f6f1b2c3d';
+
+        $this->assertTrue($model->usesUniqueIds());
+        $this->assertSame(['id', 'public_id', 'token'], $model->uniqueIds());
+
+        $model->setUniqueIds();
+
+        $this->assertInstanceOf(UuidV7::class, SymfonyUuid::fromString($model->id));
+        $this->assertTrue(Str::isUlid($model->public_id));
+        $this->assertSame('5d2b7a6e-8a1f-4c1b-9d0a-3f6f6f1b2c3d', $model->token);
+        $this->assertInstanceOf(UuidV4::class, SymfonyUuid::fromString($model->newUniqueIdFor('token')));
+
+        // A lookup by key is checked against the key column's marker, whatever the other columns hold.
+        $this->assertTrue($model->isValidUniqueId($model->id));
+        $this->assertFalse($model->isValidUniqueId($model->public_id));
+        $this->assertTrue((new PlainModel)->isValidUniqueId('anything'));
+    }
+
+    public function testABinaryStringCanBeTheKeyAndReceiveAnId(): void
+    {
+        $map = ColumnMap::fromClass(BinaryKeyColumns::class);
+
+        $this->assertSame('id', $map->primaryKey);
+        $this->assertFalse($map->incrementing);
+        $this->assertSame(ColumnMap::UUID_V7, $map->keyIdKind());
+
+        $model = new BinaryKeyModel;
+        $model->setUniqueIds();
+
+        $this->assertTrue(Str::isUuid($model->id));
+        $this->assertSame(16, strlen($model->getAttributes()['id']));
+    }
+
     public function testOnlyMarkedNamesAreFillable(): void
     {
         $model = new ArticleModel;
@@ -670,7 +766,127 @@ class StaticColumns extends Columns
 
 class DefaultedColumns extends Columns
 {
-    public string $name = 'Taylor';
+    #[PrimaryKey]
+    #[Uuid]
+    public string $id;
+
+    #[Ulid]
+    public string $public_id;
+
+    #[Uuid(version: 4)]
+    public string $token;
+
+    public string $name;
+
+    public int $votes = 0;
+
+    public float $rating = 1;
+
+    public bool $is_active = true;
+
+    public ?string $locale = 'en';
+
+    /** @var list<string> */
+    public array $tags = ['new'];
+
+    #[Decimal(2)]
+    public string $price = '0.00';
+
+    public Status $status = Status::Draft;
+}
+
+class NullDefaultColumns extends Columns
+{
+    public ?string $note = null;
+}
+
+class CastDefaultColumns extends Columns
+{
+    public Mood $mood = Mood::Calm;
+}
+
+class KeyDefaultColumns extends Columns
+{
+    #[PrimaryKey(incrementing: false)]
+    public int $code = 1;
+}
+
+class DatabaseDefaultedColumns extends Columns
+{
+    #[DatabaseDefault]
+    public int $votes = 0;
+}
+
+class DecimalDefaultColumns extends Columns
+{
+    #[Decimal(2)]
+    public string $price = '0';
+}
+
+class UnencodableDefaultColumns extends Columns
+{
+    /** @var list<float> */
+    public array $ratios = [NAN];
+}
+
+class NullableUuidColumns extends Columns
+{
+    #[Uuid]
+    public ?string $token;
+}
+
+class TwoIdMarkerColumns extends Columns
+{
+    #[Uuid]
+    #[Ulid]
+    public string $token;
+}
+
+class UuidVersionColumns extends Columns
+{
+    #[Uuid(version: 6)]
+    public string $token;
+}
+
+class DatabaseDefaultedUuidColumns extends Columns
+{
+    #[Uuid]
+    #[DatabaseDefault]
+    public string $token;
+}
+
+class MismatchedBinaryIdColumns extends Columns
+{
+    #[Uuid]
+    #[Cast(AsBinary::class, 'ulid')]
+    public string $id;
+}
+
+class BinaryKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Uuid]
+    #[Cast(AsBinary::class, 'uuid')]
+    public string $id;
+}
+
+#[UseColumns(BinaryKeyColumns::class)]
+class BinaryKeyModel extends Model
+{
+}
+
+class FillableKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Fillable]
+    public int $id;
+}
+
+class FillableTimestampColumns extends Columns
+{
+    #[CreatedAt]
+    #[Fillable]
+    public ?CarbonImmutable $created_at;
 }
 
 class UntypedColumns extends Columns
@@ -1096,6 +1312,35 @@ class SoftDeletingModel extends PlainModel
 #[UseColumns(ArticleColumns::class)]
 class HardDeletingModel extends Model
 {
+}
+
+#[UseColumns(DefaultedColumns::class)]
+class DefaultedModel extends Model
+{
+}
+
+class AttributesPropertyModel extends PlainModel
+{
+    protected array $attributes = ['name' => 'Taylor'];
+}
+
+class UniqueIdFlagModel extends PlainModel
+{
+    public bool $usesUniqueIds = true;
+}
+
+class DefaultsMethodModel extends PlainModel
+{
+    protected function defaults(): array
+    {
+        return ['name' => 'Taylor'];
+    }
+}
+
+#[UseColumns(TextKeyColumns::class)]
+class UniqueIdTraitModel extends Model
+{
+    use HasUuids;
 }
 
 class FillableHelperModel extends PlainModel

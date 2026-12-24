@@ -1931,6 +1931,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // table from the database. Not all tables have to be incrementing though.
         $attributes = $this->getDatabaseAttributesForInsert();
 
+        $this->ensureRequiredColumnsAreSet($attributes);
+
         $refreshed = false;
 
         if ($this->getIncrementing()) {
@@ -1997,6 +1999,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         }
 
         $attributes = $this->getDatabaseAttributesForInsert();
+
+        $this->ensureRequiredColumnsAreSet($attributes);
 
         if ($attributes === []) {
             throw new LogicException('Cannot use saveOrIgnore on a model without attributes.');

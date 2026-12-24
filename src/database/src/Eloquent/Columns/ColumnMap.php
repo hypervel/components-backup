@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Columns;
 
 use BackedEnum;
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException as BrickMathException;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use DateTimeInterface;
 use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Support\Arrayable;
+use Hypervel\Database\Eloquent\Casts\AsBinary;
+use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Support\CarbonImmutable;
 use LogicException;
@@ -68,6 +73,15 @@ class ColumnMap
      */
     public const int CAST = 12;
 
+    /**
+     * The identifiers the model fills in for a new row.
+     */
+    public const int UUID_V7 = 1;
+
+    public const int UUID_V4 = 2;
+
+    public const int ULID = 3;
+
     private const array SCALARS = ['int' => self::INT, 'float' => self::FLOAT, 'bool' => self::BOOL, 'string' => self::STRING];
 
     /**
@@ -96,6 +110,9 @@ class ColumnMap
      * @param null|string $createdAt the column holding the creation time
      * @param null|string $updatedAt the column holding the time of the last update
      * @param null|string $deletedAt the column holding the time of a soft delete
+     * @param array<string, int> $generatedIds the columns the model fills with a UUID or ULID, and which kind
+     * @param array<string, mixed> $defaults the stored value a new model starts with for each column that has a default
+     * @param array<string, true> $required the columns an insert must supply a value for, as keys
      */
     public function __construct(
         public readonly array $kinds,
@@ -112,6 +129,9 @@ class ColumnMap
         public readonly ?string $createdAt,
         public readonly ?string $updatedAt,
         public readonly ?string $deletedAt,
+        public readonly array $generatedIds,
+        public readonly array $defaults,
+        public readonly array $required,
     ) {
     }
 
@@ -128,7 +148,7 @@ class ColumnMap
             throw new LogicException(sprintf('The columns class [%s] must extend [%s].', $columns, Columns::class));
         }
 
-        $kinds = $nullable = $scales = $enums = $casts = $databaseDefaults = $databaseGenerated = $fillable = $hidden = [];
+        $kinds = $nullable = $scales = $enums = $casts = $databaseDefaults = $databaseGenerated = $fillable = $hidden = $generatedIds = $defaults = $required = [];
         $primaryKey = null;
         $incrementing = false;
         $timestamps = ['CreatedAt' => null, 'UpdatedAt' => null, 'DeletedAt' => null];
@@ -136,13 +156,8 @@ class ColumnMap
         foreach ((new ReflectionClass($columns))->getProperties() as $property) {
             $name = $property->getName();
 
-            // PHP gives an untyped property a default of null, and its missing type is the error to report.
-            if (! $property->isPublic() || $property->isStatic() || ($property->hasType() && $property->hasDefaultValue())) {
-                throw new LogicException(sprintf(
-                    'The column [%s] on [%s] must be a public, non-static property without a default value. Default values belong in the model\'s $attributes property.',
-                    $name,
-                    $columns,
-                ));
+            if (! $property->isPublic() || $property->isStatic()) {
+                throw new LogicException(sprintf('The column [%s] on [%s] must be a public, non-static property.', $name, $columns));
             }
 
             // A columns class is never instantiated, so PHP enforces none of these and each would claim
@@ -236,6 +251,9 @@ class ColumnMap
                 ));
             }
 
+            // A binary cast changes how a string is stored, not what it holds, so such a column can still be a key or receive an id.
+            $binaryFormat = $cast !== null && $type === 'string' && $cast->type === AsBinary::class ? ($cast->arguments[0] ?? null) : null;
+
             $default = $property->getAttributes(DatabaseDefault::class) !== [];
             $generated = $property->getAttributes(DatabaseGenerated::class) !== [];
 
@@ -254,8 +272,8 @@ class ColumnMap
                     throw new LogicException(sprintf('[%s] can mark only one column with #[PrimaryKey], and both [%s] and [%s] are marked.', $columns, $primaryKey, $name));
                 }
 
-                // Checked by kind, so a decimal, an enum, a cast and an int|string identifier are all rejected.
-                if ($nullable[$name] || ($kinds[$name] !== self::INT && $kinds[$name] !== self::STRING)) {
+                // Checked by kind, so a decimal, an enum, an int|string identifier and every cast but a binary string are rejected.
+                if ($nullable[$name] || ($kinds[$name] !== self::INT && $kinds[$name] !== self::STRING && $binaryFormat === null)) {
                     throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable.', $name, $columns));
                 }
 
@@ -265,20 +283,12 @@ class ColumnMap
 
                 $numbered = $key->newInstance()->incrementing;
 
-                if ($numbered === true && $kinds[$name] === self::STRING) {
+                if ($numbered === true && $kinds[$name] !== self::INT) {
                     throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] is a string, and only an int key can be incrementing.', $name, $columns));
                 }
 
                 $primaryKey = $name;
                 $incrementing = $kinds[$name] === self::INT && $numbered !== false;
-            }
-
-            if ($property->getAttributes(Fillable::class) !== []) {
-                if ($generated) {
-                    throw new LogicException(sprintf('The column [%s] on [%s] is #[DatabaseGenerated], so it cannot be #[Fillable].', $name, $columns));
-                }
-
-                $fillable[$name] = true;
             }
 
             if ($property->getAttributes(Hidden::class) !== []) {
@@ -318,6 +328,66 @@ class ColumnMap
                     throw new LogicException(sprintf('The #[DeletedAt] column [%s] on [%s] must be nullable: it is null until the row is deleted.', $name, $columns));
                 }
             }
+
+            if ($property->getAttributes(Fillable::class) !== []) {
+                if ($generated) {
+                    throw new LogicException(sprintf('The column [%s] on [%s] is #[DatabaseGenerated], so it cannot be #[Fillable].', $name, $columns));
+                }
+
+                // Request input never sets what the database or the model writes itself.
+                if ($primaryKey === $name && $incrementing) {
+                    throw new LogicException(sprintf('The #[PrimaryKey] column [%s] on [%s] is numbered by the database, so it cannot be #[Fillable]. Set it with forceFill() or forceCreate().', $name, $columns));
+                }
+
+                if ($marker !== null) {
+                    throw new LogicException(sprintf('The #[%s] column [%s] on [%s] is written by the model, so it cannot be #[Fillable]. Set it with forceFill() or forceCreate().', $marker, $name, $columns));
+                }
+
+                $fillable[$name] = true;
+            }
+
+            $uuid = $property->getAttributes(Uuid::class)[0] ?? null;
+            $ulid = $property->getAttributes(Ulid::class) !== [];
+
+            if ($uuid !== null || $ulid) {
+                $idMarker = $ulid ? 'Ulid' : 'Uuid';
+
+                if ($uuid !== null && $ulid) {
+                    throw new LogicException(sprintf('The column [%s] on [%s] can have only one of #[Uuid] and #[Ulid].', $name, $columns));
+                }
+
+                if ($type !== 'string' || $nullable[$name] || ($kinds[$name] !== self::STRING && $binaryFormat !== strtolower($idMarker))) {
+                    throw new LogicException(sprintf(
+                        'The #[%s] column [%s] on [%s] must be a string that is not nullable, stored as text or with #[Cast(AsBinary::class, \'%s\')].',
+                        $idMarker,
+                        $name,
+                        $columns,
+                        strtolower($idMarker),
+                    ));
+                }
+
+                if ($default || $generated) {
+                    throw new LogicException(sprintf('The #[%s] column [%s] on [%s] is filled by the model, so it cannot be #[DatabaseDefault] or #[DatabaseGenerated].', $idMarker, $name, $columns));
+                }
+
+                $version = $uuid?->newInstance()->version;
+
+                if ($version !== null && $version !== 7 && $version !== 4) {
+                    throw new LogicException(sprintf('The #[Uuid] column [%s] on [%s] can be version 7 or version 4, and [%d] was given.', $name, $columns, $version));
+                }
+
+                $generatedIds[$name] = $ulid ? self::ULID : ($version === 4 ? self::UUID_V4 : self::UUID_V7);
+            }
+
+            if ($property->hasDefaultValue()) {
+                if ($default || $generated || $primaryKey === $name || isset($generatedIds[$name])) {
+                    throw new LogicException(sprintf('The column [%s] on [%s] cannot have a default value: the database or the model supplies its value, or it is the key.', $name, $columns));
+                }
+
+                $defaults[$name] = self::storedDefault($property->getDefaultValue(), $name, $columns, $kinds[$name], $scales[$name] ?? 0);
+            } elseif (! $nullable[$name] && ! $default && ! $generated && ! ($primaryKey === $name && $incrementing) && $marker === null && ! isset($generatedIds[$name])) {
+                $required[$name] = true;
+            }
         }
 
         return new self(
@@ -335,7 +405,63 @@ class ColumnMap
             $timestamps['CreatedAt'],
             $timestamps['UpdatedAt'],
             $timestamps['DeletedAt'],
+            $generatedIds,
+            $defaults,
+            $required,
         );
+    }
+
+    /**
+     * Get the stored form of a column's default value.
+     *
+     * @param class-string $columns
+     *
+     * @throws LogicException
+     */
+    private static function storedDefault(mixed $value, string $name, string $columns, int $kind, int $scale): mixed
+    {
+        if ($value === null) {
+            throw new LogicException(sprintf('The column [%s] on [%s] cannot default to null: a nullable column is null until it is set.', $name, $columns));
+        }
+
+        switch ($kind) {
+            case self::CAST:
+                throw new LogicException(sprintf('The column [%s] on [%s] has a cast, so its default cannot be stored without a model. Set it in a creating hook.', $name, $columns));
+            case self::FLOAT:
+                return (float) $value;
+            case self::STRING_ENUM:
+            case self::INT_ENUM:
+                return $value->value;
+            case self::JSON:
+                if (($encoded = Json::encode($value)) === false) {
+                    throw new LogicException(sprintf('The default of the column [%s] on [%s] cannot be encoded as JSON.', $name, $columns));
+                }
+
+                return $encoded;
+            case self::DECIMAL:
+                // The default is the stored value, so it is written the way the column stores it.
+                try {
+                    $stored = (string) BigDecimal::of($value)->toScale($scale, RoundingMode::Unnecessary);
+                } catch (BrickMathException) {
+                    $stored = null;
+                }
+
+                if ($stored !== $value) {
+                    throw new LogicException(sprintf('The default of the #[Decimal] column [%s] on [%s] must be a number written with %d decimal places.', $name, $columns, $scale));
+                }
+
+                return $value;
+            default:
+                return $value;
+        }
+    }
+
+    /**
+     * Get the kind of identifier the model generates for its key, or null when the key is not a marked UUID or ULID.
+     */
+    public function keyIdKind(): ?int
+    {
+        return $this->generatedIds[$this->primaryKey ?? ''] ?? null;
     }
 
     /**

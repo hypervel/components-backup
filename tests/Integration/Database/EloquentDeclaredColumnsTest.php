@@ -19,7 +19,7 @@ use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +37,7 @@ use Hypervel\Support\Carbon;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
+use Hypervel\Support\Str;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
 use InvalidArgumentException;
 use LogicException;
@@ -498,6 +499,30 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         Note::query()->{$method}();
     }
 
+    public function testAnInsertNamesTheRequiredColumnsItLeavesOut(): void
+    {
+        $message = 'Cannot insert a [' . Flight::class . '] model without [airline_id, price, status]: a column that is not nullable needs a value, a default or a marker that says where its value comes from.';
+
+        try {
+            (new Flight(['number' => 'HV100']))->save();
+            $this->fail('An insert that left out required columns was sent to the database.');
+        } catch (LogicException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($message);
+
+        (new Flight(['number' => 'HV100']))->saveOrIgnore();
+    }
+
+    public function testAQueryInsertFillsTheColumnsMarkedForAnId(): void
+    {
+        Ticket::query()->upsert([['subject' => 'Lost bag']], 'id');
+
+        $this->assertTrue(Str::isUuid(Ticket::query()->sole()->id));
+    }
+
     public function testOneOfManyNeedsAKeyOnTheRelatedModel(): void
     {
         $this->expectException(LogicException::class);
@@ -620,6 +645,7 @@ class NoteColumns extends Columns
 class TicketColumns extends Columns
 {
     #[PrimaryKey]
+    #[Uuid]
     public string $id;
 
     #[Fillable]
@@ -728,7 +754,6 @@ class Note extends Model
 #[UseColumns(TicketColumns::class)]
 class Ticket extends Model
 {
-    use HasUuids;
 }
 
 #[UseColumns(SightingColumns::class)]

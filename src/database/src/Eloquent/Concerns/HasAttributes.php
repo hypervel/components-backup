@@ -80,6 +80,7 @@ use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
+use function array_keys;
 use function array_map;
 use function array_merge;
 use function array_replace;
@@ -607,6 +608,7 @@ trait HasAttributes
         $this->timestamps = $columns->createdAt !== null || $columns->updatedAt !== null;
         // Pivot opens its guard, and nothing reads the guard of a model whose fillable names are marked.
         $this->guarded = ['*'];
+        $this->usesUniqueIds = $columns->generatedIds !== [];
 
         if ($columns->primaryKey !== null) {
             $this->keyType = $columns->kinds[$columns->primaryKey] === ColumnMap::INT ? 'int' : 'string';
@@ -688,6 +690,8 @@ trait HasAttributes
             'guarded' => "Mark each column that may be mass assigned with #[Fillable] on [{$columns}] instead.",
             'hidden' => "Mark each column with #[Hidden] on [{$columns}] instead.",
             'timestamps' => "Mark the columns with #[CreatedAt] and #[UpdatedAt] on [{$columns}] instead. A model that marks neither has no timestamps.",
+            'attributes' => "Give each column its default value on [{$columns}] instead, as in [public int \$votes = 0;].",
+            'usesUniqueIds' => "Mark each column with #[Uuid] or #[Ulid] on [{$columns}] instead.",
         ] as $property => $replacement) {
             $declarer = (new ReflectionProperty($class, $property))->getDeclaringClass()->getName();
 
@@ -710,6 +714,17 @@ trait HasAttributes
 
         if (! static::inheritsModelMethods(['casts'])) {
             throw new LogicException("The casts() method is not supported on [{$class}], which declares its columns. Declare each column's type on [{$columns}] instead.");
+        }
+
+        if (! static::inheritsModelMethods(['defaults'])) {
+            throw new LogicException("The defaults() method is not supported on [{$class}], which declares its columns. Give each column its default value on [{$columns}] instead, or set a computed one in a creating hook.");
+        }
+
+        // The traits override these methods too, so a model that uses one is told the same thing.
+        foreach (['uniqueIds', 'newUniqueId', 'usesUniqueIds', 'isValidUniqueId', 'setUniqueIds'] as $method) {
+            if (! static::inheritsModelMethods([$method])) {
+                throw new LogicException("Overriding {$method}() or using a unique id trait is not supported on [{$class}], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [{$columns}] instead, or set a custom id in a creating hook.");
+            }
         }
 
         foreach (self::DECLARED_COLUMN_METHODS as $method) {
@@ -794,6 +809,28 @@ trait HasAttributes
         }
 
         return $names;
+    }
+
+    /**
+     * Ensure an insert supplies every column the model declares without a way to leave it out.
+     *
+     * Each database reports a missing column with an error of its own, and none of them names the model.
+     *
+     * @param array<array-key, mixed> $attributes
+     *
+     * @throws LogicException
+     */
+    private function ensureRequiredColumnsAreSet(array $attributes): void
+    {
+        $columns = static::$columnMaps[static::class] ?? false;
+
+        if ($columns && ($missing = array_diff_key($columns->required, $attributes)) !== []) {
+            throw new LogicException(sprintf(
+                'Cannot insert a [%s] model without [%s]: a column that is not nullable needs a value, a default or a marker that says where its value comes from.',
+                static::class,
+                implode(', ', array_keys($missing)),
+            ));
+        }
     }
 
     /**
@@ -3398,6 +3435,16 @@ trait HasAttributes
      */
     protected function mergeDefaultAttributes(): void
     {
+        // A model that declares its columns gives them their defaults there, already in their stored
+        // form. They go under whatever an initializer wrote.
+        if ($columns = static::$columnMaps[static::class] ?? false) {
+            if ($columns->defaults !== []) {
+                $this->attributes += $columns->defaults;
+            }
+
+            return;
+        }
+
         $this->attributes = self::mergeAttributeMaps($this->attributes, $this->defaults());
     }
 
