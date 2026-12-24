@@ -31,7 +31,6 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\Schema\Builder as SchemaBuilder;
-use Hypervel\Events\Dispatcher;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Modules\ModuleRegistry;
 use Hypervel\Support\Str;
@@ -268,15 +267,13 @@ class DatabaseEloquentFactoryTest extends TestCase
 
         $counted = UserFactory::new()->count(2);
         $rejects(fn () => $counted->create(), 'Use createMany().');
-        $rejects(fn () => $counted->createQuietly(), 'Use createManyQuietly().');
         $rejects(fn () => $counted->make(), 'Use makeMany().');
         $rejects(fn () => $counted->raw(), 'Use rawMany().');
-        $rejects(fn () => $counted->lazy(), 'Use a closure that calls createMany().');
         $rejects(fn () => UserFactory::new()->forEachSequence(['name' => 'Taylor Otwell'])->create(), 'Use createMany().');
 
         $records = [['name' => 'Taylor Otwell']];
 
-        foreach (['createMany', 'createManyQuietly', 'makeMany', 'rawMany'] as $method) {
+        foreach (['createMany', 'makeMany', 'rawMany'] as $method) {
             $rejects(fn () => UserFactory::new()->{$method}(), 'Set the number of models with count()');
             $rejects(fn () => $counted->{$method}($records), 'not both');
         }
@@ -305,21 +302,8 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertCount(2, CollectedUser::all());
     }
 
-    public function testCreateManyQuietlyReturnsTheModelCollectionWithoutEvents(): void
-    {
-        Eloquent::setEventDispatcher(new Dispatcher);
-
-        $created = 0;
-        CollectedUser::created(function () use (&$created) {
-            ++$created;
-        });
-
-        $users = CollectedUserFactory::new()->count(2)->createManyQuietly();
-
-        $this->assertInstanceOf(CollectedUserCollection::class, $users);
-        $this->assertCount(2, $users);
-        $this->assertSame(0, $created);
-    }
+    // REMOVED: testCreateManyQuietlyReturnsTheModelCollectionWithoutEvents - a factory has no "Quietly"
+    // methods. Wrap the call in Model::withoutEvents().
 
     public function testBasicModelAttributesCanBeCreated(): void
     {
@@ -345,19 +329,8 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertSame('Test Title', $post['title']);
     }
 
-    public function testLazyModelAttributesCanBeCreated(): void
-    {
-        $userFunction = UserFactory::new()->lazy();
-        $this->assertIsCallable($userFunction);
-        $this->assertInstanceOf(Eloquent::class, $userFunction());
-
-        $userFunction = UserFactory::new()->lazy(['name' => 'Taylor Otwell']);
-        $this->assertIsCallable($userFunction);
-
-        $user = $userFunction();
-        $this->assertInstanceOf(Eloquent::class, $user);
-        $this->assertSame('Taylor Otwell', $user->name);
-    }
+    // REMOVED: testLazyModelAttributesCanBeCreated - a factory has no lazy(). Write the closure that
+    // calls create().
 
     public function testMultipleModelAttributesCanBeCreated(): void
     {

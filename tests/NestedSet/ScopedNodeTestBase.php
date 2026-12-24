@@ -546,7 +546,7 @@ abstract class ScopedNodeTestBase extends TestCase
             'depth' => 0,
         ]);
 
-        $this->assertFalse($this->menuItem::whereKey($this->key(7))->has('siblings')->exists());
+        $this->assertFalse($this->menuItem::whereKey($this->key(7))->whereHas('siblings')->exists());
         $this->assertSame(
             $this->keys(5),
             $this->menuItem::whereHas(

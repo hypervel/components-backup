@@ -430,12 +430,12 @@ class PermissionIntegrationTest extends TestCase
                 $role->name = 'renamed';
                 $role->save();
             },
-            'role saveQuietly' => static function () use ($role): void {
+            'role save without events' => static function () use ($role): void {
                 $role->name = 'quiet-rename';
-                $role->saveQuietly();
+                Role::withoutEvents(fn () => $role->save());
             },
             'role delete' => static fn () => $role->delete(),
-            'role deleteQuietly' => static fn () => $role->deleteQuietly(),
+            'role delete without events' => static fn () => Role::withoutEvents(fn () => $role->delete()),
             'assignRole' => static fn () => $user->assignRole($otherRole),
             'removeRole' => static fn () => $user->removeRole($role),
             'syncRoles' => static fn () => $user->syncRoles([$otherRole]),

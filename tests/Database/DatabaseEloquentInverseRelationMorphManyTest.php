@@ -178,17 +178,7 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
         }
     }
 
-    public function testMorphManyInverseRelationIsProperlySetToParentWhenCreatingManyQuietly(): void
-    {
-        $post = MorphManyInversePostModel::create();
-
-        $comments = $post->comments()->createManyQuietly(array_fill(0, 3, []));
-
-        foreach ($comments as $comment) {
-            $this->assertTrue($comment->relationLoaded('commentable'));
-            $this->assertSame($post, $comment->commentable);
-        }
-    }
+    // REMOVED: testMorphManyInverseRelationIsProperlySetToParentWhenCreatingManyQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphManyInverseRelationIsProperlySetToParentWhenSavingMany(): void
     {

@@ -217,8 +217,10 @@ abstract class Factory
     }
 
     // Hypervel has no times(), createOne(), createOneQuietly() or makeOne(). count() is the one way to set
-    // how many models a factory builds: create(), createQuietly(), make(), raw() and lazy() always build one
-    // model and reject a count, and the "many" methods always build a collection.
+    // how many models a factory builds: create(), make() and raw() always build one model and reject a
+    // count, and the "many" methods always build a collection. There is no createQuietly() or
+    // createManyQuietly(): wrap the call in Model::withoutEvents(). There is no lazy(): write the closure
+    // that calls create().
 
     /**
      * Configure the factory.
@@ -284,20 +286,6 @@ abstract class Factory
     }
 
     /**
-     * Create a collection of models and persist them to the database without dispatching any model events.
-     *
-     * @template TParent of Model|null
-     *
-     * @param null|iterable<array-key, array<array-key, mixed>> $records
-     * @param TParent $parent
-     * @return EloquentCollection<int, TModel>
-     */
-    public function createManyQuietly(?iterable $records = null, ?Model $parent = null): EloquentCollection
-    {
-        return Model::withoutEvents(fn () => $this->createMany($records, $parent));
-    }
-
-    /**
      * Create a single model and persist it to the database.
      *
      * @template TParent of Model|null
@@ -318,35 +306,6 @@ abstract class Factory
         $this->callAfterCreating($models, $parent);
 
         return $model;
-    }
-
-    /**
-     * Create a single model and persist it to the database without dispatching any model events.
-     *
-     * @template TParent of Model|null
-     *
-     * @param array<array-key, mixed>|(callable(array<array-key, mixed>, TParent): array<array-key, mixed>) $attributes
-     * @param TParent $parent
-     * @return TModel
-     */
-    public function createQuietly(callable|array $attributes = [], ?Model $parent = null): Model
-    {
-        $this->ensureSingle('createManyQuietly()');
-
-        return Model::withoutEvents(fn () => $this->create($attributes, $parent));
-    }
-
-    /**
-     * Create a callback that persists a single model in the database when invoked.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return Closure(): TModel
-     */
-    public function lazy(array $attributes = [], ?Model $parent = null): Closure
-    {
-        $this->ensureSingle('a closure that calls createMany()');
-
-        return fn () => $this->create($attributes, $parent);
     }
 
     /**

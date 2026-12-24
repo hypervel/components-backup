@@ -117,16 +117,8 @@ trait InteractsWithPivotTable
         return $this->getPivotConnection()->transaction(fn () => $this->toggle($ids, $touch));
     }
 
-    /**
-     * Sync the intermediate tables with a list of IDs without detaching.
-     *
-     * @param float|int|iterable<array-key, mixed>|Model|string|Stringable|UnitEnum $ids
-     * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
-     */
-    public function syncWithoutDetaching(iterable|Model|Stringable|UnitEnum|float|int|string $ids): array
-    {
-        return $this->sync($ids, false);
-    }
+    // Unlike Laravel, there is no syncWithoutDetaching() or syncWithoutDetachingOrFail(): pass
+    // detaching: false to sync() or syncOrFail().
 
     /**
      * Sync the intermediate tables with a list of IDs or collection of models.
@@ -216,19 +208,6 @@ trait InteractsWithPivotTable
     public function syncOrFail(iterable|Model|Stringable|UnitEnum|float|int|string $ids, bool $detaching = true): array
     {
         return $this->getPivotConnection()->transaction(fn () => $this->sync($ids, $detaching));
-    }
-
-    /**
-     * Sync the intermediate tables with a list of IDs without detaching within a transaction.
-     *
-     * @param float|int|iterable<array-key, mixed>|Model|string|Stringable|UnitEnum $ids
-     * @return array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}
-     *
-     * @throws Throwable
-     */
-    public function syncWithoutDetachingOrFail(iterable|Model|Stringable|UnitEnum|float|int|string $ids): array
-    {
-        return $this->syncOrFail($ids, false);
     }
 
     /**

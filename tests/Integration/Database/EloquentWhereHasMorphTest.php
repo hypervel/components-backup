@@ -269,35 +269,35 @@ class EloquentWhereHasMorphTest extends DatabaseTestCase
         Like::create(['likeable_type' => Post::class, 'likeable_id' => 1]);
         Like::create(['likeable_type' => Post::class, 'likeable_id' => 3]);
 
-        $this->assertEquals([1, 2], Like::has('likeableWithTrashed')->orderBy('id')->pluck('id')->all());
+        $this->assertEquals([1, 2], Like::whereHas('likeableWithTrashed')->orderBy('id')->pluck('id')->all());
         $this->assertEquals([1, 2], Like::whereHasMorph('likeableWithTrashed', Post::class)->orderBy('id')->pluck('id')->all());
-        $this->assertEquals([1], Like::has('likeable')->pluck('id')->all());
+        $this->assertEquals([1], Like::whereHas('likeable')->pluck('id')->all());
     }
 
     public function testHasMorph(): void
     {
-        $comments = Comment::hasMorph('commentable', Post::class)->orderBy('id')->get();
+        $comments = Comment::whereHasMorph('commentable', Post::class)->orderBy('id')->get();
 
         $this->assertEquals([1, 2], $comments->pluck('id')->all());
     }
 
     public function testOrHasMorph(): void
     {
-        $comments = Comment::where('id', 1)->orHasMorph('commentable', Video::class)->orderBy('id')->get();
+        $comments = Comment::where('id', 1)->orWhereHasMorph('commentable', Video::class)->orderBy('id')->get();
 
         $this->assertEquals([1, 4, 5, 6], $comments->pluck('id')->all());
     }
 
     public function testDoesntHaveMorph(): void
     {
-        $comments = Comment::doesntHaveMorph('commentable', Post::class)->orderBy('id')->get();
+        $comments = Comment::whereDoesntHaveMorph('commentable', Post::class)->orderBy('id')->get();
 
         $this->assertEquals([3], $comments->pluck('id')->all());
     }
 
     public function testOrDoesntHaveMorph(): void
     {
-        $comments = Comment::where('id', 1)->orDoesntHaveMorph('commentable', Post::class)->orderBy('id')->get();
+        $comments = Comment::where('id', 1)->orWhereDoesntHaveMorph('commentable', Post::class)->orderBy('id')->get();
 
         $this->assertEquals([1, 3], $comments->pluck('id')->all());
     }

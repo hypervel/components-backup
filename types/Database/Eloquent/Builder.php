@@ -89,7 +89,7 @@ function test(
     assertType('array<int, array<mixed>>', $query->fillForInsert([['name' => 'John']]));
     assertType('array<array<mixed>>', $query->fillForInsert(['first' => ['name' => 'John']]));
     assertType('Hypervel\Types\Builder\User', $query->forceCreate(['name' => 'John']));
-    assertType('Hypervel\Types\Builder\User', $query->forceCreateQuietly(['name' => 'John']));
+    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('Hypervel\Types\Builder\User', $query->getModel());
     assertType('Hypervel\Types\Builder\User', $query->make(['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->forceCreate(['name' => 'John']));
@@ -109,17 +109,11 @@ function test(
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\Post>', $other->setModel(new Post));
     assertType('Hypervel\Types\Builder\Post', $other->getModel());
 
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->has('foo', count: $expression, callback: function ($query) {
+    // REMOVED: the has(), orHas(), doesntHave() and orDoesntHave() cases, and the hasMorph() cases below -
+    // Hypervel has only the whereHas() forms.
+    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->whereHas('foo', function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $query);
-    }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->has($user->posts(), count: $expression, callback: function ($query) {
-        assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $query);
-    }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->orHas($user->posts(), count: $expression));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->doesntHave($user->posts(), callback: function ($query) {
-        assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $query);
-    }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->orDoesntHave($user->posts()));
+    }, count: $expression));
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->whereHas($user->posts(), function ($query) {
         assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $query);
     }, count: $expression));
@@ -135,16 +129,6 @@ function test(
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->orWhereDoesntHave($user->posts(), function ($query) {
         assertType('Hypervel\Types\Builder\CommonBuilder<Hypervel\Types\Builder\Post>', $query);
     }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->hasMorph($post->taggable(), 'taggable', count: $expression, callback: function ($query, $type) {
-        assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $query);
-        assertType('string', $type);
-    }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->orHasMorph($post->taggable(), 'taggable', count: $expression));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->doesntHaveMorph($post->taggable(), 'taggable', callback: function ($query, $type) {
-        assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $query);
-        assertType('string', $type);
-    }));
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->orDoesntHaveMorph($post->taggable(), 'taggable'));
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Builder\User>', $query->whereHasMorph($post->taggable(), 'taggable', function ($query, $type) {
         assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $query);
         assertType('string', $type);

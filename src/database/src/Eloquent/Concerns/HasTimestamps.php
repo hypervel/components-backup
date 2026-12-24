@@ -56,16 +56,6 @@ trait HasTimestamps
     }
 
     /**
-     * Update the model's update timestamp without raising any events.
-     *
-     * @param null|array<int, string>|string $attribute
-     */
-    public function touchQuietly(array|string|null $attribute = null): bool
-    {
-        return static::withoutEvents(fn () => $this->touch($attribute));
-    }
-
-    /**
      * Update the creation and update timestamps.
      *
      * @return $this

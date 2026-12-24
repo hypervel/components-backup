@@ -682,28 +682,19 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Merge the collection with the given items.
+     * Reject the call: the base collection appends the items, where Laravel keeps one model per key here.
      *
-     * @param iterable<array-key, TModel> $items
-     * @return static<int, TModel>
+     * Removing the override would let $users->merge($others) silently keep both copies of a model.
+     *
+     * @param mixed $items
+     *
+     * @throws LogicException
      */
     #[Override]
-    public function merge($items): static
+    #[Unsupported('Use concat() to append the models, and concat($items)->unique() to keep one model per key.')]
+    public function merge($items): never
     {
-        $dictionary = $this->getDictionary();
-
-        foreach ($items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key !== null) {
-                $dictionary[$key] = $item;
-            } elseif ($item->getKeyName() === null) {
-                // Match getDictionary() without allocating a second dictionary for incoming models.
-                throw new LogicException('No primary key defined on model.');
-            }
-        }
-
-        return $this->newInstance(array_values($dictionary));
+        throw new LogicException('merge() is not supported on an Eloquent collection. Use concat() to append the models, and concat($items)->unique() to keep one model per key.');
     }
 
     /**
@@ -815,9 +806,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = $this->buildDictionary($items);
 
         foreach ($this->items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key === null || ! isset($dictionary[$key])) {
+            if (! isset($dictionary[$this->modelDictionaryKey($item)])) {
                 $diff->add($item);
             }
         }
@@ -838,9 +827,7 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = $this->buildDictionary($items);
 
         foreach ($this->items as $item) {
-            $key = $this->getDictionaryKey($item->getKey());
-
-            if ($key !== null && isset($dictionary[$key])) {
+            if (isset($dictionary[$this->modelDictionaryKey($item)])) {
                 $intersect->add($item);
             }
         }
@@ -1009,17 +996,31 @@ class Collection extends BaseCollection implements QueueableCollection
         $dictionary = [];
 
         foreach ($items as $value) {
-            $key = $this->getDictionaryKey($value->getKey());
-
-            if ($key !== null) {
-                $dictionary[$key] = $value;
-            } elseif ($value->getKeyName() === null) {
-                // Keyless results cannot be deduplicated by identity. Unsaved keyed models still skip.
-                throw new LogicException('No primary key defined on model.');
-            }
+            $dictionary[$this->modelDictionaryKey($value)] = $value;
         }
 
         return $dictionary;
+    }
+
+    /**
+     * Get the dictionary key of a model.
+     *
+     * Unlike Laravel, a model without a key value is rejected: skipping it would drop it from the result.
+     *
+     * @throws InvalidArgumentException
+     * @throws LogicException
+     */
+    private function modelDictionaryKey(Model $model): int|string
+    {
+        $key = $this->getDictionaryKey($model->getKey());
+
+        if ($key !== null) {
+            return $key;
+        }
+
+        throw $model->getKeyName() === null
+            ? new LogicException('No primary key defined on model.')
+            : new InvalidArgumentException(sprintf('A [%s] model without a key value cannot be compared by key.', $model::class));
     }
 
     /**

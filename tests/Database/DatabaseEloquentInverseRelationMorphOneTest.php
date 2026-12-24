@@ -111,15 +111,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         $this->assertSame($post, $image->imageable);
     }
 
-    public function testMorphOneInverseRelationIsProperlySetToParentWhenCreatingQuietly(): void
-    {
-        $post = MorphOneInversePostModel::create();
-
-        $image = $post->image()->createQuietly();
-
-        $this->assertTrue($image->relationLoaded('imageable'));
-        $this->assertSame($post, $image->imageable);
-    }
+    // REMOVED: testMorphOneInverseRelationIsProperlySetToParentWhenCreatingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenForceCreating(): void
     {
@@ -143,17 +135,7 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         $this->assertSame($post, $image->imageable);
     }
 
-    public function testMorphOneInverseRelationIsProperlySetToParentWhenSavingQuietly(): void
-    {
-        $post = MorphOneInversePostModel::create();
-        $image = MorphOneInverseImageModel::make();
-
-        $this->assertFalse($image->relationLoaded('imageable'));
-        $post->image()->saveQuietly($image);
-
-        $this->assertTrue($image->relationLoaded('imageable'));
-        $this->assertSame($post, $image->imageable);
-    }
+    // REMOVED: testMorphOneInverseRelationIsProperlySetToParentWhenSavingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenUpdating(): void
     {

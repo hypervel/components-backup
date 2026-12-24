@@ -80,14 +80,6 @@ trait SoftDeletes
     }
 
     /**
-     * Force a hard delete on a soft deleted model without raising any events.
-     */
-    public function forceDeleteQuietly(): int|bool|null
-    {
-        return static::withoutEvents(fn () => $this->forceDelete());
-    }
-
-    /**
      * Perform the actual delete query on this model instance.
      */
     protected function performDeleteOnModel(): void
@@ -170,14 +162,6 @@ trait SoftDeletes
     public function isBeingRestored(): bool
     {
         return $this->beingRestored;
-    }
-
-    /**
-     * Restore a soft-deleted model instance without raising any events.
-     */
-    public function restoreQuietly(): bool
-    {
-        return static::withoutEvents(fn () => $this->restore());
     }
 
     /**

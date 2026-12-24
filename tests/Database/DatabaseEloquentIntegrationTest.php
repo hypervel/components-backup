@@ -912,15 +912,17 @@ class DatabaseEloquentIntegrationTest extends TestCase
         ], $events->getArrayCopy());
     }
 
-    public function testQuietIncrementAndDecrementDoNotFireModelEvents(): void
+    public function testIncrementAndDecrementWithoutEventsDoNotFireModelEvents(): void
     {
         $counter = Counter::create(['foo' => 4, 'bar' => 4]);
         $events = $this->recordEvents();
 
-        $counter->incrementQuietly('foo', 1);
-        $counter->decrementQuietly('foo', 2);
-        $counter->incrementEachQuietly(['bar' => 1]);
-        $counter->decrementEachQuietly(['bar' => 3]);
+        Counter::withoutEvents(function () use ($counter): void {
+            $counter->increment('foo', 1);
+            $counter->decrement('foo', 2);
+            $counter->incrementEach(['bar' => 1]);
+            $counter->decrementEach(['bar' => 3]);
+        });
 
         $this->assertSame([], $events->getArrayCopy());
         $this->assertSame(3, $counter->foo);
@@ -930,12 +932,12 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertFalse($counter->isDirty());
     }
 
-    public function testQuietIncrementAndDecrementWithExtraColumnsSyncTheStoredValues(): void
+    public function testIncrementAndDecrementWithoutEventsAndWithExtraColumnsSyncTheStoredValues(): void
     {
         $counter = Counter::create(['foo' => 4, 'bar' => 4]);
         $events = $this->recordEvents();
 
-        $counter->incrementQuietly('foo', 1, ['category' => 1]);
+        Counter::withoutEvents(fn () => $counter->increment('foo', 1, ['category' => 1]));
 
         $this->assertSame(5, $counter->foo);
         $this->assertSame(1, $counter->category);
@@ -943,13 +945,13 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertFalse($counter->isDirty('category'));
         $this->assertFalse($counter->isDirty('foo'));
 
-        $counter->decrementQuietly('foo', 1, ['category' => 2]);
+        Counter::withoutEvents(fn () => $counter->decrement('foo', 1, ['category' => 2]));
 
         $this->assertSame(4, $counter->foo);
         $this->assertSame(2, $counter->category);
         $this->assertFalse($counter->isDirty());
 
-        $counter->decrementEachQuietly(['bar' => 1], ['category' => 3]);
+        Counter::withoutEvents(fn () => $counter->decrementEach(['bar' => 1], ['category' => 3]));
 
         $this->assertSame(3, $counter->bar);
         $this->assertSame(3, $counter->category);
@@ -1075,7 +1077,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame(2, $replica->id);
         $this->assertSame('Taylor Otwell', $replica->name);
 
-        $quietReplica = $user->replicateQuietly();
+        $quietReplica = GeneratedUser::withoutEvents(fn () => $user->replicate());
         $quietReplica->save();
 
         $this->assertSame(3, $quietReplica->id);
@@ -2341,7 +2343,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $this->assertTrue(isset($user->load('friends')->friends[0]->id));
 
-        $results = User::has('friends')->get();
+        $results = User::whereHas('friends')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('taylorotwell@gmail.com', $results->first()->email);
@@ -2398,7 +2400,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $friend = $user->friends()->create(['email' => 'abigailotwell@gmail.com']);
         $friend->friends()->create(['email' => 'foo@gmail.com']);
 
-        $results = User::has('friends.friends')->get();
+        $results = User::whereHas('friends.friends')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('taylorotwell@gmail.com', $results->first()->email);
@@ -2440,7 +2442,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['email' => 'taylorotwell@gmail.com']);
         $user->friends()->create(['email' => 'abigailotwell@gmail.com']);
 
-        $results = User::has('friendsOne')->get();
+        $results = User::whereHas('friendsOne')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('taylorotwell@gmail.com', $results->first()->email);
@@ -2452,7 +2454,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $friend = $user->friends()->create(['email' => 'abigailotwell@gmail.com']);
         $friend->friends()->create(['email' => 'foo@gmail.com']);
 
-        $results = User::has('friendsOne.friendsTwo')->get();
+        $results = User::whereHas('friendsOne.friendsTwo')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('taylorotwell@gmail.com', $results->first()->email);
@@ -2463,7 +2465,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $parentPost = Post::create(['name' => 'Parent Post', 'user_id' => 1]);
         Post::create(['name' => 'Child Post', 'parent_id' => $parentPost->id, 'user_id' => 2]);
 
-        $results = Post::has('parentPost')->get();
+        $results = Post::whereHas('parentPost')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('Child Post', $results->first()->name);
@@ -2514,7 +2516,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $parentPost = Post::create(['name' => 'Parent Post', 'parent_id' => $grandParentPost->id, 'user_id' => 2]);
         Post::create(['name' => 'Child Post', 'parent_id' => $parentPost->id, 'user_id' => 3]);
 
-        $results = Post::has('parentPost.parentPost')->get();
+        $results = Post::whereHas('parentPost.parentPost')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('Child Post', $results->first()->name);
@@ -2557,7 +2559,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $parentPost = Post::create(['name' => 'Parent Post', 'user_id' => 1]);
         Post::create(['name' => 'Child Post', 'parent_id' => $parentPost->id, 'user_id' => 2]);
 
-        $results = Post::has('childPosts')->get();
+        $results = Post::whereHas('childPosts')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('Parent Post', $results->first()->name);
@@ -2597,7 +2599,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $parentPost = Post::create(['name' => 'Parent Post', 'parent_id' => $grandParentPost->id, 'user_id' => 2]);
         Post::create(['name' => 'Child Post', 'parent_id' => $parentPost->id, 'user_id' => 3]);
 
-        $results = Post::has('childPosts.childPosts')->get();
+        $results = Post::whereHas('childPosts.childPosts')->get();
 
         $this->assertCount(1, $results);
         $this->assertSame('Grandparent Post', $results->first()->name);
@@ -2641,7 +2643,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user->posts()->create(['name' => 'Post 2'])
             ->photos()->create(['name' => 'photo.jpg']);
 
-        $query = User::has('postWithPhotos');
+        $query = User::whereHas('postWithPhotos');
 
         $bindingsCount = count($query->getBindings());
         $questionMarksCount = substr_count($query->toSql(), '?');
@@ -2654,7 +2656,7 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $post = Post::create(['name' => 'Morph Post', 'user_id' => 1]);
         (new Photo)->imageable()->associate($post)->fill(['name' => 'Morph Photo'])->save();
 
-        $photos = Photo::has('imageable')->get();
+        $photos = Photo::whereHas('imageable')->get();
 
         $this->assertEquals(1, $photos->count());
     }

@@ -150,7 +150,7 @@ class PartitionModelTest extends PartitionTestCase
         );
     }
 
-    public function testStaleModelCannotBeSavedQuietlyInAnotherPartition(): void
+    public function testStaleModelCannotBeSavedWithoutEventsInAnotherPartition(): void
     {
         $permission = PartitionedPermission::create(['name' => 'articles.edit']);
         $this->setPartition(self::PARTITION_B);
@@ -158,17 +158,17 @@ class PartitionModelTest extends PartitionTestCase
 
         $this->expectException(PermissionPartitionViolation::class);
 
-        $permission->saveQuietly();
+        PartitionedPermission::withoutEvents(fn () => $permission->save());
     }
 
-    public function testStaleModelCannotBeDeletedQuietlyInAnotherPartition(): void
+    public function testStaleModelCannotBeDeletedWithoutEventsInAnotherPartition(): void
     {
         $role = PartitionedRole::create(['name' => 'owner']);
         $this->setPartition(self::PARTITION_B);
 
         $this->expectException(PermissionPartitionViolation::class);
 
-        $role->deleteQuietly();
+        PartitionedRole::withoutEvents(fn () => $role->delete());
     }
 
     public function testStaleModelCannotBeRefreshedInAnotherPartition(): void
@@ -254,7 +254,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $roleA = PartitionedRole::create(['name' => 'owner', 'counter' => 0]);
         $roleA->increment('counter', 2);
-        $roleA->decrementQuietly('counter');
+        PartitionedRole::withoutEvents(fn () => $roleA->decrement('counter'));
 
         $this->setPartition(self::PARTITION_B);
         $roleB = PartitionedRole::create(['name' => 'owner']);
@@ -308,7 +308,7 @@ class PartitionModelTest extends PartitionTestCase
         $this->setPartition(self::PARTITION_B);
 
         try {
-            $role->restoreQuietly();
+            PartitionedRole::withoutEvents(fn () => $role->restore());
             $this->fail('Expected a stale partition restore to fail.');
         } catch (PermissionPartitionViolation) {
             $this->assertNotNull(DB::table('roles')
@@ -318,7 +318,7 @@ class PartitionModelTest extends PartitionTestCase
 
         $this->setPartition(self::PARTITION_A);
 
-        $this->assertTrue($role->restoreQuietly());
+        $this->assertTrue(PartitionedRole::withoutEvents(fn () => $role->restore()));
         $this->assertFalse($role->trashed());
     }
 

@@ -244,7 +244,7 @@ class RelationsTest extends DatabaseTestCase
 
         $user1->posts()->create(['title' => 'Kate Post', 'body' => 'Body']);
 
-        $usersWithPosts = RelUser::has('posts')->get();
+        $usersWithPosts = RelUser::whereHas('posts')->get();
 
         $this->assertCount(1, $usersWithPosts);
         $this->assertSame('Kate', $usersWithPosts->first()->name);
@@ -257,7 +257,7 @@ class RelationsTest extends DatabaseTestCase
 
         $user1->posts()->create(['title' => 'Mike Post', 'body' => 'Body']);
 
-        $usersWithoutPosts = RelUser::doesntHave('posts')->get();
+        $usersWithoutPosts = RelUser::whereDoesntHave('posts')->get();
 
         $this->assertCount(1, $usersWithoutPosts);
         $this->assertSame('Nancy', $usersWithoutPosts->first()->name);

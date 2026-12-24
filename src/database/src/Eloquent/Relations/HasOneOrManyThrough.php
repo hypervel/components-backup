@@ -14,7 +14,6 @@ use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
-use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Pagination\Cursor;
@@ -28,7 +27,6 @@ use UnitEnum;
 use function array_merge;
 use function array_replace;
 use function count;
-use function func_num_args;
 use function is_array;
 use function is_null;
 use function is_string;
@@ -399,7 +397,7 @@ abstract class HasOneOrManyThrough extends Relation
      * @param array<array-key, mixed> $extra
      * @return TRelatedModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
     {
         return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
             if (! $instance->wasRecentlyCreated) {
@@ -408,20 +406,7 @@ abstract class HasOneOrManyThrough extends Relation
         });
     }
 
-    /**
-     * Add a basic where clause to the query, and return the first result.
-     *
-     * @param array<array-key, mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<Builder<TRelatedModel>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|string $column
-     * @return null|TRelatedModel
-     */
-    public function firstWhere(Closure|string|array $column, mixed $operator = null, mixed $value = null, string $boolean = 'and'): ?Model
-    {
-        if (func_num_args() === 2) {
-            [$value, $operator] = [$operator, '='];
-        }
-
-        return $this->where($column, $operator, $value, $boolean)->first();
-    }
+    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
 
     /**
      * Execute the query and get the first related model.

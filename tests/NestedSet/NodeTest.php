@@ -435,7 +435,7 @@ class NodeTest extends NodeTestBase
             'custom_column_categories.ancestor_id',
             $node->descendants()->getQualifiedForeignKeyName(),
         );
-        $this->assertTrue(CustomColumnCategoryModel::whereKey(2)->has('siblings')->exists());
+        $this->assertTrue(CustomColumnCategoryModel::whereKey(2)->whereHas('siblings')->exists());
     }
 
     public function testCustomColumnNamesMaintainTheTree(): void

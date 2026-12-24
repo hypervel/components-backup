@@ -634,7 +634,7 @@ class EloquentCursorPaginateTest extends DatabaseTestCase
         }
         TestPost::fillAndInsert($posts);
 
-        $query = TestUser::query()->has('posts');
+        $query = TestUser::query()->whereHas('posts');
 
         $this->assertCount(2, $query->get());
         $this->assertEquals(2, $query->count());

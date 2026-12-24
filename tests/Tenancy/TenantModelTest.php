@@ -471,7 +471,7 @@ class TenantModelTest extends TestCase
             $this->assertDatabaseHas('tenants', ['id' => $tenant->id]);
         }
 
-        $this->assertTrue($tenant->deleteQuietly());
+        $this->assertTrue(Tenant::withoutEvents(fn () => $tenant->delete()));
         $this->assertDatabaseMissing('tenants', ['id' => $tenant->id]);
     }
 
@@ -913,7 +913,7 @@ class TenantModelTest extends TestCase
 
         $record = $this->app->make(TenancyManager::class)->forTenant(
             $tenant,
-            fn () => TenantGeneratedRecord::query()->createQuietly(['name' => 'Quiet']),
+            fn () => TenantGeneratedRecord::withoutEvents(fn () => TenantGeneratedRecord::query()->create(['name' => 'Quiet'])),
         );
 
         $this->assertSame(5, $record->quota);
@@ -965,7 +965,7 @@ class TenantModelTest extends TestCase
     }
 
     /**
-     * Assert quiet creators remain deliberate privileged escape paths.
+     * Assert creators run without model events remain deliberate privileged escape paths.
      *
      * @param class-string<Model> $model
      */
@@ -975,12 +975,12 @@ class TenantModelTest extends TestCase
         string $method,
     ): void {
         if ($model === Tenant::class) {
-            $created = Tenant::query()->{$method}([
+            $created = Tenant::withoutEvents(fn (): Model => Tenant::query()->{$method}([
                 'name' => 'Quiet Root',
                 'slug' => 'quiet-root',
                 'status' => TenantStatus::Active,
                 'settings' => [],
-            ]);
+            ]));
 
             $this->assertTrue($created->exists);
 
@@ -990,38 +990,38 @@ class TenantModelTest extends TestCase
         $tenant = $this->tenant('acme');
         $created = $this->app->make(TenancyManager::class)
             ->withoutTenantScope(
-                fn (): Model => TenantOwnedRecord::query()->{$method}([
+                fn (): Model => TenantOwnedRecord::withoutEvents(fn (): Model => TenantOwnedRecord::query()->{$method}([
                     'tenant_id' => $tenant->id,
                     'name' => 'Quiet Owned',
-                ]),
+                ])),
             );
 
         $this->assertSame($tenant->id, $created->tenant_id);
     }
 
     /**
-     * Provide quiet creator and builder combinations.
+     * Provide creator and builder combinations that run without model events.
      *
      * @return array<string, array{class-string<Model>, string}>
      */
     public static function quietCreatorProvider(): array
     {
         return [
-            'scoped create quietly' => [
+            'scoped create' => [
                 TenantOwnedRecord::class,
-                'createQuietly',
+                'create',
             ],
-            'scoped force-create quietly' => [
+            'scoped force-create' => [
                 TenantOwnedRecord::class,
-                'forceCreateQuietly',
+                'forceCreate',
             ],
-            'root create quietly' => [
+            'root create' => [
                 Tenant::class,
-                'createQuietly',
+                'create',
             ],
-            'root force-create quietly' => [
+            'root force-create' => [
                 Tenant::class,
-                'forceCreateQuietly',
+                'forceCreate',
             ],
         ];
     }

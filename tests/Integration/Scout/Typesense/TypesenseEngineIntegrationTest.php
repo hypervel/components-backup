@@ -196,11 +196,11 @@ class TypesenseEngineIntegrationTest extends TypesenseScoutIntegrationTestCase
 
     public function testGroupedSearchReturnsTheFirstHitOfEachGroupInSearchOrder(): void
     {
-        $models = new EloquentCollection([
-            TypesenseSearchableModel::createQuietly(['title' => 'First']),
-            TypesenseSearchableModel::createQuietly(['title' => 'Second']),
-            TypesenseSearchableModel::createQuietly(['title' => 'First']),
-        ]);
+        $models = TypesenseSearchableModel::withoutEvents(fn () => new EloquentCollection([
+            TypesenseSearchableModel::create(['title' => 'First']),
+            TypesenseSearchableModel::create(['title' => 'Second']),
+            TypesenseSearchableModel::create(['title' => 'First']),
+        ]));
         $this->engine->update($models);
 
         $search = TypesenseSearchableModel::search('*')

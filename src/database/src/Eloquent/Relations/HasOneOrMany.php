@@ -347,7 +347,7 @@ abstract class HasOneOrMany extends Relation
      * @param array<array-key, mixed> $extra
      * @return TRelatedModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
     {
         return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
             if (! $instance->wasRecentlyCreated) {
@@ -390,19 +390,6 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
-     * Attach a model instance without raising any events to the parent model.
-     *
-     * @param TRelatedModel $model
-     * @return false|TRelatedModel
-     */
-    public function saveQuietly(Model $model): Model|false
-    {
-        return Model::withoutEvents(function () use ($model) {
-            return $this->save($model);
-        });
-    }
-
-    /**
      * Attach a collection of models to the parent instance.
      *
      * @template TContainer of iterable<array-key, TRelatedModel>
@@ -417,21 +404,6 @@ abstract class HasOneOrMany extends Relation
         }
 
         return $models;
-    }
-
-    /**
-     * Attach a collection of models to the parent instance without raising any events to the parent model.
-     *
-     * @template TContainer of iterable<array-key, TRelatedModel>
-     *
-     * @param TContainer $models
-     * @return TContainer
-     */
-    public function saveManyQuietly(iterable $models): iterable
-    {
-        return Model::withoutEvents(function () use ($models) {
-            return $this->saveMany($models);
-        });
     }
 
     /**
@@ -452,17 +424,6 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
-     * Create a new instance of the related model without raising any events to the parent model.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return TRelatedModel
-     */
-    public function createQuietly(array $attributes = []): Model
-    {
-        return Model::withoutEvents(fn () => $this->create($attributes));
-    }
-
-    /**
      * Create a new instance of the related model. Allow mass-assignment.
      *
      * @param array<array-key, mixed> $attributes
@@ -475,17 +436,6 @@ abstract class HasOneOrMany extends Relation
             + array_replace($this->getQuery()->pendingAttributes, $attributes);
 
         return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
-    }
-
-    /**
-     * Create a new instance of the related model with mass assignment without raising model events.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return TRelatedModel
-     */
-    public function forceCreateQuietly(array $attributes = []): Model
-    {
-        return Model::withoutEvents(fn () => $this->forceCreate($attributes));
     }
 
     /**
@@ -506,17 +456,6 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
-     * Create a Collection of new instances of the related model without raising any events to the parent model.
-     *
-     * @param iterable<mixed, array<array-key, mixed>> $records
-     * @return EloquentCollection<int, TRelatedModel>
-     */
-    public function createManyQuietly(iterable $records): EloquentCollection
-    {
-        return Model::withoutEvents(fn () => $this->createMany($records));
-    }
-
-    /**
      * Create a Collection of new instances of the related model, allowing mass-assignment.
      *
      * @param iterable<mixed, array<array-key, mixed>> $records
@@ -531,17 +470,6 @@ abstract class HasOneOrMany extends Relation
         }
 
         return $instances;
-    }
-
-    /**
-     * Create a Collection of new instances of the related model, allowing mass-assignment and without raising any events to the parent model.
-     *
-     * @param iterable<mixed, array<array-key, mixed>> $records
-     * @return EloquentCollection<int, TRelatedModel>
-     */
-    public function forceCreateManyQuietly(iterable $records): EloquentCollection
-    {
-        return Model::withoutEvents(fn () => $this->forceCreateMany($records));
     }
 
     /**

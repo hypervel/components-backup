@@ -180,7 +180,7 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
 
     public function testHasQueryWhereBothModelsHaveGlobalScopes(): void
     {
-        $query = GlobalScopesWithRelationModel::has('related')->where('bar', 'baz');
+        $query = GlobalScopesWithRelationModel::whereHas('related')->where('bar', 'baz');
 
         $subQuery = 'select * from "table" where ("table2"."id" = "table"."related_id" and "foo" = ?) and ("active" = ?)';
         $mainQuery = 'select * from "table2" where (exists (' . $subQuery . ') and "bar" = ?) and ("active" = ?) order by "name" asc';

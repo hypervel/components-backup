@@ -373,7 +373,7 @@ abstract class Relation implements BuilderContract
         $columns = $this->getTouchAttributes($this->getRelated());
 
         if ($columns !== []) {
-            $this->rawUpdate($columns);
+            $this->query->withoutGlobalScopes()->update($columns);
         }
     }
 
@@ -421,15 +421,8 @@ abstract class Relation implements BuilderContract
         }
     }
 
-    /**
-     * Run a raw update against the base query.
-     *
-     * @param array<array-key, mixed> $attributes
-     */
-    public function rawUpdate(array $attributes = []): int
-    {
-        return $this->query->withoutGlobalScopes()->update($attributes);
-    }
+    // Unlike Laravel, there is no rawUpdate(): it was an Eloquent update without global scopes, and nothing
+    // about it was raw. Write withoutGlobalScopes()->update().
 
     /**
      * Add the constraints for a relationship count query.

@@ -54,16 +54,14 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<Hypervel\Types\Relations\Post, Hypervel\Types\Relations\User>', $user->posts()->whereCan('edit'));
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->makeMany([['title' => 'Hello']]));
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->createMany([['title' => 'Hello']]));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->createManyQuietly([['title' => 'Hello']]));
+    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('Hypervel\Database\Eloquent\Relations\HasOne<Hypervel\Types\Relations\Post, Hypervel\Types\Relations\User>', $user->latestPost());
     assertType('Hypervel\Types\Relations\Post', $user->posts()->make());
     // REMOVED: findOr(), firstOr(), findOrNew() and disassociate() are not ported, and find() takes one key.
     assertType('Hypervel\Types\Relations\Post', $user->posts()->create());
     assertType('Hypervel\Types\Relations\Post|false', $user->posts()->save(new Post));
-    assertType('Hypervel\Types\Relations\Post|false', $user->posts()->saveQuietly(new Post));
     $posts = $user->posts()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->saveMany($posts));
-    assertType('array<int, Hypervel\Types\Relations\Post>', $user->posts()->saveManyQuietly($posts->all()));
 
     assertType("Hypervel\\Database\\Eloquent\\Relations\\BelongsToMany<Hypervel\\Types\\Relations\\Role, Hypervel\\Types\\Relations\\User, Hypervel\\Database\\Eloquent\\Relations\\Pivot, 'pivot'>", $user->roles());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
@@ -77,28 +75,22 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(new Role));
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(new Role));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->firstWhere('foo'));
+    // REMOVED: the firstWhere() case - Hypervel has no firstWhere() on a query or relationship.
     assertType('Hypervel\Types\Relations\Role', $user->roles()->firstOrNew());
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->firstOrCreate());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->create());
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->createQuietly());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->forceCreate());
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->forceCreateQuietly());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->createOrFirst());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->updateOrCreate([]));
     assertType('Hypervel\Types\Relations\Role', $user->roles()->save(new Role));
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->saveQuietly(new Role));
     $roles = $user->roles()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles));
     assertType('array<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->all()));
-    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveManyQuietly($roles));
-    assertType('array<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveManyQuietly($roles->all()));
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->lazy()));
-    assertType('array<int, Hypervel\Types\Relations\Role>', $user->roles()->createMany([['name' => 'Admin']]));
-    assertType('array<int, Hypervel\Types\Relations\Role>', $user->roles()->createManyQuietly([['name' => 'Admin']]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role>', $user->roles()->createMany([['name' => 'Admin']]));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles));
-    assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->syncWithoutDetaching($roles));
+    assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles, detaching: false));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->syncWithPivotValues($roles, []));
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->lazyById());

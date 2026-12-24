@@ -323,14 +323,15 @@ try {
 
     $observed = new class extends InstantChirp {
     };
-    $observed::observe(new class {
+    $observer = new class {
         /**
          * Receive the saved model.
          */
         public function saved(InstantChirp $chirp): void
         {
         }
-    });
+    };
+    $observed::observe($observer::class);
 
     $uuidChirp = ['id' => '0198c7a2-6f3e-7c1a-9d2b-3f4e5a6b7c8d', 'pinned' => 0];
 

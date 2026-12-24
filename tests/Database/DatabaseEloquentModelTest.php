@@ -2463,17 +2463,8 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals(['bar'], $clone->foo);
     }
 
-    public function testModelObserversCanBeAttachedToModels(): void
-    {
-        $events = Double::for(Dispatcher::class)->strict();
-        $events->allows('dispatch');
-        $events->expects('listen')->with('eloquent.creating: Hypervel\Tests\Database\DatabaseEloquentModelTest\ModelStub', TestObserverStub::class . '@creating');
-        $events->expects('listen')->with('eloquent.saved: Hypervel\Tests\Database\DatabaseEloquentModelTest\ModelStub', TestObserverStub::class . '@saved');
-        $events->allows('forget');
-        ModelStub::setEventDispatcher($events);
-        ModelStub::observe(new TestObserverStub);
-        ModelStub::flushEventListeners();
-    }
+    // REMOVED: testModelObserversCanBeAttachedToModels - observe() takes class names in Hypervel, not an
+    // observer object, which was only read for its class name.
 
     public function testModelObserversCanBeAttachedToModelsWithString(): void
     {
@@ -2850,7 +2841,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertNotSame($model, $replicatedWith);
     }
 
-    public function testReplicateQuietlyCreatesANewModelInstanceWithSameAttributeValuesAndIsQuiet(): void
+    public function testReplicateWithoutEventsCreatesANewModelInstanceWithSameAttributeValuesAndIsQuiet(): void
     {
         $model = new ModelStub;
         $model->id = 'id';
@@ -2860,7 +2851,7 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        $replicated = $model->replicateQuietly();
+        $replicated = ModelStub::withoutEvents(fn () => $model->replicate());
 
         $this->assertNull($replicated->id);
         $this->assertSame('bar', $replicated->foo);
@@ -2885,7 +2876,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame(2, $model->foo);
     }
 
-    public function testIncrementEachQuietlyOnExistingModelCallsQueryAndSetsAttributeAndIsQuiet(): void
+    public function testIncrementEachWithoutEventsOnExistingModelCallsQueryAndSetsAttributeAndIsQuiet(): void
     {
         $model = Double::for(new ModelStub)->passthru();
         $model->exists = true;
@@ -2901,13 +2892,13 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        $model->publicIncrementEachQuietly(['foo' => 1, 'bar' => 2]);
+        ModelStub::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1, 'bar' => 2]));
 
         $this->assertSame(3, $model->foo);
         $this->assertSame(7, $model->bar);
         $this->assertFalse($model->isDirty());
 
-        $model->publicIncrementEachQuietly(['foo' => 1], ['category' => 1]);
+        ModelStub::withoutEvents(fn () => $model->publicIncrementEach(['foo' => 1], ['category' => 1]));
 
         $this->assertSame(4, $model->foo);
         $this->assertSame(1, $model->category);
@@ -2915,7 +2906,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame([], $events->getArrayCopy());
     }
 
-    public function testDecrementEachQuietlyOnExistingModelCallsQueryAndSetsAttributeAndIsQuiet(): void
+    public function testDecrementEachWithoutEventsOnExistingModelCallsQueryAndSetsAttributeAndIsQuiet(): void
     {
         $model = Double::for(new ModelStub)->passthru();
         $model->exists = true;
@@ -2931,13 +2922,13 @@ class DatabaseEloquentModelTest extends TestCase
 
         $events = $this->recordEvents();
 
-        $model->publicDecrementEachQuietly(['foo' => 3, 'bar' => 2]);
+        ModelStub::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 3, 'bar' => 2]));
 
         $this->assertSame(7, $model->foo);
         $this->assertSame(3, $model->bar);
         $this->assertFalse($model->isDirty());
 
-        $model->publicDecrementEachQuietly(['foo' => 1], ['category' => 1]);
+        ModelStub::withoutEvents(fn () => $model->publicDecrementEach(['foo' => 1], ['category' => 1]));
 
         $this->assertSame(6, $model->foo);
         $this->assertSame(1, $model->category);
@@ -3785,11 +3776,14 @@ class DatabaseEloquentModelTest extends TestCase
 
         $called = false;
 
-        ModelStub::withoutTouching(function () use (&$called) {
+        $result = ModelStub::withoutTouching(function () use (&$called) {
             $called = true;
+
+            return 'result';
         });
 
         $this->assertTrue($called);
+        $this->assertSame('result', $result);
     }
 
     public function testWithoutTouchingOnCallback(): void
@@ -3798,11 +3792,14 @@ class DatabaseEloquentModelTest extends TestCase
 
         $called = false;
 
-        Model::withoutTouchingOn([ModelStub::class], function () use (&$called) {
+        $result = Model::withoutTouchingOn([ModelStub::class], function () use (&$called) {
             $called = true;
+
+            return 'result';
         });
 
         $this->assertTrue($called);
+        $this->assertSame('result', $result);
     }
 
     public function testFlushGuardableColumnsRestoresOnlyGuardableColumnMetadata(): void
@@ -4405,22 +4402,7 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame('{"name":"Mateus"}', $user->toJson(JSON_THROW_ON_ERROR));
     }
 
-    public function testModelToPrettyJson(): void
-    {
-        $user = new ModelStub(['name' => 'Mateus', 'active' => true, 'number' => '123']);
-        $results = $user->toPrettyJson();
-        $expected = $user->toJson(JSON_PRETTY_PRINT);
-
-        $this->assertJsonStringEqualsJsonString($expected, $results);
-        $this->assertSame($expected, $results);
-        $this->assertStringContainsString("\n", $results);
-        $this->assertStringContainsString('    ', $results);
-
-        $results = $user->toPrettyJson(JSON_NUMERIC_CHECK);
-        $this->assertStringContainsString("\n", $results);
-        $this->assertStringContainsString('    ', $results);
-        $this->assertStringContainsString('"number": 123', $results);
-    }
+    // REMOVED: testModelToPrettyJson - a model has no toPrettyJson() in Hypervel. Use toJson(JSON_PRETTY_PRINT).
 
     public function testFillableWithMutators(): void
     {
@@ -4994,19 +4976,19 @@ class ModelStub extends Model
     }
 
     /**
-     * Expose quiet multi-column increments for testing.
+     * Expose multi-column increments for testing.
      */
-    public function publicIncrementEachQuietly(array $columns, array $extra = []): int
+    public function publicIncrementEach(array $columns, array $extra = []): int|false
     {
-        return $this->incrementEachQuietly($columns, $extra);
+        return $this->incrementEach($columns, $extra);
     }
 
     /**
-     * Expose quiet multi-column decrements for testing.
+     * Expose multi-column decrements for testing.
      */
-    public function publicDecrementEachQuietly(array $columns, array $extra = []): int
+    public function publicDecrementEach(array $columns, array $extra = []): int|false
     {
-        return $this->decrementEachQuietly($columns, $extra);
+        return $this->decrementEach($columns, $extra);
     }
 
     public function belongsToStub()

@@ -484,16 +484,7 @@ class Builder implements BuilderContract
         return $this;
     }
 
-    /**
-     * Add a basic where clause to the query, and return the first result.
-     *
-     * @param array<array-key, mixed>|(Closure(($operator is null ? ($value is null ? static : QueryBuilder) : QueryBuilder)): mixed)|Builder<*>|QueryBuilder|Relation<*, *, *>|Expression|string $column
-     * @return null|TModel
-     */
-    public function firstWhere(array|Closure|self|QueryBuilder|Relation|Expression|string $column, mixed $operator = null, mixed $value = null, string $boolean = 'and'): ?Model
-    {
-        return $this->where(...func_get_args())->first();
-    }
+    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
 
     /**
      * Add an "or where" clause to the query.
@@ -906,7 +897,7 @@ class Builder implements BuilderContract
      * @param array<array-key, mixed> $extra
      * @return TModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
     {
         return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function ($instance) use ($column, $step, $extra) {
             if (! $instance->wasRecentlyCreated) {
@@ -1611,17 +1602,6 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Save a new model and return the instance without raising model events.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return TModel
-     */
-    public function createQuietly(array $attributes = []): Model
-    {
-        return Model::withoutEvents(fn () => $this->create($attributes));
-    }
-
-    /**
      * Save a new model and return the instance. Allow mass-assignment.
      *
      * @param array<array-key, mixed> $attributes
@@ -1632,17 +1612,6 @@ class Builder implements BuilderContract
         return $this->model::unguarded(function () use ($attributes) {
             return $this->create($attributes);
         });
-    }
-
-    /**
-     * Save a new model instance with mass assignment without raising model events.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return TModel
-     */
-    public function forceCreateQuietly(array $attributes = []): Model
-    {
-        return Model::withoutEvents(fn () => $this->forceCreate($attributes));
     }
 
     /**

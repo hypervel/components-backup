@@ -229,17 +229,8 @@ class DatabaseEloquentBelongsToTest extends TestCase
         $this->assertNull($child->getRelation('relation'));
     }
 
-    public function testAssociateMethodSetsForeignKeyOnModelById(): void
-    {
-        $relation = $this->getRelationWithRealQuery();
-        $relation->getChild()->setRelation('relation', new EloquentBelongsToRelatedStub);
-
-        $child = $relation->associate(1);
-
-        $this->assertSame(1, $child->getAttribute('foreign_key'));
-        // Always unset relation when we received id, regardless of dirtiness
-        $this->assertFalse($child->relationLoaded('relation'));
-    }
+    // REMOVED: testAssociateMethodSetsForeignKeyOnModelById - associate() takes a model in Hypervel. A raw
+    // key is assigned to the foreign key column.
 
     public function testDefaultEagerConstraintsWhenIncrementing(): void
     {

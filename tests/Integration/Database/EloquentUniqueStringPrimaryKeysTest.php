@@ -90,44 +90,44 @@ class EloquentUniqueStringPrimaryKeysTest extends DatabaseTestCase
         $this->assertSame(ModelWithCustomUuidPrimaryKeyName::sole()->uuid, $uuid);
     }
 
-    public function testModelWithUuidPrimaryKeyCanBeCreatedQuietly(): void
+    public function testModelWithUuidPrimaryKeyCanBeCreatedWithoutEvents(): void
     {
         $user = new ModelWithUuidPrimaryKey;
 
-        $user->saveQuietly();
+        ModelWithUuidPrimaryKey::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUuid($user->id));
         $this->assertTrue(Str::isUuid($user->foo));
         $this->assertTrue(Str::isUuid($user->bar));
     }
 
-    public function testModelWithUlidPrimaryKeyCanBeCreatedQuietly(): void
+    public function testModelWithUlidPrimaryKeyCanBeCreatedWithoutEvents(): void
     {
         $user = new ModelWithUlidPrimaryKey;
 
-        $user->saveQuietly();
+        ModelWithUlidPrimaryKey::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUlid($user->id));
         $this->assertTrue(Str::isUlid($user->foo));
         $this->assertTrue(Str::isUlid($user->bar));
     }
 
-    public function testModelWithoutUuidPrimaryKeyCanBeCreatedQuietly(): void
+    public function testModelWithoutUuidPrimaryKeyCanBeCreatedWithoutEvents(): void
     {
         $user = new ModelWithoutUuidPrimaryKey;
 
-        $user->saveQuietly();
+        ModelWithoutUuidPrimaryKey::withoutEvents(fn () => $user->save());
 
         $this->assertIsInt($user->id);
         $this->assertTrue(Str::isUuid($user->foo));
         $this->assertTrue(Str::isUuid($user->bar));
     }
 
-    public function testModelWithCustomUuidPrimaryKeyNameCanBeCreatedQuietly(): void
+    public function testModelWithCustomUuidPrimaryKeyNameCanBeCreatedWithoutEvents(): void
     {
         $user = new ModelWithCustomUuidPrimaryKeyName;
 
-        $user->saveQuietly();
+        ModelWithCustomUuidPrimaryKeyName::withoutEvents(fn () => $user->save());
 
         $this->assertTrue(Str::isUuid($user->uuid));
     }

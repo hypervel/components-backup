@@ -165,6 +165,30 @@ trait BroadcastsEvents
     }
 
     /**
+     * Get the name the given model event should broadcast as.
+     *
+     * Unlike Laravel, this is a real method, not one the framework looks for by name: return null to
+     * broadcast under the default name.
+     */
+    public function broadcastAs(string $event): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Get the data to broadcast for the given model event.
+     *
+     * Unlike Laravel, this is a real method, not one the framework looks for by name: return null to
+     * broadcast the default payload.
+     *
+     * @return null|array<string, mixed>
+     */
+    public function broadcastWith(string $event): ?array
+    {
+        return null;
+    }
+
+    /**
      * Get the queue connection that should be used to broadcast model events.
      */
     public function broadcastConnection(): ?string

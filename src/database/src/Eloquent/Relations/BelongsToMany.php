@@ -831,7 +831,7 @@ class BelongsToMany extends Relation
      * @param array<array-key, mixed> $extra
      * @return TRelatedModel
      */
-    public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model
+    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
     {
         return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
             if (! $instance->wasRecentlyCreated) {
@@ -913,20 +913,7 @@ class BelongsToMany extends Relation
 
     // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows.
 
-    /**
-     * Add a basic where clause to the query, and return the first result.
-     *
-     * @param array<array-key, mixed>|(Closure(($operator is null ? ($value is null ? __benevolent<Builder<TRelatedModel>|QueryBuilder> : QueryBuilder) : QueryBuilder)): mixed)|string $column
-     * @return null|(object{TAccessor: TPivotModel}&TRelatedModel)
-     */
-    public function firstWhere(Closure|string|array $column, mixed $operator = null, mixed $value = null, string $boolean = 'and'): ?Model
-    {
-        if (func_num_args() === 2) {
-            [$value, $operator] = [$operator, '='];
-        }
-
-        return $this->where($column, $operator, $value, $boolean)->first();
-    }
+    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
 
     /**
      * Execute the query and get the first result.
@@ -1462,20 +1449,6 @@ class BelongsToMany extends Relation
     }
 
     /**
-     * Save a new model without raising any events and attach it to the parent model.
-     *
-     * @param TRelatedModel $model
-     * @param array<array-key, mixed> $pivotAttributes
-     * @return TRelatedModel
-     */
-    public function saveQuietly(Model $model, array $pivotAttributes = [], bool $touch = true): Model
-    {
-        return Model::withoutEvents(function () use ($model, $pivotAttributes, $touch) {
-            return $this->save($model, $pivotAttributes, $touch);
-        });
-    }
-
-    /**
      * Save an array of new models and attach them to the parent model.
      *
      * @template TContainer of iterable<array-key, TRelatedModel>
@@ -1493,22 +1466,6 @@ class BelongsToMany extends Relation
         $this->touchIfTouching();
 
         return $models;
-    }
-
-    /**
-     * Save an array of new models without raising any events and attach them to the parent model.
-     *
-     * @template TContainer of iterable<array-key, TRelatedModel>
-     *
-     * @param TContainer $models
-     * @param array<array-key, array<array-key, mixed>> $pivotAttributes
-     * @return TContainer
-     */
-    public function saveManyQuietly(iterable $models, array $pivotAttributes = []): iterable
-    {
-        return Model::withoutEvents(function () use ($models, $pivotAttributes) {
-            return $this->saveMany($models, $pivotAttributes);
-        });
     }
 
     /**
@@ -1535,47 +1492,25 @@ class BelongsToMany extends Relation
     }
 
     /**
-     * Create an array of new instances of the related models.
+     * Create a Collection of new instances of the related models.
+     *
+     * Unlike Laravel, this returns an Eloquent collection, as createMany() does on the other relations.
      *
      * @param iterable<array-key, array<array-key, mixed>> $records
      * @param array<array-key, array<array-key, mixed>> $joinings
-     * @return array<int, TRelatedModel>
+     * @return EloquentCollection<int, TRelatedModel>
      */
-    public function createMany(iterable $records, array $joinings = []): array
+    public function createMany(iterable $records, array $joinings = []): EloquentCollection
     {
-        $instances = [];
+        $instances = $this->related->newCollection();
 
         foreach ($records as $key => $record) {
-            $instances[] = $this->create($record, $joinings[$key] ?? [], false);
+            $instances->push($this->create($record, $joinings[$key] ?? [], false));
         }
 
         $this->touchIfTouching();
 
         return $instances;
-    }
-
-    /**
-     * Create a new instance of the related model without raising any events and attach it to the parent model.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $joining
-     * @return TRelatedModel
-     */
-    public function createQuietly(array $attributes = [], array $joining = [], bool $touch = true): Model
-    {
-        return Model::withoutEvents(fn (): Model => $this->create($attributes, $joining, $touch));
-    }
-
-    /**
-     * Create an array of new instances of the related models without raising any events and attach them to the parent model.
-     *
-     * @param iterable<array-key, array<array-key, mixed>> $records
-     * @param array<array-key, array<array-key, mixed>> $joinings
-     * @return array<int, TRelatedModel>
-     */
-    public function createManyQuietly(iterable $records, array $joinings = []): array
-    {
-        return Model::withoutEvents(fn (): array => $this->createMany($records, $joinings));
     }
 
     /**
@@ -1596,18 +1531,6 @@ class BelongsToMany extends Relation
         $this->attach($instance, $joining, $touch);
 
         return $instance;
-    }
-
-    /**
-     * Create a new instance of the related model with mass assignment without raising any events and attach it to the parent model.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $joining
-     * @return TRelatedModel
-     */
-    public function forceCreateQuietly(array $attributes = [], array $joining = [], bool $touch = true): Model
-    {
-        return Model::withoutEvents(fn (): Model => $this->forceCreate($attributes, $joining, $touch));
     }
 
     public function getRelationExistenceQuery(Builder $query, Builder $parentQuery, mixed $columns = ['*']): Builder

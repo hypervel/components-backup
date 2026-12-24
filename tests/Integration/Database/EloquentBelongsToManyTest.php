@@ -648,7 +648,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
     //     $this->assertTrue($tag->is($post->tags()->first()));
     // }
 
-    public function testCreateQuietlyMethods(): void
+    public function testCreateMethodsWithoutEvents(): void
     {
         $post = Post::create(['title' => Str::random()]);
 
@@ -657,16 +657,19 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             $creating[] = $tag->name;
         });
 
-        $tag = $post->tags()->createQuietly(['name' => 'quiet'], ['flag' => 'taylor']);
-        $tags = $post->tags()->createManyQuietly(
-            [['name' => 'first'], ['name' => 'second']],
-            [['flag' => 'one'], ['flag' => 'two']],
-        );
+        [$tag, $tags] = Tag::withoutEvents(fn (): array => [
+            $post->tags()->create(['name' => 'quiet'], ['flag' => 'taylor']),
+            $post->tags()->createMany(
+                [['name' => 'first'], ['name' => 'second']],
+                [['flag' => 'one'], ['flag' => 'two']],
+            ),
+        ]);
 
         $attached = $post->tags()->orderBy('tags.id')->get();
 
         $this->assertSame([], $creating);
         $this->assertTrue($tag->exists);
+        $this->assertInstanceOf(Collection::class, $tags);
         $this->assertCount(2, $tags);
         $this->assertSame(['quiet', 'first', 'second'], $attached->pluck('name')->all());
         $this->assertSame(['taylor', 'one', 'two'], $attached->pluck('pivot.flag')->all());
@@ -685,14 +688,16 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame('taylor', $post->tags()->first()->pivot->flag);
     }
 
-    public function testForceCreateQuietlyMethod(): void
+    public function testForceCreateMethodWithoutEvents(): void
     {
         $post = Post::create(['title' => Str::random()]);
 
         GuardedTag::creating(fn () => false);
 
-        $tag = $post->belongsToMany(GuardedTag::class, 'posts_tags', 'post_id', 'tag_id')
-            ->forceCreateQuietly(['name' => 'wavez', 'type' => 'featured']);
+        $tag = GuardedTag::withoutEvents(
+            fn () => $post->belongsToMany(GuardedTag::class, 'posts_tags', 'post_id', 'tag_id')
+                ->forceCreate(['name' => 'wavez', 'type' => 'featured'])
+        );
 
         $this->assertSame('featured', $tag->type);
         $this->assertTrue($tag->is($post->tags()->first()));
@@ -862,8 +867,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
     {
         $post = Post::create(['title' => Str::random()]);
 
-        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez']);
-        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez']);
+        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count');
+        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count');
 
         $this->assertTrue($tag1->is($tag2));
         $this->assertTrue($tag1->wasRecentlyCreated);
@@ -877,12 +882,12 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
     {
         $post = Post::create(['title' => Str::random()]);
 
-        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez'], extra: ['type' => 'featured']);
+        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count', extra: ['type' => 'featured']);
 
         $this->assertTrue($tag1->wasRecentlyCreated);
         $this->assertSame('featured', $tag1->fresh()->type);
 
-        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez'], extra: ['type' => 'pinned']);
+        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count', extra: ['type' => 'pinned']);
 
         $this->assertSame('pinned', $tag2->fresh()->type);
         $this->assertEquals(2, $tag2->fresh()->count);
@@ -995,7 +1000,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             $post->load('tags')->tags->pluck('name')
         );
 
-        $post->tags()->syncWithoutDetaching([$tag2->id]);
+        $post->tags()->sync([$tag2->id], detaching: false);
 
         $this->assertEquals(
             Tag::whereIn('id', [$tag->id, $tag2->id])->pluck('name'),
@@ -1330,6 +1335,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertTrue($tags->find($tag2->id) !== null);
     }
 
+    // Hypervel: there is no firstWhere() on a relationship. where() followed by first() returns the same model.
     public function testFirstWhere(): void
     {
         $tag = Tag::create(['name' => 'foo'])->fresh();
@@ -1339,10 +1345,10 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             ['post_id' => $post->id, 'tag_id' => $tag->id, 'flag' => 'foo'],
         ]);
 
-        $relationTag = $post->tags()->firstWhere('name', 'foo');
+        $relationTag = $post->tags()->where('name', 'foo')->first();
         $this->assertEquals($relationTag->getAttributes(), $tag->getAttributes());
 
-        $relationTag = $post->tags()->firstWhere('name', '=', 'foo');
+        $relationTag = $post->tags()->where('name', '=', 'foo')->first();
         $this->assertEquals($relationTag->getAttributes(), $tag->getAttributes());
     }
 

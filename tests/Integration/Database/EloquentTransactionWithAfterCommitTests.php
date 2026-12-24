@@ -64,7 +64,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverIsCalledOnTestsWithAfterCommit(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting();
+        User::observe($observer::class);
 
         $user1 = User::unguarded(fn () => User::create(UserFactory::new()->raw()));
 
@@ -74,7 +75,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverCalledWithAfterCommitWhenInsideTransaction(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting();
+        User::observe($observer::class);
 
         $user1 = DB::transaction(fn () => User::unguarded(fn () => User::create(UserFactory::new()->raw())));
 
@@ -84,7 +86,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverCalledWithAfterCommitWhenInsideTransactionWithDispatchSync(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserverUsingDispatchSync::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserverUsingDispatchSync::resetting();
+        User::observe($observer::class);
 
         $user1 = DB::transaction(fn () => User::unguarded(fn () => User::create(UserFactory::new()->raw())));
 
@@ -99,7 +102,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverIsCalledOnTestsWithAfterCommitWhenUsingSavepoint(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting();
+        User::observe($observer::class);
 
         $user1 = User::unguarded(fn () => User::createOrFirst(UserFactory::new()->raw()));
 
@@ -109,7 +113,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverIsCalledOnTestsWithAfterCommitWhenUsingSavepointAndInsideTransaction(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting();
+        User::observe($observer::class);
 
         $user1 = DB::transaction(fn () => User::unguarded(fn () => User::createOrFirst(UserFactory::new()->raw())));
 
@@ -119,7 +124,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testObserverIsCalledEvenWhenDeeplyNestingTransactions(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUserObserver::resetting();
+        User::observe($observer::class);
 
         $user1 = DB::transaction(function () use ($observer) {
             return tap(DB::transaction(function () use ($observer) {
@@ -141,7 +147,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testAfterCommitObserverCreatingEventFiresImmediately(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsCreatingObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsCreatingObserver::resetting();
+        User::observe($observer::class);
 
         DB::transaction(function () use ($observer): void {
             User::unguarded(fn () => User::create(UserFactory::new()->raw()));
@@ -155,7 +162,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testAfterCommitObserverUpdatingEventFiresImmediately(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsUpdatingObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsUpdatingObserver::resetting();
+        User::observe($observer::class);
 
         $user = User::unguarded(fn () => User::create(UserFactory::new()->raw()));
 
@@ -171,7 +179,8 @@ trait EloquentTransactionWithAfterCommitTests
 
     public function testAfterCommitObserverCreatingCanCancelOperation(): void
     {
-        User::observe($observer = EloquentTransactionWithAfterCommitTestsCancellingObserver::resetting());
+        $observer = EloquentTransactionWithAfterCommitTestsCancellingObserver::resetting();
+        User::observe($observer::class);
 
         $user = DB::transaction(
             fn () => User::unguarded(fn () => User::create(UserFactory::new()->raw()))

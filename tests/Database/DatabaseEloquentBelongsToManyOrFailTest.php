@@ -128,7 +128,7 @@ class DatabaseEloquentBelongsToManyOrFailTest extends TestCase
         $user = OrFailUser::find(1);
         $user->roles()->attach([1]);
 
-        $result = $user->roles()->syncWithoutDetachingOrFail([2, 3]);
+        $result = $user->roles()->syncOrFail([2, 3], detaching: false);
 
         $this->assertSame([2, 3], $result['attached']);
         $this->assertEmpty($result['detached']);

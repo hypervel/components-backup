@@ -128,8 +128,7 @@ assertType('bool', $collection->contains(function ($user) {
 
 assertType('array<int|string|null>', $collection->modelKeys());
 
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->merge($collection));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $collection->merge([new User]));
+// REMOVED: the merge() cases - merge() is not supported on an Eloquent collection. Use concat().
 
 assertType(
     'Hypervel\Database\Eloquent\Collection<int, User>',

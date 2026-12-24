@@ -210,7 +210,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
 
     public function testIncrementOrCreateMethodCreatesNewRecord(): void
     {
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo']);
+        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count');
 
         $this->assertTrue($result->wasRecentlyCreated);
         $this->assertEquals([
@@ -227,7 +227,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
     {
         $this->seedRecord(['attr' => 'foo', 'val' => 'bar', 'count' => 1]);
 
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], step: 2, extra: ['val' => 'baz']);
+        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count', step: 2, extra: ['val' => 'baz']);
 
         $this->assertFalse($result->wasRecentlyCreated);
         $this->assertEquals(3, $result->count);
@@ -238,7 +238,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
 
     public function testIncrementOrCreateMethodExtraParametersArePassedWhenCreating(): void
     {
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], step: 2, extra: ['val' => 'baz']);
+        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count', step: 2, extra: ['val' => 'baz']);
 
         $this->assertTrue($result->wasRecentlyCreated);
         $this->assertSame('baz', $result->val);
@@ -251,7 +251,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
     {
         $this->seedWriter(['attr' => 'foo', 'count' => 1]);
 
-        $result = $this->modelQuery('replicated')->incrementOrCreate(['attr' => 'foo']);
+        $result = $this->modelQuery('replicated')->incrementOrCreate(['attr' => 'foo'], 'count');
 
         $this->assertFalse($result->wasRecentlyCreated);
         $this->assertSame(1, $result->id);

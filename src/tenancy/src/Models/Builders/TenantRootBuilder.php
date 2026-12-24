@@ -104,7 +104,7 @@ class TenantRootBuilder extends Builder
      */
     public function incrementOrCreate(
         array $attributes,
-        string $column = 'count',
+        string $column,
         float|int $default = 1,
         float|int $step = 1,
         array $extra = [],

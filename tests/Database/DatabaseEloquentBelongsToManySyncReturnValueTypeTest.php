@@ -143,7 +143,7 @@ class DatabaseEloquentBelongsToManySyncReturnValueTypeTest extends TestCase
         $attached = fn (): array => DB::table('article_user')->orderBy('article_id')->pluck('article_id')->all();
         $relation->attach('01');
 
-        $this->assertSame(['attached' => ['1'], 'detached' => [], 'updated' => []], $relation->syncWithoutDetaching(['1']));
+        $this->assertSame(['attached' => ['1'], 'detached' => [], 'updated' => []], $relation->sync(['1'], detaching: false));
         $this->assertSame(['01', '1'], $attached());
 
         $relation->detach('1');
@@ -175,7 +175,7 @@ class DatabaseEloquentBelongsToManySyncReturnValueTypeTest extends TestCase
 
         foreach (['01', '1.0', '1e0'] as $id) {
             $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->sync([$id]));
-            $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->syncWithoutDetaching([$id]));
+            $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->sync([$id], detaching: false));
             $this->assertEquals([1 => true], $attached());
         }
 
@@ -208,7 +208,7 @@ class DatabaseEloquentBelongsToManySyncReturnValueTypeTest extends TestCase
         $relation = Article::findOrFail('1')->belongsToMany(Rating::class, 'article_ratings', 'article_id', 'rating');
 
         $this->assertSame(['1.5'], $relation->sync([new Rating(['id' => 1.5])])['attached']);
-        $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->syncWithoutDetaching(['1.5']));
+        $this->assertSame(['attached' => [], 'detached' => [], 'updated' => []], $relation->sync(['1.5'], detaching: false));
         $this->assertSame([1.5], DB::table('article_ratings')->pluck('rating')->all());
         $this->assertSame(['attached' => [], 'detached' => ['1.5']], $relation->toggle(['1.5']));
     }

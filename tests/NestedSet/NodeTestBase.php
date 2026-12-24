@@ -3656,12 +3656,12 @@ abstract class NodeTestBase extends TestCase
 
     public function testDescendantsRelationQuery(): void
     {
-        $nodes = $this->category::has('descendants')->whereIn('id', $this->keys(2, 3))->get();
+        $nodes = $this->category::whereHas('descendants')->whereIn('id', $this->keys(2, 3))->get();
 
         $this->assertEquals(1, $nodes->count());
         $this->assertEquals($this->key(2), $nodes->first()->getKey());
 
-        $nodes = $this->category::has('descendants', '>', 2)->defaultOrder()->get();
+        $nodes = $this->category::whereHas('descendants', operator: '>', count: 2)->defaultOrder()->get();
 
         $this->assertEquals(2, $nodes->count());
         $this->assertEquals($this->key(1), $nodes[0]->getKey());
@@ -3670,7 +3670,7 @@ abstract class NodeTestBase extends TestCase
 
     public function testParentRelationQuery(): void
     {
-        $nodes = $this->category::has('parent')->whereIn('id', $this->keys(1, 2));
+        $nodes = $this->category::whereHas('parent')->whereIn('id', $this->keys(1, 2));
 
         $this->assertEquals(1, $nodes->count());
         $this->assertEquals($this->key(2), $nodes->first()->getKey());
@@ -3791,17 +3791,17 @@ abstract class NodeTestBase extends TestCase
     {
         $this->assertEquals(
             $this->keys(3),
-            $this->category::has('siblings')->whereIn('id', $this->keys(3, 8))->pluck('id')->all(),
+            $this->category::whereHas('siblings')->whereIn('id', $this->keys(3, 8))->pluck('id')->all(),
         );
 
         $this->assertEquals(
             $this->keys(6, 7, 9, 10),
-            $this->category::has('siblings', '>', 2)->orderBy('id')->pluck('id')->all(),
+            $this->category::whereHas('siblings', operator: '>', count: 2)->orderBy('id')->pluck('id')->all(),
         );
 
         $this->assertEquals(
             $this->keys(1, 11),
-            $this->category::has('siblings')->whereIn('id', $this->keys(1, 11))->orderBy('id')->pluck('id')->all(),
+            $this->category::whereHas('siblings')->whereIn('id', $this->keys(1, 11))->orderBy('id')->pluck('id')->all(),
         );
     }
 
@@ -4206,7 +4206,7 @@ abstract class NodeTestBase extends TestCase
 
     public function testWhereHasCountQueryForAncestors(): void
     {
-        $categories = $this->category::has('ancestors', '>', 2)->pluck('name')->all();
+        $categories = $this->category::whereHas('ancestors', operator: '>', count: 2)->pluck('name')->all();
 
         $this->assertEquals(['galaxy'], $categories);
 

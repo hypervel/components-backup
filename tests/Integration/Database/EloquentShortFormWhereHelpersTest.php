@@ -66,7 +66,7 @@ class EloquentShortFormWhereHelpersTest extends DatabaseTestCase
 
         $this->assertSame(0, $admin->teams()->wherePivot('invite_code', $value)->count());
         $this->assertSame(0, $admin->teams()->where('teams.id', 0)->orWherePivot('invite_code', $value)->count());
-        $this->assertNull($admin->teams()->firstWhere('name', $value));
+        $this->assertNull($admin->teams()->where('name', $value)->first());
 
         // The pivot conditions are also applied to pivot table queries...
         $this->assertSame(0, $admin->teams()->wherePivot('invite_code', $value)->detachAll());
@@ -74,7 +74,7 @@ class EloquentShortFormWhereHelpersTest extends DatabaseTestCase
 
         $country = Country::first();
 
-        $this->assertNull($country->users()->firstWhere('email', $value));
+        $this->assertNull($country->users()->where('email', $value)->first());
 
         $this->assertSame(2, User::whereNot('email', $value)->count());
         $this->assertSame(2, User::where('id', 0)->orWhereNot('email', $value)->count());
@@ -100,8 +100,8 @@ class EloquentShortFormWhereHelpersTest extends DatabaseTestCase
         $admin = User::where('email', 'admin@example.com')->first();
 
         $this->assertSame('private', $admin->teams()->wherePivot('invite_code', 'secret-invite')->value('name'));
-        $this->assertSame('private', $admin->teams()->firstWhere('name', 'private')->name);
-        $this->assertSame('admin@example.com', Country::first()->users()->firstWhere('email', 'admin@example.com')->email);
+        $this->assertSame('private', $admin->teams()->where('name', 'private')->first()->name);
+        $this->assertSame('admin@example.com', Country::first()->users()->where('email', 'admin@example.com')->first()->email);
         $this->assertSame(1, User::whereNot('email', 'admin@example.com')->count());
     }
 

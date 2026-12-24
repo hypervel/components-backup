@@ -120,7 +120,7 @@ class DatabaseEloquentBroadcastingTest extends DatabaseTestCase
 
         $model = new SoftDeletableTestEloquentBroadcastUser;
         $model->name = 'Bean';
-        $model->saveQuietly();
+        SoftDeletableTestEloquentBroadcastUser::withoutEvents(fn () => $model->save());
 
         $model->delete();
 

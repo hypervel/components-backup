@@ -155,16 +155,16 @@ class SearchableScopeTest extends TestCase
 
     public function testHasManyThroughMacrosUseTheRelationChunkQuery(): void
     {
-        $owner = ScoutThroughOwner::createQuietly();
-        $intermediate = ScoutThroughIntermediate::createQuietly(['owner_id' => $owner->getKey()]);
+        $owner = ScoutThroughOwner::create();
+        $intermediate = ScoutThroughIntermediate::create(['owner_id' => $owner->getKey()]);
 
         $modelIds = [];
 
         for ($i = 1; $i <= 3; ++$i) {
-            $modelIds[] = ScoutThroughSearchableModel::createQuietly([
+            $modelIds[] = ScoutThroughSearchableModel::withoutEvents(fn () => ScoutThroughSearchableModel::create([
                 'intermediate_id' => $intermediate->getKey(),
                 'title' => "Model {$i}",
-            ])->getKey();
+            ]))->getKey();
         }
 
         config([

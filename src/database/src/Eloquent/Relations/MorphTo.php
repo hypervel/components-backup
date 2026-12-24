@@ -327,12 +327,8 @@ class MorphTo extends BelongsTo
      * @throws InvalidArgumentException
      */
     #[Override]
-    public function associate(Model|string|int $model): Model
+    public function associate(Model $model): Model
     {
-        if (! $model instanceof Model) {
-            throw new InvalidArgumentException('MorphTo relationships may only be associated with a model instance.');
-        }
-
         // Read both values first: either can throw, and the parent must not be left half changed.
         $foreignKeyValue = $model->getRequiredIdentifier($this->getDeclaredOwnerKeyName() ?? $model->getKeyName());
         $morphClass = $model->getMorphClass();

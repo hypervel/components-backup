@@ -22,7 +22,6 @@ use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use LogicException;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use TypeError;
 
@@ -557,6 +556,7 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertEquals([1, 2, 3], $c->modelKeys());
     }
 
+    // Hypervel: merge() is not supported on an Eloquent collection. concat() and unique() keep one model per key.
     public function testCollectionMergesWithGivenCollection(): void
     {
         $one = (new CollectionModel)->forceFill(['id' => 1]);
@@ -568,17 +568,29 @@ class DatabaseEloquentCollectionTest extends TestCase
         $c1 = new Collection([$one, $two]);
         $c2 = new Collection([$two, $three]);
 
-        $this->assertEquals(new Collection([$one, $two, $three]), $c1->merge($c2));
+        $this->assertEquals(new Collection([$one, $two, $three]), $c1->concat($c2)->unique());
     }
 
-    public function testCollectionDictionarySkipsNullModelKeys(): void
+    public function testMergeIsNotSupported(): void
+    {
+        $collection = new Collection([(new CollectionModel)->forceFill(['id' => 1])]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('merge() is not supported on an Eloquent collection. Use concat() to append the models, and concat($items)->unique() to keep one model per key.');
+
+        $collection->merge([(new CollectionModel)->forceFill(['id' => 2])]); // @phpstan-ignore hypervel.unsupportedCall (The test checks that the call is rejected.)
+    }
+
+    public function testCollectionDictionaryRejectsModelsWithoutAKeyValue(): void
     {
         $emptyString = (new CollectionModel)->setKeyType('string')->forceFill(['id' => '']);
 
-        $this->assertSame(
-            ['' => $emptyString],
-            (new Collection([$emptyString, new CollectionModel]))->getDictionary()
-        );
+        $this->assertSame(['' => $emptyString], (new Collection([$emptyString]))->getDictionary());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A [' . CollectionModel::class . '] model without a key value cannot be compared by key.');
+
+        (new Collection([$emptyString, new CollectionModel]))->getDictionary();
     }
 
     public function testGetDictionaryRejectsAListOfModels(): void
@@ -591,44 +603,20 @@ class DatabaseEloquentCollectionTest extends TestCase
         $collection->getDictionary([(new CollectionModel)->forceFill(['id' => 2])]); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
-    public function testCollectionMergeSkipsNullModelKeys(): void
-    {
-        $emptyString = (new CollectionModel)->setKeyType('string')->forceFill(['id' => '']);
+    // REMOVED: testCollectionMergeSkipsNullModelKeys - merge() is not supported on an Eloquent collection.
 
-        $this->assertSame(
-            [$emptyString],
-            (new Collection([$emptyString]))->merge([new CollectionModel])->all()
-        );
-    }
-
-    #[DataProvider('keylessDictionaryOperations')]
-    public function testCollectionDictionaryOperationsRejectModelsWithoutPrimaryKeys(string $method, bool $emptyReceiver): void
+    #[TestWith(['unique'])]
+    #[TestWith(['diff'])]
+    #[TestWith(['intersect'])]
+    public function testCollectionDictionaryOperationsRejectModelsWithoutPrimaryKeys(string $method): void
     {
         $model = (new CollectionModel)->setKeyName(null);
-        $collection = new Collection($emptyReceiver ? [] : [$model]);
-        $arguments = match ($method) {
-            'unique' => [],
-            default => [[$model]],
-        };
+        $collection = new Collection([$model]);
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('No primary key defined on model.');
 
-        $collection->{$method}(...$arguments);
-    }
-
-    /**
-     * Provide collection operations that build a primary-key dictionary.
-     */
-    public static function keylessDictionaryOperations(): array
-    {
-        return [
-            'merge' => ['merge', false],
-            'merge into empty collection' => ['merge', true],
-            'unique' => ['unique', false],
-            'diff' => ['diff', false],
-            'intersect' => ['intersect', false],
-        ];
+        $method === 'unique' ? $collection->unique() : $collection->{$method}([$model]);
     }
 
     public function testKeylessCollectionsCanBeConcatenatedAndDeduplicatedByAnExplicitColumn(): void
@@ -711,15 +699,18 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertEquals(new Collection([$one]), $c1->diff($c2));
     }
 
-    public function testCollectionDiffRetainsNullKeyedModels(): void
+    #[TestWith(['diff'])]
+    #[TestWith(['intersect'])]
+    #[TestWith(['unique'])]
+    public function testComparingByKeyRejectsModelsWithoutAKeyValue(string $method): void
     {
-        $keyless = new CollectionModel;
         $emptyString = (new CollectionModel)->setKeyType('string')->forceFill(['id' => '']);
+        $collection = new Collection([new CollectionModel]);
 
-        $this->assertSame(
-            [$keyless],
-            (new Collection([$keyless]))->diff(new Collection([$emptyString]))->all()
-        );
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A [' . CollectionModel::class . '] model without a key value cannot be compared by key.');
+
+        $method === 'unique' ? $collection->unique() : $collection->{$method}(new Collection([$emptyString]));
     }
 
     public function testCollectionReturnsDuplicateBasedOnlyOnKeys(): void
@@ -798,16 +789,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertEquals(new Collection([$two]), $c1->intersect($c2));
     }
 
-    public function testCollectionIntersectExcludesNullKeyedModels(): void
-    {
-        $emptyString = (new CollectionModel)->setKeyType('string')->forceFill(['id' => '']);
-
-        $this->assertSame(
-            [],
-            (new Collection([new CollectionModel]))->intersect(new Collection([$emptyString]))->all()
-        );
-    }
-
     public function testCollectionReturnsUniqueItems(): void
     {
         $one = (new CollectionModel)->forceFill(['id' => 1]);
@@ -867,7 +848,7 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $collection = new TestEloquentCollectionWithExtraState([$one, $two], 'model-tag');
 
-        $merged = $collection->merge([$two, $three]);
+        $merged = $collection->concat([$two, $three])->unique();
         $this->assertInstanceOf(TestEloquentCollectionWithExtraState::class, $merged);
         $this->assertSame('model-tag', $merged->tag);
         $this->assertSame([$one, $two, $three], $merged->values()->all());

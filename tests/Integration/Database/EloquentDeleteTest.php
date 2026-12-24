@@ -99,7 +99,7 @@ class EloquentDeleteTest extends DatabaseTestCase
     {
         $role = Role::create([]);
         $this->assertInstanceOf(Role::class, $role);
-        Role::observe(new RoleObserver);
+        Role::observe(RoleObserver::class);
 
         $role->delete();
         $this->assertNull(RoleObserver::$model);
@@ -113,20 +113,20 @@ class EloquentDeleteTest extends DatabaseTestCase
     {
         $role = Role::create([]);
         $this->assertInstanceOf(Role::class, $role);
-        Role::observe(new RoleObserver);
+        Role::observe(RoleObserver::class);
 
         $role->forceDelete();
 
         $this->assertEquals($role->id, RoleObserver::$model->id);
     }
 
-    public function testDeleteQuietly(): void
+    public function testDeleteWithoutEvents(): void
     {
         $_SERVER['(-_-)'] = '\(^_^)/';
         Post::deleting(fn () => $_SERVER['(-_-)'] = null);
         Post::deleted(fn () => $_SERVER['(-_-)'] = null);
         $post = Post::query()->create([]);
-        $result = $post->deleteQuietly();
+        $result = Post::withoutEvents(fn () => $post->delete());
 
         $this->assertSame('\(^_^)/', $_SERVER['(-_-)']);
         $this->assertTrue($result);
@@ -137,7 +137,7 @@ class EloquentDeleteTest extends DatabaseTestCase
         Role::deleted(fn () => $_SERVER['(-_-)'] = null);
         Role::softDeleted(fn () => $_SERVER['(-_-)'] = null);
         $role = Role::create([]);
-        $result = $role->deleteQuietly();
+        $result = Role::withoutEvents(fn () => $role->delete());
         $this->assertTrue($result);
         $this->assertSame('\(^_^)/', $_SERVER['(-_-)']);
 

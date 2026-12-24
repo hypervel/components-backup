@@ -25,7 +25,6 @@ use function class_exists;
 use function get_parent_class;
 use function is_array;
 use function is_null;
-use function is_object;
 use function is_subclass_of;
 use function method_exists;
 
@@ -84,12 +83,15 @@ trait HasEvents
      * and persist for the worker lifetime; runtime use leaks listeners
      * across every subsequent request.
      *
-     * @param array<class-string>|class-string|object $classes
+     * Unlike Laravel, an observer object is not accepted: only its class name was registered, and the
+     * container built another instance for each event.
+     *
+     * @param array<class-string>|class-string $classes
      *
      * @throws InvalidArgumentException
      */
     #[BootOnly]
-    public static function observe(object|array|string $classes): void
+    public static function observe(array|string $classes): void
     {
         $instance = new static;
 
@@ -105,44 +107,25 @@ trait HasEvents
      * worker lifetime; runtime use leaks listeners across every subsequent
      * request.
      *
-     * @param class-string|object $class
+     * @param class-string $class
      *
      * @throws InvalidArgumentException
      */
     #[BootOnly]
-    protected function registerObserver(object|string $class): void
+    protected function registerObserver(string $class): void
     {
-        $className = $this->resolveObserverClassName($class);
+        if (! class_exists($class)) {
+            throw new InvalidArgumentException('Unable to find observer: ' . $class);
+        }
 
         // When registering a model observer, we will spin through the possible events
         // and determine if this observer has that method. If it does, we will hook
         // it into the model's event system, making it convenient to watch these.
         foreach ($this->getObservableEvents() as $event) {
             if (method_exists($class, $event)) {
-                static::registerModelEvent($event, $className . '@' . $event);
+                static::registerModelEvent($event, $class . '@' . $event);
             }
         }
-    }
-
-    /**
-     * Resolve the observer's class name from an object or string.
-     *
-     * @param class-string|object $class
-     * @return class-string
-     *
-     * @throws InvalidArgumentException
-     */
-    private function resolveObserverClassName(object|string $class): string
-    {
-        if (is_object($class)) {
-            return $class::class;
-        }
-
-        if (class_exists($class)) {
-            return $class;
-        }
-
-        throw new InvalidArgumentException('Unable to find observer: ' . $class);
     }
 
     /**

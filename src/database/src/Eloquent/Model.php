@@ -871,25 +871,34 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
     /**
      * Disables relationship model touching for the current class during given callback scope.
+     *
+     * @template TReturn
+     *
+     * @param callable(): TReturn $callback
+     * @return TReturn
      */
-    public static function withoutTouching(callable $callback): void
+    public static function withoutTouching(callable $callback): mixed
     {
-        static::withoutTouchingOn([static::class], $callback);
+        return static::withoutTouchingOn([static::class], $callback);
     }
 
     /**
      * Disables relationship model touching for the given model classes during given callback scope.
      *
+     * @template TReturn
+     *
      * @param array<int, class-string<self>> $models
+     * @param callable(): TReturn $callback
+     * @return TReturn
      */
-    public static function withoutTouchingOn(array $models, callable $callback): void
+    public static function withoutTouchingOn(array $models, callable $callback): mixed
     {
         /** @var list<class-string<self>> $previous */
         $previous = CoroutineContext::get(self::IGNORE_ON_TOUCH_CONTEXT_KEY, []);
         CoroutineContext::set(self::IGNORE_ON_TOUCH_CONTEXT_KEY, array_merge($previous, $models));
 
         try {
-            $callback();
+            return $callback();
         } finally {
             CoroutineContext::set(self::IGNORE_ON_TOUCH_CONTEXT_KEY, $previous);
         }
@@ -1520,49 +1529,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
-     * Update the model in the database without raising any events.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
-     */
-    public function updateQuietly(array $attributes = [], array $options = []): bool
-    {
-        if (! $this->exists) {
-            return false;
-        }
-
-        return $this->fill($attributes)->saveQuietly($options);
-    }
-
-    /**
-     * Increment a column's value by a given amount without raising any events.
-     *
-     * @param mixed $amount a number, or a value the column's cast class adds itself
-     * @param array<array-key, mixed> $extra
-     */
-    protected function incrementQuietly(string $column, mixed $amount = 1, array $extra = []): int
-    {
-        // fireModelEvent() returns true while events are disabled, so the update never halts with false.
-        return static::withoutEvents(
-            fn () => $this->incrementOrDecrement($column, $amount, $extra, 'increment')
-        );
-    }
-
-    /**
-     * Decrement a column's value by a given amount without raising any events.
-     *
-     * @param mixed $amount a number, or a value the column's cast class subtracts itself
-     * @param array<array-key, mixed> $extra
-     */
-    protected function decrementQuietly(string $column, mixed $amount = 1, array $extra = []): int
-    {
-        // fireModelEvent() returns true while events are disabled, so the update never halts with false.
-        return static::withoutEvents(
-            fn () => $this->incrementOrDecrement($column, $amount, $extra, 'decrement')
-        );
-    }
-
-    /**
      * Increment each given column's value by the given amounts.
      *
      * @param array<string, float|int> $columns
@@ -1582,34 +1548,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     protected function decrementEach(array $columns, array $extra = []): int|false
     {
         return $this->incrementOrDecrementEach($columns, $extra, 'decrementEach');
-    }
-
-    /**
-     * Increment each given column's value by the given amounts without raising any events.
-     *
-     * @param array<string, float|int> $columns
-     * @param array<array-key, mixed> $extra
-     */
-    protected function incrementEachQuietly(array $columns, array $extra = []): int
-    {
-        // fireModelEvent() returns true while events are disabled, so the update never halts with false.
-        return static::withoutEvents(
-            fn () => $this->incrementOrDecrementEach($columns, $extra, 'incrementEach')
-        );
-    }
-
-    /**
-     * Decrement each given column's value by the given amounts without raising any events.
-     *
-     * @param array<string, float|int> $columns
-     * @param array<array-key, mixed> $extra
-     */
-    protected function decrementEachQuietly(array $columns, array $extra = []): int
-    {
-        // fireModelEvent() returns true while events are disabled, so the update never halts with false.
-        return static::withoutEvents(
-            fn () => $this->incrementOrDecrementEach($columns, $extra, 'decrementEach')
-        );
     }
 
     /**
@@ -1723,15 +1661,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     // Unlike Laravel, there is no push() or pushQuietly(): they saved every loaded relation in turn with
     // no transaction, so a failure partway left some rows written. Save each model inside DB::transaction().
 
-    /**
-     * Save the model to the database without raising any events.
-     *
-     * @param array{touch?: null|bool, ...<string, mixed>} $options
-     */
-    public function saveQuietly(array $options = []): bool
-    {
-        return static::withoutEvents(fn () => $this->save($options));
-    }
+    // Unlike Laravel, no method has a "Quietly" form. Each was a one-line wrapper, and the family was
+    // incomplete. Wrap the write, or several, in static::withoutEvents().
 
     /**
      * Save the model to the database.
@@ -2250,14 +2181,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
-     * Delete the model from the database without raising any events.
-     */
-    public function deleteQuietly(): int|bool|null
-    {
-        return static::withoutEvents(fn () => $this->delete());
-    }
-
-    /**
      * Delete the model from the database within a transaction.
      *
      * @throws Throwable
@@ -2728,15 +2651,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         return $json;
     }
 
-    /**
-     * Convert the model instance to pretty print formatted JSON.
-     *
-     * @throws JsonEncodingException
-     */
-    public function toPrettyJson(int $options = 0): string
-    {
-        return $this->toJson(JSON_PRETTY_PRINT | $options);
-    }
+    // Unlike Laravel, there is no toPrettyJson(): write toJson(JSON_PRETTY_PRINT).
 
     /**
      * Convert the object into something JSON serializable.
@@ -2857,16 +2772,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
             $instance->fireModelEvent('replicating', false);
         });
-    }
-
-    /**
-     * Clone the model into a new, non-existing instance without raising any events.
-     *
-     * @param null|array<int, string> $except
-     */
-    public function replicateQuietly(?array $except = null): static
-    {
-        return static::withoutEvents(fn () => $this->replicate($except));
     }
 
     /**
@@ -3836,7 +3741,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function __call(string $method, array $parameters): mixed
     {
-        if (in_array($method, ['increment', 'decrement', 'incrementQuietly', 'decrementQuietly', 'incrementEach', 'decrementEach', 'incrementEachQuietly', 'decrementEachQuietly'])) {
+        if (in_array($method, ['increment', 'decrement', 'incrementEach', 'decrementEach'])) {
             return $this->{$method}(...$parameters);
         }
 

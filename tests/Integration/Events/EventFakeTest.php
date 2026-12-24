@@ -166,7 +166,7 @@ class EventFakeTest extends TestCase
             // do something
         });
 
-        Post::observe(new PostObserver);
+        Post::observe(PostObserver::class);
 
         (new Post)->save();
 

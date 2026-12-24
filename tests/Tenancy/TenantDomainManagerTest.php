@@ -357,7 +357,7 @@ class TenantDomainManagerTest extends TestCase
             'archived',
         );
         $archived->status = TenantStatus::Archived;
-        $archived->saveQuietly();
+        Tenant::withoutEvents(fn () => $archived->save());
 
         $this->app->make(Repository::class)->set(
             'tenancy.domains.platform_domains.app.base_domain',

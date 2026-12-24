@@ -56,6 +56,11 @@ use function substr;
  */
 trait QueriesRelationships
 {
+    // has(), orHas(), doesntHave(), orDoesntHave(), hasMorph(), orHasMorph(), doesntHaveMorph() and
+    // orDoesntHaveMorph() are not supported in Hypervel. They take the arguments of whereHas() and its
+    // siblings in another order: use whereHas(), whereDoesntHave(), whereHasMorph(), whereDoesntHaveMorph()
+    // and their "orWhere" forms, as in whereHas('comments', count: 3).
+
     /**
      * Add a relationship count / exists condition to the query.
      *
@@ -67,12 +72,12 @@ trait QueriesRelationships
      *
      * @throws RuntimeException
      */
-    public function has(Relation|string $relation, string $operator = '>=', ExpressionContract|int $count = 1, string $boolean = 'and', ?Closure $callback = null): static
+    protected function addRelationCondition(Relation|string $relation, string $operator, ExpressionContract|int $count, string $boolean, ?Closure $callback): static
     {
         if (is_string($relation)) {
             if (str_contains($relation, '.')) {
                 // @phpstan-ignore argument.type (callback template types don't narrow through forwarding)
-                return $this->hasNested($relation, $operator, $count, $boolean, $callback);
+                return $this->addNestedRelationCondition($relation, $operator, $count, $boolean, $callback);
             }
 
             $relation = $this->getRelationWithoutConstraints($relation);
@@ -80,7 +85,7 @@ trait QueriesRelationships
 
         if ($relation instanceof MorphTo) {
             /** @var MorphTo<TRelatedModel, *> $relation */
-            return $this->hasMorph($relation, ['*'], $operator, $count, $boolean, $callback);
+            return $this->addMorphRelationCondition($relation, ['*'], $operator, $count, $boolean, $callback);
         }
 
         // If we only need to check for the existence of the relation, then we can optimize
@@ -114,12 +119,12 @@ trait QueriesRelationships
     /**
      * Add nested relationship count / exists conditions to the query.
      *
-     * Set up recursive calls to has until we finish the nested relation.
+     * Set up recursive calls until we finish the nested relation.
      *
      * @param  (Closure(Builder<*>): mixed)|null  $callback
      * @return $this
      */
-    protected function hasNested(string $relations, string $operator = '>=', ExpressionContract|int $count = 1, string $boolean = 'and', ?Closure $callback = null): static
+    protected function addNestedRelationCondition(string $relations, string $operator, ExpressionContract|int $count, string $boolean, ?Closure $callback): static
     {
         [$relation, $remaining] = explode('.', $relations, 2);
 
@@ -131,45 +136,9 @@ trait QueriesRelationships
         }
 
         // Each morph type must traverse the same remaining path independently.
-        $closure = static fn (Builder $query): Builder => $query->has($remaining, $operator, $count, 'and', $callback);
+        $closure = static fn (Builder $query): Builder => $query->whereHas($remaining, $callback, $operator, $count);
 
-        return $this->has($relation, $doesntHave ? '<' : '>=', 1, $boolean, $closure);
-    }
-
-    /**
-     * Add a relationship count / exists condition to the query with an "or".
-     *
-     * @param  Relation<*, *, *>|string  $relation
-     * @return $this
-     */
-    public function orHas(Relation|string $relation, string $operator = '>=', ExpressionContract|int $count = 1): static
-    {
-        return $this->has($relation, $operator, $count, 'or');
-    }
-
-    /**
-     * Add a relationship count / exists condition to the query.
-     *
-     * @template TRelatedModel of Model
-     *
-     * @param  Relation<TRelatedModel, *, *>|string  $relation
-     * @param null|(Closure(($relation is string ? Builder<*> : Builder<TRelatedModel>)): mixed) $callback
-     * @return $this
-     */
-    public function doesntHave(Relation|string $relation, string $boolean = 'and', ?Closure $callback = null): static
-    {
-        return $this->has($relation, '<', 1, $boolean, $callback);
-    }
-
-    /**
-     * Add a relationship count / exists condition to the query with an "or".
-     *
-     * @param  Relation<*, *, *>|string  $relation
-     * @return $this
-     */
-    public function orDoesntHave(Relation|string $relation): static
-    {
-        return $this->doesntHave($relation, 'or');
+        return $this->addRelationCondition($relation, $doesntHave ? '<' : '>=', 1, $boolean, $closure);
     }
 
     /**
@@ -183,7 +152,7 @@ trait QueriesRelationships
      */
     public function whereHas(Relation|string $relation, ?Closure $callback = null, string $operator = '>=', ExpressionContract|int $count = 1): static
     {
-        return $this->has($relation, $operator, $count, 'and', $callback);
+        return $this->addRelationCondition($relation, $operator, $count, 'and', $callback);
     }
 
     /**
@@ -217,7 +186,7 @@ trait QueriesRelationships
      */
     public function orWhereHas(Relation|string $relation, ?Closure $callback = null, string $operator = '>=', ExpressionContract|int $count = 1): static
     {
-        return $this->has($relation, $operator, $count, 'or', $callback);
+        return $this->addRelationCondition($relation, $operator, $count, 'or', $callback);
     }
 
     /**
@@ -231,7 +200,7 @@ trait QueriesRelationships
      */
     public function whereDoesntHave(Relation|string $relation, ?Closure $callback = null): static
     {
-        return $this->doesntHave($relation, 'and', $callback);
+        return $this->addRelationCondition($relation, '<', 1, 'and', $callback);
     }
 
     /**
@@ -245,7 +214,7 @@ trait QueriesRelationships
      */
     public function orWhereDoesntHave(Relation|string $relation, ?Closure $callback = null): static
     {
-        return $this->doesntHave($relation, 'or', $callback);
+        return $this->addRelationCondition($relation, '<', 1, 'or', $callback);
     }
 
     /**
@@ -258,7 +227,7 @@ trait QueriesRelationships
      * @param null|(Closure(($relation is string ? Builder<*> : Builder<TRelatedModel>), string): mixed) $callback
      * @return $this
      */
-    public function hasMorph(MorphTo|string $relation, string|array $types, string $operator = '>=', ExpressionContract|int $count = 1, string $boolean = 'and', ?Closure $callback = null): static
+    protected function addMorphRelationCondition(MorphTo|string $relation, string|array $types, string $operator, ExpressionContract|int $count, string $boolean, ?Closure $callback): static
     {
         if (is_string($relation)) {
             /** @var MorphTo<TRelatedModel, *> $relation */
@@ -354,45 +323,6 @@ trait QueriesRelationships
     }
 
     /**
-     * Add a polymorphic relationship count / exists condition to the query with an "or".
-     *
-     * @param  MorphTo<*, *>|string  $relation
-     * @param array<int, string>|string $types
-     * @return $this
-     */
-    public function orHasMorph(MorphTo|string $relation, string|array $types, string $operator = '>=', ExpressionContract|int $count = 1): static
-    {
-        return $this->hasMorph($relation, $types, $operator, $count, 'or');
-    }
-
-    /**
-     * Add a polymorphic relationship count / exists condition to the query.
-     *
-     * @template TRelatedModel of Model
-     *
-     * @param MorphTo<TRelatedModel, *>|string $relation
-     * @param array<int, string>|string $types
-     * @param null|(Closure(($relation is string ? Builder<*> : Builder<TRelatedModel>), string): mixed) $callback
-     * @return $this
-     */
-    public function doesntHaveMorph(MorphTo|string $relation, string|array $types, string $boolean = 'and', ?Closure $callback = null): static
-    {
-        return $this->hasMorph($relation, $types, '<', 1, $boolean, $callback);
-    }
-
-    /**
-     * Add a polymorphic relationship count / exists condition to the query with an "or".
-     *
-     * @param  MorphTo<*, *>|string  $relation
-     * @param array<int, string>|string $types
-     * @return $this
-     */
-    public function orDoesntHaveMorph(MorphTo|string $relation, string|array $types): static
-    {
-        return $this->doesntHaveMorph($relation, $types, 'or');
-    }
-
-    /**
      * Add a polymorphic relationship count / exists condition to the query with where clauses.
      *
      * @template TRelatedModel of Model
@@ -404,7 +334,7 @@ trait QueriesRelationships
      */
     public function whereHasMorph(MorphTo|string $relation, string|array $types, ?Closure $callback = null, string $operator = '>=', ExpressionContract|int $count = 1): static
     {
-        return $this->hasMorph($relation, $types, $operator, $count, 'and', $callback);
+        return $this->addMorphRelationCondition($relation, $types, $operator, $count, 'and', $callback);
     }
 
     /**
@@ -419,7 +349,7 @@ trait QueriesRelationships
      */
     public function orWhereHasMorph(MorphTo|string $relation, string|array $types, ?Closure $callback = null, string $operator = '>=', ExpressionContract|int $count = 1): static
     {
-        return $this->hasMorph($relation, $types, $operator, $count, 'or', $callback);
+        return $this->addMorphRelationCondition($relation, $types, $operator, $count, 'or', $callback);
     }
 
     /**
@@ -434,7 +364,7 @@ trait QueriesRelationships
      */
     public function whereDoesntHaveMorph(MorphTo|string $relation, string|array $types, ?Closure $callback = null): static
     {
-        return $this->doesntHaveMorph($relation, $types, 'and', $callback);
+        return $this->addMorphRelationCondition($relation, $types, '<', 1, 'and', $callback);
     }
 
     /**
@@ -449,7 +379,7 @@ trait QueriesRelationships
      */
     public function orWhereDoesntHaveMorph(MorphTo|string $relation, string|array $types, ?Closure $callback = null): static
     {
-        return $this->doesntHaveMorph($relation, $types, 'or', $callback);
+        return $this->addMorphRelationCondition($relation, $types, '<', 1, 'or', $callback);
     }
 
     // whereRelation(), withWhereRelation(), whereDoesntHaveRelation(), whereMorphRelation(),
@@ -700,13 +630,13 @@ trait QueriesRelationships
             throw RelationNotFoundException::make($this->model, $relationshipName, BelongsToMany::class);
         }
 
-        $this->has(
+        return $this->addRelationCondition(
             $relationshipName,
-            boolean: $boolean,
-            callback: fn (Builder $query) => $query->whereKey($relatedCollection),
+            '>=',
+            1,
+            $boolean,
+            fn (Builder $query) => $query->whereKey($relatedCollection),
         );
-
-        return $this;
     }
 
     /**

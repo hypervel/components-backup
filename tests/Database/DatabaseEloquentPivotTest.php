@@ -144,7 +144,6 @@ class DatabaseEloquentPivotTest extends TestCase
         $resolver->expects('connection')->returns($connection = Double::for(Connection::class)->strict());
         $connection->expects('transaction')->resolves(fn ($callback) => $callback());
 
-        $this->assertSame(1, $pivot->deleteQuietly());
         $this->assertSame(1, $pivot->deleteOrFail());
         $this->assertSame(1, $pivot->forceDelete());
     }

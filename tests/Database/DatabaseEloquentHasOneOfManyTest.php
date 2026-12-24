@@ -131,7 +131,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
 
         $this->assertTrue($first->is($user->first_login_from_closure()->getResults()));
         $this->assertTrue($first->is(User::with('first_login_from_closure')->first()->first_login_from_closure));
-        $this->assertCount(1, User::has('first_login_from_closure')->get());
+        $this->assertCount(1, User::whereHas('first_login_from_closure')->get());
         $this->assertSame('logins_of_many', $user->first_login_from_closure()->getRelationName());
     }
 
@@ -354,9 +354,9 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $first->replies()->create();
         $second->replies()->create();
 
-        $this->assertEquals([$first->id, $second->id], Comment::has('latestReply')->pluck('id')->all());
+        $this->assertEquals([$first->id, $second->id], Comment::whereHas('latestReply')->pluck('id')->all());
         $this->assertEquals([1, 1, 0, 0], Comment::withCount('latestReply')->pluck('latest_reply_count')->all());
-        $this->assertEquals([3, 4], Comment::doesntHave('latestReply')->pluck('id')->all());
+        $this->assertEquals([3, 4], Comment::whereDoesntHave('latestReply')->pluck('id')->all());
     }
 
     public function testExistenceQueriesOnSelfReferencingRelationWithAggregateColumn(): void
@@ -378,7 +378,7 @@ class DatabaseEloquentHasOneOfManyTest extends TestCase
         $first->replies()->create();
         $second->replies()->create()->delete();
 
-        $this->assertEquals([$first->id], SoftDeletingComment::has('latestReply')->pluck('id')->all());
+        $this->assertEquals([$first->id], SoftDeletingComment::whereHas('latestReply')->pluck('id')->all());
         $this->assertEquals([1, 0, 0], SoftDeletingComment::withCount('latestReply')->pluck('latest_reply_count')->all());
     }
 

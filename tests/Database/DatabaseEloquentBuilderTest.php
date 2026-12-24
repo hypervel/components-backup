@@ -1627,6 +1627,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame([7, 5, true, 4, true, 3, true, 2], $builder->getBindings());
     }
 
+    // Hypervel: there is no firstWhere(). where() followed by first() takes the same subquery.
     public function testFirstWhereAcceptsRelationSubquery(): void
     {
         $model = new ModelParentStub;
@@ -1640,7 +1641,7 @@ class DatabaseEloquentBuilderTest extends TestCase
             [],
         )->returns([['id' => 11]]);
 
-        $result = $model->newQuery()->firstWhere($model->foo(), '>', 5);
+        $result = $model->newQuery()->where($model->foo(), '>', 5)->first();
 
         $this->assertInstanceOf(ModelParentStub::class, $result);
         $this->assertSame(11, $result->id);
@@ -2300,10 +2301,10 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = new ModelParentStub;
 
         $builder = $model->whereHas('foo', function ($q) {
-            $q->has('bar');
+            $q->whereHas('bar');
         });
 
-        $result = $model->has('foo.bar')->toSql();
+        $result = $model->whereHas('foo.bar')->toSql();
 
         $this->assertEquals($builder->toSql(), $result);
     }
@@ -2322,12 +2323,12 @@ class DatabaseEloquentBuilderTest extends TestCase
         ]);
 
         $builder = $model->orWhereHasMorph('morph', [ModelFarRelatedStub::class], function ($q) use ($count) {
-            $q->has('baz', '>=', $count);
+            $q->whereHas('baz', count: $count);
         })->orWhereHasMorph('morph', [ModelOtherFarRelatedStub::class], function ($q) use ($count) {
-            $q->has('baz', '>=', $count);
+            $q->whereHas('baz', count: $count);
         });
 
-        $results = $model->has('morph.baz', '>=', $count)->toSql();
+        $results = $model->whereHas('morph.baz', count: $count)->toSql();
 
         // Normalize the extra parentheses around the wildcard's grouped morph types.
 
@@ -2351,12 +2352,12 @@ class DatabaseEloquentBuilderTest extends TestCase
         ]);
 
         $builder = $model->orWhereHasMorph('morph', [ModelFarRelatedStub::class], function ($q) use ($count) {
-            $q->has('baz.bam', '>=', $count);
+            $q->whereHas('baz.bam', count: $count);
         })->orWhereHasMorph('morph', [ModelOtherFarRelatedStub::class], function ($q) use ($count) {
-            $q->has('baz.bam', '>=', $count);
+            $q->whereHas('baz.bam', count: $count);
         });
 
-        $results = $model->has('morph.baz.bam', '>=', $count)->toSql();
+        $results = $model->whereHas('morph.baz.bam', count: $count)->toSql();
 
         // Normalize the extra parentheses around the wildcard's grouped morph types.
 
@@ -2391,7 +2392,7 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $expected = $model->whereHas('foo', static function (Builder $query): void {
             $query->whereHasMorph('morph', [ModelFarRelatedStub::class, ModelOtherFarRelatedStub::class], static function (Builder $query): void {
-                $query->has('baz');
+                $query->whereHas('baz');
             });
         });
         $actual = $model->whereHas('foo.morph.baz');
@@ -2418,12 +2419,12 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = new ModelParentStub;
 
         $builder = $model->whereHas('foo', function ($q) {
-            $q->has('bar');
+            $q->whereHas('bar');
         })->orWhereHas('foo', function ($q) {
-            $q->has('baz');
+            $q->whereHas('baz');
         });
 
-        $result = $model->has('foo.bar')->orHas('foo.baz')->toSql();
+        $result = $model->whereHas('foo.bar')->orWhereHas('foo.baz')->toSql();
 
         $this->assertEquals($builder->toSql(), $result);
     }
@@ -2433,10 +2434,10 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model = new ModelSelfRelatedStub;
 
         $nestedSql = $model->whereHas('parentFoo', function ($q) {
-            $q->has('childFoo');
+            $q->whereHas('childFoo');
         })->toSql();
 
-        $dotSql = $model->has('parentFoo.childFoo')->toSql();
+        $dotSql = $model->whereHas('parentFoo.childFoo')->toSql();
 
         // alias has a dynamic hash, so replace with a static string for comparison
         $alias = 'self_alias_hash';
@@ -2452,7 +2453,7 @@ class DatabaseEloquentBuilderTest extends TestCase
     {
         $model = new ModelSelfRelatedStub;
 
-        $sql = $model->has('parentFoo.childFoo')->toSql();
+        $sql = $model->whereHas('parentFoo.childFoo')->toSql();
 
         // alias has a dynamic hash, so replace with a static string for comparison
         $alias = 'self_alias_hash';
@@ -2467,7 +2468,7 @@ class DatabaseEloquentBuilderTest extends TestCase
     {
         $model = new ModelParentStub;
 
-        $builder = $model->doesntHave('foo');
+        $builder = $model->whereDoesntHave('foo');
 
         $this->assertSame('select * from "model_parent_stubs" where not exists (select * from "model_close_related_stubs" where "model_parent_stubs"."foo_id" = "model_close_related_stubs"."id")', $builder->toSql());
     }
@@ -2476,7 +2477,7 @@ class DatabaseEloquentBuilderTest extends TestCase
     {
         $model = new ModelParentStub;
 
-        $builder = $model->doesntHave('foo.bar');
+        $builder = $model->whereDoesntHave('foo.bar');
 
         $this->assertSame('select * from "model_parent_stubs" where not exists (select * from "model_close_related_stubs" where ("model_parent_stubs"."foo_id" = "model_close_related_stubs"."id") and (exists (select * from "model_far_related_stubs" where "model_close_related_stubs"."id" = "model_far_related_stubs"."model_close_related_stub_id")))', $builder->toSql());
     }
@@ -2485,7 +2486,7 @@ class DatabaseEloquentBuilderTest extends TestCase
     {
         $model = new ModelParentStub;
 
-        $builder = $model->where('bar', 'baz')->orDoesntHave('foo');
+        $builder = $model->where('bar', 'baz')->orWhereDoesntHave('foo');
 
         $this->assertSame('select * from "model_parent_stubs" where "bar" = ? or not exists (select * from "model_close_related_stubs" where "model_parent_stubs"."foo_id" = "model_close_related_stubs"."id")', $builder->toSql());
         $this->assertEquals(['baz'], $builder->getBindings());

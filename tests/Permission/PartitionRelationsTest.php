@@ -242,7 +242,7 @@ class PartitionRelationsTest extends PartitionTestCase
             $user->roles()->pluck('roles.id')->all(),
         );
 
-        $user->roles()->syncWithoutDetaching([$second->getKey()]);
+        $user->roles()->sync([$second->getKey()], detaching: false);
         $user->roles()->sync([$second->getKey(), $third->getKey()]);
 
         $this->assertEqualsCanonicalizing(
@@ -1219,7 +1219,6 @@ SQL,
         $userB->assignRole($roleB);
 
         $this->assertSame([$userB->getKey()], GlobalPartitionUser::query()->whereHas('roles')->pluck('id')->all());
-        $this->assertSame([$userB->getKey()], GlobalPartitionUser::query()->has('roles')->pluck('id')->all());
         $this->assertSame([$userA->getKey()], GlobalPartitionUser::query()->whereDoesntHave('roles')->pluck('id')->all());
         $this->assertSame(1, GlobalPartitionUser::query()->withCount('roles')->findOrFail($userB->getKey())->roles_count);
         $this->assertSame(0, GlobalPartitionUser::query()->withCount('roles')->findOrFail($userA->getKey())->roles_count);

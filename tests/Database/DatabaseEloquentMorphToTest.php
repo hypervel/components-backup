@@ -216,37 +216,6 @@ class DatabaseEloquentMorphToTest extends TestCase
         $this->assertFalse($parent->relationLoaded('relation'));
     }
 
-    public function testAssociateMethodRejectsScalarValuesBeforeChangingTheParent(): void
-    {
-        $builder = Double::for(Builder::class)->strict();
-        $builder->allows('getModel')->returns(new MorphToAssociateRelatedStub);
-
-        $parent = (new MorphToAssociateParentStub)->forceFill([
-            'foreign_key' => 'original-id',
-            'morph_type' => 'original-type',
-        ]);
-
-        $relation = Relation::noConstraints(fn () => new MorphTo(
-            $builder,
-            $parent,
-            'foreign_key',
-            'custom_key',
-            'morph_type',
-            'relation'
-        ));
-
-        try {
-            $relation->associate(5);
-            $this->fail('Expected an invalid argument exception.');
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame('MorphTo relationships may only be associated with a model instance.', $exception->getMessage());
-        }
-
-        $this->assertSame('original-id', $parent->getAttribute('foreign_key'));
-        $this->assertSame('original-type', $parent->getAttribute('morph_type'));
-        $this->assertFalse($parent->relationLoaded('relation'));
-    }
-
     public function testAssociateMethodRejectsUnmappedModelsBeforeChangingTheParent(): void
     {
         $builder = Double::for(Builder::class)->strict();

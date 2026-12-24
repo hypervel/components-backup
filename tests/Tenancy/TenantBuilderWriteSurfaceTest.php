@@ -68,15 +68,15 @@ METHODS;
     private const string ELOQUENT_BUILDER_PUBLIC_METHODS = <<<'METHODS'
 __call __callStatic __clone __construct afterQuery applyAfterQueryCallbacks applyForceDeleteScopes applyScopeCallback applyScopes
 asArray baseSole chunk chunkById chunkByIdDesc chunkForArrayReader chunkMap clone cloneWithout cloneWithoutBindings create createOrFirst createOrRestore
-createQuietly cursor cursorPaginate decrement decrementEach delete doesntHave doesntHaveMorph
+cursor cursorPaginate decrement decrementEach delete
 each eachById ensureOneRelationArgument eagerLoadRelations ensureCanCreateOrFirst fillAndInsert fillAndInsertGetId fillAndInsertOrIgnore fillForInsert
 find findMany findManyOrFail findOrFail first
-firstOrCreate firstOrFail firstOrNew firstWhere flushState forceCreate forceCreateQuietly forceDelete
+firstOrCreate firstOrFail firstOrNew flushState forceCreate forceDelete
 fromQuery get getEagerLoads getForArrayReader getGlobalMacro getLimit getModel getModels
-getOffset getQuery getRelation getSourceName has hasGlobalMacro hasMorph hasNamedScope
+getOffset getQuery getRelation getSourceName hasGlobalMacro hasNamedScope
 hydrate increment incrementEach incrementOrCreate latest lazy lazyById lazyByIdDesc
-make mergeConstraintsFrom modelKeys newModelInstance newQuery normalizeFindIds oldest onlyTrashed onClone orDoesntHave orDoesntHaveMorph
-orHas orHasMorph orWhere orWhereAttachedTo orWhereBelongsTo orWhereDoesntHave orWhereDoesntHaveMorph
+make mergeConstraintsFrom modelKeys newModelInstance newQuery normalizeFindIds oldest onlyTrashed onClone
+orWhere orWhereAttachedTo orWhereBelongsTo orWhereDoesntHave orWhereDoesntHaveMorph
 orWhereHas orWhereHasMorph orWhereKey orWhereKeyNot orWhereMorphedTo orWhereNot orWhereNotMorphedTo
 orderedChunkById paginate pipe pluck qualifyColumn qualifyColumns removedScopes restore restoreOrCreate
 setEagerLoads setModel setQuery simplePaginate sole soleValue tap toBase
@@ -174,16 +174,6 @@ METHODS;
     ];
 
     /**
-     * Eloquent-only mutations that deliberately disable model events.
-     *
-     * @var list<string>
-     */
-    private const array ELOQUENT_QUIET_MUTATIONS = [
-        'createQuietly',
-        'forceCreateQuietly',
-    ];
-
-    /**
      * Require every framework builder API change to be classified.
      */
     public function testFrameworkBuilderPublicSurfaceChangesRequireClassification(): void
@@ -260,7 +250,6 @@ METHODS;
         $eloquentOnlyMutations = [
             ...self::ELOQUENT_DIRECT_MUTATIONS,
             ...self::ELOQUENT_FUNNEL_MUTATIONS,
-            ...self::ELOQUENT_QUIET_MUTATIONS,
         ];
 
         $this->assertSame(

@@ -181,17 +181,7 @@ class DatabaseEloquentInverseRelationHasManyTest extends TestCase
         }
     }
 
-    public function testHasManyInverseRelationIsProperlySetToParentWhenCreatingManyQuietly(): void
-    {
-        $user = HasManyInverseUserModel::create();
-
-        $posts = $user->posts()->createManyQuietly(array_fill(0, 3, []));
-
-        foreach ($posts as $post) {
-            $this->assertTrue($post->relationLoaded('user'));
-            $this->assertSame($user, $post->user);
-        }
-    }
+    // REMOVED: testHasManyInverseRelationIsProperlySetToParentWhenCreatingManyQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testHasManyInverseRelationIsProperlySetToParentWhenSavingMany(): void
     {

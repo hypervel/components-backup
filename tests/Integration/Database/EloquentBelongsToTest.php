@@ -27,22 +27,22 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testHasSelf(): void
     {
-        $users = User::has('parent')->get();
+        $users = User::whereHas('parent')->get();
 
         $this->assertCount(1, $users);
     }
 
     public function testHasSelfCustomOwnerKey(): void
     {
-        $users = User::has('parentBySlug')->get();
+        $users = User::whereHas('parentBySlug')->get();
 
         $this->assertCount(1, $users);
     }
 
     public function testAssociateWithModel(): void
     {
-        $parent = User::doesntHave('parent')->first();
-        $child = User::has('parent')->first();
+        $parent = User::whereDoesntHave('parent')->first();
+        $child = User::whereHas('parent')->first();
 
         $parent->parent()->associate($child);
 
@@ -50,31 +50,12 @@ class EloquentBelongsToTest extends DatabaseTestCase
         $this->assertEquals($child->id, $parent->parent->id);
     }
 
-    public function testAssociateWithId(): void
-    {
-        $parent = User::doesntHave('parent')->first();
-        $child = User::has('parent')->first();
-
-        $parent->parent()->associate($child->id);
-
-        $this->assertEquals($child->id, $parent->parent_id);
-        $this->assertEquals($child->id, $parent->parent()->getResults()->id);
-    }
-
-    public function testAssociateWithIdUnsetsLoadedRelation(): void
-    {
-        $child = User::has('parent')->with('parent')->first();
-
-        // Overwrite the (loaded) parent relation
-        $child->parent()->associate($child->id);
-
-        $this->assertEquals($child->id, $child->parent_id);
-        $this->assertFalse($child->relationLoaded('parent'));
-    }
+    // REMOVED: testAssociateWithId and testAssociateWithIdUnsetsLoadedRelation - associate() takes a model in
+    // Hypervel. A raw key is assigned to the foreign key column.
 
     public function testParentIsNotNull(): void
     {
-        $child = User::has('parent')->first();
+        $child = User::whereHas('parent')->first();
         $parent = null;
 
         $this->assertFalse($child->parent()->is($parent));
@@ -83,8 +64,8 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testParentIsModel(): void
     {
-        $child = User::has('parent')->first();
-        $parent = User::doesntHave('parent')->first();
+        $child = User::whereHas('parent')->first();
+        $parent = User::whereDoesntHave('parent')->first();
 
         $this->assertTrue($child->parent()->is($parent));
         $this->assertFalse($child->parent()->isNot($parent));
@@ -92,7 +73,7 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testParentIsNotAnotherModel(): void
     {
-        $child = User::has('parent')->first();
+        $child = User::whereHas('parent')->first();
         $parent = new User;
         $parent->id = 3;
 
@@ -102,9 +83,9 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testNullParentIsNotModel(): void
     {
-        $child = User::has('parent')->first();
+        $child = User::whereHas('parent')->first();
         $child->parent()->dissociate();
-        $parent = User::doesntHave('parent')->first();
+        $parent = User::whereDoesntHave('parent')->first();
 
         $this->assertFalse($child->parent()->is($parent));
         $this->assertTrue($child->parent()->isNot($parent));
@@ -112,8 +93,8 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testParentIsNotModelWithAnotherTable(): void
     {
-        $child = User::has('parent')->first();
-        $parent = User::doesntHave('parent')->first();
+        $child = User::whereHas('parent')->first();
+        $parent = User::whereDoesntHave('parent')->first();
         $parent->setTable('foo');
 
         $this->assertFalse($child->parent()->is($parent));
@@ -122,8 +103,8 @@ class EloquentBelongsToTest extends DatabaseTestCase
 
     public function testParentIsNotModelWithAnotherConnection(): void
     {
-        $child = User::has('parent')->first();
-        $parent = User::doesntHave('parent')->first();
+        $child = User::whereHas('parent')->first();
+        $parent = User::whereDoesntHave('parent')->first();
         $parent->setConnection('foo');
 
         $this->assertFalse($child->parent()->is($parent));

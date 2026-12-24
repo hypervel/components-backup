@@ -315,16 +315,17 @@ class BelongsTo extends Relation
     /**
      * Associate the model instance to the given parent.
      *
-     * Unlike Laravel, null is not accepted, since dissociate() does that, and a model must have its owner key.
+     * Unlike Laravel, this takes a model, which must have its owner key. Null is dissociate(), and a raw
+     * key is an assignment to the foreign key column.
      *
-     * @param int|string|TRelatedModel $model
+     * @param TRelatedModel $model
      * @return TDeclaringModel
      *
      * @throws InvalidArgumentException
      */
-    public function associate(Model|int|string $model): Model
+    public function associate(Model $model): Model
     {
-        $ownerKey = $model instanceof Model ? $model->getRequiredIdentifier($this->ownerKey) : $model;
+        $ownerKey = $model->getRequiredIdentifier($this->ownerKey);
 
         if ($ownerKey instanceof DateTimeInterface) {
             $this->related->ensureDateKeyIsExact($ownerKey);
@@ -332,13 +333,7 @@ class BelongsTo extends Relation
 
         $this->child->setAttribute($this->foreignKey, $ownerKey);
 
-        if ($model instanceof Model) {
-            $this->child->setRelation($this->relationName, $model);
-        } else {
-            $this->child->unsetRelation($this->relationName);
-        }
-
-        return $this->child;
+        return $this->child->setRelation($this->relationName, $model);
     }
 
     /**

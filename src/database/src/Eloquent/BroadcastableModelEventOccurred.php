@@ -12,7 +12,6 @@ use Hypervel\Contracts\Broadcasting\ShouldBroadcast;
 use Hypervel\Queue\SerializesModels;
 use Hypervel\Support\Collection;
 
-use function method_exists;
 use function ucfirst;
 
 class BroadcastableModelEventOccurred implements ShouldBroadcast
@@ -75,11 +74,9 @@ class BroadcastableModelEventOccurred implements ShouldBroadcast
      */
     public function broadcastAs(): string
     {
-        $default = class_basename($this->model) . ucfirst($this->event);
-
-        return method_exists($this->model, 'broadcastAs')
-            ? ($this->model->broadcastAs($this->event) ?: $default)
-            : $default;
+        // @phpstan-ignore method.notFound (provided by BroadcastsEvents on the broadcasting model)
+        return $this->model->broadcastAs($this->event)
+            ?: class_basename($this->model) . ucfirst($this->event);
     }
 
     /**
@@ -89,9 +86,8 @@ class BroadcastableModelEventOccurred implements ShouldBroadcast
      */
     public function broadcastWith(): ?array
     {
-        return method_exists($this->model, 'broadcastWith')
-            ? $this->model->broadcastWith($this->event)
-            : null;
+        // @phpstan-ignore method.notFound (provided by BroadcastsEvents on the broadcasting model)
+        return $this->model->broadcastWith($this->event);
     }
 
     /**

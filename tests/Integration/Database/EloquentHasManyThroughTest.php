@@ -82,8 +82,8 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $this->assertEquals([$mate1->id, $mate2->id], $user->teamMates()->getResults()->pluck('id')->toArray());
         $this->assertEquals([$mate1->id, $mate2->id], $user->teamMatesWithPendingRelation()->getResults()->pluck('id')->toArray());
-        $this->assertEquals([$user->id], User::has('teamMates')->pluck('id')->toArray());
-        $this->assertEquals([$user->id], User::has('teamMatesWithPendingRelation')->pluck('id')->toArray());
+        $this->assertEquals([$user->id], User::whereHas('teamMates')->pluck('id')->toArray());
+        $this->assertEquals([$user->id], User::whereHas('teamMatesWithPendingRelation')->pluck('id')->toArray());
 
         $result = $user->teamMates()->first();
         $this->assertEquals(
@@ -97,13 +97,13 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
             $result->getAttributes()
         );
 
-        $result = $user->teamMates()->firstWhere('name', 'Jack');
+        $result = $user->teamMates()->where('name', 'Jack')->first();
         $this->assertEquals(
             $mate2->refresh()->getAttributes() + ['hypervel_through_key' => '1'],
             $result->getAttributes()
         );
 
-        $result = $user->teamMatesWithPendingRelation()->firstWhere('name', 'Jack');
+        $result = $user->teamMatesWithPendingRelation()->where('name', 'Jack')->first();
         $this->assertEquals(
             $mate2->refresh()->getAttributes() + ['hypervel_through_key' => '1'],
             $result->getAttributes()
@@ -153,14 +153,14 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         User::create(['name' => Str::random(), 'team_id' => $team->id]);
 
-        $users = User::has('teamMates')->get();
+        $users = User::whereHas('teamMates')->get();
         $this->assertCount(1, $users);
 
-        $users = User::has('teamMatesWithPendingRelation')->get();
+        $users = User::whereHas('teamMatesWithPendingRelation')->get();
         $this->assertCount(1, $users);
 
-        $this->assertSame([$user->id], User::from('users', 'owners')->has('teamMates')->pluck('id')->all());
-        $this->assertSame([$user->id], User::fromRaw('users')->has('teamMates')->pluck('id')->all());
+        $this->assertSame([$user->id], User::from('users', 'owners')->whereHas('teamMates')->pluck('id')->all());
+        $this->assertSame([$user->id], User::fromRaw('users')->whereHas('teamMates')->pluck('id')->all());
     }
 
     public function testHasSelfCustomOwnerKey(): void
@@ -171,10 +171,10 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         User::create(['name' => Str::random(), 'team_id' => $team->id]);
 
-        $users = User::has('teamMatesBySlug')->get();
+        $users = User::whereHas('teamMatesBySlug')->get();
         $this->assertCount(1, $users);
 
-        $users = User::has('teamMatesBySlugWithPendingRelationship')->get();
+        $users = User::whereHas('teamMatesBySlugWithPendingRelationship')->get();
         $this->assertCount(1, $users);
     }
 
@@ -198,7 +198,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         Product::create(['category_id' => 3]);
         Product::create(['category_id' => 4]);
 
-        $categories = Category::has('subProducts')->get();
+        $categories = Category::whereHas('subProducts')->get();
 
         $this->assertEquals([1], $categories->pluck('id')->all());
     }
@@ -213,12 +213,12 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $oldest = Product::create(['category_id' => 3]);
         $latest = Product::create(['category_id' => 3]);
 
-        $this->assertEquals([1], Category::has('latestSubProduct')->pluck('id')->all());
+        $this->assertEquals([1], Category::whereHas('latestSubProduct')->pluck('id')->all());
         $this->assertEquals([1], Category::whereHas('latestSubProduct', fn ($query) => $query->whereKey($latest->id))->pluck('id')->all());
         $this->assertEquals([], Category::whereHas('latestSubProduct', fn ($query) => $query->whereKey($oldest->id))->pluck('id')->all());
         $this->assertEquals([1 => 1, 2 => 0, 3 => 0, 4 => 0], Category::withCount('latestSubProduct')->pluck('latest_sub_product_count', 'id')->all());
 
-        $this->assertSame([1], Category::fromSub(Category::query(), 'categories')->has('latestSubProduct')->pluck('id')->all());
+        $this->assertSame([1], Category::fromSub(Category::query(), 'categories')->whereHas('latestSubProduct')->pluck('id')->all());
     }
 
     public function testGrandchildrenCanUseTheSameTableForAllThreeModels(): void
@@ -229,7 +229,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $last = Category::create(['parent_id' => $child->id]);
 
         $this->assertEqualsCanonicalizing([$first->id, $last->id], $root->grandchildren()->get()->modelKeys());
-        $this->assertSame([$root->id], Category::has('latestGrandchild')->pluck('id')->all());
+        $this->assertSame([$root->id], Category::whereHas('latestGrandchild')->pluck('id')->all());
 
         $loaded = Category::with('latestGrandchild')->withCount('grandchildren')->findOrFail($root->id);
         $this->assertSame($last->id, $loaded->latestGrandchild->id);
@@ -243,11 +243,11 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $product = Product::create(['category_id' => $child->id]);
         $relation = $root->subProducts()->where(fn ($query) => $query->where('categories.id', $child->id));
 
-        $this->assertSame([$root->id], Category::has($relation)->pluck('id')->all());
+        $this->assertSame([$root->id], Category::whereHas($relation)->pluck('id')->all());
         $this->assertSame($product->id, $relation->sole()->id);
 
         $child->delete();
-        $this->assertSame([$root->id], Category::has($root->subProducts()->withTrashedParents())->pluck('id')->all());
+        $this->assertSame([$root->id], Category::whereHas($root->subProducts()->withTrashedParents())->pluck('id')->all());
     }
 
     public function testOneKeepsCallerJoinsAndRemovedThroughScopes(): void
@@ -272,7 +272,7 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
 
         $latest = $root->latestSubProduct()->beforeQuery(fn ($query) => $query->leftJoin('teams', 'teams.id', '=', 'products.id'));
 
-        $this->assertSame([$root->id], Category::has($latest)->pluck('id')->all());
+        $this->assertSame([$root->id], Category::whereHas($latest)->pluck('id')->all());
     }
 
     public function testFirstOrNewOnMissingRecord(): void

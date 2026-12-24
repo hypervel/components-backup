@@ -923,7 +923,7 @@ trait HasPermissions
         $deniedPermissionKeys = $this->deniedPermissionKeys($directPermissions, $viaRolePermissions);
 
         return $directPermissions
-            ->merge($viaRolePermissions)
+            ->concat($viaRolePermissions)
             ->reject(fn (Model $permission): bool => isset($deniedPermissionKeys[$this->permissionComparisonKey($permission)]))
             ->unique(fn (Model $permission): string => $this->permissionComparisonKey($permission))
             ->sort()
@@ -937,7 +937,6 @@ trait HasPermissions
      */
     public function getDeniedPermissions(): Collection
     {
-        // concat() keeps every assignment; Eloquent's merge() would replace a direct deny with a role allow of the same key.
         return $this->directPermissionsForModelResult()
             ->concat($this->getPermissionsViaRolesWithPivots())
             ->filter(fn (Model $permission): bool => $this->pivotIsDenied($permission))

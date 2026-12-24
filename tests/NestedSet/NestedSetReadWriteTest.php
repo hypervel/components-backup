@@ -84,7 +84,7 @@ class NestedSetReadWriteTest extends TestCase
         $roots = NestedSetReadWriteNode::on('nested_set_split')
             ->from('nested_set_split_nodes', 'nodes')
             ->whereIsRoot()
-            ->has('descendants')
+            ->whereHas('descendants')
             ->modelKeys();
 
         $this->assertSame([1], $roots);

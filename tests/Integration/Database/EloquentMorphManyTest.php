@@ -50,7 +50,7 @@ class EloquentMorphManyTest extends DatabaseTestCase
 
         (new Comment(['name' => 'bar']))->commentable()->associate($comment)->save();
 
-        $comments = Comment::has('replies')->get();
+        $comments = Comment::whereHas('replies')->get();
 
         $this->assertEquals([1], $comments->pluck('id')->all());
     }

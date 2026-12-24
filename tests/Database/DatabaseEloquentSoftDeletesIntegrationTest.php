@@ -260,7 +260,6 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $model->exists = true;
 
         $this->assertSame(1, $model->forceDelete());
-        $this->assertSame(1, $model->forceDeleteQuietly());
     }
 
     // REMOVED: testForceDestroyFullyDeletesRecord, testForceDestroyDeletesAlreadyDeletedRecord, testForceDestroyDeletesMultipleRecords, testForceDestroyDeletesRecordsFromCollection and testForceDestroyDeletesRecordsFromEloquentCollection - forceDestroy() is not supported.
@@ -787,13 +786,13 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $abigail = User::where('email', 'abigailotwell@gmail.com')->first();
         $post = $abigail->posts()->create(['title' => 'First Title']);
 
-        $users = User::where('email', 'taylorotwell@gmail.com')->has('posts')->get();
+        $users = User::where('email', 'taylorotwell@gmail.com')->whereHas('posts')->get();
         $this->assertCount(0, $users);
 
-        $users = User::where('email', 'abigailotwell@gmail.com')->has('posts')->get();
+        $users = User::where('email', 'abigailotwell@gmail.com')->whereHas('posts')->get();
         $this->assertCount(1, $users);
 
-        $users = User::where('email', 'doesnt@exist.com')->orHas('posts')->get();
+        $users = User::where('email', 'doesnt@exist.com')->orWhereHas('posts')->get();
         $this->assertCount(1, $users);
 
         $users = User::whereHas('posts', function ($query) {
@@ -814,7 +813,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         // With Post Deleted...
 
         $post->delete();
-        $users = User::has('posts')->get();
+        $users = User::whereHas('posts')->get();
         $this->assertCount(0, $users);
     }
 
@@ -826,7 +825,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $post = $abigail->posts()->create(['title' => 'First Title']);
         $post->delete();
 
-        $users = User::has('posts')->get();
+        $users = User::whereHas('posts')->get();
         $this->assertCount(0, $users);
 
         $users = User::whereHas('posts', function ($q) {
@@ -849,10 +848,10 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $comment = $post->comments()->create(['body' => 'Comment Body']);
         $comment->delete();
 
-        $users = User::has('posts.comments')->get();
+        $users = User::whereHas('posts.comments')->get();
         $this->assertCount(0, $users);
 
-        $users = User::doesntHave('posts.comments')->get();
+        $users = User::whereDoesntHave('posts.comments')->get();
         $this->assertCount(1, $users);
     }
 
@@ -860,7 +859,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
     {
         $this->createUsers();
 
-        $users = User::doesntHave('posts.comments')->get();
+        $users = User::whereDoesntHave('posts.comments')->get();
         $this->assertCount(1, $users);
     }
 
@@ -872,7 +871,7 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $post = $abigail->posts()->create(['title' => 'First Title']);
         $post->delete();
 
-        $users = UserWithTrashedPosts::has('posts')->get();
+        $users = UserWithTrashedPosts::whereHas('posts')->get();
         $this->assertCount(1, $users);
     }
 

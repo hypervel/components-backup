@@ -27,24 +27,24 @@ class SelfRelationConstraintsTest extends TestCase
 
     public function testCountConditionsReferToTheChildWithoutRequiringAPrimaryKey(): void
     {
-        $this->assertSame(['root'], Section::has('stockedChildren')->pluck('code')->all());
+        $this->assertSame(['root'], Section::whereHas('stockedChildren')->pluck('code')->all());
     }
 
     public function testEachUnionMemberResolvesItsOwnTableNamesAndBindings(): void
     {
-        $this->assertSame(['root'], Section::has('selectedChildren')->pluck('code')->all());
+        $this->assertSame(['root'], Section::whereHas('selectedChildren')->pluck('code')->all());
     }
 
     public function testAnInnerAliasCanHideTheOuterTableName(): void
     {
-        $this->assertSame(['child.1', 'root'], Section::has('childrenWithProducts')->orderBy('code')->pluck('code')->all());
-        $this->assertSame(['child.1', 'root'], Section::has('childrenWithCatalogSection')->orderBy('code')->pluck('code')->all());
-        $this->assertSame(['child.1', 'root'], Section::has('childrenWithActiveCatalog')->orderBy('code')->pluck('code')->all());
+        $this->assertSame(['child.1', 'root'], Section::whereHas('childrenWithProducts')->orderBy('code')->pluck('code')->all());
+        $this->assertSame(['child.1', 'root'], Section::whereHas('childrenWithCatalogSection')->orderBy('code')->pluck('code')->all());
+        $this->assertSame(['child.1', 'root'], Section::whereHas('childrenWithActiveCatalog')->orderBy('code')->pluck('code')->all());
     }
 
     public function testRawPredicatesKeepTheTablePrefixAndTheRestOfTheExpression(): void
     {
-        $this->assertSame(['root'], Section::has('activeChildren')->pluck('code')->all());
+        $this->assertSame(['root'], Section::whereHas('activeChildren')->pluck('code')->all());
     }
 }
 
@@ -73,7 +73,7 @@ class Section extends Model
      */
     public function stockedChildren(): HasMany
     {
-        return $this->children()->where(fn ($query) => $query->has('products', '>=', 2));
+        return $this->children()->where(fn ($query) => $query->whereHas('products', count: 2));
     }
 
     /**

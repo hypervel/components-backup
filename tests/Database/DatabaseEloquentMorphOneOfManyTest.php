@@ -202,10 +202,10 @@ class DatabaseEloquentMorphOneOfManyTest extends TestCase
         $second->replies()->create(['score' => 1]);
         Comment::create(['commentable_id' => $firstReply->id, 'commentable_type' => Product::class, 'score' => 9]);
 
-        $this->assertEquals([$first->id, $second->id], Comment::has('latestReply')->pluck('id')->all());
+        $this->assertEquals([$first->id, $second->id], Comment::whereHas('latestReply')->pluck('id')->all());
         $this->assertEquals([$first->id], Comment::whereHas('topReply', fn ($query) => $query->where('score', 5))->pluck('id')->all());
         $this->assertEquals([1, 1, 0, 0, 0, 0], Comment::withCount('latestReply')->pluck('latest_reply_count')->all());
-        $this->assertEquals([3, 4, 5, 6], Comment::doesntHave('latestReply')->pluck('id')->all());
+        $this->assertEquals([3, 4, 5, 6], Comment::whereDoesntHave('latestReply')->pluck('id')->all());
     }
 
     /**

@@ -282,10 +282,10 @@ class TenantScopingUtilitiesTest extends TestCase
                 ),
             );
 
-            $changes = $parent->relatedRecords()->syncWithoutDetaching([
+            $changes = $parent->relatedRecords()->sync([
                 $first->id => ['note' => 'synced'],
                 $second->id => ['note' => 'second'],
-            ]);
+            ], detaching: false);
 
             $this->assertSame([$second->id], $changes['attached']);
             $this->assertSame([$first->id], $changes['updated']);

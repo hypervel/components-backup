@@ -277,7 +277,7 @@ class SearchableModelTest extends TestCase
                 return $query->from('searchable_models', 'documents');
             }
         };
-        $record = $model->newQuery()->createQuietly(['title' => 'Book']);
+        $record = $model::withoutEvents(fn () => $model->newQuery()->create(['title' => 'Book']));
         $alias = fn (EloquentBuilder $query) => $query->from('searchable_models', 'documents');
         $search = $model::search('Book')->query($alias);
 

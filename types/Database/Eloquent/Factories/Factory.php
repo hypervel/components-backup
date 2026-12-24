@@ -52,14 +52,14 @@ assertType('array<int|string, mixed>', $factory->raw(function ($attributes) {
     return ['string' => 'string'];
 }));
 
-// REMOVED: createOne(), createOneQuietly() and makeOne() are not ported. create(), createQuietly()
-// and make() always build one model, and the many forms take records or the count, never an int.
+// REMOVED: createOne(), createOneQuietly() and makeOne() are not ported. create() and make() always
+// build one model, and the many forms take records or the count, never an int.
 
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createMany([['string' => 'string']]));
 assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createMany());
 
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createManyQuietly([['string' => 'string']]));
-assertType('Hypervel\Database\Eloquent\Collection<int, User>', $factory->createManyQuietly());
+// REMOVED: createQuietly(), createManyQuietly() and lazy() - a factory has no "Quietly" methods and no
+// lazy(). Wrap the call in Model::withoutEvents(), or write the closure that calls create().
 
 assertType('User', $factory->create());
 assertType('User', $factory->create(['string' => 'string']));
@@ -68,17 +68,6 @@ assertType('User', $factory->create(function ($attributes) {
 
     return ['string' => 'string'];
 }));
-
-assertType('User', $factory->createQuietly());
-assertType('User', $factory->createQuietly(['string' => 'string']));
-assertType('User', $factory->createQuietly(function ($attributes) {
-    assertType('array<mixed>', $attributes);
-
-    return ['string' => 'string'];
-}));
-
-assertType('Closure(): User', $factory->lazy());
-assertType('Closure(): User', $factory->lazy(['string' => 'string']));
 
 assertType('User', $factory->make());
 assertType('User', $factory->make(['string' => 'string']));

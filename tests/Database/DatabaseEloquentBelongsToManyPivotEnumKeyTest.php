@@ -92,7 +92,7 @@ class DatabaseEloquentBelongsToManyPivotEnumKeyTest extends TestCase
         $roles = $user->roles()->using(EnumRolePivot::class);
 
         $roles->syncWithPivotValues([Bar::Foo], []);
-        $this->assertSame([], $roles->syncWithoutDetaching([5])['attached']);
+        $this->assertSame([], $roles->sync([5], detaching: false)['attached']);
         $this->assertSame([5], $roles->sync([])['detached']);
     }
 

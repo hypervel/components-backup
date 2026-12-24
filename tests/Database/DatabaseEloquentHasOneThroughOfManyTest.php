@@ -110,7 +110,7 @@ class DatabaseEloquentHasOneThroughOfManyTest extends TestCase
 
     public function testCorrectLatestOfManyExistenceQuery(): void
     {
-        $query = User::has('latest_login');
+        $query = User::whereHas('latest_login');
         $this->assertSame('select * from "users" where exists (select * from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" inner join (select MAX("logins"."id") as "id_aggregate", "intermediates"."user_id" from "logins" inner join "intermediates" on "intermediates"."id" = "logins"."intermediate_id" group by "intermediates"."user_id") as "latest_login" on "latest_login"."id_aggregate" = "logins"."id" and "latest_login"."user_id" = "intermediates"."user_id" where "users"."id" = "intermediates"."user_id")', $query->toSql());
     }
 
