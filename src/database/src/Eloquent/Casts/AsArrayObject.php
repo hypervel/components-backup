@@ -12,7 +12,6 @@ use Hypervel\Database\Eloquent\Model;
 use JsonSerializable;
 use Traversable;
 
-use function in_array;
 use function is_array;
 use function is_null;
 use function iterator_to_array;
@@ -27,16 +26,7 @@ class AsArrayObject implements Castable
      */
     public static function castUsing(array $arguments): CastsAttributes
     {
-        return new class($arguments) implements CastsAttributes, RequiresRetrievedAttribute {
-            /**
-             * Create a new array object cast instance.
-             *
-             * @param list<string> $arguments
-             */
-            public function __construct(protected array $arguments)
-            {
-            }
-
+        return new class implements CastsAttributes, RequiresRetrievedAttribute {
             /**
              * Transform the attribute from the underlying model values.
              *
@@ -60,7 +50,8 @@ class AsArrayObject implements Castable
              */
             public function set(Model $model, string $key, mixed $value, array $attributes): array
             {
-                if (is_null($value) && in_array('nullable', $this->arguments, true)) {
+                // Unlike Laravel, null is always stored as SQL NULL: the JSON text 'null' is a value whereNull() does not match.
+                if (is_null($value)) {
                     return [$key => null];
                 }
 
@@ -97,11 +88,5 @@ class AsArrayObject implements Castable
         };
     }
 
-    /**
-     * Specify that a null value assigned to the attribute should be persisted as a native SQL NULL instead of the JSON "null" literal.
-     */
-    public static function nullable(): string
-    {
-        return static::class . ':nullable';
-    }
+    // Laravel's nullable() is not ported: null is always stored as SQL NULL.
 }

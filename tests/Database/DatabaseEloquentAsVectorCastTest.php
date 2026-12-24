@@ -88,26 +88,8 @@ class DatabaseEloquentAsVectorCastTest extends TestCase
         $this->assertSame('[0.5,-1.25,3.75]', $model->getAttributes()['embedding']);
     }
 
-    public function testSetAcceptsArrayable(): void
-    {
-        $this->useGrammar(PostgresGrammar::class);
-
-        $model = new AsVectorTestModel;
-        $model->embedding = new Collection([0.5, -1.25, 3.75]);
-
-        $this->assertSame('[0.5,-1.25,3.75]', $model->getAttributes()['embedding']);
-        $this->assertSame([0.5, -1.25, 3.75], $model->embedding);
-    }
-
-    public function testSetAcceptsArrayableOnMariaDb(): void
-    {
-        $this->useGrammar(MariaDbGrammar::class);
-
-        $model = new AsVectorTestModel;
-        $model->embedding = new Collection([0.5, -1.25, 3]);
-
-        $this->assertSame([0.5, -1.25, 3.0], $model->embedding);
-    }
+    // REMOVED: testSetAcceptsArrayable - Hypervel's vector cast takes an array of numbers only.
+    // testSetRejectsNonArrayValues covers a collection.
 
     public function testSetStoresNullAsNull(): void
     {
@@ -119,15 +101,28 @@ class DatabaseEloquentAsVectorCastTest extends TestCase
         $this->assertNull($model->getAttributes()['embedding']);
     }
 
-    public function testSetRejectsNonArrayValues(): void
+    #[DataProvider('rejectedVectorProvider')]
+    public function testSetRejectsNonArrayValues(mixed $value): void
     {
         $this->useGrammar(MariaDbGrammar::class);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs('The [embedding] attribute must be an array of floats or an Arrayable instance.');
+        $this->expectExceptionMessageIs('The [embedding] attribute must be an array of ints and floats.');
 
         $model = new AsVectorTestModel;
-        $model->embedding = 'not a vector';
+        $model->embedding = $value;
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function rejectedVectorProvider(): array
+    {
+        return [
+            'text' => ['not a vector'],
+            'collection' => [new Collection([0.5, -1.25])],
+            'numeric strings' => [['0.5', '-1.25']],
+        ];
     }
 
     public function testVectorCanBeReadBackBeforeSavingOnMariaDb(): void

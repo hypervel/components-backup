@@ -175,22 +175,12 @@ class DatabaseCustomCastsTest extends DatabaseTestCase
         );
     }
 
-    public function testDefaultCastsStillPersistNullAsJsonNullLiteral(): void
-    {
-        $model = new TestEloquentModelWithCustomCastsNullable;
-        $model->array_object_json = null;
-        $model->save();
-
-        $this->assertSame('null', $model->getRawOriginal('array_object_json'));
-
-        $this->assertFalse(
-            TestEloquentModelWithCustomCastsNullable::whereNull('array_object_json')->exists()
-        );
-    }
+    // REMOVED: testDefaultCastsStillPersistNullAsJsonNullLiteral - Hypervel always stores null as SQL NULL,
+    // which the next test covers.
 
     public function testNullableClassCastsPersistRealNull(): void
     {
-        $model = new TestEloquentModelWithNullableCustomCasts;
+        $model = new TestEloquentModelWithCustomCastsNullable;
 
         $model->array_object = null;
         $model->array_object_json = null;
@@ -203,7 +193,7 @@ class DatabaseCustomCastsTest extends DatabaseTestCase
         $this->assertNull($model->getRawOriginal('collection'));
 
         $this->assertTrue(
-            TestEloquentModelWithNullableCustomCasts::whereNull('array_object_json')->exists()
+            TestEloquentModelWithCustomCastsNullable::whereNull('array_object_json')->whereNull('collection')->exists()
         );
 
         $model = $model->fresh();
@@ -216,13 +206,18 @@ class DatabaseCustomCastsTest extends DatabaseTestCase
         $model->save();
 
         $this->assertEquals(['name' => 'Taylor'], $model->fresh()->array_object_json->toArray());
+
+        // A row written before null was stored as SQL NULL holds the JSON text, and still reads as null.
+        $model->newQuery()->toBase()->where('id', $model->id)->update(['collection' => 'null']);
+
+        $this->assertNull($model->fresh()->collection);
     }
 
     public function testAsCollectionNullableWithCustomCollectionClass(): void
     {
         $model = new TestEloquentModelWithCustomCasts;
         $model->mergeCasts([
-            'collection' => AsCollection::nullable(CustomCollection::class),
+            'collection' => AsCollection::using(CustomCollection::class),
         ]);
 
         $model->collection = null;
@@ -323,34 +318,6 @@ class TestEloquentModelWithCustomCastsNullable extends Model
         'collection' => AsCollection::class,
         'stringable' => AsStringable::class,
     ];
-}
-
-class TestEloquentModelWithNullableCustomCasts extends Model
-{
-    /**
-     * The table associated with the model.
-     */
-    protected ?string $table = 'test_eloquent_model_with_custom_casts_nullables';
-
-    /**
-     * The attributes that aren't mass assignable.
-     *
-     * @var string[]
-     */
-    protected array $guarded = [];
-
-    /**
-     * Get the attributes that should be cast.
-     */
-    protected function casts(): array
-    {
-        return [
-            'array_object' => AsArrayObject::nullable(),
-            'array_object_json' => AsArrayObject::nullable(),
-            'collection' => AsCollection::nullable(),
-            'stringable' => AsStringable::class,
-        ];
-    }
 }
 
 class FluentWithCallback extends Fluent

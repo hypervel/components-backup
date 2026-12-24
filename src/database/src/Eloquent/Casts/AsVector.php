@@ -9,7 +9,6 @@ use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\ComparesCastableAttributes;
 use Hypervel\Contracts\Database\Eloquent\RequiresRetrievedAttribute;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Query\Grammars\MariaDbGrammar;
@@ -17,9 +16,12 @@ use Hypervel\Support\Str;
 use InvalidArgumentException;
 use JsonException;
 
+use function array_is_list;
 use function array_map;
 use function array_values;
 use function is_array;
+use function is_float;
+use function is_int;
 use function json_decode;
 use function json_encode;
 use function pack;
@@ -31,14 +33,11 @@ class AsVector implements Castable
     /**
      * Get the caster class to use when casting from / to this cast target.
      *
-     * @return CastsAttributes<array<int, float>, array<int, float>|Arrayable<array<int, float>>>
+     * @return CastsAttributes<array<int, float>, array<int, float|int>>
      */
     public static function castUsing(array $arguments): CastsAttributes
     {
         return new class implements CastsAttributes, RequiresRetrievedAttribute, ComparesCastableAttributes {
-            // Eloquent otherwise caches an assigned Arrayable and returns it instead of a float array.
-            public bool $withoutObjectCaching = true;
-
             /**
              * Transform the attribute from the underlying model values.
              *
@@ -84,17 +83,25 @@ class AsVector implements Castable
                     return [$key => null];
                 }
 
-                if ($value instanceof Arrayable) {
-                    $value = $value->toArray();
+                // Unlike Laravel, an Arrayable is not accepted and items are not converted with floatval(),
+                // which turned any value into a number. Call toArray() on a collection first.
+                $isVector = is_array($value);
+
+                foreach ($isVector ? $value : [] as $item) {
+                    if (! is_int($item) && ! is_float($item)) {
+                        $isVector = false;
+
+                        break;
+                    }
                 }
 
-                if (! is_array($value)) {
+                if (! $isVector) {
                     throw new InvalidArgumentException(
-                        sprintf('The [%s] attribute must be an array of floats or an Arrayable instance.', $key)
+                        sprintf('The [%s] attribute must be an array of ints and floats.', $key)
                     );
                 }
 
-                $vector = json_encode(array_values(array_map(floatval(...), $value)), JSON_THROW_ON_ERROR);
+                $vector = json_encode(array_is_list($value) ? $value : array_values($value), JSON_THROW_ON_ERROR);
 
                 // MariaDB requires vectors to be converted from JSON text server-side...
                 return [
