@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Foundation\Routing;
 
+use Hypervel\Http\Exceptions\HttpResponseException;
+use Hypervel\Http\Response;
 use Hypervel\Routing\ControllerDispatcher;
 use Hypervel\Routing\Route;
 use Hypervel\Routing\RouteSignatureParameters;
@@ -21,7 +23,7 @@ class PrecognitionControllerDispatcher extends ControllerDispatcher
 
         $this->resolveParameters($route, $controller, $method);
 
-        abort(204, headers: ['Precognition-Success' => 'true']);
+        throw new HttpResponseException(new Response(status: 204, headers: ['Precognition-Success' => 'true']));
     }
 
     /**

@@ -37,7 +37,7 @@ class ExceptionController extends EntryController
      */
     public function update(EntriesRepository $storage, Request $request, string $id): array
     {
-        $entry = $storage->find($id);
+        $entry = $storage->find($id) ?? abort(404);
 
         if ($request->input('resolved_at') === 'now') {
             $update = new EntryUpdate($entry->id, $entry->type, [
@@ -47,7 +47,7 @@ class ExceptionController extends EntryController
             $storage->update(collect([$update]));
 
             // Reload entry
-            $entry = $storage->find($id);
+            $entry = $storage->find($id) ?? abort(404);
         }
 
         return [

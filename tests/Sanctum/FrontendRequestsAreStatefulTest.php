@@ -15,8 +15,6 @@ use Hypervel\Sanctum\Sanctum;
 use Hypervel\Tests\Sanctum\Fixtures\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-use function is_null;
-
 class FrontendRequestsAreStatefulTest extends TestCase
 {
     use RefreshDatabase;
@@ -57,13 +55,17 @@ class FrontendRequestsAreStatefulTest extends TestCase
         $apiMiddleware = [EnsureFrontendRequestsAreStateful::class, 'api', 'auth:sanctum'];
 
         $router->get('/sanctum/api/user', function (Request $request): string {
-            abort_if(is_null($request->user()), 401);
+            if ($request->user() === null) {
+                abort(401);
+            }
 
             return $request->user()->email;
         })->middleware($apiMiddleware);
 
         $router->post('/sanctum/api/password', function (Request $request): string {
-            abort_if(is_null($request->user()), 401);
+            if ($request->user() === null) {
+                abort(401);
+            }
 
             $request->user()->update(['password' => bcrypt('hypervel')]);
 
@@ -71,13 +73,17 @@ class FrontendRequestsAreStatefulTest extends TestCase
         })->middleware($apiMiddleware);
 
         $router->get('/sanctum/web/user', function (Request $request): string {
-            abort_if(is_null($request->user()), 401);
+            if ($request->user() === null) {
+                abort(401);
+            }
 
             return $request->user()->email;
         })->middleware($apiMiddleware);
 
         $router->get('web/user', function (Request $request): string {
-            abort_if(is_null($request->user()), 401);
+            if ($request->user() === null) {
+                abort(401);
+            }
 
             return $request->user()->email;
         })->middleware($webMiddleware);

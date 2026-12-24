@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Support\Facades;
 
 /**
- * @method static never abort(int $code, string $message = '', array<string, mixed> $headers = [])
  * @method static \Hypervel\Foundation\Application addAbsoluteCachePathPrefix(string $prefix)
  * @method static void addContextualBinding(string $concrete, string $abstract, mixed $implementation)
  * @method static void afterBootstrapping(string $bootstrapper, \Closure $callback)

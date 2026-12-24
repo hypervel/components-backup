@@ -65,7 +65,9 @@ class WorkbenchController extends Controller
             ? $provider->retrieveByCredentials(['email' => $userId])
             : $provider->retrieveById($userId);
 
-        abort_if($user === null, 404);
+        if ($user === null) {
+            abort(404);
+        }
 
         // Start the new user with a fresh session, so nothing from the previous
         // user, such as a password confirmation, carries over.

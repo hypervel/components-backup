@@ -28,7 +28,9 @@ class ServerMetadataController
     public function show(Request $request): JsonResponse
     {
         // The proxy's application prefix belongs on endpoint URLs, not before the well-known path.
-        abort_unless($request->getSchemeAndHttpHost() . rtrim($request->getPathInfo(), '/') === $this->metadata->discoveryUrl(), 404);
+        if ($request->getSchemeAndHttpHost() . rtrim($request->getPathInfo(), '/') !== $this->metadata->discoveryUrl()) {
+            abort(404);
+        }
 
         return $this->response($this->metadata->toArray());
     }

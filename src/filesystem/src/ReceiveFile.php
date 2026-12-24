@@ -30,18 +30,16 @@ class ReceiveFile
      */
     public function __invoke(Request $request, string $path): Response
     {
-        abort_unless(
-            $this->hasValidSignature($request),
-            $this->isProduction ? 404 : 403
-        );
+        if (! $this->hasValidSignature($request)) {
+            abort($this->isProduction ? 404 : 403);
+        }
 
         try {
             // Unlike Laravel, pass the body as a string: Swoole has already buffered it, so
             // getContent(true) would only copy it into a temporary stream.
-            abort_unless(
-                Storage::disk($this->disk)->put($path, $request->getContent()),
-                500,
-            );
+            if (! Storage::disk($this->disk)->put($path, $request->getContent())) {
+                abort(500);
+            }
 
             return response()->noContent();
         } catch (PathTraversalDetected) {

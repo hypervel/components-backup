@@ -55,6 +55,7 @@ use Hypervel\Data\Support\Validation\ValidationContext;
 use Hypervel\Data\Support\Validation\ValidationPath;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Foundation\Http\Attributes\FailOnUnknownFields;
+use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Http\Request;
 use Hypervel\Support\Collection;
 use Hypervel\Support\LazyCollection;
@@ -71,7 +72,6 @@ use Hypervel\Validation\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Symfony\Component\HttpFoundation\File\UploadedFile as SymfonyUploadedFile;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function array_filter;
 use function array_is_list;
@@ -2691,12 +2691,9 @@ class DataValidatorTest extends TestCase
                 })
                 ->from($request);
             $this->fail('Expected Precognition to abort with a successful response.');
-        } catch (HttpException $exception) {
-            $this->assertSame(204, $exception->getStatusCode());
-            $this->assertSame(
-                'true',
-                $exception->getHeaders()['Precognition-Success'],
-            );
+        } catch (HttpResponseException $exception) {
+            $this->assertSame(204, $exception->getResponse()->getStatusCode());
+            $this->assertSame('true', $exception->getResponse()->headers->get('Precognition-Success'));
         }
 
         $this->assertSame(0, $beforeCreationCalls);

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\Telescope\Database;
 
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
@@ -93,9 +92,8 @@ class TelescopeMigrationTest extends DatabaseTestCase
         $this->assertSame('abcdef01-0000-4000-8000-000000000002', $entry['id']);
         $this->assertSame(['banana'], $entry['tags']);
 
-        $this->expectException(ModelNotFoundException::class);
-
-        $repository->find('nonexistent-uuid');
+        $this->assertNull($repository->find('nonexistent-uuid'));
+        $this->assertNull($repository->find('abcdef01-0000-4000-8000-00000000ffff'));
     }
 
     /**

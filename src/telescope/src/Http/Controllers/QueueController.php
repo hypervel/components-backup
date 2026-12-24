@@ -34,7 +34,7 @@ class QueueController extends EntryController
      */
     public function show(EntriesRepository $storage, string $id): array
     {
-        $entry = $storage->find($id);
+        $entry = $storage->find($id) ?? abort(404);
 
         return [
             'entry' => $entry,

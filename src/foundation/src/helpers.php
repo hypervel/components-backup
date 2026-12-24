@@ -21,7 +21,6 @@ use Hypervel\Contracts\Routing\ResponseFactory;
 use Hypervel\Contracts\Routing\UrlGenerator as UrlGeneratorContract;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Jsonable;
-use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Contracts\Validation\Factory as ValidatorFactoryContract;
 use Hypervel\Contracts\Validation\Validator as ValidatorContract;
 use Hypervel\Contracts\View\Factory as ViewFactory;
@@ -55,7 +54,6 @@ use League\Uri\Contracts\UriInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Symfony\Component\HttpFoundation\Cookie;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -66,63 +64,22 @@ if (! function_exists('abort')) {
     /**
      * Throw an HttpException with the given data.
      *
-     * @param int|Responsable|Response $code
-     * @param array<string, mixed> $headers
+     * Unlike Laravel, the code is an error status and nothing else: a ready-made response is thrown
+     * with HttpResponseException, and there is no abort_if() or abort_unless(), since a condition is an if.
      *
-     * @throws HttpException
-     * @throws NotFoundHttpException
-     * @throws HttpResponseException
-     */
-    function abort(mixed $code, string $message = '', array $headers = []): never
-    {
-        if ($code instanceof Response) {
-            throw new HttpResponseException($code);
-        }
-        if ($code instanceof Responsable) {
-            throw new HttpResponseException($code->toResponse(request()));
-        }
-
-        app()->abort($code, $message, $headers);
-    }
-}
-
-if (! function_exists('abort_if')) {
-    /**
-     * Throw an HttpException with the given data if the given condition is true.
-     *
-     * @param int|Responsable|Response $code
+     * @param int<400, 599> $code
      * @param array<string, mixed> $headers
      *
      * @throws HttpException
      * @throws NotFoundHttpException
      */
-    function abort_if(bool $boolean, mixed $code, string $message = '', array $headers = []): void
+    function abort(int $code, string $message = '', array $headers = []): never
     {
-        if (! $boolean) {
-            return;
+        if ($code === 404) {
+            throw new NotFoundHttpException($message, headers: $headers);
         }
 
-        abort($code, $message, $headers);
-    }
-}
-
-if (! function_exists('abort_unless')) {
-    /**
-     * Throw an HttpException with the given data unless the given condition is true.
-     *
-     * @param int|Responsable|Response $code
-     * @param array<string, mixed> $headers
-     *
-     * @throws HttpException
-     * @throws NotFoundHttpException
-     */
-    function abort_unless(bool $boolean, mixed $code, string $message = '', array $headers = []): void
-    {
-        if ($boolean) {
-            return;
-        }
-
-        abort($code, $message, $headers);
+        throw new HttpException($code, $message, headers: $headers);
     }
 }
 
@@ -681,11 +638,11 @@ if (! function_exists('precognitive')) {
                 ? ($precognition ?? $default)
                 : $default;
 
-            abort(Router::toResponse(request(), value($response)));
+            throw new HttpResponseException(Router::toResponse(request(), value($response)));
         });
 
         if (request()->isPrecognitive()) {
-            abort(204, headers: ['Precognition-Success' => 'true']);
+            throw new HttpResponseException(new HypervelResponse(status: 204, headers: ['Precognition-Success' => 'true']));
         }
 
         return $payload;

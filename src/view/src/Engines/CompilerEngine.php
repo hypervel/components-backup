@@ -6,8 +6,6 @@ namespace Hypervel\View\Engines;
 
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Coroutine\Coroutine;
-use Hypervel\Database\RecordNotFoundException;
-use Hypervel\Database\RecordsNotFoundException;
 use Hypervel\Filesystem\Filesystem;
 use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Support\Stringable;
@@ -117,11 +115,11 @@ class CompilerEngine extends PhpEngine
      */
     protected function handleViewException(Throwable $e, int $obLevel): void
     {
+        // Unlike Laravel, a record-not-found exception is wrapped like any other error: the exception handler
+        // does not turn it into a 404.
         if (Coroutine::causedByCancellation($e)
             || $e instanceof HttpException
             || $e instanceof HttpResponseException
-            || $e instanceof RecordNotFoundException
-            || $e instanceof RecordsNotFoundException
         ) {
             parent::handleViewException($e, $obLevel);
         }

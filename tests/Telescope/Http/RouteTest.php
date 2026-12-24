@@ -15,10 +15,12 @@ use Hypervel\Testing\TestResponse;
 use Hypervel\Tests\Telescope\FeatureTestCase;
 use PHPUnit\Framework\Assert as PHPUnit;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 use function array_column;
 use function http_build_query;
 use function json_encode;
+use function sprintf;
 
 class RouteTest extends FeatureTestCase
 {
@@ -165,6 +167,18 @@ class RouteTest extends FeatureTestCase
             ->assertHeader('Content-Type', 'text/html; charset=UTF-8')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertSee('<script>alert(document.domain)</script>', false);
+    }
+
+    #[TestWith(['get', '/telescope/telescope-api/mail/%s'])]
+    #[TestWith(['get', '/telescope/telescope-api/mail/%s/preview'])]
+    #[TestWith(['get', '/telescope/telescope-api/mail/%s/download'])]
+    #[TestWith(['get', '/telescope/telescope-api/jobs/%s'])]
+    #[TestWith(['get', '/telescope/telescope-api/batches/%s'])]
+    #[TestWith(['put', '/telescope/telescope-api/exceptions/%s'])]
+    public function testAMissingEntryIsNotFound(string $method, string $endpoint): void
+    {
+        $this->{$method}(sprintf($endpoint, 'abcdef01-0000-4000-8000-000000000001'))->assertNotFound();
+        $this->{$method}(sprintf($endpoint, 'not-a-uuid'))->assertNotFound();
     }
 
     public function testNamedRoute(): void

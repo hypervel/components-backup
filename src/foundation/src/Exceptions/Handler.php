@@ -17,9 +17,6 @@ use Hypervel\Contracts\Debug\ShouldntReport;
 use Hypervel\Contracts\Foundation\ExceptionRenderer;
 use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Coroutine\Coroutine;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
-use Hypervel\Database\RecordNotFoundException;
-use Hypervel\Database\RecordsNotFoundException;
 use Hypervel\Foundation\Exceptions\Renderer\Renderer;
 use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Http\Exceptions\OriginMismatchException;
@@ -197,6 +194,8 @@ class Handler implements ExceptionHandlerContract
     /**
      * A list of the internal exception types that should not be reported.
      *
+     * Unlike Laravel, the record-not-found exceptions are not listed: see prepareException().
+     *
      * @var array<int, class-string>
      */
     protected array $internalDontReport = [
@@ -205,10 +204,7 @@ class Handler implements ExceptionHandlerContract
         BackedEnumCaseNotFoundException::class,
         HttpException::class,
         HttpResponseException::class,
-        ModelNotFoundException::class,
         OriginMismatchException::class,
-        RecordNotFoundException::class,
-        RecordsNotFoundException::class,
         RequestExceptionInterface::class,
         TokenMismatchException::class,
         ValidationException::class,
@@ -1006,12 +1002,15 @@ class Handler implements ExceptionHandlerContract
 
     /**
      * Prepare exception for rendering.
+     *
+     * Unlike Laravel, ModelNotFoundException, RecordNotFoundException and RecordsNotFoundException are not
+     * turned into a 404. findOrFail(), firstOrFail() and sole() say that the row must exist, so a miss is
+     * a reported error. A request for a row that might not exist writes find($id) ?? abort(404).
      */
     protected function prepareException(Throwable $e): Throwable
     {
         return match (true) {
             $e instanceof BackedEnumCaseNotFoundException => new NotFoundHttpException($e->getMessage(), $e),
-            $e instanceof ModelNotFoundException => new NotFoundHttpException($e->getMessage(), $e),
             $e instanceof AuthorizationException && $e->hasStatus() => new HttpException(
                 $e->status(),
                 $e->response()?->message() ?: (Response::$statusTexts[$e->status()] ?? 'Whoops, looks like something went wrong.'),
@@ -1021,8 +1020,6 @@ class Handler implements ExceptionHandlerContract
             $e instanceof OriginMismatchException => new HttpException(403, $e->getMessage(), $e),
             $e instanceof TokenMismatchException => new HttpException(419, $e->getMessage(), $e),
             $e instanceof RequestExceptionInterface => new BadRequestHttpException('Bad request.', $e),
-            $e instanceof RecordNotFoundException => new NotFoundHttpException('Not found.', $e),
-            $e instanceof RecordsNotFoundException => new NotFoundHttpException('Not found.', $e),
             default => $e,
         };
     }

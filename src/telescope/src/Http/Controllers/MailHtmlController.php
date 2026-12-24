@@ -14,7 +14,9 @@ class MailHtmlController
      */
     public function show(EntriesRepository $storage, string $id): Response
     {
-        return response($storage->find($id)->content['html'], 200, [
+        $entry = $storage->find($id) ?? abort(404);
+
+        return response($entry->content['html'], 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Security-Policy' => "sandbox allow-popups allow-popups-to-escape-sandbox; frame-ancestors 'self'",
             'X-Content-Type-Options' => 'nosniff',

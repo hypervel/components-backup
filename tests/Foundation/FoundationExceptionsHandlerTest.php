@@ -889,22 +889,24 @@ class FoundationExceptionsHandlerTest extends TestCase
         $this->handler->report(new SuspiciousOperationException('Invalid method override "__CONSTRUCT"'));
     }
 
-    public function testRecordsNotFoundReturns404WithoutReporting(): void
+    // REMOVED: testRecordsNotFoundReturns404WithoutReporting and testModelNotFoundReturns404WithoutReporting -
+    // Hypervel does not turn a record-not-found exception into a 404. A request for a row that might not
+    // exist writes find($id) ?? abort(404), so the exception means a row the code needs is missing.
+
+    #[TestWith([new RecordsNotFoundException])]
+    #[TestWith([new ModelNotFoundException('No query results for model [foo].')])]
+    public function testARecordThatIsNotFoundIsAReportedServerError(Throwable $exception): void
     {
-        $this->config->set('app.debug', true);
         $this->requestDouble->expects('expectsJson')->returns(true);
+        $logger = $this->getRealLogger();
 
-        $response = $this->handler->render($this->request, new RecordsNotFoundException);
+        $response = $this->handler->render($this->request, $exception);
+        $this->handler->report($exception);
 
-        $this->assertEquals(404, $response->getStatusCode());
-        $this->assertStringContainsString('"message": "Not found."', $response->getContent());
-
-        $logger = Double::for(LoggerInterface::class)->strict();
-        $this->container->instance(LoggerInterface::class, $logger);
-        $logger->expects('log')->never();
-        $logger->expects('error')->never();
-
-        $this->handler->report(new RecordsNotFoundException);
+        $this->assertSame(500, $response->getStatusCode());
+        $this->assertCount(1, $logger->logs);
+        $this->assertSame('error', $logger->logs[0]['level']);
+        $this->assertSame($exception, $logger->logs[0]['context']['exception']);
     }
 
     public function testMultipleRecordsFoundIsReported(): void
@@ -1670,24 +1672,6 @@ class FoundationExceptionsHandlerTest extends TestCase
 
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame($redirectTo, $response->headers->get('Location'));
-    }
-
-    public function testModelNotFoundReturns404WithoutReporting(): void
-    {
-        $this->requestDouble->expects('expectsJson')->returns(true);
-        $this->config->set('app.debug', true);
-
-        $response = $this->handler->render($this->request, $exception = (new ModelNotFoundException)->setModel('foo'));
-
-        $this->assertEquals(404, $response->getStatusCode());
-        $this->assertStringContainsString('"message": "No query results for model [foo]."', $response->getContent());
-
-        $logger = Double::for(LoggerInterface::class)->strict();
-        $this->container->instance(LoggerInterface::class, $logger);
-        $logger->expects('log')->never();
-        $logger->expects('error')->never();
-
-        $this->handler->report($exception);
     }
 
     public function testAfterResponseCallbacks(): void

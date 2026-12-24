@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Telescope\Console;
 
 use Hypervel\Console\Command;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
 use Hypervel\Telescope\Console\Concerns\FormatsOutput;
@@ -107,13 +106,13 @@ class ShowCommand extends Command
             return $entry;
         }
 
-        try {
-            return $storage->find($id);
-        } catch (ModelNotFoundException) {
-            $this->error("Entry not found: {$id}");
+        $entry = $storage->find($id);
 
-            return null;
+        if ($entry === null) {
+            $this->error("Entry not found: {$id}");
         }
+
+        return $entry;
     }
 
     /**

@@ -7,7 +7,6 @@ namespace Hypervel\Telescope\Storage;
 use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Coroutine\Coroutine;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Query\Builder;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\DB;
@@ -73,8 +72,11 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
 
     /**
      * Find the entry with the given ID.
+     *
+     * Unlike upstream, a missing entry is null, not a ModelNotFoundException: Hypervel's exception handler
+     * does not turn that exception into a 404, so the controllers decide what a miss means.
      */
-    public function find(string $id): EntryResult
+    public function find(string $id): ?EntryResult
     {
         $query = EntryModel::on($this->connection);
 
@@ -84,10 +86,14 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
             $query->where('uuid', $id);
         } else {
             // PostgreSQL rejects comparing a uuid column with a malformed value.
-            throw (new ModelNotFoundException)->setModel(EntryModel::class, [$id]);
+            return null;
         }
 
-        $entry = $query->firstOrFail();
+        $entry = $query->first();
+
+        if ($entry === null) {
+            return null;
+        }
 
         $tags = $this->table('telescope_entries_tags')
             ->where('entry_uuid', $entry->uuid)

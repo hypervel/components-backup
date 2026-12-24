@@ -18,7 +18,9 @@ class SentinelMiddleware
      */
     public function handle(Request $request, Closure $next, ?string $driver = null): Response
     {
-        abort_unless(Sentinel::driverOrFallback($driver)->authorize($request), 401);
+        if (! Sentinel::driverOrFallback($driver)->authorize($request)) {
+            abort(401);
+        }
 
         return $next($request);
     }

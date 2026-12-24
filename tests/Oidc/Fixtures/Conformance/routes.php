@@ -12,7 +12,9 @@ Route::middleware('web')->group(function (): void {
     Route::get('/login', static fn () => view('conformance::login'))->name('login');
     Route::post('/login', static function (Request $request) {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        abort_unless(Auth::guard('web')->attempt($credentials), 422, 'Invalid credentials.');
+        if (! Auth::guard('web')->attempt($credentials)) {
+            abort(422, 'Invalid credentials.');
+        }
         $request->session()->regenerate();
         app(AuthenticationContext::class)->recordAuthentication('web', acr: '1', amr: ['pwd']);
 
@@ -23,7 +25,9 @@ Route::middleware('web')->group(function (): void {
         Route::get('/confirm-password', static fn () => view('conformance::confirm'))->name('password.confirm');
         Route::post('/confirm-password', static function (Request $request) {
             $validated = $request->validate(['password' => 'required|string']);
-            abort_unless(Hash::check($validated['password'], Auth::guard('web')->user()->getAuthPassword()), 422, 'Invalid password.');
+            if (! Hash::check($validated['password'], Auth::guard('web')->user()->getAuthPassword())) {
+                abort(422, 'Invalid password.');
+            }
             $request->session()->passwordConfirmed('web');
             app(AuthenticationContext::class)->recordAuthentication('web', acr: '1', amr: ['pwd']);
 

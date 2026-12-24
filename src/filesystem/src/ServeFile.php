@@ -30,14 +30,16 @@ class ServeFile
      */
     public function __invoke(Request $request, string $path): Response
     {
-        abort_unless(
-            $this->hasValidSignature($request),
-            $this->isProduction ? 404 : 403
-        );
+        if (! $this->hasValidSignature($request)) {
+            abort($this->isProduction ? 404 : 403);
+        }
+
         try {
             $disk = Storage::disk($this->disk);
 
-            abort_unless($disk->exists($path), 404);
+            if (! $disk->exists($path)) {
+                abort(404);
+            }
 
             $headers = [
                 'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',

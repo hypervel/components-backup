@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Integration\Support;
 use ErrorException;
 use Exception;
 use Hypervel\Contracts\Debug\ExceptionHandler;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Foundation\Exceptions\Handler;
 use Hypervel\Foundation\Testing\Concerns\WithoutExceptionHandlingHandler;
 use Hypervel\Support\Facades\Exceptions;
@@ -19,6 +18,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\ExpectationFailedException;
 use ReflectionClass;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 use function trigger_error;
@@ -284,7 +284,7 @@ class ExceptionsFacadeTest extends TestCase
         $this->get('/302')->assertStatus(302);
 
         Route::get('/404', function (): never {
-            throw new ModelNotFoundException;
+            throw new NotFoundHttpException;
         });
 
         $this->get('/404')->assertStatus(404);
@@ -468,12 +468,12 @@ class ExceptionsFacadeTest extends TestCase
         $this->get('/302')->assertStatus(302);
 
         Route::get('/404', function (): never {
-            throw new ModelNotFoundException;
+            throw new NotFoundHttpException;
         });
 
         $this->get('/404')->assertStatus(404);
 
-        report(new ModelNotFoundException);
+        report(new NotFoundHttpException);
 
         Exceptions::assertNothingReported();
     }
@@ -491,12 +491,12 @@ class ExceptionsFacadeTest extends TestCase
         $this->get('/validation')->assertStatus(200);
 
         Route::get('/model', function (): void {
-            rescue(fn (): never => throw new ModelNotFoundException);
+            rescue(fn (): never => throw new NotFoundHttpException);
         });
 
         $this->get('/model')->assertStatus(200);
 
-        rescue(fn (): never => throw new ModelNotFoundException);
+        rescue(fn (): never => throw new NotFoundHttpException);
 
         Exceptions::assertReportedCount(3);
     }

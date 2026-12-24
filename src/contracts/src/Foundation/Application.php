@@ -9,8 +9,6 @@ use Hypervel\Contracts\Container\Container;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\ServiceProvider;
 use RuntimeException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use UnitEnum;
 
 interface Application extends CachesConfiguration, CachesRoutes, Container
@@ -352,15 +350,7 @@ interface Application extends CachesConfiguration, CachesRoutes, Container
     #[BootOnly(whenShared: true)]
     public function booted(callable $callback): void;
 
-    /**
-     * Throw an HttpException with the given data.
-     *
-     * @param array<string, mixed> $headers
-     *
-     * @throws HttpException
-     * @throws NotFoundHttpException
-     */
-    public function abort(int $code, string $message = '', array $headers = []): never;
+    // Unlike Laravel, there is no abort() method: the abort() helper throws the exception itself.
 
     /**
      * Get the service providers that have been loaded.

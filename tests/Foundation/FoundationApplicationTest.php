@@ -30,14 +30,11 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Swoole\Coroutine\CanceledException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 use function dirname;
 use function file_put_contents;
 use function json_encode;
-use function sprintf;
 
 class FoundationApplicationTest extends TestCase
 {
@@ -887,32 +884,8 @@ class FoundationApplicationTest extends TestCase
         $this->assertSame(['merge' => true], $config->get('rate-limiter.stores.new'));
     }
 
-    public function testAbortThrowsNotFoundHttpException(): void
-    {
-        $this->expectExceptionObject(new NotFoundHttpException('Page was not found'));
-
-        $app = new Application;
-        $app->abort(404, 'Page was not found');
-    }
-
-    public function testAbortThrowsHttpException(): void
-    {
-        $this->expectExceptionObject(new HttpException(400, 'Request is bad'));
-
-        $app = new Application;
-        $app->abort(400, 'Request is bad');
-    }
-
-    public function testAbortAcceptsHeaders(): void
-    {
-        try {
-            $app = new Application;
-            $app->abort(400, 'Bad request', ['X-FOO' => 'BAR']);
-            $this->fail(sprintf('abort must throw an %s.', HttpException::class));
-        } catch (HttpException $exception) {
-            $this->assertSame(['X-FOO' => 'BAR'], $exception->getHeaders());
-        }
-    }
+    // REMOVED: Application::abort() tests - Hypervel has no abort() method on the application. The abort()
+    // helper throws the exception itself and is covered in FoundationHelpersTest.
 
     public function testMethodAfterLoadingEnvironmentAddsClosure(): void
     {

@@ -6,7 +6,9 @@ namespace Hypervel\Foundation;
 
 use Closure;
 use Hypervel\Contracts\Validation\Validator;
+use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Http\Request;
+use Hypervel\Http\Response;
 
 class Precognition
 {
@@ -17,7 +19,7 @@ class Precognition
     {
         return function (Validator $validator) use ($request) {
             if ($validator->messages()->isEmpty() && $request->headers->has('Precognition-Validate-Only')) {
-                abort(204, headers: ['Precognition-Success' => 'true']);
+                throw new HttpResponseException(new Response(status: 204, headers: ['Precognition-Success' => 'true']));
             }
         };
     }

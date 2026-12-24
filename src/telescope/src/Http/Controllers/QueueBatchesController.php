@@ -47,7 +47,7 @@ class QueueBatchesController extends EntryController
             ),
         ]));
 
-        $entry = $storage->find($id)->generateAvatar();
+        $entry = ($storage->find($id) ?? abort(404))->generateAvatar();
 
         return [
             'entry' => $entry,

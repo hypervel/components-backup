@@ -6,7 +6,6 @@ namespace Hypervel\Tests\Integration\Routing\PrecognitionTest;
 
 use Closure;
 use Exception;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Hypervel\Foundation\Validation\ValidatesRequests;
@@ -21,6 +20,7 @@ use Hypervel\Support\Facades\Route;
 use Hypervel\Support\Facades\Validator;
 use Hypervel\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 function fail()
 {
@@ -204,7 +204,7 @@ class PrecognitionTest extends TestCase
     {
         Route::get('test-route', function () {
             precognitive(function () {
-                throw new ModelNotFoundException;
+                throw new NotFoundHttpException;
             });
             fail();
         })->middleware(PrecognitionInvokingController::class);

@@ -38,8 +38,6 @@ use RuntimeException;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\ConsoleOutput;
-use Symfony\Component\HttpKernel\Exception\HttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 use UnitEnum;
 
@@ -1379,20 +1377,7 @@ class Application extends Container implements ApplicationContract
         }
     }
 
-    /**
-     * Throw an HttpException with the given data.
-     *
-     * @throws HttpException
-     * @throws NotFoundHttpException
-     */
-    public function abort(int $code, string $message = '', array $headers = []): never
-    {
-        if ($code === 404) {
-            throw new NotFoundHttpException($message, headers: $headers);
-        }
-
-        throw new HttpException($code, $message, headers: $headers);
-    }
+    // Unlike Laravel, there is no abort() method: the abort() helper throws the exception itself.
 
     /**
      * Get the service providers that have been loaded.
@@ -1612,7 +1597,6 @@ class Application extends Container implements ApplicationContract
             'router' => [
                 \Hypervel\Routing\Router::class,
                 \Hypervel\Contracts\Routing\Registrar::class,
-                \Hypervel\Contracts\Routing\BindingRegistrar::class,
             ],
             'session' => [\Hypervel\Session\SessionManager::class],
             'session.store' => [

@@ -13,9 +13,13 @@ use Hypervel\Telescope\Storage\EntryQueryOptions;
 interface EntriesRepository
 {
     /**
-     * Return an entry with the given ID.
+     * Return the entry with the given ID, or null when there is none.
+     *
+     * Each call reads storage again, so the result can differ between two calls.
+     *
+     * @phpstan-impure
      */
-    public function find(string $id): EntryResult;
+    public function find(string $id): ?EntryResult;
 
     /**
      * Return all the entries of a given type.

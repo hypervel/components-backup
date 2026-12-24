@@ -27,10 +27,8 @@ use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
 use Psr\Log\LoggerInterface;
 use stdClass;
-use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-
-use function sprintf;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 enum StringEnum: string
 {
@@ -340,43 +338,8 @@ class FoundationHelpersTest extends TestCase
 
     // REMOVED: Mix helper tests; Hypervel uses Vite instead of Laravel Mix.
 
-    public function testAbortReceivesCodeAsSymfonyResponseInstance(): void
-    {
-        try {
-            abort($code = new SymfonyResponse);
-
-            $this->fail(
-                sprintf('abort function must throw %s when receiving code as Symfony Response instance.', HttpResponseException::class)
-            );
-        } catch (HttpResponseException $exception) {
-            $this->assertSame($code, $exception->getResponse());
-        }
-    }
-
-    public function testAbortReceivesCodeAsResponsableImplementation(): void
-    {
-        $request = \Hypervel\Http\Request::create('/');
-        RequestContext::set($request);
-
-        try {
-            abort($code = new class implements Responsable {
-                public ?\Hypervel\Http\Request $request = null;
-
-                public function toResponse(\Hypervel\Http\Request $request): SymfonyResponse
-                {
-                    $this->request = $request;
-
-                    return new SymfonyResponse;
-                }
-            });
-
-            $this->fail(
-                sprintf('abort function must throw %s when receiving code as Responsable implementation.', HttpResponseException::class)
-            );
-        } catch (HttpResponseException) {
-            $this->assertSame($request, $code->request);
-        }
-    }
+    // REMOVED: abort() with a Symfony response or a Responsable as its code - Hypervel's takes an error
+    // status only. A ready-made response is thrown with HttpResponseException.
 
     public function testAbortReceivesCodeAsInteger(): void
     {
@@ -388,6 +351,13 @@ class FoundationHelpersTest extends TestCase
             $this->assertSame('Bad request', $e->getMessage());
             $this->assertSame(['X-FOO' => 'BAR'], $e->getHeaders());
         }
+    }
+
+    public function testAbortThrowsNotFoundHttpExceptionForA404(): void
+    {
+        $this->expectExceptionObject(new NotFoundHttpException('Page was not found'));
+
+        abort(404, 'Page was not found');
     }
 
     public function testBroadcastIfReturnsFakeOnFalse(): void

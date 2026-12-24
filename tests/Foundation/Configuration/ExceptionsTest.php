@@ -6,11 +6,11 @@ namespace Hypervel\Tests\Foundation\Configuration;
 
 use Exception;
 use Hypervel\Container\Container;
-use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Foundation\Configuration\Exceptions;
 use Hypervel\Foundation\Exceptions\Handler;
 use Hypervel\Http\Request;
 use Hypervel\Tests\TestCase;
+use Hypervel\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -35,9 +35,9 @@ class ExceptionsTest extends TestCase
         $this->assertInstanceOf(Exceptions::class, $exceptions);
         $this->assertNotContains(HttpException::class, $handler->getDontReport());
 
-        $this->assertContains(ModelNotFoundException::class, $handler->getDontReport());
-        $exceptions->stopIgnoring([ModelNotFoundException::class]);
-        $this->assertNotContains(ModelNotFoundException::class, $handler->getDontReport());
+        $this->assertContains(ValidationException::class, $handler->getDontReport());
+        $exceptions->stopIgnoring([ValidationException::class]);
+        $this->assertNotContains(ValidationException::class, $handler->getDontReport());
     }
 
     public function testDontRetry(): void
