@@ -20,6 +20,7 @@ use Hypervel\Tests\Integration\Foundation\Fixtures\EventDiscovery\Events\EventOn
 use Hypervel\Tests\Integration\Foundation\Fixtures\EventDiscovery\Listeners\AbstractListener;
 use Hypervel\Tests\Integration\Foundation\Fixtures\EventDiscovery\Listeners\Listener;
 use Hypervel\Tests\Integration\Foundation\Fixtures\EventDiscovery\Listeners\ListenerInterface;
+use LogicException;
 use ReflectionMethod;
 use stdClass;
 
@@ -131,6 +132,19 @@ class EventServiceProviderTest extends TestCase
         $provider = new EventServiceProviderWithListens($this->app);
 
         $this->assertFalse($provider->shouldDiscoverEvents());
+    }
+
+    public function testProviderThatDeclaresObserversIsRejected(): void
+    {
+        $provider = new EventServiceProviderWithObservers($this->app);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            'The $observers property on [' . EventServiceProviderWithObservers::class . '] is not supported in Hypervel. '
+            . 'Use #[ObservedBy] on the model, or observe() for a model the application does not own, instead.'
+        );
+
+        $provider->register();
     }
 
     public function testDisableEventDiscovery(): void
@@ -350,6 +364,13 @@ class EventServiceProviderWithEmailVerification extends EventServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
+    ];
+}
+
+class EventServiceProviderWithObservers extends EventServiceProvider
+{
+    protected array $observers = [
+        stdClass::class => [stdClass::class],
     ];
 }
 

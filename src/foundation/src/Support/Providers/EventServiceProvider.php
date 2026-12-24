@@ -14,6 +14,7 @@ use Hypervel\Support\Facades\Event;
 use Hypervel\Support\LazyCollection;
 use Hypervel\Support\Modules\ModuleRegistry;
 use Hypervel\Support\ServiceProvider;
+use LogicException;
 
 use function array_merge_recursive;
 use function array_unique;
@@ -23,6 +24,8 @@ use function Hypervel\Filesystem\glob_quote_prefix;
 use function in_array;
 use function is_dir;
 use function is_string;
+use function property_exists;
+use function sprintf;
 
 class EventServiceProvider extends ServiceProvider
 {
@@ -40,12 +43,8 @@ class EventServiceProvider extends ServiceProvider
      */
     protected array $subscribe = [];
 
-    /**
-     * The model observers to register.
-     *
-     * @var array<string, array<int, object|string>|object|string>
-     */
-    protected array $observers = [];
+    // Unlike Laravel, there is no $observers map: it was a third way to register an observer. Put
+    // #[ObservedBy] on the model, or call observe() for a model the application does not own.
 
     /**
      * Indicates if events should be discovered.
@@ -85,6 +84,14 @@ class EventServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // PHP ignores a property nothing reads, so a provider that still declares the map would register nothing.
+        if (property_exists($this, 'observers')) {
+            throw new LogicException(sprintf(
+                'The $observers property on [%s] is not supported in Hypervel. Use #[ObservedBy] on the model, or observe() for a model the application does not own, instead.',
+                static::class,
+            ));
+        }
+
         $this->booting(function () {
             $events = $this->getEvents();
 
@@ -96,10 +103,6 @@ class EventServiceProvider extends ServiceProvider
 
             foreach ($this->subscribe as $subscriber) {
                 Event::subscribe($subscriber);
-            }
-
-            foreach ($this->observers as $model => $observers) {
-                $model::observe($observers);
             }
         });
 
