@@ -60,16 +60,15 @@ class QueryBuilderTerminalTest extends TestCase
         yield ['PLAN', [1]];
     }
 
-    public function testDeleteByIdOnARawTableUsesTheUnqualifiedColumn(): void
+    public function testDeleteRejectsAnIdArgument(): void
     {
-        $builder = $this->builder()->fromRaw('`analytics`.`events`');
-        $builder->connection->expects('statementResult')->with(
-            'delete from `analytics`.`events` where `id` = ?',
-            [42],
-            Argument::any(),
-        )->returns(new Result(new Collection, [], 'delete-id'));
+        $builder = $this->builder()->from('events');
+        $builder->connection->expects('statementResult')->never();
 
-        $this->assertSame(0, $builder->delete(42));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("delete() takes no arguments. Use where('id', \$id)->delete().");
+
+        $builder->delete(42); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testTruncateKeepsClusterAndOptionsButDoesNotBecomeAFilteredDelete(): void

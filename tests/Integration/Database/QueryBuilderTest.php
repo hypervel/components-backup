@@ -336,9 +336,9 @@ class QueryBuilderTest extends DatabaseTestCase
     }
 
     #[DefineEnvironment('definePrefixedEnvironment')]
-    public function testDeleteByIdWithTableAlias(): void
+    public function testDeleteWithTableAlias(): void
     {
-        $this->assertSame(1, DB::table('posts', 'target')->delete(1));
+        $this->assertSame(1, DB::table('posts', 'target')->where('target.id', 1)->delete());
         $this->assertSame(['Bar Post'], DB::table('posts')->pluck('title')->all());
     }
 

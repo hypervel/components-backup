@@ -957,13 +957,11 @@ class Builder extends BaseBuilder implements Transient
     /**
      * Delete matching rows and wait for deletion-mask mutations on all replicas.
      */
-    public function delete(mixed $id = null): int
+    public function delete(): int
     {
-        // If an ID is passed to the method, we will set the where clause to check the
-        // ID to let developers to simply and quickly remove a single row from this
-        // database without manually specifying the "where" clauses on the query.
-        if (! is_null($id)) {
-            $this->where($this->grammar->qualifyRowIdentifier($this, 'id'), '=', $id);
+        // PHP ignores extra arguments, so an ID passed the old way would delete every matching row.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException("delete() takes no arguments. Use where('id', \$id)->delete().");
         }
 
         $this->applyBeforeQueryCallbacks();

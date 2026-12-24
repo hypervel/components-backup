@@ -178,7 +178,7 @@ class DatabaseSchemaBuilderTest extends SqliteTestCase
 
         $this->assertSame(2, $query->getCountForPagination());
         $this->assertNull($query->columns);
-        $this->assertSame(1, $connection->table('main.items')->delete(1));
+        $this->assertSame(1, $connection->table('main.items')->where('id', 1)->delete());
         $this->assertSame([2], $connection->table('items')->pluck('id')->all());
     }
 

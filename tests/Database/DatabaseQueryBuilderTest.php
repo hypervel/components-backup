@@ -6966,14 +6966,15 @@ class DatabaseQueryBuilderTest extends TestCase
         $result = $builder->from('users')->where('email', '=', 'foo')->delete();
         $this->assertEquals(1, $result);
 
+        // Hypervel's delete() takes no ID: the upstream delete(1) calls in this file are written as a where clause.
         $builder = $this->getBuilder();
         $builder->getConnection()->expects('delete')->with('delete from "users" where "users"."id" = ?', [1])->returns(1);
-        $result = $builder->from('users')->delete(1);
+        $result = $builder->from('users')->where('users.id', '=', 1)->delete();
         $this->assertEquals(1, $result);
 
         $builder = $this->getBuilder();
         $builder->getConnection()->expects('delete')->with('delete from "users" where "users"."id" = ?', [1])->returns(1);
-        $result = $builder->from('users')->selectRaw('?', ['ignore'])->delete(1);
+        $result = $builder->from('users')->selectRaw('?', ['ignore'])->where('users.id', '=', 1)->delete();
         $this->assertEquals(1, $result);
 
         $builder = $this->getSqliteBuilder();
@@ -6987,24 +6988,15 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertEquals(1, $result);
     }
 
-    public function testDeleteByIdQualifiesTheTargetAlias(): void
+    public function testDeleteRejectsAnIdArgument(): void
     {
-        $builder = $this->getBuilder('prefix_');
-        $builder->getConnection()->expects('delete')->with('delete from "prefix_users" as "prefix_target" where "prefix_target"."id" = ?', [1])->returns(1);
+        $builder = $this->getBuilder();
+        $builder->getConnection()->expects('delete')->never();
 
-        $this->assertSame(1, $builder->from('users as target')->delete(1));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("delete() takes no arguments. Use where('id', \$id)->delete().");
 
-        $builder = $this->getMySqlBuilder();
-        $builder->getConnection()->expects('delete')->with('delete `target` from `users` as `target` where `target`.`id` = ?', [1])->returns(1);
-        $this->assertSame(1, $builder->from('users AS target')->delete(1));
-
-        $builder = $this->getMariaDbBuilder();
-        $builder->getConnection()->expects('delete')->with('delete `target` from `users` as `target` where `target`.`id` = ?', [1])->returns(1);
-        $this->assertSame(1, $builder->from(new Raw('`users`'), 'target')->delete(1));
-
-        $builder = $this->getMySqlBuilder();
-        $builder->getConnection()->expects('delete')->with('delete from `users` as `target` where `target`.`id` = ? limit 1', [1])->returns(1);
-        $this->assertSame(1, $builder->from('users', 'target')->limit(1)->delete(1));
+        $builder->from('users')->delete(null); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
 
     public function testDeleteWithJoinMethod(): void
@@ -7031,7 +7023,7 @@ class DatabaseQueryBuilderTest extends TestCase
 
         $builder = $this->getMySqlBuilder();
         $builder->getConnection()->expects('delete')->with('delete `users` from `users` inner join `contacts` on `users`.`id` = `contacts`.`id` where `users`.`id` = ?', [1])->returns(1);
-        $result = $builder->from('users')->join('contacts', 'users.id', '=', 'contacts.id')->delete(1);
+        $result = $builder->from('users')->join('contacts', 'users.id', '=', 'contacts.id')->where('users.id', '=', 1)->delete();
         $this->assertEquals(1, $result);
 
         $builder = $this->getPostgresBuilder();
@@ -7046,7 +7038,7 @@ class DatabaseQueryBuilderTest extends TestCase
 
         $builder = $this->getPostgresBuilder();
         $builder->getConnection()->expects('delete')->with('delete from "users" where ("tableoid", "ctid") in (select "users"."tableoid", "users"."ctid" from "users" inner join "contacts" on "users"."id" = "contacts"."id" where "users"."id" = ? order by "id" asc limit 1)', [1])->returns(1);
-        $result = $builder->from('users')->join('contacts', 'users.id', '=', 'contacts.id')->orderBy('id')->limit(1)->delete(1);
+        $result = $builder->from('users')->join('contacts', 'users.id', '=', 'contacts.id')->where('users.id', '=', 1)->orderBy('id')->limit(1)->delete();
         $this->assertEquals(1, $result);
 
         $builder = $this->getPostgresBuilder();

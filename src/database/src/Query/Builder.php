@@ -5778,13 +5778,12 @@ class Builder implements BuilderContract
     /**
      * Delete records from the database.
      */
-    public function delete(mixed $id = null): int
+    public function delete(): int
     {
-        // If an ID is passed to the method, we will set the where clause to check the
-        // ID to let developers to simply and quickly remove a single row from this
-        // database without manually specifying the "where" clauses on the query.
-        if (! is_null($id)) {
-            $this->where($this->grammar->qualifyRowIdentifier($this, 'id'), '=', $id);
+        // Unlike Laravel, there is no ID argument: it assumed an "id" column, and a null ID deleted every
+        // row. PHP ignores extra arguments, so an old call would do the same without this check.
+        if (func_num_args() > 0) {
+            throw new InvalidArgumentException("delete() takes no arguments. Use where('id', \$id)->delete().");
         }
 
         $this->applyBeforeQueryCallbacks();
