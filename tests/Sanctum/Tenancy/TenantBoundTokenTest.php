@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Sanctum\Tenancy;
 
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Sanctum\Integrations\Tenancy\Concerns\TenantBoundToken;
@@ -217,8 +222,24 @@ class TenantBoundTokenTest extends TestCase
 }
 
 /**
- * @property string $tenant_id
+ * The columns of the cut-down table these tests create, which holds only what tenant binding reads and writes.
  */
+class TenantBoundTokenFixtureColumns extends Columns
+{
+    use TimestampColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    public string $tenant_id;
+
+    public ?string $token;
+
+    #[DatabaseDefault]
+    public string $name;
+}
+
+#[UseColumns(TenantBoundTokenFixtureColumns::class)]
 class TenantBoundTokenFixture extends PersonalAccessToken implements HasTenantAccess
 {
     use TenantBoundToken;
