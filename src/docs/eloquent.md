@@ -324,11 +324,17 @@ If you would like to perform model operations without the model having its `upda
 Model::withoutTimestamps(fn () => $post->increment('reads'));
 ```
 
-To set one or more timestamp attributes to the current time and save the model, pass the attribute names to the `touch` method:
+The `touch` method sets the model's `updated_at` timestamp to the current time and saves the model. It accepts no arguments; to set another timestamp attribute, assign it and save the model:
 
 ```php
-$post->touch(['published_at', 'verified_at']);
+$post->touch();
+
+$post->published_at = now();
+
+$post->save();
 ```
+
+The `touch` method throws a `LogicException` when the model has not been stored or does not have an `updated_at` timestamp.
 
 <a name="database-connections"></a>
 ### Database Connections
@@ -873,10 +879,12 @@ class FlightController extends Controller
 
 In this example, we assign the `name` field from the incoming HTTP request to the `name` attribute of the `App\Models\Flight` model instance. When we call the `save` method, a record will be inserted into the database. The model's `created_at` and `updated_at` timestamps will automatically be set when the `save` method is called, so there is no need to set them manually.
 
-If you would like to save the model within a database transaction, you may use the `saveOrFail` method. If an exception is thrown during the save, the transaction will automatically be rolled back:
+The `save` method does not return a value. If the model cannot be saved, an exception is thrown, so there is no result to check. If you would like to save the model and run its event listeners within a database transaction, wrap the call in `DB::transaction`. If an exception is thrown during the save, the transaction will automatically be rolled back:
 
 ```php
-$flight->saveOrFail();
+use Hypervel\Support\Facades\DB;
+
+DB::transaction(fn () => $flight->save());
 ```
 
 When using PostgreSQL, SQLite, or MariaDB, the `saveOrIgnore` method may be used to insert a new model while ignoring a matching conflict. The method returns `false` when the model was not inserted:
@@ -922,10 +930,10 @@ $flight->name = 'Paris to London';
 $flight->save();
 ```
 
-If you would like to update the model within a database transaction, you may use the `updateOrFail` method. If an exception is thrown during the update, the transaction will automatically be rolled back:
+You may also fill and save an existing model in one step using the `update` method. Like `save`, it does not return a value, and it throws a `LogicException` when the model has not been stored:
 
 ```php
-$flight->updateOrFail(['name' => 'Paris to London']);
+$flight->update(['name' => 'Paris to London']);
 ```
 
 You may increment or decrement several attributes on a model instance in one query using the `incrementEach` and `decrementEach` methods:
@@ -1212,10 +1220,12 @@ $flight = Flight::find(1);
 $flight->delete();
 ```
 
-If you would like to delete the model within a database transaction, you may use the `deleteOrFail` method. If an exception is thrown during the delete, the transaction will automatically be rolled back:
+The `delete` method does not return a value. It throws a `LogicException` when the model has not been stored, including a model that has already been deleted. To delete the model and run its event listeners within a database transaction, wrap the call in `DB::transaction`:
 
 ```php
-$flight->deleteOrFail();
+use Hypervel\Support\Facades\DB;
+
+DB::transaction(fn () => $flight->delete());
 ```
 
 <a name="deleting-an-existing-model-by-its-primary-key"></a>
@@ -1951,6 +1961,19 @@ class User extends Authenticatable
 
 After defining and mapping your Eloquent events, you may use [event listeners](/docs/{{version}}/events#defining-listeners) to handle the events.
 
+<a name="stopping-a-write-from-a-listener"></a>
+#### Stopping a Write From a Listener
+
+To stop a model from being saved, deleted, or restored, throw an exception from a listener of the `saving`, `creating`, `updating`, `deleting`, `restoring`, or `forceDeleting` event. Returning `false` from a listener does not cancel the write. Listeners of these events should not return a value: if one does, a `LogicException` is thrown, since a returned value would otherwise prevent the remaining listeners from running:
+
+```php
+static::deleting(function (User $user) {
+    if ($user->isOwner()) {
+        throw new DomainException('The owner of a team cannot be deleted.');
+    }
+});
+```
+
 > [!WARNING]
 > When issuing a mass update or delete query via Eloquent, the `saved`, `updated`, `deleting`, and `deleted` model events will not be dispatched for the affected models. This is because the models are never actually retrieved when performing mass updates or deletes.
 
@@ -2098,7 +2121,20 @@ class User extends Authenticatable
 }
 ```
 
-Or, you may manually register an observer by invoking the `observe` method on the model you wish to observe. You may register observers in the `boot` method of your application's `AppServiceProvider` class:
+The `ObservedBy` attribute may also be placed on a trait. Every model that uses the trait, directly or through another trait, is then observed by the listed observers:
+
+```php
+use App\Observers\AuditObserver;
+use Hypervel\Database\Eloquent\Attributes\ObservedBy;
+
+#[ObservedBy(AuditObserver::class)]
+trait Auditable
+{
+    //
+}
+```
+
+To observe a model that your application does not own, such as a model provided by a package, invoke the `observe` method on the model. You may register observers in the `boot` method of your application's `AppServiceProvider` class:
 
 ```php
 use App\Models\User;
@@ -2144,17 +2180,20 @@ class UserObserver implements ShouldHandleEventsAfterCommit
 <a name="muting-events"></a>
 ### Muting Events
 
-You may occasionally need to temporarily "mute" all events fired by a model. You may achieve this using the `withoutEvents` method. The `withoutEvents` method accepts a closure as its only argument. Any code executed within this closure will not dispatch model events, and any value returned by the closure will be returned by the `withoutEvents` method:
+You may occasionally need to temporarily "mute" all events fired by your models. You may achieve this using the `withoutEvents` method. The `withoutEvents` method accepts a closure as its only argument. Any code executed within this closure will not dispatch model events, and any value returned by the closure will be returned by the `withoutEvents` method:
 
 ```php
 use App\Models\User;
+use Hypervel\Database\Eloquent\Model;
 
-$user = User::withoutEvents(function () {
+$user = Model::withoutEvents(function () {
     User::findOrFail(1)->delete();
 
     return User::find(2);
 });
 ```
+
+The `withoutEvents` method mutes the events of every model, so it is always called on the base `Model` class. Calling it on one of your own models, such as `User::withoutEvents`, throws a `LogicException`. The same is true of the `withoutBroadcasting` method.
 
 In Hypervel, `withoutEvents` only mutes model events for the current coroutine. Concurrent requests handled by the same worker continue dispatching their own model events normally.
 
@@ -2168,13 +2207,13 @@ $user = User::findOrFail(1);
 
 $user->name = 'Victoria Faith';
 
-User::withoutEvents(fn () => $user->save());
+Model::withoutEvents(fn () => $user->save());
 ```
 
 The same closure may "update", "delete", "restore", or "replicate" a model, create models through a relationship or a factory, or perform several writes at once:
 
 ```php
-User::withoutEvents(function () use ($user) {
+Model::withoutEvents(function () use ($user) {
     $user->update(['name' => 'Victoria Faith']);
 
     $user->posts()->create(['title' => 'Post title.']);

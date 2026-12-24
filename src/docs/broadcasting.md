@@ -1172,7 +1172,7 @@ php artisan channel:list
 <a name="authorization-callback-parameters"></a>
 #### Authorization Callback Parameters
 
-Wildcard parameters are passed to the callback as strings. When the callback types a parameter as `int`, as the `$orderId` parameter above does, Hypervel passes an integer and denies authorization when the value is not a whole number. A `float` parameter receives a plain number and a `bool` parameter receives `1` or `0` in the same way.
+Wildcard parameters are passed to the callback as strings. When the callback types a parameter as `int`, as the `$orderId` parameter above does, Hypervel passes an integer and denies authorization when the value is not a whole number. A `float` parameter receives a plain number and a `bool` parameter receives `1` or `0` in the same way. A parameter typed as a backed enum receives the matching case, and authorization is denied when the value is not one of the enum's cases.
 
 Hypervel does not have [route model binding](/docs/{{version}}/routing#fetching-models), so an authorization callback may not type-hint an Eloquent model after the user. Instead, the callback should receive the wildcard value and query for the model it needs.
 

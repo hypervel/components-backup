@@ -428,7 +428,7 @@ public function getActivityLogOptions(): LogOptions
 }
 ```
 
-The option applies only to `created`, `updated`, and `restored`. It requires an active transaction on the subject's connection and performs one additional read using that connection without dispatching a `retrieved` event. The `saveOrFail()` method provides a transaction for saves, or you may wrap the write explicitly:
+The option applies only to `created`, `updated`, and `restored`. It requires an active transaction on the subject's connection and performs one additional read using that connection without dispatching a `retrieved` event. Wrap the write in a transaction:
 
 ```php
 use Hypervel\Support\Facades\DB;

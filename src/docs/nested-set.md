@@ -422,9 +422,9 @@ Both methods return `false` when there is no sibling to move past.
 Saving a node does not always move it. For example, calling `saveAsRoot` on a node that is already a root leaves it in place. You may use the `hasMoved` method to determine whether the last save changed the node's position:
 
 ```php
-if ($category->save()) {
-    $moved = $category->hasMoved();
-}
+$category->save();
+
+$moved = $category->hasMoved();
 ```
 
 Hypervel will throw a `LogicException` if you try to move a node into itself or one of its descendants.
@@ -460,12 +460,14 @@ protected function shouldFireDescendantEvents(): bool
 }
 ```
 
-Descendants are then deleted through their models, children first, in chunks of 1,000. You may change the chunk size by overriding the `getDescendantChunkSize` method. If an observer prevents a descendant from being deleted, a `LogicException` is thrown.
+Descendants are then deleted through their models, children first, in chunks of 1,000. You may change the chunk size by overriding the `getDescendantChunkSize` method. An observer prevents a descendant from being deleted by throwing an exception, which stops the delete.
 
-A delete that fails partway through, such as when an observer prevents a descendant's deletion or another table's foreign key still references a node, leaves the earlier changes in place. Use `deleteOrFail` to run the whole delete in a transaction:
+A delete that fails partway through, such as when an observer prevents a descendant's deletion or another table's foreign key still references a node, leaves the earlier changes in place. Run the delete in a transaction so that those changes are rolled back:
 
 ```php
-$electronics->deleteOrFail();
+use Hypervel\Support\Facades\DB;
+
+DB::transaction(fn () => $electronics->delete());
 ```
 
 <a name="transactions-and-concurrency"></a>
@@ -475,20 +477,15 @@ Creating, moving, and deleting nodes, as well as repairing and rebuilding trees,
 
 ```php
 use Hypervel\Support\Facades\DB;
-use RuntimeException;
 
 DB::transaction(function () use ($electronics, $computers, $phones): void {
-    if (! $computers->appendToNode($electronics)->save()) {
-        throw new RuntimeException('Unable to save the computers category.');
-    }
+    $computers->appendToNode($electronics)->save();
 
-    if (! $phones->prependToNode($electronics)->save()) {
-        throw new RuntimeException('Unable to save the phones category.');
-    }
+    $phones->prependToNode($electronics)->save();
 });
 ```
 
-A structural save updates the bounds of other rows before `saving` observers run. It can therefore return `false` after changing the tree, when an observer vetoes the save or `saveOrIgnore()` ignores a conflict. Throw from the transaction closure, as above, so those changes are rolled back. The `saveOrFail` method does not help here, because it also returns `false` instead of throwing. The node keeps its queued operation, so you can save it again afterward, but Eloquent does not restore the model's other state after a rollback.
+A structural save updates the bounds of other rows before `saving` observers run. When an observer stops the save by throwing an exception, the transaction rolls those changes back. The `saveOrIgnore` method is different: it returns `false` when it ignores a conflict, after the tree has already changed, so throw from the transaction closure in that case. The node keeps its queued operation, so you can save it again afterward, but Eloquent does not restore the model's other state after a rollback.
 
 A transaction does not stop two requests from changing the same tree at the same time. Serialize writes to each tree, for example using an [atomic lock](/docs/{{version}}/cache#atomic-locks):
 
@@ -497,9 +494,7 @@ use Hypervel\Support\Facades\Cache;
 
 Cache::lock('category-tree', 10)->block(5, function () use ($electronics, $laptops): void {
     DB::transaction(function () use ($electronics, $laptops): void {
-        if (! $laptops->appendToNode($electronics)->save()) {
-            throw new RuntimeException('Unable to save the laptops category.');
-        }
+        $laptops->appendToNode($electronics)->save();
     });
 });
 ```

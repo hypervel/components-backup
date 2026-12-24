@@ -2380,6 +2380,8 @@ $post->comments()->save($comment);
 
 Note that we did not read the `comments` relationship as a property. Instead, we called the `comments` method to obtain an instance of the relationship. The `save` method will automatically add the appropriate `post_id` value to the new `Comment` model.
 
+The `save` method returns the saved model. The parent must be stored first: adding a model to a relationship of a parent that has no key throws an `InvalidArgumentException`, since there is no `post_id` value to give the comment.
+
 If you need to save multiple related models, you may use the `saveMany` method:
 
 ```php
@@ -2433,7 +2435,7 @@ To create models without dispatching any events, call these methods inside [`wit
 ```php
 $user = User::find(1);
 
-Post::withoutEvents(fn () => $user->posts()->createMany([
+Model::withoutEvents(fn () => $user->posts()->createMany([
     ['title' => 'First post.'],
     ['title' => 'Second post.'],
 ]));
