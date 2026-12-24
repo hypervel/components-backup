@@ -568,21 +568,9 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame('/posts/test-slug?routable', $url->route('posts.show', ['test-slug', 'routable'], false));
     }
 
-    // REMOVED: testRoutableInterfaceRoutingWithSeparateBindingFieldOnlyForSecondParameter - a route has no
-    // binding fields in Hypervel.
-
-    public function testRoutingWithSingleParameter(): void
-    {
-        $url = new UrlGenerator(
-            $routes = new RouteCollection,
-            Request::create('http://www.foo.com/')
-        );
-
-        $route = new Route(['GET'], 'foo/{bar}', ['as' => 'routable']);
-        $routes->add($route);
-
-        $this->assertSame('/foo/routable', $url->route('routable', 'routable', false));
-    }
+    // REMOVED: testRoutableInterfaceRoutingWithSeparateBindingFieldOnlyForSecondParameter and
+    // testRoutableInterfaceRoutingWithSingleParameter - a route has no binding fields in Hypervel and a model
+    // is not a route value. testBasicRouteGeneration covers a plain value for one parameter.
 
     public function testUrlParameterForwardingAcceptsASingleValue(): void
     {

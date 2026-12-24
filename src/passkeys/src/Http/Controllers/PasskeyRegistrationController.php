@@ -14,7 +14,6 @@ use Hypervel\Passkeys\Contracts\PasskeyDeletedResponse;
 use Hypervel\Passkeys\Contracts\PasskeyRegistrationResponse;
 use Hypervel\Passkeys\Contracts\PasskeyUser;
 use Hypervel\Passkeys\Http\Requests\PasskeyRegistrationRequest;
-use Hypervel\Passkeys\Passkey;
 use Hypervel\Passkeys\Passkeys;
 use Hypervel\Passkeys\Support\WebAuthn;
 use Hypervel\Routing\Controller;

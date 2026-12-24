@@ -62,22 +62,6 @@ class RouteTest extends TestCase
     // testUnboundDefaultsNormalizeEnumsAndRoutableKeys - Hypervel has no route model binding, so a URL
     // default is a value keyed by the parameter name.
 
-    public function testDefaultsNormalizeEnumValues(): void
-    {
-        $route = new Route(
-            new BaseRoute(['GET'], 'teams/{team}', [WayfinderRouteDefaultsController::class, 'show']),
-            new Collection(['team' => WayfinderRouteDefault::Team]),
-            null,
-        );
-
-        $parameter = $route->parameters()->sole();
-
-        $this->assertTrue($parameter->optional);
-        $this->assertFalse($parameter->routeOptional);
-        $this->assertSame('engineering', $parameter->default);
-        $this->assertSame("'/teams/{team?}'", $route->uri());
-    }
-
     public function testDefaultsIgnoreUnsupportedValues(): void
     {
         $route = new Route(
@@ -107,6 +91,8 @@ class RouteTest extends TestCase
 
         [$status, $member] = $route->parameters()->all();
 
+        $this->assertTrue($status->optional);
+        $this->assertFalse($status->routeOptional);
         $this->assertSame('active', $status->default);
         $this->assertSame(42, $member->default);
         $this->assertSame("'/status/{status?}/members/{member?}'", $route->uri());

@@ -48,15 +48,6 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $models[0]->modelTwos;
     }
 
-    public function testStrictModeDoesntThrowAnExceptionOnLazyLoadingWithSingleModel(): void
-    {
-        EloquentStrictLoadingTestModel1::create();
-
-        $models = EloquentStrictLoadingTestModel1::get();
-
-        $this->assertInstanceOf(Collection::class, $models);
-    }
-
     public function testAnUnselectedAttributeThrowsUnderStrictLoading(): void
     {
         EloquentStrictLoadingTestModel1::create();
@@ -89,7 +80,8 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $this->assertInstanceOf(Collection::class, $models[0]->modelTwos);
     }
 
-    // REMOVED: testStrictModeDoesntThrowAnExceptionOnSingleModelLoading - reading a relation never queries in
+    // REMOVED: testStrictModeDoesntThrowAnExceptionOnSingleModelLoading and
+    // testStrictModeDoesntThrowAnExceptionOnLazyLoadingWithSingleModel - reading a relation never queries in
     // Hypervel, for a single model as for a list.
 
     public function testASingleModelThrowsOnARelationThatIsNotLoaded(): void

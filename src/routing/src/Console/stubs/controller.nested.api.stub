@@ -37,8 +37,6 @@ class {{ class }} extends Controller
     {
         ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
         // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
-
-        //
     }
 
     /**
@@ -48,8 +46,6 @@ class {{ class }} extends Controller
     {
         ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
         // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
-
-        //
     }
 
     /**
@@ -59,7 +55,5 @@ class {{ class }} extends Controller
     {
         ${{ parentModelVariable }} = {{ parentModel }}::query()->find(${{ parentModelVariable }}Id) ?? abort(404);
         // Fetch the {{ modelVariable }} through its relationship on the {{ parentModelVariable }}, so one that belongs to another is not found.
-
-        //
     }
 }

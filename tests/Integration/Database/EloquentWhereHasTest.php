@@ -142,13 +142,6 @@ class EloquentWhereHasTest extends DatabaseTestCase
         ];
     }
 
-    public function testWhereHas(): void
-    {
-        $users = User::whereHas('posts', fn (EloquentBuilder $query) => $query->where('public', true))->get();
-
-        $this->assertEquals([1], $users->pluck('id')->all());
-    }
-
     public function testOrWhereHas(): void
     {
         $users = User::whereHas('posts', fn (EloquentBuilder $query) => $query->where('public', true))

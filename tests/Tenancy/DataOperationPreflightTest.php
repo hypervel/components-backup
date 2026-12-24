@@ -153,9 +153,6 @@ class DataOperationPreflightTest extends TestCase
         );
     }
 
-    /**
-     * Assert every physical path field exists on the tenant table.
-     */
     public function testRejectsMissingPathField(): void
     {
         config()->set(
@@ -171,9 +168,6 @@ class DataOperationPreflightTest extends TestCase
         $this->preflight()->validate();
     }
 
-    /**
-     * Assert every physical path field has a unique index covering all rows.
-     */
     #[TestWith([false])]
     #[TestWith([true])]
     public function testRejectsPathFieldWithoutFullUniqueIndex(bool $partialIndex): void
@@ -414,9 +408,6 @@ class DataOperationPreflightTest extends TestCase
         }
     }
 
-    /**
-     * Assert reduced preflight still validates path-binding schema.
-     */
     public function testSchemaAndQueueValidationRejectsMissingPathField(): void
     {
         config()->set(

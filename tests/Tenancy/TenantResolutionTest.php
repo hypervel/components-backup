@@ -589,9 +589,6 @@ class TenantResolutionTest extends TestCase
             ]);
     }
 
-    /**
-     * Assert the parameter's name selects the tenant field.
-     */
     public function testParameterNameSelectsTheTenantField(): void
     {
         $tenant = $this->tenant('acme');
@@ -662,9 +659,6 @@ class TenantResolutionTest extends TestCase
         )->assertNotFound();
     }
 
-    /**
-     * Assert a parameter mapped to a custom field resolves and fills its placeholder.
-     */
     public function testResolvesAParameterMappedToACustomField(): void
     {
         $tenant = $this->tenant('acme');
@@ -682,9 +676,6 @@ class TenantResolutionTest extends TestCase
             ]);
     }
 
-    /**
-     * Assert a parameter resolves and fills by the field it is mapped to.
-     */
     public function testAParameterResolvesByTheFieldItIsMappedTo(): void
     {
         $tenant = $this->tenant('acme');
@@ -701,9 +692,6 @@ class TenantResolutionTest extends TestCase
             ]);
     }
 
-    /**
-     * Assert a parameter outside the configured map does not identify a tenant.
-     */
     public function testAnUnmappedParameterDoesNotIdentifyATenant(): void
     {
         $this->tenant('acme');
@@ -712,9 +700,6 @@ class TenantResolutionTest extends TestCase
             ->assertNotFound();
     }
 
-    /**
-     * Assert a route declaring two tenant parameters is rejected.
-     */
     public function testRejectsARouteWithTwoTenantParameters(): void
     {
         $tenant = $this->tenant('acme');
@@ -728,9 +713,6 @@ class TenantResolutionTest extends TestCase
         $this->get("http://central.test/acme/both/{$tenant->id}");
     }
 
-    /**
-     * Assert a parameter outside the configured map is not filled.
-     */
     public function testDoesNotFillAnUnmappedParameter(): void
     {
         $tenant = $this->tenant('acme');
@@ -746,9 +728,6 @@ class TenantResolutionTest extends TestCase
         );
     }
 
-    /**
-     * Assert a field that cannot be written into a URL fails with remediation.
-     */
     public function testRejectsANonSerializableTenantField(): void
     {
         $tenant = NonSerializableRouteTenant::create([
@@ -778,9 +757,6 @@ class TenantResolutionTest extends TestCase
         $this->get('http://central.test/opaque/payload');
     }
 
-    /**
-     * Assert a custom field cannot resolve the landlord tenant.
-     */
     #[Group('tenancy-security-invariant-landlord-surface-isolation')]
     public function testCustomFieldRefusesLandlordTenant(): void
     {

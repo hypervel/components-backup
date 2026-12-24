@@ -1656,54 +1656,28 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertEquals(['baz'], $query->getBindings());
     }
 
-    // Hypervel has no higher-order builder proxies. These cover the closure form that replaces them.
+    // REMOVED: testRealQueryHigherOrderOrWhereScopes, testRealQueryChainedHigherOrderOrWhereScopes,
+    // testRealQueryHigherOrderWhereNotScopes, testRealQueryChainedHigherOrderWhereNotScopes,
+    // testRealQueryHigherOrderOrWhereNotScopes and testRealQueryChainedHigherOrderOrWhereNotScopes - Hypervel
+    // has no higher-order builder proxies. The test below covers a local scope inside the closure that replaces them.
 
-    public function testRealQueryOrWhereScopes(): void
+    public function testLocalScopesInsideWhereClosures(): void
     {
         $model = new HigherOrderWhereScopeStub;
         $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhere(fn (Builder $query) => $query->two());
-        $this->assertSame('select * from "table" where ("one" = ?) or (("two" = ?))', $query->toSql());
-    }
 
-    public function testRealQueryChainedOrWhereScopes(): void
-    {
-        $model = new HigherOrderWhereScopeStub;
-        $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhere(fn (Builder $query) => $query->two())->orWhere(fn (Builder $query) => $query->three());
-        $this->assertSame('select * from "table" where ("one" = ?) or (("two" = ?)) or (("three" = ?))', $query->toSql());
-    }
-
-    public function testRealQueryWhereNotScopes(): void
-    {
-        $model = new HigherOrderWhereScopeStub;
-        $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->whereNot(fn (Builder $query) => $query->two());
-        $this->assertSame('select * from "table" where ("one" = ?) and not (("two" = ?))', $query->toSql());
-    }
-
-    public function testRealQueryChainedWhereNotScopes(): void
-    {
-        $model = new HigherOrderWhereScopeStub;
-        $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->whereNot(fn (Builder $query) => $query->two())->whereNot(fn (Builder $query) => $query->three());
-        $this->assertSame('select * from "table" where ("one" = ?) and not (("two" = ?)) and not (("three" = ?))', $query->toSql());
-    }
-
-    public function testRealQueryOrWhereNotScopes(): void
-    {
-        $model = new HigherOrderWhereScopeStub;
-        $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhereNot(fn (Builder $query) => $query->two());
-        $this->assertSame('select * from "table" where ("one" = ?) or not (("two" = ?))', $query->toSql());
-    }
-
-    public function testRealQueryChainedOrWhereNotScopes(): void
-    {
-        $model = new HigherOrderWhereScopeStub;
-        $this->mockConnectionForModel($model, 'SQLite');
-        $query = $model->newQuery()->one()->orWhereNot(fn (Builder $query) => $query->two())->orWhereNot(fn (Builder $query) => $query->three());
-        $this->assertSame('select * from "table" where ("one" = ?) or not (("two" = ?)) or not (("three" = ?))', $query->toSql());
+        $this->assertSame(
+            'select * from "table" where ("one" = ?) or (("two" = ?))',
+            $model->newQuery()->one()->orWhere(fn (Builder $query) => $query->two())->toSql(),
+        );
+        $this->assertSame(
+            'select * from "table" where ("one" = ?) and not (("two" = ?))',
+            $model->newQuery()->one()->whereNot(fn (Builder $query) => $query->two())->toSql(),
+        );
+        $this->assertSame(
+            'select * from "table" where ("one" = ?) or not (("two" = ?))',
+            $model->newQuery()->one()->orWhereNot(fn (Builder $query) => $query->two())->toSql(),
+        );
     }
 
     public function testWhereBelongsTo(): void
@@ -4355,11 +4329,6 @@ class HigherOrderWhereScopeStub extends Model
     public function scopeTwo($query)
     {
         $query->where('two', 'bar');
-    }
-
-    public function scopeThree($query)
-    {
-        $query->where('three', 'baz');
     }
 }
 

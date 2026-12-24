@@ -132,9 +132,6 @@ class TenantUrlGeneratorTest extends TestCase
         );
     }
 
-    /**
-     * Assert explicit tenant routes accept a route name enum and a single parameter value.
-     */
     public function testAcceptsRouteNameEnumsAndSingleParameters(): void
     {
         $tenant = $this->tenant('acme');
@@ -241,9 +238,6 @@ class TenantUrlGeneratorTest extends TestCase
         }
     }
 
-    /**
-     * Assert ambient path routes support the virtual short-key field.
-     */
     public function testGeneratesAmbientShortKeyRoutesOutsideHttp(): void
     {
         $tenant = $this->tenant('acme');
@@ -279,9 +273,6 @@ class TenantUrlGeneratorTest extends TestCase
         }
     }
 
-    /**
-     * Assert path tenant parameters use the field the route's parameter names.
-     */
     public function testFillsPathTenantParametersFromTheTargetTenant(): void
     {
         $tenant = $this->tenant('acme');

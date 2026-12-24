@@ -59,7 +59,6 @@ class Parameter
         foreach ($declared as $member) {
             $name = $member instanceof ReflectionNamedType ? $member->getName() : null;
 
-            // An enum parameter takes one of its case values.
             if ($name !== null && is_a($name, BackedEnum::class, true)) {
                 foreach ($name::cases() as $case) {
                     $literal = json_encode($case->value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

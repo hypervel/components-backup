@@ -12,23 +12,12 @@ use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Route;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Testbench\Attributes\WithConfig;
-use Hypervel\Testbench\Concerns\InteractsWithPublishedFiles;
 use Hypervel\Testbench\TestCase;
-use LogicException;
-use PHPUnit\Framework\Attributes\TestWith;
-
-use function sprintf;
 
 #[WithConfig('app.key', 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF')]
 #[WithConfig('database.default', 'testing')]
 class ImplicitModelRouteBindingTest extends TestCase
 {
-    use InteractsWithPublishedFiles;
-
-    protected $files = [
-        'routes/testbench.php',
-    ];
-
     protected function defineDatabaseMigrations(): void
     {
         Schema::create('users', function (Blueprint $table) {
@@ -67,7 +56,9 @@ class ImplicitModelRouteBindingTest extends TestCase
     }
 
     // REMOVED: every upstream test in this file - Hypervel has no route model binding, scoped bindings,
-    // withTrashed() on a route or {parameter:field}. The tests below cover what replaces them.
+    // withTrashed() on a route or {parameter:field}. The tests below cover what replaces them. The values a
+    // typed parameter accepts and the rejected model parameter are in RouteActionParametersTest, and the
+    // rejected binding field is in RoutingRouteTest.
 
     public function testAnActionQueriesForTheModelItsRouteNames(): void
     {
@@ -112,117 +103,6 @@ class ImplicitModelRouteBindingTest extends TestCase
         $this->getJson('/comment/not-a-uuid')->assertNotFound();
         $this->getJson("/tag/{$tag->id}")->assertOk()->assertJson(['id' => $tag->id]);
         $this->getJson('/tag/not-a-ulid')->assertNotFound();
-    }
-
-    #[TestWith(['abc'])]
-    #[TestWith(['01'])]
-    #[TestWith(['+1'])]
-    #[TestWith(['1.5'])]
-    #[TestWith(['9223372036854775808'])]
-    public function testARouteValueThatIsNotAWholeNumberIsNotFoundForAnIntParameter(string $value): void
-    {
-        Route::get('/closure/{id}', fn (int $id) => ['id' => $id]);
-        Route::get('/controller/{id}', [ImplicitBindingController::class, 'show']);
-        Route::get('/page/{page?}', fn (int $page = 1) => ['page' => $page]);
-
-        $this->getJson('/closure/12')->assertOk()->assertExactJson(['id' => 12]);
-        $this->getJson("/closure/{$value}")->assertNotFound();
-
-        $this->getJson('/controller/12')->assertOk()->assertExactJson(['id' => 12]);
-        $this->getJson("/controller/{$value}")->assertNotFound();
-
-        $this->getJson('/page')->assertOk()->assertExactJson(['page' => 1]);
-        $this->getJson('/page/2')->assertOk()->assertExactJson(['page' => 2]);
-        $this->getJson("/page/{$value}")->assertNotFound();
-    }
-
-    #[TestWith(['abc'])]
-    #[TestWith(['01.5'])]
-    #[TestWith(['+1.5'])]
-    #[TestWith(['1.'])]
-    #[TestWith(['.5'])]
-    #[TestWith(['1e3'])]
-    public function testARouteValueThatIsNotAPlainNumberIsNotFoundForAFloatParameter(string $value): void
-    {
-        Route::get('/price/{price}', fn (float $price) => ['price' => $price]);
-        Route::get('/rate/{rate?}', fn (?float $rate = null) => ['rate' => $rate]);
-
-        $this->getJson('/price/12.50')->assertOk()->assertExactJson(['price' => 12.5]);
-        $this->getJson('/price/-3')->assertOk()->assertExactJson(['price' => -3]);
-        $this->getJson("/price/{$value}")->assertNotFound();
-
-        $this->getJson('/rate')->assertOk()->assertExactJson(['rate' => null]);
-        $this->getJson("/rate/{$value}")->assertNotFound();
-    }
-
-    #[TestWith(['true'])]
-    #[TestWith(['false'])]
-    #[TestWith(['yes'])]
-    #[TestWith(['2'])]
-    #[TestWith(['01'])]
-    public function testARouteValueThatIsNotOneOrZeroIsNotFoundForABoolParameter(string $value): void
-    {
-        Route::get('/active/{active}', fn (bool $active) => ['active' => $active]);
-
-        $this->getJson('/active/1')->assertOk()->assertExactJson(['active' => true]);
-        $this->getJson('/active/0')->assertOk()->assertExactJson(['active' => false]);
-        $this->getJson("/active/{$value}")->assertNotFound();
-    }
-
-    public function testAModelTypedClosureParameterIsRejected(): void
-    {
-        Route::get('/user/{user}', fn (ImplicitBindingUser $user) => $user); // @phpstan-ignore hypervel.routeModelParameter (The test checks that the action is rejected.)
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage(sprintf(
-            'Route model binding is not supported, so [a route closure] cannot take the model [%s] as $user. Take the route value and query for the model, as in ImplicitBindingUser::query()->find($id) ?? abort(404).',
-            ImplicitBindingUser::class,
-        ));
-
-        $this->withoutExceptionHandling()->get('/user/1');
-    }
-
-    public function testAModelTypedControllerParameterIsRejected(): void
-    {
-        Route::get('/user/{user}', [ImplicitBindingController::class, 'bound']); // @phpstan-ignore hypervel.routeModelParameter (The test checks that the action is rejected.)
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage(sprintf(
-            'Route model binding is not supported, so [%s::bound()] cannot take the model [%s] as $user.',
-            ImplicitBindingController::class,
-            ImplicitBindingUser::class,
-        ));
-
-        $this->withoutExceptionHandling()->get('/user/1');
-    }
-
-    public function testAParameterWithABindingFieldIsRejected(): void
-    {
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The route [comment/{comment:slug}] uses the parameter [{comment:slug}], but route model binding is not supported. Write {comment} and query by [slug] in the controller.');
-
-        Route::get('/comment/{comment:slug}', fn (string $comment) => $comment);
-    }
-}
-
-class ImplicitBindingController
-{
-    /**
-     * Return the route value the action received.
-     *
-     * @return array{id: int}
-     */
-    public function show(int $id): array
-    {
-        return ['id' => $id];
-    }
-
-    /**
-     * Take a model where a route value is expected.
-     */
-    public function bound(ImplicitBindingUser $user): ImplicitBindingUser
-    {
-        return $user;
     }
 }
 

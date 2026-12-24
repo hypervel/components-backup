@@ -475,9 +475,6 @@ class TenantModelTest extends TestCase
         $this->assertDatabaseMissing('tenants', ['id' => $tenant->id]);
     }
 
-    /**
-     * Assert root touches remain protected bulk operations.
-     */
     public function testTenantRootRejectsTouch(): void
     {
         $tenant = $this->tenant('acme');
@@ -965,8 +962,6 @@ class TenantModelTest extends TestCase
     }
 
     /**
-     * Assert creators run without model events remain deliberate privileged escape paths.
-     *
      * @param class-string<Model> $model
      */
     #[DataProvider('quietCreatorProvider')]
@@ -1026,9 +1021,6 @@ class TenantModelTest extends TestCase
         ];
     }
 
-    /**
-     * Assert touches remain scoped to the current tenant.
-     */
     public function testScopedTouchUpdatesOnlyCurrentTenant(): void
     {
         $tenant = $this->tenant('acme');
