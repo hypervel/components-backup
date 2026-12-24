@@ -19,10 +19,10 @@ class PruneCommandTest extends FeatureTestCase
     {
         $live = ClientSession::factory()->create();
         $live->client()->getResults()->forceFill(['backchannel_logout_uri' => 'https://app.example/logout'])->save();
-        ClientSession::factory()->count(101)->create([
+        ClientSession::factory()->count(101)->state([
             'client_id' => $live->client_id,
             'expires_at' => Date::now()->subMinute(),
-        ]);
+        ])->createMany();
         Bus::fake();
         DB::enableQueryLog();
 

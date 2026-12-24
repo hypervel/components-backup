@@ -36,7 +36,7 @@ class JsonApiCollectionTest extends TestCase
 {
     public function testItCanGenerateJsonApiResponse(): void
     {
-        $users = User::factory()->times(5)->create();
+        $users = User::factory()->count(5)->createMany();
 
         $this->getJson('/users')
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -55,7 +55,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testItCanGenerateJsonApiResponseWithSparseFieldsets(): void
     {
-        $users = User::factory()->times(5)->create();
+        $users = User::factory()->count(5)->createMany();
 
         $this->getJson('/users/?' . http_build_query(['fields' => ['users' => 'name']]))
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -73,7 +73,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testItCanGenerateJsonApiResponseWithEmptyRelationshipsUsingSparseIncluded(): void
     {
-        $users = User::factory()->times(5)->create();
+        $users = User::factory()->count(5)->createMany();
 
         $this->getJson('/users/?' . http_build_query(['include' => 'posts']))
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -97,7 +97,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testItCanGenerateJsonApiResponseWithRelationshipsUsingSparseIncluded(): void
     {
-        $users = User::factory()->times(4)->create();
+        $users = User::factory()->count(4)->createMany();
         $user = User::factory()->create();
 
         $profile = Profile::factory()->create([
@@ -113,9 +113,9 @@ class JsonApiCollectionTest extends TestCase
         $user->teams()->attach($team, ['role' => 'Admin']);
         $user->teams()->attach($team, ['role' => 'Member']);
 
-        $posts = Post::factory()->times(2)->create([
+        $posts = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $this->expectsDatabaseQueryCount(5);
 
@@ -209,7 +209,7 @@ class JsonApiCollectionTest extends TestCase
     #[TestWith([0])]
     public function testItIncludesIdenticalBelongsToManyResourcesOnce(int $identifier): void
     {
-        $users = User::factory()->times(2)->create();
+        $users = User::factory()->count(2)->createMany();
 
         $team = Team::factory()->create([
             'id' => $identifier,
@@ -236,7 +236,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testItIncludesIdenticalBelongsToManyResourcesWithLazyAttributesOnce(): void
     {
-        $users = User::factory()->times(2)->create();
+        $users = User::factory()->count(2)->createMany();
 
         $team = Team::factory()->create([
             'name' => 'Hypervel Team',
@@ -266,7 +266,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testIncludedResourceSharedByPrimaryResourcesResolvesItsAttributesOnce(): void
     {
-        $users = User::factory()->times(3)->create();
+        $users = User::factory()->count(3)->createMany();
         $team = Team::factory()->create(['name' => 'Hypervel Team']);
 
         $users->each(function (User $user) use ($team): void {
@@ -291,7 +291,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testIdentifierMetadataPreservesEachAssociationWhenIncludedResourcesMerge(): void
     {
-        [$administrator, $member] = User::factory()->count(2)->create();
+        [$administrator, $member] = User::factory()->count(2)->createMany();
         $team = Team::factory()->create(['name' => 'Hypervel Team']);
         $administrator->teams()->attach($team, ['role' => 'Admin']);
         $member->teams()->attach($team, ['role' => 'Member']);
@@ -441,7 +441,7 @@ class JsonApiCollectionTest extends TestCase
 
     public function testItEagerLoadsIncludesForAllResourcesAtOnce(): void
     {
-        $users = User::factory()->times(3)->create();
+        $users = User::factory()->count(3)->createMany();
 
         foreach ($users as $user) {
             Profile::factory()->create(['user_id' => $user->getKey()]);
@@ -485,12 +485,12 @@ class JsonApiCollectionTest extends TestCase
     #[TestWith([true])]
     public function testNestedRelationshipsAreBatchedAcrossThePageWithoutReorderingIncludedResources(bool $includeProfile): void
     {
-        $users = User::factory()->count(5)->create();
+        $users = User::factory()->count(5)->createMany();
         $expectedIncluded = [];
         $profiles = [];
 
         foreach ($users as $user) {
-            $posts = Post::factory()->count(2)->create(['user_id' => $user->getKey()]);
+            $posts = Post::factory()->count(2)->state(['user_id' => $user->getKey()])->createMany();
             $comments = $posts->map(fn (Post $post): Comment => Comment::factory()->create([
                 'content' => 'public',
                 'post_id' => $post->getKey(),

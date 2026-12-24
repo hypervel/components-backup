@@ -110,7 +110,7 @@ class RelationConnectionsTest extends TestCase
         $this->withToken($result->accessToken)->get('/passport-user')->assertOk()->assertSee('User');
         $this->assertSame($owned->id, $clients->findActive($owned->id)->id);
 
-        $loaded = $user->fresh()->load('tokens.client', 'oauthApps');
+        $loaded = $user->fresh()->load(['tokens.client', 'oauthApps']);
         $this->assertSame([$result->token->id], $loaded->tokens->modelKeys());
         $this->assertSame($personal->id, $loaded->tokens->sole()->client->id);
         $this->assertSame([$owned->id], $loaded->oauthApps->modelKeys());

@@ -535,7 +535,7 @@ class InstallCommandTest extends TestCase
         $this->assertStringContainsString(sprintf('namespace %sDatabase\Seeders;', $namespace), $seeder);
         $this->assertStringContainsString(sprintf('use %sDatabase\Factories\UserFactory;', $namespace), $seeder);
         $this->assertStringContainsString('class DatabaseSeeder extends Seeder', $seeder);
-        $this->assertStringContainsString('// UserFactory::new()->times(10)->create();', $seeder);
+        $this->assertStringContainsString('// UserFactory::new()->count(10)->createMany();', $seeder);
         $this->assertStringContainsString('UserFactory::new()->create([', $seeder);
     }
 

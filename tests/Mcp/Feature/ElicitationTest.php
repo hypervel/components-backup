@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Mcp\Feature\ElicitationTest;
 
 use Generator;
-use Hypervel\Auth\GenericUser;
 use Hypervel\Contracts\JsonSchema\JsonSchema;
+use Hypervel\Foundation\Auth\User;
 use Hypervel\Mcp\Enums\ClientCapability;
 use Hypervel\Mcp\Enums\ElicitationAction;
 use Hypervel\Mcp\Enums\ErrorCode;
@@ -26,6 +26,8 @@ use Hypervel\Mcp\Server\Tool;
 use Hypervel\Mcp\Transport\JsonRpcRequest;
 use Hypervel\Mcp\Transport\JsonRpcResponse;
 use Hypervel\Passport\AccessToken;
+use Hypervel\Passport\Contracts\OAuthenticatable;
+use Hypervel\Passport\HasApiTokens;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Tests\Mcp\Fixtures\ArrayTransport;
 use Hypervel\Tests\Mcp\Fixtures\ExampleServer;
@@ -1491,15 +1493,9 @@ class ElicitationTest extends TestCase
 
     public function testBindsTheRequestStateToTheOAuthClient(): void
     {
-        $userWithClient = fn (string $clientId): GenericUser => new class(['id' => 1, 'client' => $clientId]) extends GenericUser {
-            /**
-             * Return the OAuth token carrying the client identifier.
-             */
-            public function token(): AccessToken
-            {
-                return new AccessToken(['oauth_client_id' => $this->client]);
-            }
-        };
+        $userWithClient = fn (string $clientId): OAuthenticatable => (new class extends User implements OAuthenticatable {
+            use HasApiTokens;
+        })->forceFill(['id' => 1])->withAccessToken(new AccessToken(['oauth_client_id' => $clientId]));
 
         $params = ['name' => 'elicitation-tool'];
 

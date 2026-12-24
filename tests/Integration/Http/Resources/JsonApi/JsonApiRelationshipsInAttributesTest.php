@@ -119,7 +119,7 @@ class JsonApiRelationshipsInAttributesTest extends TestCase
      */
     protected function createPostsWithComments(): array
     {
-        return User::factory()->times(2)->create()->map(function ($user) {
+        return User::factory()->count(2)->createMany()->map(function ($user) {
             $post = Post::factory()->create(['user_id' => $user->getKey()]);
 
             Comment::factory()->create(['post_id' => $post->getKey(), 'content' => 'secret comment']);

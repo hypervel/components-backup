@@ -47,7 +47,7 @@ class EloquentRelationshipTest extends TestCase
 
             $service = RelationshipClickHouseService::create(['id' => 'api', 'name' => 'API']);
             $events = RelationshipClickHouseEvent::factory()->count(2)->for($service, 'service')
-                ->sequence(['id' => 'first'], ['id' => 'second'])->create();
+                ->sequence(['id' => 'first'], ['id' => 'second'])->createMany();
 
             $this->assertSame(['first', 'second'], $events->modelKeys());
             $this->assertSame(['first', 'second'], $created);

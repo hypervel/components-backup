@@ -7,7 +7,6 @@ namespace Hypervel\Scout\Engines;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Builder;
 use Hypervel\Scout\Contracts\SearchableInterface;
 use Hypervel\Scout\Engines\Concerns\ConstrainsSearchableFields;
@@ -19,8 +18,6 @@ use function array_flip;
 use function array_values;
 use function call_user_func;
 use function count;
-use function get_class;
-use function in_array;
 use function is_array;
 use function is_scalar;
 use function json_encode;
@@ -201,10 +198,6 @@ class CollectionEngine extends Engine
     /**
      * Ensure that soft delete handling is properly applied to the query.
      *
-     * The withTrashed/onlyTrashed/withoutTrashed methods are added dynamically
-     * by SoftDeletingScope. We guard these calls with runtime checks for SoftDeletes
-     * usage, making them safe but not statically analyzable.
-     *
      * @template TModel of Model
      *
      * @param Builder<*> $builder
@@ -216,19 +209,14 @@ class CollectionEngine extends Engine
         $softDeleteWhere = collect($builder->wheres)->firstWhere('field', '__soft_deleted');
 
         if ($softDeleteWhere !== null && $softDeleteWhere['value'] === 0) {
-            /* @phpstan-ignore method.notFound (SoftDeletingScope adds this method) */
             return $query->withoutTrashed();
         }
 
         if ($softDeleteWhere !== null && $softDeleteWhere['value'] === 1) {
-            /* @phpstan-ignore method.notFound (SoftDeletingScope adds this method) */
             return $query->onlyTrashed();
         }
 
-        if (in_array(SoftDeletes::class, class_uses_recursive(get_class($builder->model)), true)
-            && config()->boolean('scout.soft_delete')
-        ) {
-            /* @phpstan-ignore method.notFound (SoftDeletingScope adds this method) */
+        if ($builder->model::isSoftDeletable() && config()->boolean('scout.soft_delete')) {
             return $query->withTrashed();
         }
 

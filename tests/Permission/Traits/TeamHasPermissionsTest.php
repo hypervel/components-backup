@@ -91,11 +91,11 @@ class TeamHasPermissionsTest extends HasPermissionsTest
         $this->testUser->givePermissionTo('edit-blog');
 
         setPermissionsTeamId(1);
-        $this->testUser->load('roles', 'permissions');
+        $this->testUser->load(['roles', 'permissions']);
         $this->assertSame(['edit-articles', 'edit-news'], $this->testUser->getAllPermissions()->pluck('name')->sort()->values()->all());
 
         setPermissionsTeamId(2);
-        $this->testUser->load('roles', 'permissions');
+        $this->testUser->load(['roles', 'permissions']);
         $this->assertSame(['edit-articles', 'edit-blog'], $this->testUser->getAllPermissions()->pluck('name')->sort()->values()->all());
     }
 

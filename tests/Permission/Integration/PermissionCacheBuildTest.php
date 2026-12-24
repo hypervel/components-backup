@@ -97,25 +97,6 @@ class RoleWithCustomHydration extends RoleModel
 
 class PermissionCacheBuildTest extends TestCase
 {
-    /**
-     * @var array<int, array{class-string<Model>, string}>
-     */
-    private array $registeredScopes = [];
-
-    protected function tearDown(): void
-    {
-        $scopes = Model::getAllGlobalScopes();
-
-        foreach ($this->registeredScopes as [$model, $name]) {
-            unset($scopes[$model][$name]);
-        }
-
-        Model::setAllGlobalScopes($scopes);
-        $this->registeredScopes = [];
-
-        parent::tearDown();
-    }
-
     public function testItBuildsTheSameCacheAsEagerLoadingTheRoles(): void
     {
         $this->seedLinks();
@@ -431,15 +412,13 @@ class PermissionCacheBuildTest extends TestCase
     }
 
     /**
-     * Register a global scope on the bound model class and track it for teardown.
+     * Register a global scope on the bound model class. Model::flushState() removes it after the test.
      */
     private function addScope(string $contract, string $name, Closure $scope): void
     {
         /** @var class-string<Model> $model */
         $model = $this->app->make($contract)::class;
         $model::addGlobalScope($name, $scope);
-
-        $this->registeredScopes[] = [$model, $name];
     }
 
     /**

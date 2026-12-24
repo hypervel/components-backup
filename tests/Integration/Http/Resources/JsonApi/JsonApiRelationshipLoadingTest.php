@@ -24,7 +24,7 @@ class JsonApiRelationshipLoadingTest extends TestCase
 {
     public function testNestedLoaderRetainsParentWhenResourceNeedsConstructorArguments(): void
     {
-        $users = User::factory()->count(2)->create();
+        $users = User::factory()->count(2)->createMany();
         foreach ($users as $user) {
             foreach (['published', 'draft'] as $content) {
                 $post = Post::factory()->create(['user_id' => $user->getKey()]);
@@ -83,7 +83,7 @@ class JsonApiRelationshipLoadingTest extends TestCase
 
     public function testCollectionHookConstrainsLoadingBeforeLinkageAndAttributes(): void
     {
-        $users = User::factory()->count(2)->create();
+        $users = User::factory()->count(2)->createMany();
         foreach ($users as $user) {
             Comment::factory()->create(['user_id' => $user->getKey(), 'content' => 'public']);
             Comment::factory()->create(['user_id' => $user->getKey(), 'content' => 'private']);
@@ -160,7 +160,7 @@ class JsonApiRelationshipLoadingTest extends TestCase
 
     public function testCollectionPreservesResourceLoaderCallOrder(): void
     {
-        $users = User::factory()->count(2)->create();
+        $users = User::factory()->count(2)->createMany();
         foreach ($users as $user) {
             $post = Post::factory()->create(['user_id' => $user->getKey()]);
             Comment::factory()->create(['user_id' => $user->getKey(), 'post_id' => $post->getKey()]);

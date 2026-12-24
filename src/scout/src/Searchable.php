@@ -75,8 +75,6 @@ trait Searchable
      */
     public static function bootSearchable(): void
     {
-        static::addGlobalScope(new SearchableScope);
-
         static::whenBooted(function (): void {
             static::observe(ModelObserver::class);
 
@@ -85,13 +83,58 @@ trait Searchable
     }
 
     /**
-     * Register the searchable macros on collections.
+     * Register the searchable macros on collections, Eloquent builders and through relations.
      *
      * These macros persist for the worker lifetime and affect every subsequent request.
      */
     #[BootOnly]
     public function registerSearchableMacros(): void
     {
+        EloquentBuilder::macro('searchable', function (?int $chunk = null): void {
+            /** @var EloquentBuilder<Model> $this */
+            /** @var Model&SearchableInterface $model */
+            $model = $this->getModel();
+            $scoutKeyName = $model->getScoutKeyName();
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.searchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (Collection $models): void {
+                /** @var Collection<int, Model> $models */
+                $searchableModels = $models->filter(function (Model $model): bool {
+                    /** @var Model&SearchableInterface $model */
+                    return $model->shouldBeSearchable();
+                });
+
+                // @phpstan-ignore method.notFound (searchable() macro is registered by the Searchable trait)
+                $searchableModels->searchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsImported::class)) {
+                    $events->dispatch(new ModelsImported($models));
+                }
+
+                Scout::reportImportProgress($models);
+            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
+        });
+
+        EloquentBuilder::macro('unsearchable', function (?int $chunk = null): void {
+            /** @var EloquentBuilder<Model> $this */
+            /** @var Model&SearchableInterface $model */
+            $model = $this->getModel();
+            $scoutKeyName = $model->getScoutKeyName();
+            $chunkSize = $chunk ?? config()->integer('scout.chunk.unsearchable', Scout::DEFAULT_CHUNK_SIZE);
+
+            $this->chunkById($chunkSize, function (Collection $models): void {
+                /** @var Collection<int, Model> $models */
+                // @phpstan-ignore method.notFound (unsearchable() macro is registered by the Searchable trait)
+                $models->unsearchable();
+
+                $events = Container::getInstance()->make(Dispatcher::class);
+                if ($events->hasListeners(ModelsFlushed::class)) {
+                    $events->dispatch(new ModelsFlushed($models));
+                }
+            }, $this->qualifyColumn($scoutKeyName), $scoutKeyName);
+        });
+
         BaseCollection::macro('searchable', function () {
             if ($this->isEmpty()) {
                 return;

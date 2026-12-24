@@ -11,7 +11,6 @@ use Hypervel\Contracts\Pagination\Paginator as PaginatorContract;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Pool\PoolManager;
 use Hypervel\Scout\Attributes\SearchUsingFullText;
 use Hypervel\Scout\Attributes\SearchUsingPrefix;
@@ -45,7 +44,6 @@ use function blank;
 use function call_user_func;
 use function count;
 use function filter_var;
-use function get_class;
 use function implode;
 use function in_array;
 use function json_encode;
@@ -742,23 +740,14 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
         $softDeleteWhere = collect($builder->wheres)->firstWhere('field', '__soft_deleted');
 
         if ($softDeleteWhere !== null && $softDeleteWhere['value'] === 0) {
-            /* @phpstan-ignore method.notFound (SoftDeletes adds this method via global scope) */
             return $query->withoutTrashed();
         }
 
         if ($softDeleteWhere !== null && $softDeleteWhere['value'] === 1) {
-            /* @phpstan-ignore method.notFound (SoftDeletes adds this method via global scope) */
             return $query->onlyTrashed();
         }
 
-        $usesSoftDeletes = in_array(
-            SoftDeletes::class,
-            class_uses_recursive(get_class($builder->model)),
-            true
-        );
-
-        if ($usesSoftDeletes && config()->boolean('scout.soft_delete')) {
-            /* @phpstan-ignore method.notFound (SoftDeletes adds this method via global scope) */
+        if ($builder->model::isSoftDeletable() && config()->boolean('scout.soft_delete')) {
             return $query->withTrashed();
         }
 

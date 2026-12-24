@@ -34,7 +34,7 @@ afterQuery aggregate applyAfterQueryCallbacks applyBeforeQueryCallbacks average 
 chunk chunkById chunkByIdDesc chunkMap cleanBindings clone cloneWithout cloneWithoutBindings copyFromClause
 count crossJoin crossJoinSub cursor cursorPaginate dd ddRawSql decrement
 decrementEach delete distinct doesntExist doesntExistOr dump dumpRawSql
-each eachById ensureLimitedIterationOrdersById exists existsOr explain fetchUsing find findOr
+each eachById ensureLimitedIterationOrdersById exists existsOr explain fetchUsing find
 first firstOrFail flushMacros flushState forNestedWhere forPage forPageAfterId forPageBeforeId
 forceIndex from fromRaw fromSub get getBindings getColumns getConnection
 getCountForPagination getDefaultSelectColumn getForModels getFromAlias getGrammar getKeysetOutputColumn getLimit getOffset getProcessor getRawBindings groupBy groupByRaw
@@ -66,26 +66,26 @@ whereTodayOrAfter whereTodayOrBefore whereValueBetween whereValueNotBetween wher
 METHODS;
 
     private const string ELOQUENT_BUILDER_PUBLIC_METHODS = <<<'METHODS'
-__call __callStatic __clone __construct __get afterQuery applyAfterQueryCallbacks applyForceDeleteScopes applyScopeCallback applyScopes
-asArray baseSole chunk chunkById chunkByIdDesc chunkForArrayReader chunkMap clone cloneWithout cloneWithoutBindings create createOrFirst
+__call __callStatic __clone __construct afterQuery applyAfterQueryCallbacks applyForceDeleteScopes applyScopeCallback applyScopes
+asArray baseSole chunk chunkById chunkByIdDesc chunkForArrayReader chunkMap clone cloneWithout cloneWithoutBindings create createOrFirst createOrRestore
 createQuietly cursor cursorPaginate decrement decrementEach delete doesntHave doesntHaveMorph
-each eachById eagerLoadArguments eagerLoadRelations ensureCanCreateOrFirst except fillAndInsert fillAndInsertGetId fillAndInsertOrIgnore fillForInsert
-find findMany findOr findOrFail findOrNew findSole first firstOr
+each eachById ensureOneRelationArgument eagerLoadRelations ensureCanCreateOrFirst fillAndInsert fillAndInsertGetId fillAndInsertOrIgnore fillForInsert
+find findMany findManyOrFail findOrFail first
 firstOrCreate firstOrFail firstOrNew firstWhere flushState forceCreate forceCreateQuietly forceDelete
-fromQuery get getEagerLoads getForArrayReader getGlobalMacro getLimit getMacro getModel getModels
-getOffset getQuery getRelation getSourceName has hasGlobalMacro hasMacro hasMorph hasNamedScope
+fromQuery get getEagerLoads getForArrayReader getGlobalMacro getLimit getModel getModels
+getOffset getQuery getRelation getSourceName has hasGlobalMacro hasMorph hasNamedScope
 hydrate increment incrementEach incrementOrCreate latest lazy lazyById lazyByIdDesc
-make mergeConstraintsFrom modelKeys newModelInstance newQuery oldest onClone onDelete orDoesntHave orDoesntHaveMorph
+make mergeConstraintsFrom modelKeys newModelInstance newQuery oldest onlyTrashed onClone orDoesntHave orDoesntHaveMorph
 orHas orHasMorph orWhere orWhereAttachedTo orWhereBelongsTo orWhereDoesntHave orWhereDoesntHaveMorph orWhereDoesntHaveRelation
 orWhereHas orWhereHasMorph orWhereKey orWhereKeyNot orWhereMorphDoesntHaveRelation orWhereMorphRelation orWhereMorphedTo orWhereNot orWhereNotMorphedTo orWhereRelation
-orderedChunkById paginate pipe pluck qualifyColumn qualifyColumns removedScopes scopes
+orderedChunkById paginate pipe pluck qualifyColumn qualifyColumns removedScopes restore restoreOrCreate
 setEagerLoads setModel setQuery simplePaginate sole soleValue tap toBase
 touch unless update updateFrom updateOrCreate upsert value valueOrFail when
 where whereAttachedTo whereBelongsTo whereDoesntHave whereDoesntHaveMorph whereDoesntHaveRelation whereHas whereHasMorph
 whereKey whereKeyNot whereMorphDoesntHaveRelation whereMorphRelation whereMorphedTo whereNot whereNotMorphedTo whereRelation
 with withAggregate withAttributes withAvg withCasts withCount withExists withGlobalScope withJoined
-withMax withMin withOnly withSavepointIfNeeded withSum withWhereHas withWhereRelation without
-withoutEagerLoad withoutEagerLoads withoutGlobalScope withoutGlobalScopes withoutGlobalScopesExcept
+withMax withMin withOnly withSavepointIfNeeded withSum withTrashed withWhereHas withWhereRelation without
+withoutEagerLoad withoutEagerLoads withoutGlobalScope withoutGlobalScopes withoutGlobalScopesExcept withoutTrashed
 METHODS;
 
     private const string NESTED_SET_QUERY_BUILDER_PUBLIC_METHODS = <<<'METHODS'
@@ -161,12 +161,15 @@ METHODS;
     private const array ELOQUENT_FUNNEL_MUTATIONS = [
         'create',
         'createOrFirst',
+        'createOrRestore',
         'fillAndInsert',
         'fillAndInsertGetId',
         'fillAndInsertOrIgnore',
         'firstOrCreate',
         'forceCreate',
         'incrementOrCreate',
+        'restore',
+        'restoreOrCreate',
         'updateOrCreate',
     ];
 

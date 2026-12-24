@@ -209,7 +209,6 @@ class Permission extends Model implements PermissionContract
             $query = static::query();
 
             if (static::isSoftDeletable()) {
-                // @phpstan-ignore method.notFound (SoftDeletingScope adds this method)
                 return $query->createOrRestore($attributes);
             }
 

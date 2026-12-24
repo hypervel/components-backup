@@ -225,7 +225,7 @@ class CacheTest extends TestCase
     {
         $this->testUserRole->givePermissionTo(['edit-articles', 'edit-news', 'Edit News']);
         $this->testUser->assignRole('testRole');
-        $this->testUser->loadMissing('roles', 'permissions');
+        $this->testUser->loadMissing(['roles', 'permissions']);
 
         // assignRole() loaded the catalog to find the role by name, so the first check is cached too.
         $this->resetQueryCount();
@@ -310,7 +310,7 @@ class CacheTest extends TestCase
         $this->app->make(Permission::class)->create(['name' => 'web']);
         $this->testUserRole->givePermissionTo(['edit-articles', 'web']);
         $this->testUser->assignRole('testRole');
-        $this->testUser->loadMissing('roles', 'permissions');
+        $this->testUser->loadMissing(['roles', 'permissions']);
 
         // assignRole() loaded the catalog to find the role by name.
         $this->resetQueryCount();
@@ -328,7 +328,7 @@ class CacheTest extends TestCase
     {
         $this->testUserRole->givePermissionTo($expected = ['edit-articles', 'edit-news']);
         $this->testUser->assignRole('testRole');
-        $this->testUser->loadMissing('roles.permissions', 'permissions');
+        $this->testUser->loadMissing(['roles.permissions', 'permissions']);
 
         // assignRole() loaded the catalog to find the role by name.
         $this->resetQueryCount();

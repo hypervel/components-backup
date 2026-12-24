@@ -135,9 +135,9 @@ class JsonApiResourceTest extends TestCase
         $user->teams()->attach($team, ['role' => 'Admin']);
         $user->teams()->attach($team, ['role' => 'Member']);
 
-        $posts = Post::factory()->times(2)->create([
+        $posts = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $this->getJson("/users/{$user->getKey()}?" . http_build_query(['include' => 'profile,posts,teams']))
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -213,9 +213,9 @@ class JsonApiResourceTest extends TestCase
 
         $user = User::factory()->create();
 
-        [$post1, $post2] = Post::factory()->times(2)->create([
+        [$post1, $post2] = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $this->getJson('/posts?' . http_build_query(['include' => 'author', 'fields' => ['authors' => 'name']]))
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -301,9 +301,9 @@ class JsonApiResourceTest extends TestCase
             'timezone' => 'America/Chicago',
         ]);
 
-        [$post1, $post2] = Post::factory()->times(2)->create([
+        [$post1, $post2] = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $comment = Comment::factory()->create([
             'post_id' => $post1->getKey(),
@@ -498,7 +498,7 @@ class JsonApiResourceTest extends TestCase
     {
         $root = User::factory()->create();
         $author = User::factory()->create();
-        [$firstPost, $secondPost] = Post::factory()->count(2)->create(['user_id' => $author->getKey()]);
+        [$firstPost, $secondPost] = Post::factory()->count(2)->state(['user_id' => $author->getKey()])->createMany();
         $profile = Profile::factory()->create(['user_id' => $author->getKey()]);
         $root->setRelation('author', $author)->setRelation('editor', $author);
         $first = new RelationshipStateUserResource($author);
@@ -517,7 +517,7 @@ class JsonApiResourceTest extends TestCase
         }
 
         if (! $requested) {
-            $author->load('posts', 'profile');
+            $author->load(['posts', 'profile']);
 
             if ($newRelationship) {
                 $second->relationships['profile'] = ProfileResource::class;
@@ -549,7 +549,7 @@ class JsonApiResourceTest extends TestCase
     #[TestWith([true])]
     public function testSharedResourcesTerminateForFiniteCycles(bool $freshWrappers): void
     {
-        [$first, $second] = User::factory()->count(2)->create();
+        [$first, $second] = User::factory()->count(2)->createMany();
         $first->setRelation('peer', $second);
         $second->setRelation('peer', $first);
         $firstResource = new class($first) extends RelationshipStateUserResource {
@@ -665,9 +665,9 @@ class JsonApiResourceTest extends TestCase
             'timezone' => 'America/Chicago',
         ]);
 
-        [$post1, $post2] = Post::factory()->times(2)->create([
+        [$post1, $post2] = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $comment = Comment::factory()->create([
             'post_id' => $post1->getKey(),
@@ -813,9 +813,9 @@ class JsonApiResourceTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $posts = Post::factory()->count(3)->create([
+        $posts = Post::factory()->count(3)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         foreach ($posts as $post) {
             Comment::factory()->create([
@@ -840,9 +840,9 @@ class JsonApiResourceTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $posts = Post::factory()->count(2)->create([
+        $posts = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         foreach ($posts as $post) {
             Comment::factory()->create([
@@ -868,7 +868,7 @@ class JsonApiResourceTest extends TestCase
     public function testRequestedRelationshipsAreAvailableToAttributeCallbacks(bool $collection): void
     {
         $user = User::factory()->create();
-        Post::factory()->count(2)->create(['user_id' => $user->getKey()]);
+        Post::factory()->count(2)->state(['user_id' => $user->getKey()])->createMany();
 
         $resource = new class($user) extends UserResource {
             /**
@@ -996,9 +996,9 @@ class JsonApiResourceTest extends TestCase
 
         $user = User::factory()->create();
 
-        [$post1, $post2] = Post::factory()->times(2)->create([
+        [$post1, $post2] = Post::factory()->count(2)->state([
             'user_id' => $user->getKey(),
-        ]);
+        ])->createMany();
 
         $this->getJson('/posts?' . http_build_query(['include' => 'author']))
             ->assertHeader('Content-type', 'application/vnd.api+json')
@@ -1102,7 +1102,7 @@ class JsonApiResourceTest extends TestCase
     public function testChaperoneClosuresDoNotReexpandPrimaryResourceRelationships(): void
     {
         $user = User::factory()->create();
-        Post::factory()->count(2)->create(['user_id' => $user->getKey()]);
+        Post::factory()->count(2)->state(['user_id' => $user->getKey()])->createMany();
         Profile::factory()->create(['user_id' => $user->getKey()]);
         $user->load('profile');
         $user->setRelation('posts', $user->chaperonePosts()->get());
@@ -1343,7 +1343,7 @@ class JsonApiResourceTest extends TestCase
         $this->assertSame($user->email, $data['data']['attributes']['email']);
         $this->assertFalse($user->relationLoaded('comments'));
 
-        $data = $user->load('profile', 'posts')->toResource()
+        $data = $user->load(['profile', 'posts'])->toResource()
             ->ignoreFieldsAndIncludesInQueryString()->includePreviouslyLoadedRelationships()
             ->toResponse($request)->getData(true);
 

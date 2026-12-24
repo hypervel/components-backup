@@ -260,10 +260,13 @@ trait GuardsTenantWrites
 
     /**
      * Increment a tenant-owned column.
+     *
+     * @param float|int|numeric-string $amount
+     * @param array<array-key, mixed> $extra
      */
     public function increment(
         string $column,
-        mixed $amount = 1,
+        float|int|string $amount = 1,
         array $extra = [],
     ): int {
         $this->guardBulkWrite();
@@ -287,10 +290,13 @@ trait GuardsTenantWrites
 
     /**
      * Decrement a tenant-owned column.
+     *
+     * @param float|int|numeric-string $amount
+     * @param array<array-key, mixed> $extra
      */
     public function decrement(
         string $column,
-        mixed $amount = 1,
+        float|int|string $amount = 1,
         array $extra = [],
     ): int {
         $this->guardBulkWrite();

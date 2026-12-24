@@ -45,7 +45,7 @@ class ExtractTagTest extends FeatureTestCase
 
     public function testExtractTagFromArrayContainingDeepCollection(): void
     {
-        $deepCollection = EntryModelFactory::times(1)->create()->groupBy('type');
+        $deepCollection = EntryModelFactory::new()->count(1)->createMany()->groupBy('type');
 
         $tag = FormatModel::given($deepCollection->first()->first());
         $extractedTag = ExtractTags::fromArray([$deepCollection]);
@@ -55,7 +55,7 @@ class ExtractTagTest extends FeatureTestCase
 
     public function testExtractTagFromMailable(): void
     {
-        $deepCollection = EntryModelFactory::times(1)->create()->groupBy('type');
+        $deepCollection = EntryModelFactory::new()->count(1)->createMany()->groupBy('type');
         $mailable = new DummyMailableWithData($deepCollection);
 
         $tag = FormatModel::given($deepCollection->first()->first());

@@ -81,13 +81,7 @@ trait HasApiTokens
         ))->withAttributes(['provider' => $this->getProviderName()]);
     }
 
-    /**
-     * Get the access token currently associated with the user.
-     */
-    public function token(): ?ScopeAuthorizable
-    {
-        return $this->currentAccessToken();
-    }
+    // Hypervel has no token() alias. currentAccessToken() is the name the OAuthenticatable contract uses.
 
     /**
      * Get the access token currently associated with the user.

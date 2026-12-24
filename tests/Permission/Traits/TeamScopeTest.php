@@ -221,7 +221,7 @@ class TeamScopeTest extends TestCase
     {
         Team::create(['id' => 1, 'name' => 'Team One']);
 
-        $this->testUser->assignRole('testRole')->load('roles', 'permissions');
+        $this->testUser->assignRole('testRole')->load(['roles', 'permissions']);
 
         try {
             runOnAnotherTeam(2, $this->testUser, fn (): never => throw new LogicException('Should not run'));

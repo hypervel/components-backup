@@ -22,8 +22,8 @@ class OnceHelperTest extends TestCase
      */
     protected function afterRefreshingDatabase(): void
     {
-        UserFactory::times(3)->create();
-        UserFactory::times(2)->unverified()->create();
+        UserFactory::new()->count(3)->createMany();
+        UserFactory::new()->count(2)->unverified()->createMany();
     }
 
     public function testItCanCacheStaticMethodWithoutParameters(): void

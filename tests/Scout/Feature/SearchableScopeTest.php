@@ -17,7 +17,7 @@ use Hypervel\Tests\Scout\Fixtures\Models\SearchableModel;
 use Hypervel\Tests\Scout\TestCase;
 
 /**
- * Tests for SearchableScope macros and event dispatch.
+ * Tests for the searchable builder macros and event dispatch.
  */
 class SearchableScopeTest extends TestCase
 {

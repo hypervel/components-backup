@@ -74,7 +74,7 @@ class PasswordConfirmationTest extends TestCase
 
     public function testSwitchingPreviewUsersRequiresConfirmingAgain(): void
     {
-        [$first, $second] = UserFactory::new()->count(2)->create();
+        [$first, $second] = UserFactory::new()->count(2)->createMany();
 
         $response = $this->withSessionCookieFrom($this->confirmPasswordAsPreviewUser($first))
             ->get("/_workbench/login/{$second->getKey()}/web")
@@ -85,7 +85,7 @@ class PasswordConfirmationTest extends TestCase
 
     public function testLoggingInAfterPreviewLogoutRequiresConfirmingAgain(): void
     {
-        [$first, $second] = UserFactory::new()->count(2)->create();
+        [$first, $second] = UserFactory::new()->count(2)->createMany();
 
         $response = $this->withSessionCookieFrom($this->confirmPasswordAsPreviewUser($first))
             ->get('/_workbench/logout/web')

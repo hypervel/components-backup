@@ -28,7 +28,7 @@ class GeneratedUserFactoryTest extends TestCase
     {
         $factory = $this->generatedUserFactory();
 
-        $users = $factory::new()->count(2)->make();
+        $users = $factory::new()->count(2)->makeMany();
 
         $this->assertSame($users[0]->password, $users[1]->password);
         $this->assertSame($users[0]->password, $factory::new()->make()->password);

@@ -113,7 +113,7 @@ class RouteTest extends FeatureTestCase
             'content' => ['updated_batch_id' => $batchId],
         ]);
 
-        EntryModelFactory::times(51)->create(['batch_id' => $batchId]);
+        EntryModelFactory::new()->count(51)->state(['batch_id' => $batchId])->createMany();
 
         $response = $this->get("/telescope/telescope-api/jobs/{$entry->uuid}")
             ->assertSuccessful();

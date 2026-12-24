@@ -116,8 +116,11 @@ class TenantRootBuilder extends Builder
 
     /**
      * Increment a tenant-root column.
+     *
+     * @param float|int|numeric-string $amount
+     * @param array<array-key, mixed> $extra
      */
-    public function increment(string $column, mixed $amount = 1, array $extra = []): int
+    public function increment(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         $this->tenantForWrite('increment');
 
@@ -139,8 +142,11 @@ class TenantRootBuilder extends Builder
 
     /**
      * Decrement a tenant-root column.
+     *
+     * @param float|int|numeric-string $amount
+     * @param array<array-key, mixed> $extra
      */
-    public function decrement(string $column, mixed $amount = 1, array $extra = []): int
+    public function decrement(string $column, float|int|string $amount = 1, array $extra = []): int
     {
         $this->tenantForWrite('decrement');
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Mcp\Transport;
 
 use Closure;
-use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Encryption\DecryptException;
 use Hypervel\Mcp\Enums\ErrorCode;
 use Hypervel\Mcp\Enums\MetaKey;
@@ -15,6 +14,7 @@ use Hypervel\Mcp\Request;
 use Hypervel\Mcp\Server\Elicitations\ElicitResponse;
 use Hypervel\Mcp\Support\ValidationMessages;
 use Hypervel\Passport\AccessToken;
+use Hypervel\Passport\Contracts\OAuthenticatable;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Facades\Validator;
 use Hypervel\Validation\ValidationException;
@@ -35,7 +35,6 @@ use function is_string;
 use function json_decode;
 use function json_encode;
 use function ksort;
-use function method_exists;
 use function property_exists;
 
 class JsonRpcRequest
@@ -440,7 +439,7 @@ class JsonRpcRequest
         }
 
         $user = (new Request)->user();
-        $token = $user instanceof Authenticatable && method_exists($user, 'token') ? $user->token() : null;
+        $token = $user instanceof OAuthenticatable ? $user->currentAccessToken() : null;
         $decoded = $this->decodedSource();
 
         if ($decoded !== null && ($decoded->params ?? null) instanceof stdClass && property_exists($decoded->params, 'arguments')) {

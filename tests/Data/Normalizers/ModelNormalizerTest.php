@@ -51,8 +51,8 @@ class ModelNormalizerTest extends TestCase
 
     public function testDoesNotLoopInfinitelyOnRelations(): void
     {
-        $parentModel = FakeModel::factory()->makeOne();
-        $childModel = FakeNestedModel::factory()->makeOne();
+        $parentModel = FakeModel::factory()->make();
+        $childModel = FakeNestedModel::factory()->make();
 
         $childModel->setRelation('parent', $parentModel);
         $parentModel->setRelation('pivot', $childModel);

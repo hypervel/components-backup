@@ -179,7 +179,7 @@ class ModelSerializationTest extends TestCase
         Line::create(['order_id' => $order->id, 'product_id' => $product1->id]);
         Line::create(['order_id' => $order->id, 'product_id' => $product2->id]);
 
-        $order->load('line', 'lines', 'products');
+        $order->load(['line', 'lines', 'products']);
 
         $serialized = serialize(new ModelRelationSerializationTestClass($order));
         $unSerialized = unserialize($serialized);
@@ -199,7 +199,7 @@ class ModelSerializationTest extends TestCase
         Line::create(['order_id' => $order->id, 'product_id' => $product1->id]);
         Line::create(['order_id' => $order->id, 'product_id' => $product2->id]);
 
-        $order->load('line', 'lines', 'products');
+        $order->load(['line', 'lines', 'products']);
 
         $this->expectsDatabaseQueryCount(4);
 
@@ -221,7 +221,7 @@ class ModelSerializationTest extends TestCase
         Line::create(['order_id' => $order->id, 'product_id' => $product1->id]);
         Line::create(['order_id' => $order->id, 'product_id' => $product2->id]);
 
-        $order->load('line.product', 'lines', 'lines.product', 'products');
+        $order->load(['line.product', 'lines', 'lines.product', 'products']);
 
         $nestedSerialized = serialize(new ModelRelationSerializationTestClass($order));
         $nestedUnSerialized = unserialize($nestedSerialized);
@@ -245,7 +245,7 @@ class ModelSerializationTest extends TestCase
         Line::create(['order_id' => $order1->id, 'product_id' => $product1->id]);
         Line::create(['order_id' => $order2->id, 'product_id' => $product2->id]);
 
-        $orders = Order::with('line', 'lines', 'products')->get();
+        $orders = Order::with(['line', 'lines', 'products'])->get();
 
         $serialized = serialize(new CollectionRelationSerializationTestClass($orders));
         $unSerialized = unserialize($serialized);
@@ -275,7 +275,7 @@ class ModelSerializationTest extends TestCase
         Line::create(['order_id' => $order1->id, 'product_id' => $product1->id]);
         Line::create(['order_id' => $order2->id, 'product_id' => $product2->id]);
 
-        $orders = Order::with('line.product', 'lines.product')->get();
+        $orders = Order::with(['line.product', 'lines.product'])->get();
 
         $serialized = serialize(new CollectionRelationSerializationTestClass($orders));
         $unSerialized = unserialize($serialized);
@@ -336,7 +336,7 @@ class ModelSerializationTest extends TestCase
         RoleUser::create(['user_id' => $user->id, 'role_id' => $role2->id]);
 
         $user->roles()->getResults()->each(function (Role $role): void {
-            $role->pivot->load('user', 'role');
+            $role->pivot->load(['user', 'role']);
         });
 
         $serialized = serialize(new ModelSerializationTestClass($user));
