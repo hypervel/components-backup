@@ -23,6 +23,7 @@ class AuthenticatableTest extends TestCase
         $user->setRememberToken(null);
 
         $this->assertNull($user->getAttribute($user->getRememberTokenName()));
+        $this->assertNull($user->getRememberToken());
     }
 
     // REMOVED: testItReturnsStringAsRememberTokenWhenItWasSetToTrue

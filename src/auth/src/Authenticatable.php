@@ -62,7 +62,7 @@ trait Authenticatable
     public function getRememberToken(): ?string
     {
         if (! empty($this->getRememberTokenName())) {
-            return (string) $this->{$this->getRememberTokenName()};
+            return $this->{$this->getRememberTokenName()};
         }
 
         return null;
