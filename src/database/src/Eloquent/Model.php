@@ -29,6 +29,7 @@ use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
 use Hypervel\Database\Eloquent\Attributes\Scope as LocalScope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Concerns\HasUniqueStringIds;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -1899,7 +1900,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     private function hasRawBinaryKey(string $keyName): bool
     {
-        return $this->isBinaryCast($this->getCasts()[$keyName] ?? null) && array_key_exists($keyName, $this->attributes);
+        $columns = static::$columnMaps[static::class] ?? false;
+
+        return ($columns ? isset($columns->binary[$keyName]) : $this->isBinaryCast($this->getCasts()[$keyName] ?? null))
+            && array_key_exists($keyName, $this->attributes);
     }
 
     /**
@@ -3215,6 +3219,32 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         return $this->getKeyForDatabase()
             ?? throw new InvalidArgumentException(sprintf('The [%s] model has no key, so it cannot be used to look up a model. Save it first.', static::class));
+    }
+
+    /**
+     * Get the binding that looks up a key stored as bytes, or null for a value that cannot be such a key.
+     *
+     * A UUID or ULID key is given as text and found by its bytes. The model must declare a binary key.
+     *
+     * @internal
+     */
+    public function binaryKeyBinding(mixed $key): ?BinaryParameter
+    {
+        if ($key instanceof BinaryParameter) {
+            return $key;
+        }
+
+        if (! is_string($key = self::normalizeKeyValue($key, 'string'))) {
+            return null;
+        }
+
+        $kind = static::columnMap()->kinds[$this->primaryKey];
+
+        if ($kind !== ColumnMap::BINARY && ($key = ColumnMap::binaryIdBytes($kind, $key)) === null) {
+            return null;
+        }
+
+        return new BinaryParameter($key);
     }
 
     /**

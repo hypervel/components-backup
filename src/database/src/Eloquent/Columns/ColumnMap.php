@@ -26,6 +26,7 @@ use Hypervel\Database\Eloquent\Casts\AsStringable;
 use Hypervel\Database\Eloquent\Casts\AsUri;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Support\BinaryCodec;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Fluent;
@@ -48,12 +49,15 @@ use function enum_exists;
 use function explode;
 use function get_parent_class;
 use function implode;
+use function in_array;
 use function interface_exists;
 use function is_a;
+use function is_string;
 use function is_subclass_of;
 use function preg_match;
 use function sort;
 use function sprintf;
+use function str_contains;
 use function str_starts_with;
 use function strtolower;
 use function trim;
@@ -100,6 +104,18 @@ class ColumnMap
     public const int CAST = 12;
 
     /**
+     * Bytes stored as they are.
+     */
+    public const int BINARY = 13;
+
+    /**
+     * A UUID or a ULID that is read and written as text and stored as its 16 bytes.
+     */
+    public const int BINARY_UUID = 14;
+
+    public const int BINARY_ULID = 15;
+
+    /**
      * The identifiers the model fills in for a new row.
      */
     public const int UUID_V7 = 1;
@@ -128,7 +144,6 @@ class ColumnMap
         Stringable::class => AsStringable::class,
         HtmlString::class => AsHtmlString::class,
         Uri::class => AsUri::class,
-        Fluent::class => AsFluent::class,
     ];
 
     /**
@@ -153,6 +168,7 @@ class ColumnMap
      * @param array<string, mixed> $defaults the stored value a new model starts with for each column that has a default
      * @param array<string, true> $required the columns an insert must supply a value for, as keys
      * @param array<string, true> $requiredTimestamps the timestamp columns an insert must supply while the model's timestamps are off, as keys
+     * @param array<string, true> $binary the columns stored as bytes, which a query binds as binary, as keys
      */
     public function __construct(
         public readonly array $kinds,
@@ -174,6 +190,7 @@ class ColumnMap
         public readonly array $defaults,
         public readonly array $required,
         public readonly array $requiredTimestamps,
+        public readonly array $binary,
     ) {
     }
 
@@ -190,7 +207,7 @@ class ColumnMap
             throw new LogicException(sprintf('The columns class [%s] must extend [%s].', $columns, Columns::class));
         }
 
-        $kinds = $nullable = $scales = $enums = $casts = $types = $databaseDefaults = $databaseGenerated = $fillable = $hidden = $generatedIds = $defaults = $required = $requiredTimestamps = [];
+        $kinds = $nullable = $scales = $enums = $casts = $types = $databaseDefaults = $databaseGenerated = $fillable = $hidden = $generatedIds = $defaults = $required = $requiredTimestamps = $binaryColumns = [];
         $primaryKey = null;
         $incrementing = false;
         $timestamps = ['CreatedAt' => null, 'UpdatedAt' => null, 'DeletedAt' => null];
@@ -231,14 +248,17 @@ class ColumnMap
             $dateOnly = $property->getAttributes(DateOnly::class) !== [];
             $encrypted = $property->getAttributes(Encrypted::class) !== [];
             $hashed = $property->getAttributes(Hashed::class) !== [];
+            $binary = $property->getAttributes(Binary::class) !== [];
+            $binaryUuid = $property->getAttributes(BinaryUuid::class) !== [];
+            $binaryUlid = $property->getAttributes(BinaryUlid::class) !== [];
             $isDate = $type === BaseCarbonImmutable::class || $type === CarbonImmutable::class;
 
             // A collection cast says how a collection is built, so it is the one cast encryption can sit beside.
             $encryptedCollection = $encrypted && $cast?->type === AsCollection::class;
 
-            if (count(array_filter([$cast !== null && ! $encryptedCollection, $decimal !== null, $dateOnly, $encrypted, $hashed])) > 1) {
+            if (count(array_filter([$cast !== null && ! $encryptedCollection, $decimal !== null, $dateOnly, $encrypted, $hashed, $binary, $binaryUuid, $binaryUlid])) > 1) {
                 throw new LogicException(sprintf(
-                    'The column [%s] on [%s] can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted] and #[Hashed]. An #[Encrypted] column can have a #[Cast] of [%s].',
+                    'The column [%s] on [%s] can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted], #[Hashed], #[Binary], #[BinaryUuid] and #[BinaryUlid]. An #[Encrypted] column can have a #[Cast] of [%s].',
                     $name,
                     $columns,
                     AsCollection::class,
@@ -246,6 +266,22 @@ class ColumnMap
             }
 
             if ($cast !== null) {
+                // The model joins a cast's arguments with commas and splits them again when it builds the cast.
+                foreach ($cast->arguments as $argument) {
+                    if (is_string($argument) && str_contains($argument, ',')) {
+                        throw new LogicException(sprintf(
+                            'An argument of the #[Cast] on the column [%s] of [%s] contains a comma, which separates one argument from the next: [%s]. Pass each value as its own argument.',
+                            $name,
+                            $columns,
+                            $argument,
+                        ));
+                    }
+                }
+
+                if ($cast->type === AsFluent::class || is_a($type, Fluent::class, true)) {
+                    throw self::fluentColumnError($name, $columns);
+                }
+
                 // Cast names are matched as the model matches them, whatever their case.
                 $castName = trim(strtolower($cast->type));
 
@@ -293,7 +329,7 @@ class ColumnMap
                             $castName === 'encrypted', str_starts_with($castName, 'encrypted:') => 'Mark the column #[Encrypted] beside its real type.',
                             $castName === 'hashed' => 'Mark the column #[Hashed].',
                             $castName === 'collection' => sprintf('Type the column as [%s].', Collection::class),
-                            $castName === 'object' => sprintf('Type the column as array, [%s] or [%s].', ArrayObject::class, Fluent::class),
+                            $castName === 'object' => sprintf('Type the column as array or [%s].', ArrayObject::class),
                             $castName === 'timestamp' => sprintf('Type the column as [%s] and read getTimestamp().', BaseCarbonImmutable::class),
                             $castName === 'json:unicode' => 'A column that needs its own JSON encoding uses a cast class.',
                             preg_match('/^(immutable_)?(date|datetime):/', $castName) === 1 => sprintf('Type the column as [%s]. A format belongs where the value is output.', BaseCarbonImmutable::class),
@@ -309,6 +345,15 @@ class ColumnMap
                         $name,
                         $columns,
                         $cast->type === AsEncryptedCollection::class ? sprintf(' A collection that maps its items adds a #[Cast] of [%s] with the same arguments.', AsCollection::class) : '',
+                    ));
+                }
+
+                if ($cast->type === AsBinary::class) {
+                    throw new LogicException(sprintf(
+                        'The [%s] cast on the column [%s] of [%s] is declared by #[Binary], #[BinaryUuid] or #[BinaryUlid], not by #[Cast].',
+                        $cast->type,
+                        $name,
+                        $columns,
                     ));
                 }
 
@@ -356,6 +401,20 @@ class ColumnMap
 
                 $kinds[$name] = self::CAST;
                 $casts[$name] = 'hashed';
+            } elseif ($binary || $binaryUuid || $binaryUlid) {
+                if ($type !== 'string') {
+                    throw new LogicException(sprintf(
+                        'The #[%s] column [%s] on [%s] must be typed as string.',
+                        $binary ? 'Binary' : ($binaryUuid ? 'BinaryUuid' : 'BinaryUlid'),
+                        $name,
+                        $columns,
+                    ));
+                }
+
+                $kinds[$name] = $binary ? self::BINARY : ($binaryUuid ? self::BINARY_UUID : self::BINARY_ULID);
+                // Serialization, original values and plucked values still convert through the casts.
+                $casts[$name] = $binary ? AsBinary::bytes() : ($binaryUuid ? AsBinary::uuid() : AsBinary::ulid());
+                $binaryColumns[$name] = true;
             } elseif (isset(self::SCALARS[$type])) {
                 $kinds[$name] = self::SCALARS[$type];
                 $casts[$name] = $type;
@@ -387,6 +446,8 @@ class ColumnMap
             } elseif (is_subclass_of($type, Collection::class) && (new ReflectionClass($type))->isInstantiable()) {
                 $kinds[$name] = self::CAST;
                 $casts[$name] = AsCollection::class . ':' . $type;
+            } elseif (is_a($type, Fluent::class, true)) {
+                throw self::fluentColumnError($name, $columns);
             } else {
                 throw new LogicException(sprintf(
                     'The column [%s] on [%s] needs a #[Cast] for its [%s] type. Dates are typed as [%s].',
@@ -412,9 +473,6 @@ class ColumnMap
 
                 self::ensureCastReturnsType($casts[$name], $type, $name, $columns);
             }
-
-            // A binary cast changes how a string is stored, not what it holds, so such a column can still be a key or receive an id.
-            $binaryFormat = $cast !== null && $type === 'string' && $cast->type === AsBinary::class ? ($cast->arguments[0] ?? null) : null;
 
             $default = $property->getAttributes(DatabaseDefault::class) !== [];
             $generated = $property->getAttributes(DatabaseGenerated::class) !== [];
@@ -443,10 +501,10 @@ class ColumnMap
                     throw new LogicException(sprintf('[%s] can mark only one column with #[PrimaryKey], and both [%s] and [%s] are marked.', $columns, $primaryKey, $name));
                 }
 
-                // Checked by kind, so a decimal, an enum, an int|string identifier and every cast but a binary string are rejected.
-                if ($nullable[$name] || ($kinds[$name] !== self::INT && $kinds[$name] !== self::STRING && $binaryFormat === null)) {
+                // Checked by kind, so a decimal, an enum, an int|string identifier and every cast are rejected.
+                if ($nullable[$name] || ! in_array($kinds[$name], [self::INT, self::STRING, self::BINARY, self::BINARY_UUID, self::BINARY_ULID], true)) {
                     throw new LogicException(sprintf(
-                        'The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable and is stored as it is: no #[Decimal], #[Encrypted] or #[Hashed], and no #[Cast] other than a binary one.',
+                        'The #[PrimaryKey] column [%s] on [%s] must be an int or a string that is not nullable. A string key can be #[Binary], #[BinaryUuid] or #[BinaryUlid], and no key can have #[Decimal], #[Encrypted], #[Hashed] or #[Cast].',
                         $name,
                         $columns,
                     ));
@@ -466,7 +524,19 @@ class ColumnMap
                 $incrementing = $kinds[$name] === self::INT && $numbered !== false;
             }
 
-            if ($property->getAttributes(Hidden::class) !== []) {
+            // A hash must not reach a response, and JSON cannot carry bytes.
+            if ($hashed || $binary) {
+                if ($property->getAttributes(Hidden::class) !== []) {
+                    throw new LogicException(sprintf(
+                        'The #[%s] column [%s] on [%s] is always left out of the model\'s array and JSON forms, so it cannot also be #[Hidden].',
+                        $hashed ? 'Hashed' : 'Binary',
+                        $name,
+                        $columns,
+                    ));
+                }
+
+                $hidden[] = $name;
+            } elseif ($property->getAttributes(Hidden::class) !== []) {
                 $hidden[] = $name;
             }
 
@@ -531,13 +601,13 @@ class ColumnMap
                     throw new LogicException(sprintf('The column [%s] on [%s] can have only one of #[Uuid] and #[Ulid].', $name, $columns));
                 }
 
-                if ($type !== 'string' || $nullable[$name] || ($kinds[$name] !== self::STRING && $binaryFormat !== strtolower($idMarker))) {
+                if ($nullable[$name] || ($kinds[$name] !== self::STRING && $kinds[$name] !== ($ulid ? self::BINARY_ULID : self::BINARY_UUID))) {
                     throw new LogicException(sprintf(
-                        'The #[%s] column [%s] on [%s] must be a string that is not nullable, stored as it is or with #[Cast(AsBinary::class, \'%s\')].',
+                        'The #[%s] column [%s] on [%s] must be a string that is not nullable, stored as it is or marked #[Binary%s].',
                         $idMarker,
                         $name,
                         $columns,
-                        strtolower($idMarker),
+                        $idMarker,
                     ));
                 }
 
@@ -590,7 +660,24 @@ class ColumnMap
             $defaults,
             $required,
             $requiredTimestamps,
+            $binaryColumns,
         );
+    }
+
+    /**
+     * Create the exception for a column typed as a fluent object.
+     *
+     * @param class-string $columns
+     */
+    private static function fluentColumnError(string $name, string $columns): LogicException
+    {
+        return new LogicException(sprintf(
+            'The column [%s] on [%s] cannot be a [%s], which does not say what the column holds. Type the column as array or [%s].',
+            $name,
+            $columns,
+            Fluent::class,
+            ArrayObject::class,
+        ));
     }
 
     /**
@@ -720,6 +807,14 @@ class ColumnMap
                 }
 
                 return $encoded;
+            case self::BINARY_UUID:
+            case self::BINARY_ULID:
+                return self::binaryIdBytes($kind, $value) ?? throw new LogicException(sprintf(
+                    'The default of the column [%s] on [%s] must be a %s written as text.',
+                    $name,
+                    $columns,
+                    $kind === self::BINARY_UUID ? 'UUID' : 'ULID',
+                ));
             case self::DECIMAL:
                 // The default is the stored value, so it is written the way the column stores it.
                 try {
@@ -747,6 +842,14 @@ class ColumnMap
     }
 
     /**
+     * Get the bytes a binary identifier column stores for an identifier written as text, or null when the text is not one.
+     */
+    public static function binaryIdBytes(int $kind, string $text): ?string
+    {
+        return $kind === self::BINARY_UUID ? BinaryCodec::uuidToBytes($text) : BinaryCodec::ulidToBytes($text);
+    }
+
+    /**
      * Get the type a written value must have for a column, as an error message names it.
      */
     public function acceptedType(string $name): string
@@ -755,7 +858,7 @@ class ColumnMap
             self::INT => 'int',
             self::FLOAT => 'float',
             self::BOOL => 'bool',
-            self::STRING, self::DECIMAL => 'string',
+            self::STRING, self::DECIMAL, self::BINARY, self::BINARY_UUID, self::BINARY_ULID => 'string',
             self::JSON => 'array',
             self::DATETIME, self::DATE => DateTimeInterface::class,
             self::STRING_ENUM, self::INT_ENUM => $this->enums[$name],

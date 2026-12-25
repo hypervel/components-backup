@@ -9,6 +9,7 @@ use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Casts\AsEncryptedArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
@@ -198,7 +199,7 @@ class ModelSerializationDynamicMethodReturnTypeExtension implements DynamicMetho
                     return TypeCombinator::addNull(new ArrayType(TypeCombinator::union(new IntegerType, new StringType), new MixedType));
                 }
 
-                if ($castReflection->is(Castable::class) && ! in_array($castReflection->getName(), [AsCollection::class, AsEncryptedCollection::class, AsStringable::class], true)) {
+                if ($castReflection->is(Castable::class) && ! in_array($castReflection->getName(), [AsBinary::class, AsCollection::class, AsEncryptedCollection::class, AsStringable::class], true)) {
                     // A castUsing factory can choose a serializer dynamically.
                     return new MixedType;
                 }

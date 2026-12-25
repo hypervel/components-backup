@@ -13,6 +13,7 @@ use Error;
 use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
+use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
@@ -26,6 +27,9 @@ use Hypervel\Database\Eloquent\Casts\AsStringable;
 use Hypervel\Database\Eloquent\Casts\AsUri;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Binary;
+use Hypervel\Database\Eloquent\Columns\BinaryUlid;
+use Hypervel\Database\Eloquent\Columns\BinaryUuid;
 use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
@@ -64,6 +68,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use stdClass;
+use Symfony\Component\Uid\Ulid as SymfonyUlid;
 use Symfony\Component\Uid\Uuid as SymfonyUuid;
 use Symfony\Component\Uid\UuidV4;
 use Symfony\Component\Uid\UuidV7;
@@ -71,6 +76,9 @@ use Traversable;
 
 use function array_map;
 use function explode;
+use function ftell;
+use function fwrite;
+use function hex2bin;
 use function implode;
 use function serialize;
 use function sprintf;
@@ -197,13 +205,20 @@ class DeclaredColumnsTest extends TestCase
             'two id markers' => [TwoIdMarkerColumns::class, 'The column [token] on [' . TwoIdMarkerColumns::class . '] can have only one of #[Uuid] and #[Ulid].'],
             'unknown uuid version' => [UuidVersionColumns::class, 'The #[Uuid] column [token] on [' . UuidVersionColumns::class . '] can be version 7 or version 4, and [6] was given.'],
             'generated id with a database default' => [DatabaseDefaultedUuidColumns::class, 'The #[Uuid] column [token] on [' . DatabaseDefaultedUuidColumns::class . '] is filled by the model'],
-            'generated id stored as another binary format' => [MismatchedBinaryIdColumns::class, 'The #[Uuid] column [id] on [' . MismatchedBinaryIdColumns::class . '] must be a string that is not nullable, stored as it is or with #[Cast(AsBinary::class, \'uuid\')].'],
+            'generated id stored as another binary format' => [MismatchedBinaryIdColumns::class, 'The #[Uuid] column [id] on [' . MismatchedBinaryIdColumns::class . '] must be a string that is not nullable, stored as it is or marked #[BinaryUuid].'],
+            'binary marker on a type that is not a string' => [BinaryIntColumns::class, 'The #[BinaryUuid] column [id] on [' . BinaryIntColumns::class . '] must be typed as string.'],
+            'binary id default that is not an id' => [BinaryDefaultColumns::class, 'The default of the column [tenant_id] on [' . BinaryDefaultColumns::class . '] must be a UUID written as text.'],
+            'cast naming the binary cast' => [BinaryCastColumns::class, 'The [' . AsBinary::class . '] cast on the column [id] of [' . BinaryCastColumns::class . '] is declared by #[Binary], #[BinaryUuid] or #[BinaryUlid], not by #[Cast].'],
+            'hidden marker on a column that is always hidden' => [HiddenHashedColumns::class, 'The #[Hashed] column [password] on [' . HiddenHashedColumns::class . '] is always left out of the model\'s array and JSON forms, so it cannot also be #[Hidden].'],
+            'fluent column' => [FluentColumns::class, 'The column [meta] on [' . FluentColumns::class . '] cannot be a [' . Fluent::class . '], which does not say what the column holds. Type the column as array or [' . ArrayObject::class . '].'],
+            'fluent cast' => [FluentCastColumns::class, 'The column [meta] on [' . FluentCastColumns::class . '] cannot be a [' . Fluent::class . ']'],
+            'cast argument that contains a comma' => [CommaCastColumns::class, 'An argument of the #[Cast] on the column [tags] of [' . CommaCastColumns::class . '] contains a comma, which separates one argument from the next: [a,b]. Pass each value as its own argument.'],
             'fillable numbered key' => [FillableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . FillableKeyColumns::class . '] is numbered by the database, so it cannot be #[Fillable].'],
             'fillable timestamp' => [FillableTimestampColumns::class, 'The #[CreatedAt] column [created_at] on [' . FillableTimestampColumns::class . '] is written by the model, so it cannot be #[Fillable].'],
             'no type' => [UntypedColumns::class, 'The column [name] on [' . UntypedColumns::class . '] must declare one type'],
             'union type' => [UnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
             'intersection in an identifier union' => [IntersectionUnionColumns::class, 'must declare one type, or [int|string] for an identifier that holds either.'],
-            'two markers' => [TwoMarkerColumns::class, 'can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted] and #[Hashed].'],
+            'two markers' => [TwoMarkerColumns::class, 'can have only one of #[Cast], #[Decimal], #[DateOnly], #[Encrypted], #[Hashed], #[Binary], #[BinaryUuid] and #[BinaryUlid].'],
             'encrypted with a cast that is not a collection' => [EncryptedCastColumns::class, 'An #[Encrypted] column can have a #[Cast] of [' . AsCollection::class . '].'],
             'encrypted type that has no stored text' => [EncryptedIntColumns::class, 'The #[Encrypted] column [pin] on [' . EncryptedIntColumns::class . '] must be typed as string, array, [' . ArrayObject::class . '], or [' . Collection::class . '] or a subclass of it that can be built.'],
             'encrypted column the database fills' => [EncryptedDefaultColumns::class, 'The #[Encrypted] column [token] on [' . EncryptedDefaultColumns::class . '] cannot be #[DatabaseDefault] or #[DatabaseGenerated]'],
@@ -239,7 +254,7 @@ class DeclaredColumnsTest extends TestCase
             'property with a hook' => [HookedColumns::class, 'The column [name] on [' . HookedColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
             'asymmetric visibility' => [PrivateSetColumns::class, 'The column [name] on [' . PrivateSetColumns::class . '] cannot be readonly, have hooks or restrict who sets it'],
             'two keys' => [TwoKeyColumns::class, '[' . TwoKeyColumns::class . '] can mark only one column with #[PrimaryKey], and both [id] and [code] are marked.'],
-            'nullable key' => [NullableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . NullableKeyColumns::class . '] must be an int or a string that is not nullable and is stored as it is: no #[Decimal], #[Encrypted] or #[Hashed], and no #[Cast] other than a binary one.'],
+            'nullable key' => [NullableKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . NullableKeyColumns::class . '] must be an int or a string that is not nullable. A string key can be #[Binary], #[BinaryUuid] or #[BinaryUlid], and no key can have #[Decimal], #[Encrypted], #[Hashed] or #[Cast].'],
             'identifier key' => [IdentifierKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . IdentifierKeyColumns::class . '] must be an int or a string'],
             'decimal key' => [DecimalKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DecimalKeyColumns::class . '] must be an int or a string'],
             'key with a database default' => [DefaultedKeyColumns::class, 'The #[PrimaryKey] column [id] on [' . DefaultedKeyColumns::class . '] cannot be #[DatabaseDefault] or #[DatabaseGenerated].'],
@@ -601,7 +616,6 @@ class DeclaredColumnsTest extends TestCase
             'title' => AsStringable::class,
             'body' => AsHtmlString::class,
             'website' => AsUri::class,
-            'meta' => AsFluent::class,
             'grouped' => AsCollection::class . ':' . LabelCollection::class,
             'secret' => 'hashed',
         ], $map->casts);
@@ -612,10 +626,10 @@ class DeclaredColumnsTest extends TestCase
             'title' => Stringable::class,
             'body' => HtmlString::class,
             'website' => Uri::class,
-            'meta' => Fluent::class,
             'grouped' => Collection::class,
             'secret' => 'string',
         ], $map->types);
+        $this->assertSame(['secret'], $map->hidden);
     }
 
     public function testACastColumnTakesAValueOfItsDeclaredType(): void
@@ -736,19 +750,130 @@ class DeclaredColumnsTest extends TestCase
         $this->assertTrue((new PlainModel)->isValidUniqueId('anything'));
     }
 
-    public function testABinaryStringCanBeTheKeyAndReceiveAnId(): void
+    public function testABinaryColumnCanBeTheKeyAndReceiveAnId(): void
     {
         $map = ColumnMap::fromClass(BinaryKeyColumns::class);
 
         $this->assertSame('id', $map->primaryKey);
         $this->assertFalse($map->incrementing);
         $this->assertSame(ColumnMap::UUID_V7, $map->keyIdKind());
+        $this->assertSame(['id' => true, 'tenant_id' => true, 'public_id' => true, 'digest' => true], $map->binary);
+        $this->assertSame(['digest'], $map->hidden);
+        $this->assertSame(['tenant_id' => hex2bin('018f4e1c5b7a7c3d9e2f0a1b2c3d4e5f')], $map->defaults);
 
         $model = new BinaryKeyModel;
         $model->setUniqueIds();
 
         $this->assertTrue(Str::isUuid($model->id));
         $this->assertSame(16, strlen($model->getAttributes()['id']));
+    }
+
+    public function testBinaryColumnsAreReadAsTextAndStoredAsBytes(): void
+    {
+        $model = new BinaryKeyModel;
+        $model->id = '550E8400-E29B-41D4-A716-446655440000';
+        $model->public_id = '01arz3ndektsv4rrffq69g5fav';
+        $model->digest = "\x00\xff";
+
+        $this->assertSame(hex2bin('550e8400e29b41d4a716446655440000'), $model->getAttributes()['id']);
+        $this->assertSame(SymfonyUlid::fromString('01ARZ3NDEKTSV4RRFFQ69G5FAV')->toBinary(), $model->getAttributes()['public_id']);
+        $this->assertSame("\x00\xff", $model->getAttributes()['digest']);
+
+        $this->assertSame('550e8400-e29b-41d4-a716-446655440000', $model->id);
+        $this->assertSame('01ARZ3NDEKTSV4RRFFQ69G5FAV', $model->public_id);
+        $this->assertSame("\x00\xff", $model->digest);
+
+        // Bytes have no JSON form, so that column is left out.
+        $this->assertSame([
+            'tenant_id' => '018f4e1c-5b7a-7c3d-9e2f-0a1b2c3d4e5f',
+            'id' => '550e8400-e29b-41d4-a716-446655440000',
+            'public_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+        ], $model->toArray());
+    }
+
+    public function testBinaryColumnsReadAStreamWithoutConsumingIt(): void
+    {
+        $id = fopen('php://memory', 'r+');
+        fwrite($id, hex2bin('550e8400e29b41d4a716446655440000'));
+        $digest = fopen('php://memory', 'r+');
+        fwrite($digest, "\x00\xff");
+
+        try {
+            $model = (new BinaryKeyModel)->setRawAttributes(['id' => $id, 'digest' => $digest], true);
+
+            $this->assertSame('550e8400-e29b-41d4-a716-446655440000', $model->id);
+            $this->assertSame('550e8400-e29b-41d4-a716-446655440000', $model->id);
+            $this->assertSame(0, ftell($id));
+            $this->assertSame("\x00\xff", $model->digest);
+            $this->assertSame("\x00\xff", $model->getOriginal('digest'));
+
+            // The same bytes written as a string are the value the stream holds.
+            $model->id = '550e8400-e29b-41d4-a716-446655440000';
+            $model->digest = "\x00\xff";
+
+            $this->assertFalse($model->isDirty());
+
+            $model->digest = "\x01";
+
+            $this->assertTrue($model->isDirty('digest'));
+
+            // A value that holds no bytes beside a stream is a change, not an error.
+            $model->setRawAttributes(['digest' => 5] + $model->getAttributes());
+
+            $this->assertTrue($model->isDirty('digest'));
+        } finally {
+            fclose($id);
+            fclose($digest);
+        }
+    }
+
+    #[TestWith(['id', '', 'UUID'], 'a blank string')]
+    #[TestWith(['id', 'abcdefghijklmnop', 'UUID'], 'sixteen bytes')]
+    #[TestWith(['id', '01ARZ3NDEKTSV4RRFFQ69G5FAV', 'UUID'], 'a ULID for a UUID')]
+    #[TestWith(['public_id', '550e8400-e29b-41d4-a716-446655440000', 'ULID'], 'a UUID for a ULID')]
+    public function testABinaryIdColumnTakesOnlyItsIdAsText(string $column, string $value, string $id): void
+    {
+        $model = new BinaryKeyModel;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The column [{$column}] on [" . BinaryKeyModel::class . "] takes a {$id} written as text, which the given string is not.");
+
+        $model->{$column} = $value;
+    }
+
+    public function testBinaryColumnsAreBoundAsBinary(): void
+    {
+        $bytes = hex2bin('550e8400e29b41d4a716446655440000');
+        $model = new BinaryKeyModel;
+        $model->id = '550e8400-e29b-41d4-a716-446655440000';
+        $model->digest = "\x00\xff";
+
+        $this->assertEquals([
+            'tenant_id' => new BinaryParameter(hex2bin('018f4e1c5b7a7c3d9e2f0a1b2c3d4e5f')),
+            'id' => new BinaryParameter($bytes),
+            'digest' => new BinaryParameter("\x00\xff"),
+        ], $model->getDatabaseAttributesForInsert());
+
+        // A lookup key is found by its bytes, whatever letter case the caller holds.
+        $this->assertEquals(new BinaryParameter($bytes), $model->binaryKeyBinding('550E8400-E29B-41D4-A716-446655440000'));
+        $this->assertSame($parameter = new BinaryParameter($bytes), $model->binaryKeyBinding($parameter));
+        $this->assertNull($model->binaryKeyBinding('not-a-uuid'));
+        $this->assertNull($model->binaryKeyBinding(5));
+
+        $this->assertEquals(new BinaryParameter($bytes), $model->encodeBinaryAttributeForDatabase('id', '550e8400-e29b-41d4-a716-446655440000'));
+        $this->assertEquals(new BinaryParameter("\x01"), $model->encodeBinaryAttributeForDatabase('digest', "\x01"));
+
+        // A key of raw bytes is any string, bound as it is.
+        $keyed = new DigestKeyModel;
+        $keyed->digest = "\x00\xff";
+
+        $this->assertEquals(new BinaryParameter("\x00\xff"), $keyed->binaryKeyBinding("\x00\xff"));
+        $this->assertEquals(['digest' => new BinaryParameter("\x00\xff")], $keyed->getDatabaseAttributesForInsert());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The column [id] on [' . BinaryKeyModel::class . '] takes a UUID written as text, which the given string is not.');
+
+        $model->encodeBinaryAttributeForDatabase('id', 'not-a-uuid');
     }
 
     public function testOnlyMarkedNamesAreFillable(): void
@@ -982,8 +1107,6 @@ class CastColumns extends Columns
     public HtmlString $body;
 
     public Uri $website;
-
-    public Fluent $meta;
 
     #[Cast(AsCollection::class, LabelCollection::class)]
     public Collection $grouped;
@@ -1221,20 +1344,83 @@ class DatabaseDefaultedUuidColumns extends Columns
 class MismatchedBinaryIdColumns extends Columns
 {
     #[Uuid]
-    #[Cast(AsBinary::class, 'ulid')]
+    #[BinaryUlid]
     public string $id;
+}
+
+class BinaryIntColumns extends Columns
+{
+    #[BinaryUuid]
+    public int $id;
+}
+
+class BinaryDefaultColumns extends Columns
+{
+    #[BinaryUuid]
+    public string $tenant_id = 'main';
+}
+
+class BinaryCastColumns extends Columns
+{
+    #[Cast(AsBinary::class, 'uuid')]
+    public string $id;
+}
+
+class HiddenHashedColumns extends Columns
+{
+    #[Hashed]
+    #[Hidden]
+    public string $password;
+}
+
+class FluentColumns extends Columns
+{
+    public Fluent $meta;
+}
+
+class FluentCastColumns extends Columns
+{
+    #[Cast(AsFluent::class)]
+    public array $meta;
+}
+
+class CommaCastColumns extends Columns
+{
+    #[Cast(AsCollection::class, 'a,b')]
+    public Collection $tags;
 }
 
 class BinaryKeyColumns extends Columns
 {
     #[PrimaryKey]
     #[Uuid]
-    #[Cast(AsBinary::class, 'uuid')]
+    #[BinaryUuid]
     public string $id;
+
+    #[BinaryUuid]
+    public string $tenant_id = '018f4e1c-5b7a-7c3d-9e2f-0a1b2c3d4e5f';
+
+    #[BinaryUlid]
+    public ?string $public_id;
+
+    #[Binary]
+    public ?string $digest;
 }
 
 #[UseColumns(BinaryKeyColumns::class)]
 class BinaryKeyModel extends Model
+{
+}
+
+class DigestKeyColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Binary]
+    public string $digest;
+}
+
+#[UseColumns(DigestKeyColumns::class)]
+class DigestKeyModel extends Model
 {
 }
 

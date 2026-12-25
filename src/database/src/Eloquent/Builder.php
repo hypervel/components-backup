@@ -377,6 +377,31 @@ class Builder implements BuilderContract
             return $this;
         }
 
+        // A key stored as bytes is found by its bytes, whether the caller holds them or the key's text.
+        if (isset($this->model::columnMap()?->binary[$this->model->getKeyName()])) {
+            if (is_iterable($id)) {
+                $ids = [];
+
+                foreach ($this->normalizeFindIds($id) as $value) {
+                    if (($binding = $this->model->binaryKeyBinding($value)) !== null) {
+                        $ids[] = $binding;
+                    }
+                }
+
+                $this->query->whereIn($key, $ids, $boolean, $not);
+
+                return $this;
+            }
+
+            if (($binding = $this->model->binaryKeyBinding($id)) === null) {
+                $this->query->whereIn($key, [], $boolean, $not);
+
+                return $this;
+            }
+
+            return $this->where($key, $not ? '!=' : '=', $binding, $boolean);
+        }
+
         $hasFormat = $this->model->usesUniqueIds() && in_array($this->model->getKeyName(), $this->model->uniqueIds(), true);
 
         if (is_iterable($id)) {

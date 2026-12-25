@@ -376,7 +376,7 @@ class ModelPropertyHelper
             writeable: ! in_array($propertyName, $map->databaseGenerated, true),
             // These kinds read back exactly what was assigned.
             canChangeTypeAfterAssignment: in_array($kind, [
-                ColumnMap::INT, ColumnMap::STRING, ColumnMap::BOOL, ColumnMap::ID, ColumnMap::STRING_ENUM, ColumnMap::INT_ENUM,
+                ColumnMap::INT, ColumnMap::STRING, ColumnMap::BOOL, ColumnMap::ID, ColumnMap::STRING_ENUM, ColumnMap::INT_ENUM, ColumnMap::BINARY,
             ], true),
         );
     }

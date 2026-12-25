@@ -46,6 +46,7 @@ use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Engine\Coroutine;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
+use Hypervel\Support\BinaryCodec;
 use Hypervel\Support\Carbon;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection;
@@ -124,11 +125,13 @@ use function lcfirst;
 use function method_exists;
 use function preg_match;
 use function preg_match_all;
+use function rewind;
 use function serialize;
 use function sprintf;
 use function str_contains;
 use function str_starts_with;
 use function strcmp;
+use function stream_get_contents;
 use function strlen;
 use function strtolower;
 use function strtotime;
@@ -1629,6 +1632,10 @@ trait HasAttributes
                         }
 
                         break;
+                    case ColumnMap::BINARY_UUID:
+                        return BinaryCodec::uuidFromBytes(self::binaryBytes($value));
+                    case ColumnMap::BINARY_ULID:
+                        return BinaryCodec::ulidFromBytes(self::binaryBytes($value));
                 }
             }
 
@@ -1884,6 +1891,12 @@ trait HasAttributes
                     return is_int($value)
                         ? static::$columnMaps[static::class]->enums[$key]::from($value)
                         : $this->getEnumCastableAttributeValue($key, $value);
+                case ColumnMap::BINARY:
+                    return self::binaryBytes($value);
+                case ColumnMap::BINARY_UUID:
+                    return BinaryCodec::uuidFromBytes(self::binaryBytes($value));
+                case ColumnMap::BINARY_ULID:
+                    return BinaryCodec::ulidFromBytes(self::binaryBytes($value));
             }
         }
 
@@ -2674,9 +2687,19 @@ trait HasAttributes
 
                         break;
                     case ColumnMap::STRING:
+                    case ColumnMap::BINARY:
                         if (! is_string($value)) {
                             throw $this->declaredColumnTypeError($columns, $key, $value);
                         }
+
+                        break;
+                    case ColumnMap::BINARY_UUID:
+                    case ColumnMap::BINARY_ULID:
+                        if (! is_string($value)) {
+                            throw $this->declaredColumnTypeError($columns, $key, $value);
+                        }
+
+                        $value = $this->encodeBinaryId($columns, $key, $value);
 
                         break;
                     case ColumnMap::BOOL:
@@ -3858,6 +3881,21 @@ trait HasAttributes
      */
     public function prepareBinaryAttributesForDatabase(array $attributes): array
     {
+        // A model that declares its columns lists the binary ones, unless a query gave it more casts.
+        if (($columns = static::$columnMaps[static::class] ?? false) && $this->casts === $columns->casts) {
+            foreach ($columns->binary as $key => $_) {
+                $value = $attributes[$key] ?? null;
+
+                if (is_string($value)) {
+                    $attributes[$key] = new BinaryParameter($value);
+                } elseif (is_resource($value)) {
+                    $attributes[$key] = BinaryParameter::fromStream($value);
+                }
+            }
+
+            return $attributes;
+        }
+
         $casts = $this->getCasts();
 
         foreach ($attributes as $key => $value) {
@@ -3890,9 +3928,51 @@ trait HasAttributes
             return BinaryParameter::fromStream($value);
         }
 
+        if (($columns = static::$columnMaps[static::class] ?? false) && isset($columns->binary[$key])) {
+            if (! is_string($value)) {
+                return $value;
+            }
+
+            return new BinaryParameter($columns->kinds[$key] === ColumnMap::BINARY ? $value : $this->encodeBinaryId($columns, $key, $value));
+        }
+
         $bytes = $this->resolveCasterClass($key)->set($this, $key, $value, $this->attributes)[$key];
 
         return is_string($bytes) ? new BinaryParameter($bytes) : $bytes;
+    }
+
+    /**
+     * Get the bytes a binary identifier column stores for an identifier written as text.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function encodeBinaryId(ColumnMap $columns, string $key, string $text): string
+    {
+        return ColumnMap::binaryIdBytes($columns->kinds[$key], $text) ?? throw new InvalidArgumentException(sprintf(
+            'The column [%s] on [%s] takes a %s written as text, which the given string is not.',
+            $key,
+            static::class,
+            $columns->kinds[$key] === ColumnMap::BINARY_UUID ? 'UUID' : 'ULID',
+        ));
+    }
+
+    /**
+     * Get the bytes of a stored binary value, which PostgreSQL returns as a stream.
+     *
+     * @param resource|string $value
+     */
+    private static function binaryBytes(mixed $value): string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+
+        $bytes = stream_get_contents($value, offset: 0);
+
+        // The stream stays readable, since the raw attributes are copied and bound again.
+        rewind($value);
+
+        return $bytes;
     }
 
     /**
@@ -4292,6 +4372,13 @@ trait HasAttributes
         }
         if (is_null($attribute)) {
             return false;
+        }
+
+        // PostgreSQL returns a binary column as a stream, which can hold the bytes written since as a string.
+        if (is_resource($original) || is_resource($attribute)) {
+            return (is_string($attribute) || is_resource($attribute))
+                && (is_string($original) || is_resource($original))
+                && self::binaryBytes($attribute) === self::binaryBytes($original);
         }
 
         // Most changed attributes have no cast or a common one, so their kind is read

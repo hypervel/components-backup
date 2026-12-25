@@ -9,6 +9,8 @@ use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Binary;
+use Hypervel\Database\Eloquent\Columns\BinaryUuid;
 use Hypervel\Database\Eloquent\Columns\Hidden;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
@@ -510,6 +512,12 @@ class DeclaredSerializationColumns extends Columns
 
     #[Hidden]
     public string $secret;
+
+    #[BinaryUuid]
+    public ?string $tracking_id;
+
+    #[Binary]
+    public string $digest;
 }
 
 #[UseColumns(DeclaredSerializationColumns::class)]
@@ -522,4 +530,6 @@ function declaredSerialization(DeclaredSerializationModel $model): void
 {
     assertType('string', $model->attributesToArray()['name']);
     assertType('mixed', $model->attributesToArray()['secret']);
+    assertType('string|null', $model->attributesToArray()['tracking_id']);
+    assertType('mixed', $model->attributesToArray()['digest']);
 }

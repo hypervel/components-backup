@@ -243,6 +243,35 @@ class Collection extends BaseCollection implements QueueableCollection
             return $requested;
         }
 
+        // A key stored as bytes is compared by its bytes, since the caller may hold its text in any letter case.
+        if ($forDatabase && isset($model::columnMap()?->binary[$model->getKeyName()])) {
+            $found = $missing = $distinct = [];
+            $selected = isset($model->{$model->getKeyName()});
+
+            foreach ($selected ? $this->items : [] as $item) {
+                $found[$item->getKeyForDatabase()->value] = true;
+            }
+
+            foreach ($requested as $index => $key) {
+                $bytes = $model->binaryKeyBinding($key)?->value;
+
+                if ($bytes === null || ($selected && ! isset($found[$bytes]))) {
+                    $missing[$index] = $key;
+                }
+
+                if ($bytes !== null) {
+                    $distinct[$bytes] = true;
+                }
+            }
+
+            // Rows selected without their key can only be counted, and a value that cannot be a key found nothing.
+            if (! $selected && count($distinct) !== count($this->items)) {
+                return $requested;
+            }
+
+            return $missing;
+        }
+
         $found = $missing = [];
 
         // Rows selected without their key can only be counted.
