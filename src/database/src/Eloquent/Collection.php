@@ -600,7 +600,7 @@ class Collection extends BaseCollection implements QueueableCollection
             ->pluck($relation)
             ->filter()
             ->groupBy(fn ($model): string => $model::class)
-            ->each(fn ($models, $className) => static::make($models)->load(
+            ->each(fn ($models, $className) => $models->first()->newCollection($models->all())->load(
                 $relations[$className] ?? $relations[$models->first()->getMorphClass()] ?? []
             ));
 
@@ -622,7 +622,7 @@ class Collection extends BaseCollection implements QueueableCollection
             ->pluck($relation)
             ->filter()
             ->groupBy(fn ($model): string => $model::class)
-            ->each(fn ($models, $className) => static::make($models)->loadCount(
+            ->each(fn ($models, $className) => $models->first()->newCollection($models->all())->loadCount(
                 $relations[$className] ?? $relations[$models->first()->getMorphClass()] ?? []
             ));
 

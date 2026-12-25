@@ -16,7 +16,6 @@ use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\HasOne;
 use Hypervel\Database\Eloquent\Relations\Pivot;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Queue\Attributes\WithoutRelations;
@@ -568,91 +567,9 @@ class ModelSerializationTest extends TestCase
         $this->assertCount(0, $restored->collection);
     }
 
-    public function testItUsesMorphMapForSerialization(): void
-    {
-        Relation::morphMap([
-            'user' => User::class,
-        ]);
-        ModelIdentifier::useMorphMap();
-
-        $user = User::create([
-            'email' => 'taylor@laravel.com',
-        ]);
-
-        $serialized = serialize(new ModelSerializationAttributeTargetsClassTestClass(
-            $user,
-            new DataValueObject('hello')
-        ));
-
-        $this->assertSame($this->expectedAttributeTargetsClassSerialization('user'), $serialized);
-
-        /** @var ModelSerializationAttributeTargetsClassTestClass $unserialized */
-        $unserialized = unserialize($serialized);
-
-        $this->assertTrue($unserialized->user->is($user));
-    }
-
-    public function testItUsesMorphMapForSerializationOfCollection(): void
-    {
-        Relation::morphMap([
-            'user' => User::class,
-        ]);
-
-        ModelIdentifier::useMorphMap();
-
-        $user = User::create([
-            'email' => 'taylor@laravel.com',
-        ]);
-
-        $serialized = serialize(new CollectionSerializationTestClass(
-            new Collection([$user]),
-        ));
-
-        $this->assertSame(
-            sprintf(
-                'O:%d:"%s":1:{s:5:"users";O:%d:"%s":5:{s:5:"class";s:4:"user";s:2:"id";a:1:{i:0;i:1;}s:9:"relations";a:0:{}s:10:"connection";s:7:"testing";s:15:"collectionClass";N;}}',
-                strlen(CollectionSerializationTestClass::class),
-                CollectionSerializationTestClass::class,
-                strlen(ModelIdentifier::class),
-                ModelIdentifier::class,
-            ),
-            $serialized
-        );
-
-        /** @var CollectionSerializationTestClass $unserialized */
-        $unserialized = unserialize($serialized);
-
-        $this->assertInstanceOf(Collection::class, $unserialized->users);
-        $this->assertTrue($unserialized->users->sole()->is($user));
-    }
-
-    public function testItRestoresMorphMappedCollectionsInOrder(): void
-    {
-        Relation::morphMap([
-            'user' => User::class,
-        ]);
-        ModelIdentifier::useMorphMap();
-
-        $first = User::create([
-            'email' => 'taylor@laravel.com',
-        ]);
-        $second = User::create([
-            'email' => 'mohamed@laravel.com',
-        ]);
-
-        $serialized = serialize(new CollectionSerializationTestClass(
-            User::query()->orderBy('id')->get()
-        ));
-
-        /** @var CollectionSerializationTestClass $unserialized */
-        $unserialized = unserialize($serialized);
-
-        $this->assertCount(2, $unserialized->users);
-        $this->assertTrue($unserialized->users[0]->is($first));
-        $this->assertTrue($unserialized->users[1]->is($second));
-        $this->assertSame('taylor@laravel.com', $unserialized->users[0]->email);
-        $this->assertSame('mohamed@laravel.com', $unserialized->users[1]->email);
-    }
+    // REMOVED: testItUsesMorphMapForSerialization, testItUsesMorphMapForSerializationOfCollection and
+    // testItRestoresMorphMappedCollectionsInOrder - Hypervel has no ModelIdentifier::useMorphMap(). A queued
+    // model always stores its class name.
 
     /**
      * Get the expected serialization of accessible parent properties.
@@ -710,9 +627,10 @@ class ModelSerializationTest extends TestCase
     /**
      * Get the expected serialization for class-level relation exclusion.
      */
-    private function expectedAttributeTargetsClassSerialization(string $userClass = User::class): string
+    private function expectedAttributeTargetsClassSerialization(): string
     {
         $class = ModelSerializationAttributeTargetsClassTestClass::class;
+        $userClass = User::class;
         $modelIdentifier = ModelIdentifier::class;
         $valueClass = DataValueObject::class;
 

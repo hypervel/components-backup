@@ -73,26 +73,17 @@ trait HasTenantPivotRelations
         ?string $parentKey = null,
         ?string $relatedKey = null,
         ?string $relation = null,
-        bool $inverse = false,
     ): TenantMorphToMany {
-        $tenancy = Container::getInstance()->make(TenancyManager::class);
-        $tenantKey = $tenancy->tenantKey() ?? throw TenantContextMissingException::forPivotRelation(static::class);
-        $relation = $relation ?: (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? null);
-        $instance = $this->newRelatedInstance($related);
-
-        return new TenantMorphToMany(
-            $instance->newQuery(),
-            $this,
+        return $this->newTenantMorphToMany(
+            $related,
             $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,
-            $parentKey ?? $this->getKeyName(),
-            $relatedKey ?? $instance->getKeyName(),
-            $relation,
-            $inverse,
-            $tenancy,
-            $tenantKey,
+            $parentKey,
+            $relatedKey,
+            $relation ?: (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? null),
+            inverse: false,
         );
     }
 
@@ -115,9 +106,7 @@ trait HasTenantPivotRelations
         ?string $relatedKey = null,
         ?string $relation = null,
     ): TenantMorphToMany {
-        $relation = $relation ?: (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? null);
-
-        return $this->tenantMorphToMany(
+        return $this->newTenantMorphToMany(
             $related,
             $type,
             $table,
@@ -125,8 +114,48 @@ trait HasTenantPivotRelations
             $relatedPivotKey,
             $parentKey,
             $relatedKey,
+            $relation ?: (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? null),
+            inverse: true,
+        );
+    }
+
+    /**
+     * Instantiate a tenant-owned polymorphic many-to-many relationship for either side.
+     *
+     * @template TRelatedModel of Model
+     *
+     * @param class-string<TRelatedModel> $related
+     * @param class-string<Model>|string $table
+     * @return TenantMorphToMany<TRelatedModel, $this>
+     */
+    private function newTenantMorphToMany(
+        string $related,
+        string $type,
+        string $table,
+        string $foreignPivotKey,
+        string $relatedPivotKey,
+        ?string $parentKey,
+        ?string $relatedKey,
+        ?string $relation,
+        bool $inverse,
+    ): TenantMorphToMany {
+        $tenancy = Container::getInstance()->make(TenancyManager::class);
+        $tenantKey = $tenancy->tenantKey() ?? throw TenantContextMissingException::forPivotRelation(static::class);
+        $instance = $this->newRelatedInstance($related);
+
+        return new TenantMorphToMany(
+            $instance->newQuery(),
+            $this,
+            $type,
+            $table,
+            $foreignPivotKey,
+            $relatedPivotKey,
+            $parentKey ?? $this->getKeyName(),
+            $relatedKey ?? $instance->getKeyName(),
             $relation,
-            true,
+            $inverse,
+            $tenancy,
+            $tenantKey,
         );
     }
 }

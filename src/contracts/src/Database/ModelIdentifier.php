@@ -6,8 +6,6 @@ namespace Hypervel\Contracts\Database;
 
 use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Relations\Relation;
-use Hypervel\Support\Attributes\BootOnly;
 
 /**
  * Keep these properties in declaration order for stable serialized payloads.
@@ -15,13 +13,13 @@ use Hypervel\Support\Attributes\BootOnly;
  */
 class ModelIdentifier
 {
-    /**
-     * Use the Relation morphMap for a Model's name when serializing.
-     */
-    protected static bool $useMorphMap = false;
+    // Hypervel has no useMorphMap(): a queued payload already names the job's class, so an alias for the
+    // models inside it would protect nothing.
 
     /**
-     * The class name of the model, or its morph-map alias when enabled.
+     * The class name of the model.
+     *
+     * @var null|class-string<Model>
      */
     public ?string $class;
 
@@ -61,10 +59,6 @@ class ModelIdentifier
      */
     public function __construct(?string $class, mixed $id, array $relations, ?string $connection = null)
     {
-        if ($class !== null && static::$useMorphMap) {
-            $class = Relation::getMorphAlias($class);
-        }
-
         $this->class = $class;
         $this->id = $id;
         $this->relations = $relations;
@@ -89,32 +83,6 @@ class ModelIdentifier
      */
     public function getClass(): ?string
     {
-        $class = $this->class;
-
-        if (static::$useMorphMap && $class !== null) {
-            $class = Relation::getMorphedModel($class) ?? $class;
-        }
-
-        return $class;
-    }
-
-    /**
-     * Indicate whether to use the relational morph-map when serializing Models.
-     *
-     * The flag persists in a static property for the worker lifetime and applies
-     * to every model identifier serialization across all coroutines.
-     */
-    #[BootOnly]
-    public static function useMorphMap(bool $useMorphMap = true): void
-    {
-        static::$useMorphMap = $useMorphMap;
-    }
-
-    /**
-     * Flush all static state.
-     */
-    public static function flushState(): void
-    {
-        static::$useMorphMap = false;
+        return $this->class;
     }
 }

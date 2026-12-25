@@ -83,6 +83,7 @@ use function get_object_vars;
 use function Hypervel\Support\enum_value;
 use function implode;
 use function in_array;
+use function is_a;
 use function is_array;
 use function is_bool;
 use function is_float;
@@ -779,6 +780,24 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                         $name,
                         $declaration->name,
                     ));
+                }
+
+                // Unlike Laravel, which ignores a builder class of another kind and fails on a wrong collection class
+                // only where a collection is first built.
+                if ($name === UseEloquentBuilder::class || $name === CollectedBy::class) {
+                    [$expected, $class] = $name === UseEloquentBuilder::class
+                        ? [Builder::class, $attribute->newInstance()->builderClass]
+                        : [Collection::class, $attribute->newInstance()->collectionClass];
+
+                    if (! is_a($class, $expected, true) || ! (new ReflectionClass($class))->isInstantiable()) {
+                        throw new LogicException(sprintf(
+                            'The #[%s] attribute on [%s] names [%s], which must be [%s] or a class that extends it and can be built.',
+                            class_basename($name),
+                            $declaration->name,
+                            $class,
+                            $expected,
+                        ));
+                    }
                 }
             }
         }
@@ -2306,14 +2325,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function newEloquentBuilder(QueryBuilder $query): Builder
     {
+        // The class was checked when the model booted. The entry stays "the attribute's class or false",
+        // since the traits that override this method read the same entry.
         $builderClass = static::$resolvedBuilderClasses[static::class]
             ??= $this->resolveCustomBuilderClass();
 
-        if ($builderClass && is_subclass_of($builderClass, Builder::class)) {
-            return new $builderClass($query);
-        }
-
-        return new Builder($query);
+        return new ($builderClass ?: Builder::class)($query);
     }
 
     /**
@@ -2347,7 +2364,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      *
      * @return null|class-string<Collection<*, *>>
      */
-    public function resolveCollectionFromAttribute(): ?string
+    protected function resolveCollectionFromAttribute(): ?string
     {
         return static::resolveClassAttribute(CollectedBy::class, 'collectionClass');
     }

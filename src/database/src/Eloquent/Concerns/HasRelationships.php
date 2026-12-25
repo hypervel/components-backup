@@ -665,7 +665,7 @@ trait HasRelationships
      * Define a polymorphic many-to-many relationship.
      *
      * Unlike Laravel, the pivot's type column, the pivot table and both pivot keys are named. Nothing is
-     * built from a prefix or a model's name.
+     * built from a prefix or a model's name. There is no $inverse parameter: morphedByMany() defines that side.
      *
      * @template TRelatedModel of Model
      *
@@ -681,7 +681,6 @@ trait HasRelationships
         ?string $parentKey = null,
         ?string $relatedKey = null,
         ?string $relation = null,
-        bool $inverse = false,
     ): MorphToMany {
         $relation = $relation ?: $this->guessBelongsToManyRelation();
 
@@ -697,7 +696,6 @@ trait HasRelationships
             $parentKey === null || $parentKey === '' ? $this->getKeyName() : $parentKey,
             $relatedKey === null || $relatedKey === '' ? $instance->getKeyName() : $relatedKey,
             $relation,
-            $inverse,
         );
     }
 
@@ -758,16 +756,21 @@ trait HasRelationships
         ?string $relatedKey = null,
         ?string $relation = null,
     ): MorphToMany {
-        return $this->morphToMany(
-            $related,
+        $relation = $relation ?: $this->guessBelongsToManyRelation();
+
+        $instance = $this->newRelatedInstance($related);
+
+        return $this->newMorphToMany(
+            $instance->newQuery(),
+            $this,
             $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,
-            $parentKey,
-            $relatedKey,
+            $parentKey === null || $parentKey === '' ? $this->getKeyName() : $parentKey,
+            $relatedKey === null || $relatedKey === '' ? $instance->getKeyName() : $relatedKey,
             $relation,
-            true,
+            inverse: true,
         );
     }
 

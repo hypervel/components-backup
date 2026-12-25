@@ -88,6 +88,13 @@ class UseEloquentBuilderTest extends TestCase
         $this->assertInstanceOf(CustomTestBuilder::class, $builder2);
     }
 
+    public function testAChildCanNameTheBaseBuilderAgain(): void
+    {
+        $builder = (new UseEloquentBuilderTestChildWithBaseBuilder)->newEloquentBuilder(Double::for(QueryBuilder::class)->strict());
+
+        $this->assertSame(Builder::class, $builder::class);
+    }
+
     public function testWithForwardsAllRelationshipNamesToTheCustomBuilder(): void
     {
         $builder = UseEloquentBuilderTestModelWithAttribute::with(['author', 'publisher']);
@@ -142,6 +149,11 @@ class UseEloquentBuilderTestModelWithAttribute extends Model
     {
         return $this->resolveCustomBuilderClass();
     }
+}
+
+#[UseEloquentBuilder(Builder::class)]
+class UseEloquentBuilderTestChildWithBaseBuilder extends UseEloquentBuilderTestModelWithAttribute
+{
 }
 
 #[UseEloquentBuilder(CustomTestBuilder::class)]

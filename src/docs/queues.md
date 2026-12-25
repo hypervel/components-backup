@@ -360,24 +360,7 @@ In this example, note that we were able to pass an [Eloquent model](/docs/{{vers
 
 If your queued job accepts an Eloquent model in its constructor, only the identifier for the model will be serialized onto the queue. When the job is actually handled, the queue system will automatically re-retrieve the full model instance and its loaded relationships from the database. This approach to model serialization allows for much smaller job payloads to be sent to your queue driver.
 
-<a name="serializing-models-using-morph-maps"></a>
-#### Serializing Models Using Morph Maps
-
-By default, queued models are identified by their fully qualified class names. A stable morph alias lets queued models be restored after their class is renamed or moved, provided the morph map points to the new class. If you have defined a [morph map](/docs/{{version}}/eloquent-relationships#custom-polymorphic-types), you may use its aliases instead by calling `ModelIdentifier::useMorphMap` in the `boot` method of your application's `AppServiceProvider`:
-
-```php
-use Hypervel\Contracts\Database\ModelIdentifier;
-
-/**
- * Bootstrap any application services.
- */
-public function boot(): void
-{
-    ModelIdentifier::useMorphMap();
-}
-```
-
-Applications that dispatch or process the same jobs must use the same morph map and enable this setting. Keep the aliases and setting in place while jobs using them remain queued.
+A queued model is identified by its class name. If you rename or move a model class while jobs that hold it are still queued, keep the old name working with `class_alias` until those jobs have run.
 
 <a name="handle-method-dependency-injection"></a>
 #### `handle` Method Dependency Injection

@@ -1082,6 +1082,8 @@ Queue connections include `database`, `redis`, `sqs`, `beanstalkd`, `failover`, 
 
 Remove assignments to `Worker::$flushStickyConnections`: daemon jobs already have independent [sticky routing state](/docs/{{version}}/database#the-sticky-option). If a job must read from the writer regardless of its own writes, use an explicit `::write` connection. The worker constructor also omits Laravel's `$resetScope` callback; move custom per-job setup or cleanup into [job events](/docs/{{version}}/queues#job-events), or [job middleware](/docs/{{version}}/queues#job-middleware) for specific jobs, instead of a worker-wide reset. If you track memory usage per job, account for `JobAttempted::$memoryUsage` measuring PHP's peak allocated memory across jobs in the same worker.
 
+Remove calls to `ModelIdentifier::useMorphMap`: a [queued model](/docs/{{version}}/queues#class-structure) is always identified by its class name. Keep a renamed model's old name working with `class_alias` while jobs that hold it are queued.
+
 Hypervel stores job batches in a relational database. Laravel's DynamoDB batch repository and DynamoDB failed-job provider are not available. Supported failed-job drivers are `database`, `database-uuids`, `file`, and `null`. See the [queue documentation](/docs/{{version}}/queues) for connection and worker configuration.
 
 To process compatible jobs dispatched by Laravel, enable the [Laravel bridge](/docs/{{version}}/laravel-bridge). Keep each batch and its jobs in one framework.

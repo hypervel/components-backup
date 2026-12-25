@@ -11,37 +11,17 @@ use Hypervel\Tests\TestCase;
 
 class ModelIdentifierTest extends TestCase
 {
-    public function testFlushStateRestoresRawClassSerialization(): void
+    // REMOVED: testFlushStateRestoresRawClassSerialization - Hypervel has no ModelIdentifier::useMorphMap().
+    // A queued model always stores its class name.
+
+    public function testAMorphAliasDoesNotChangeTheStoredClass(): void
     {
-        Relation::morphMap([
-            'model-identifier-user' => ModelIdentifierTestUser::class,
-        ]);
-        ModelIdentifier::useMorphMap();
-
-        $this->assertSame(
-            'model-identifier-user',
-            (new ModelIdentifier(ModelIdentifierTestUser::class, 1, []))->class
-        );
-
-        ModelIdentifier::flushState();
-
-        $this->assertSame(
-            ModelIdentifierTestUser::class,
-            (new ModelIdentifier(ModelIdentifierTestUser::class, 1, []))->class
-        );
-    }
-
-    public function testClassNamesAreNotRemappedUnlessMorphMapsAreEnabled(): void
-    {
-        Relation::morphMap([ModelIdentifierTestUser::class => ModelIdentifierTestMappedUser::class]);
+        Relation::morphMap(['model-identifier-user' => ModelIdentifierTestUser::class]);
 
         $identifier = new ModelIdentifier(ModelIdentifierTestUser::class, 1, []);
 
+        $this->assertSame(ModelIdentifierTestUser::class, $identifier->class);
         $this->assertSame(ModelIdentifierTestUser::class, $identifier->getClass());
-
-        ModelIdentifier::useMorphMap();
-
-        $this->assertSame(ModelIdentifierTestMappedUser::class, $identifier->getClass());
     }
 
     // REMOVED: testIntegerMorphAliasesKeepTheirSerializedType - a morph alias is a non-empty string in Hypervel.
@@ -51,17 +31,9 @@ class ModelIdentifierTest extends TestCase
         $identifier = new ModelIdentifier(null, [], []);
 
         $this->assertNull($identifier->getClass());
-
-        ModelIdentifier::useMorphMap();
-
-        $this->assertNull($identifier->getClass());
     }
 }
 
 class ModelIdentifierTestUser extends Model
-{
-}
-
-class ModelIdentifierTestMappedUser extends Model
 {
 }

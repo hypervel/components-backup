@@ -7,6 +7,7 @@ namespace Hypervel\Tests\Database\DatabaseEloquentModelAttributesTest;
 use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
 use Hypervel\Database\Eloquent\Attributes\Appends;
+use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\Connection;
 use Hypervel\Database\Eloquent\Attributes\DateFormat;
 use Hypervel\Database\Eloquent\Attributes\Fillable;
@@ -121,6 +122,9 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'factory' => [static fn () => new class extends Model {
                 protected static string $factory = Factory::class;
             }, 'Use #[UseFactory] instead.'],
+            'builder attribute naming another kind of class' => [static fn () => new #[UseEloquentBuilder(Model::class)] class extends Model {}, 'names [' . Model::class . '], which must be [' . Builder::class . '] or a class that extends it and can be built.'],
+            'builder attribute naming a class that cannot be built' => [static fn () => new #[UseEloquentBuilder(AbstractAttributeTestBuilder::class)] class extends Model {}, 'names [' . AbstractAttributeTestBuilder::class . '], which must be [' . Builder::class . '] or a class that extends it and can be built.'],
+            'collection attribute naming another kind of class' => [static fn () => new #[CollectedBy(Model::class)] class extends Model {}, 'names [' . Model::class . '], which must be [' . Collection::class . '] or a class that extends it and can be built.'],
         ];
     }
 
@@ -749,6 +753,10 @@ trait CountsModelInitializations
     {
         ++static::$initializerRuns;
     }
+}
+
+abstract class AbstractAttributeTestBuilder extends Builder
+{
 }
 
 class SerializableConfiguredModel extends Model

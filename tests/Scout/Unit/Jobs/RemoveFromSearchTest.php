@@ -11,7 +11,6 @@ use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Scout\EngineManager;
 use Hypervel\Scout\Engines\Engine;
 use Hypervel\Scout\Jobs\RemoveableScoutCollection;
@@ -139,20 +138,7 @@ class RemoveFromSearchTest extends TestCase
         $this->assertSame('first', $restoredModel->getAttribute('id'));
     }
 
-    public function testMorphAliasesAreResolvedWhileRestoringModels(): void
-    {
-        Relation::morphMap(['searchable' => SearchableModel::class]);
-        ModelIdentifier::useMorphMap();
-
-        $model = new SearchableModel;
-        $model->id = 1;
-
-        /** @var RemoveFromSearch $restored */
-        $restored = unserialize(serialize(new RemoveFromSearch(Collection::make([$model]))));
-
-        $this->assertInstanceOf(SearchableModel::class, $restored->models->first());
-        $this->assertSame(1, $restored->models->first()->getAttribute('id'));
-    }
+    // REMOVED: testMorphAliasesAreResolvedWhileRestoringModels - Hypervel has no ModelIdentifier::useMorphMap().
 
     public function testJobPropertiesAreSetFromConfig(): void
     {

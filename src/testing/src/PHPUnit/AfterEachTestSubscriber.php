@@ -183,7 +183,6 @@ class AfterEachTestSubscriber implements FinishedSubscriber
         }
         $this->callIfLoaded(\Hypervel\Container\SharedResolution::class);
         \Hypervel\Context\CoroutineContext::flush();
-        $this->callIfLoaded(\Hypervel\Contracts\Database\ModelIdentifier::class);
         $this->callIfLoaded(\Hypervel\Cookie\CookieJar::class);
         $this->callIfLoaded(\Hypervel\Cookie\Middleware\EncryptCookies::class);
         $this->callIfLoaded(\Hypervel\Coordinator\CoordinatorManager::class);
