@@ -31,7 +31,7 @@ class LogoutFlowTest extends FeatureTestCase
     public function testMatchingHintEndsBothRelyingPartySessionsEvenAfterApplicationSessionExpiry(bool $expired, bool $revoked): void
     {
         Bus::fake();
-        $user = User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]);
+        $user = User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]);
         $this->actingAs($user, 'web');
         $client = $this->client();
         $clientId = 'https://rp.example/client.json';
@@ -39,7 +39,7 @@ class LogoutFlowTest extends FeatureTestCase
         $identity = $this->authorize($client, $clientId);
         $other = $this->client();
         $this->authorize($other);
-        $this->assertSame(2, ClientSession::count());
+        $this->assertSame(2, ClientSession::query()->count());
         $this->assertSame(1, ClientSession::query()->distinct()->count('browser_id'));
         $this->assertSame(2, ClientSession::query()->distinct()->count('sid'));
 
@@ -59,7 +59,7 @@ class LogoutFlowTest extends FeatureTestCase
             'post_logout_redirect_uri' => 'https://rp.example/logged-out?from=app',
             'state' => ' exact state ',
         ]))->assertRedirect('https://rp.example/logged-out?from=app&state=+exact+state+');
-        $this->assertSame(0, ClientSession::count());
+        $this->assertSame(0, ClientSession::query()->count());
         $this->assertGuest('web');
         Bus::assertDispatched(SendBackChannelLogout::class, 2);
         Bus::assertDispatched(SendBackChannelLogout::class, fn (SendBackChannelLogout $job): bool => $job->clientId === $clientId && $job->afterCommit === true);
@@ -80,7 +80,7 @@ class LogoutFlowTest extends FeatureTestCase
     {
         $this->app->bind(PreventRequestForgery::class, LogoutForgeryMiddleware::class);
         Oidc::logoutView(static fn (array $parameters): array => ['parameters' => $parameters['parameters'], 'error' => $parameters['error']]);
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]), 'web');
         $client = $this->client();
         $parameters = ['client_id' => $client->id, 'post_logout_redirect_uri' => 'https://rp.example/logged-out?from=app'];
 
@@ -108,7 +108,7 @@ class LogoutFlowTest extends FeatureTestCase
     public function testDeletedClientHintCanEndGuestParticipationWithoutGrantingARedirect(): void
     {
         Bus::fake();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $client = $this->client();
         $clientId = 'https://rp.example/client.json';
         Passport::resolveClientsUsing(static fn (string $id) => $id === $clientId ? $client : null);
@@ -132,7 +132,7 @@ class LogoutFlowTest extends FeatureTestCase
         $this->assertTrue(ClientSession::query()->where('client_id', $other->id)->exists());
 
         $this->get($url)->assertSuccessful()->assertHeaderMissing('Location');
-        $this->assertSame(0, ClientSession::count());
+        $this->assertSame(0, ClientSession::query()->count());
         Bus::assertDispatched(SendBackChannelLogout::class, fn (SendBackChannelLogout $job): bool => $job->clientId === $other->id);
     }
 
@@ -157,7 +157,7 @@ class LogoutFlowTest extends FeatureTestCase
     public function testGuestLogoutWithoutAValidHintDoesNotEndBrowserParticipation(?string $hint): void
     {
         Bus::fake();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $client = $this->client();
         $this->authorize($client);
         $guard = $this->app->make(AuthManager::class)->guard('web');
@@ -171,7 +171,7 @@ class LogoutFlowTest extends FeatureTestCase
         }
 
         $this->get('/oidc/logout?' . http_build_query($parameters))->assertOk();
-        $this->assertSame(1, ClientSession::count());
+        $this->assertSame(1, ClientSession::query()->count());
         Bus::assertNothingDispatched();
     }
 

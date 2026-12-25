@@ -18,7 +18,7 @@ class SeedCommand extends Command
      */
     public function handle(Hasher $hasher): void
     {
-        User::updateOrCreate(['email' => 'taylor@example.com'], [
+        User::query()->updateOrCreate(['email' => 'taylor@example.com'], [
             'name' => 'Taylor',
             'password' => $hasher->make('conformance-password'),
             'email_verified_at' => now(),

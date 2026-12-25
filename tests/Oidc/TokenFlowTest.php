@@ -62,10 +62,10 @@ class TokenFlowTest extends FeatureTestCase
         $client = $device ? ClientFactory::new()->asDeviceCodeClient()->create() : ClientFactory::new()->create();
         $clientId = 'https://app.example/client.json';
         Passport::resolveClientsUsing(static fn (string $id) => $id === $clientId ? $client : null);
-        $user = User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
+        $user = User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
         $this->actingAs($user, 'web');
         $exchange = $this->approve($client, $device, $clientId);
-        $this->assertSame($device ? 0 : 1, ClientSession::count());
+        $this->assertSame($device ? 0 : 1, ClientSession::query()->count());
         $response = $this->post('/oauth/token', $exchange)->assertOk()->json();
         $parser = new Parser(new JoseEncoder);
         $identity = $parser->parse($response['id_token']);
@@ -97,7 +97,7 @@ class TokenFlowTest extends FeatureTestCase
         $this->assertSame($client->id, $parser->parse($refreshed['access_token'])->claims()->get('client_id'));
         $this->assertSame($identity->claims()->get('sub'), $refreshedIdentity->claims()->get('sub'));
         $this->assertFalse($refreshedIdentity->claims()->has('nonce'));
-        $this->assertSame(0, ClientSession::count());
+        $this->assertSame(0, ClientSession::query()->count());
         $this->assertSame(2, Passport::token()->newQuery()->count());
 
         $user->delete();
@@ -110,7 +110,7 @@ class TokenFlowTest extends FeatureTestCase
         $client = ClientFactory::new()->asDeviceCodeClient()->create();
         $clientId = 'https://app.example/device.json';
         Passport::resolveClientsUsing(static fn (string $id) => $id === $clientId ? $client : null);
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $credentials = ['client_id' => $clientId, 'client_secret' => $client->plainSecret];
 
         $code = $this->post('/oauth/device/code', [...$credentials, 'scope' => 'openid offline_access'])->assertOk()->json();
@@ -127,7 +127,7 @@ class TokenFlowTest extends FeatureTestCase
     {
         $clients = $this->app->make(ClientRepository::class);
         $identifier = $clients->createStatelessAuthorizationCodeGrantClient('App', ['https://rp.example/callback']);
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
 
         $exchange = $this->approve($clients->findActive($identifier), false, $identifier);
         $response = $this->post('/oauth/token', $exchange)->assertOk();
@@ -142,7 +142,7 @@ class TokenFlowTest extends FeatureTestCase
     public function testUserInfoRequiresTheStoredIdentityToMatchTheIssuerAndClient(string $claim, string $value): void
     {
         $client = ClientFactory::new()->create();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $response = $this->post('/oauth/token', $this->approve($client, false))->assertOk();
 
         $token = Passport::token()->newQuery()->sole();
@@ -154,7 +154,7 @@ class TokenFlowTest extends FeatureTestCase
     public function testEndedBrowserParticipationRejectsCodeRedemptionWithoutIssuingCredentials(): void
     {
         $client = ClientFactory::new()->create();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $exchange = $this->approve($client, false);
         ClientSession::query()->delete();
         $this->post('/oauth/token', $exchange)->assertBadRequest()->assertJsonPath('error', 'invalid_grant');
@@ -165,7 +165,7 @@ class TokenFlowTest extends FeatureTestCase
 
     public function testUserInfoDoesNotAcceptBrowserAuthenticationOrAnOpenidMachineToken(): void
     {
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $missing = $this->getJson('/oidc/userinfo')->assertUnauthorized()->assertJsonMissingPath('error');
         $this->assertSame('Bearer', $missing->headers->get('WWW-Authenticate'));
         $client = ClientFactory::new()->asClientCredentials()->create();
@@ -184,7 +184,7 @@ class TokenFlowTest extends FeatureTestCase
     public function testRememberedConsentDoesNotApproveOfflineAccessForANewGrant(): void
     {
         $client = ClientFactory::new()->create();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $this->post('/oauth/token', $this->approve($client, false))->assertOk()->assertJsonStructure(['refresh_token']);
         $authorization = $this->get('/oauth/authorize?' . http_build_query([
             'client_id' => $client->id, 'redirect_uri' => $client->redirect_uris[0],
@@ -200,13 +200,13 @@ class TokenFlowTest extends FeatureTestCase
     public function testFinalizationFailureRollsBackParticipationAndAuthorization(): void
     {
         $client = ClientFactory::new()->create();
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $authToken = $this->get('/oauth/authorize?' . http_build_query([
             'client_id' => $client->id, 'redirect_uri' => $client->redirect_uris[0], 'response_type' => 'code', 'scope' => 'openid',
         ]))->assertOk()->json('authToken');
         $failure = new RuntimeException('Application approval failed.');
         Event::listen(AuthorizationApproved::class, function () use ($failure): void {
-            $this->assertSame(1, ClientSession::count());
+            $this->assertSame(1, ClientSession::query()->count());
 
             throw $failure;
         });
@@ -219,7 +219,7 @@ class TokenFlowTest extends FeatureTestCase
             $this->assertSame($failure, $exception);
         }
 
-        $this->assertSame(0, ClientSession::count());
+        $this->assertSame(0, ClientSession::query()->count());
         $this->assertSame(0, Passport::authCode()->newQuery()->count());
         $this->assertSame(0, Passport::consent()->newQuery()->count());
     }
@@ -230,7 +230,7 @@ class TokenFlowTest extends FeatureTestCase
     {
         config(['passport.dpop.enabled' => $dpop, 'passport.replay.store' => 'database']);
         Passport::tokensCanAccess(['https://issuer.example/oidc/userinfo' => 'Your profile', 'https://api.example' => 'Application API']);
-        $this->actingAs(User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
+        $this->actingAs(User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']), 'web');
         $client = ClientFactory::new()->create();
         $parameters = [
             'client_id' => $client->id, 'redirect_uri' => $client->redirect_uris[0],

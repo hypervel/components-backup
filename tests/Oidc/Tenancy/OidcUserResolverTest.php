@@ -32,7 +32,7 @@ class OidcUserResolverTest extends PassportTestCase
     public function testCallbackRunsUnderTheCredentialOwnerAndRestoresContext(bool $fails): void
     {
         $tenant = $this->tenant('owner');
-        $user = User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
+        $user = User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
         $this->app->make(TenantAccessGrantManager::class)->grant($user, $tenant);
         $tenancy = $this->app->make(TenancyManager::class);
         $resolver = $this->app->make(TenantUserResolver::class);
@@ -66,7 +66,7 @@ class OidcUserResolverTest extends PassportTestCase
     public function testUnavailableOwnershipCannotReachProfileResolution(string $reason): void
     {
         $owner = $this->tenant('owner');
-        $user = User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
+        $user = User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused']);
 
         if ($reason !== 'membership') {
             $this->app->make(TenantAccessGrantManager::class)->grant($user, $owner);

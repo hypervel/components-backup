@@ -4,46 +4,19 @@ declare(strict_types=1);
 
 namespace Hypervel\Oidc;
 
-use Carbon\CarbonInterface;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
-use Hypervel\Database\Eloquent\Factories\Factory;
-use Hypervel\Database\Eloquent\Factories\HasFactory;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Oidc\Database\Factories\ClientSessionFactory;
 use Hypervel\Passport\Client;
 use Hypervel\Passport\Passport;
 
-/**
- * @property string $id
- * @property string $browser_id
- * @property string $sid
- * @property string $client_id
- * @property string $guard
- * @property string $provider
- * @property string $user_id
- * @property string $subject
- * @property string $issuer
- * @property string $audience
- * @property CarbonInterface $expires_at
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
- * @property-read null|Client $client
- */
+#[UseColumns(ClientSessionColumns::class)]
+#[UseFactory(ClientSessionFactory::class)]
 class ClientSession extends Model
 {
-    /** @use HasFactory<ClientSessionFactory> */
-    use HasFactory;
-
-    use HasUuids;
-
     protected ?string $table = 'oidc_client_sessions';
-
-    /** @var list<string> */
-    protected array $guarded = [];
-
-    /** @var array<string, string> */
-    protected array $casts = ['expires_at' => 'datetime'];
 
     /**
      * Get the relying party, allowing its configured connection to differ from credentials.
@@ -63,15 +36,5 @@ class ClientSession extends Model
     public function getConnectionName(): ?string
     {
         return parent::getConnectionName() ?? config()->nullableString('passport.connection');
-    }
-
-    /**
-     * Create the model factory.
-     *
-     * @return ClientSessionFactory
-     */
-    protected static function newFactory(): Factory
-    {
-        return ClientSessionFactory::new();
     }
 }

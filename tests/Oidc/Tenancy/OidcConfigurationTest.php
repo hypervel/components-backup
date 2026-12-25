@@ -123,6 +123,7 @@ class OidcConfigurationTest extends OidcTestCase
             'tenancy.data_operations.queue' => 'tenancy-data',
         ]);
         $this->artisan('tenancy:schema:check')->assertSuccessful();
+        $this->artisan('model:verify-schema', ['model' => [TenantClientSession::class]])->assertSuccessful();
     }
 
     /**

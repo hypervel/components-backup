@@ -48,7 +48,7 @@ class DatabaseTest extends TestCase
         }
 
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('App', ['https://app.example/callback'], confidential: false);
-        $restored = Client::findOrFail($client->id);
+        $restored = Client::query()->findOrFail($client->id);
         $this->assertSame('public', $restored->subject_type);
         $this->assertSame('RS256', $restored->id_token_signed_response_alg);
         $this->assertFalse($restored->require_auth_time);
@@ -64,7 +64,7 @@ class DatabaseTest extends TestCase
 
         ClientSession::factory()->create(['sid' => $session->sid]);
         ClientSession::factory()->create(['client_id' => $session->client_id]);
-        $this->assertSame(3, ClientSession::count());
+        $this->assertSame(3, ClientSession::query()->count());
 
         $this->expectException(UniqueConstraintViolationException::class);
         ClientSession::factory()->create(['sid' => $session->sid, 'client_id' => $session->client_id]);

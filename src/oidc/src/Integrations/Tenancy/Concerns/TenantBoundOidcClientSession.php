@@ -6,8 +6,11 @@ namespace Hypervel\Oidc\Integrations\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Config\Repository;
+use Hypervel\Database\Eloquent\Attributes\Boot;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Oidc\ClientSession;
+use Hypervel\Oidc\Integrations\Tenancy\Models\TenantClientSessionColumns;
 use Hypervel\Tenancy\Concerns\TenantBoundCredential;
 use Hypervel\Tenancy\Contracts\HasTenantAccess;
 use Hypervel\Tenancy\Models\Tenant;
@@ -15,8 +18,8 @@ use Hypervel\Tenancy\Models\Tenant;
 /**
  * @phpstan-require-extends ClientSession
  * @phpstan-require-implements HasTenantAccess
- * @property-read Tenant $tenant
  */
+#[UseColumns(TenantClientSessionColumns::class)]
 trait TenantBoundOidcClientSession
 {
     use TenantBoundCredential;
@@ -24,6 +27,7 @@ trait TenantBoundOidcClientSession
     /**
      * Bind participation to the tenant completing identity authorization.
      */
+    #[Boot]
     public static function bootTenantBoundOidcClientSession(): void
     {
         static::creating(static::bindCredentialToCurrentTenant(...));

@@ -35,7 +35,7 @@ class IdTokenRetentionTest extends FeatureTestCase
         Date::setTestNow('2026-01-02 12:00:00');
         config(['oidc.session_lifetime' => 86400]);
         $material = FixtureSigningKey::get();
-        $key = SigningKey::create([
+        $key = SigningKey::query()->create([
             'public_key' => $material->getPublicKey(), 'private_key' => $material->contents(),
             'activates_at' => Date::now(), 'max_token_lifetime' => 0,
         ]);

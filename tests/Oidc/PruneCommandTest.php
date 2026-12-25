@@ -30,6 +30,6 @@ class PruneCommandTest extends FeatureTestCase
         $this->assertLessThan(10, count(DB::getQueryLog()));
         DB::disableQueryLog();
         Bus::assertDispatchedTimes(SendBackChannelLogout::class, 101);
-        $this->assertSame([$live->id], ClientSession::pluck('id')->all());
+        $this->assertSame([$live->id], ClientSession::query()->pluck('id')->all());
     }
 }

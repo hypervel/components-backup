@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Oidc;
 
+use Carbon\CarbonImmutable;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Oidc\BackChannelLogoutDispatcher;
 use Hypervel\Oidc\Client;
@@ -35,7 +43,7 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         Schema::table('oidc_client_sessions', static fn (Blueprint $table) => $table->renameColumn('id', 'participation_id'));
         Oidc::useClientSessionModel(CustomKeyClientSession::class);
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('App', ['https://app.example/callback'], confidential: false);
-        $client = Client::findOrFail($client->id);
+        $client = Client::query()->findOrFail($client->id);
         $settings = Double::for(OidcSettingsResolver::class)->strict();
         $settings->allows('resolve')->returns(new OidcSettings(300, [], str_repeat('s', 32)));
         $subjects = new SubjectGenerator($settings);
@@ -55,7 +63,7 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         $this->assertNotSame($initialSubject, $updated->subject);
         $this->assertSame($identity['sub'], $updated->subject);
         $this->assertSame($browser['expires_at'], $updated->expires_at->unix());
-        $this->assertSame(1, ClientSession::count());
+        $this->assertSame(1, ClientSession::query()->count());
 
         $token = new Token(['client_id' => $client->id, 'oidc' => $identity + ['client_session_id' => $updated->getKey()]]);
         $repository->ensureActive($token);
@@ -93,11 +101,54 @@ class ClientSessionRepositoryTest extends FeatureTestCase
 
         $logout->expects('dispatch')->with(Argument::satisfies(fn (ClientSession $session): bool => $session->id === $expired->id));
         $this->assertSame(1, $repository->prune());
-        $this->assertSame([$differentGuard->id], ClientSession::pluck('id')->all());
+        $this->assertSame([$differentGuard->id], ClientSession::query()->pluck('id')->all());
     }
 }
 
+class CustomKeyClientSessionColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Uuid]
+    public string $participation_id;
+
+    #[Fillable]
+    public string $browser_id;
+
+    #[Fillable]
+    public string $sid;
+
+    #[Fillable]
+    public string $client_id;
+
+    #[Fillable]
+    public string $audience;
+
+    #[Fillable]
+    public string $guard;
+
+    #[Fillable]
+    public string $provider;
+
+    #[Fillable]
+    public string $user_id;
+
+    #[Fillable]
+    public string $subject;
+
+    #[Fillable]
+    public string $issuer;
+
+    #[Fillable]
+    public CarbonImmutable $expires_at;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
+#[UseColumns(CustomKeyClientSessionColumns::class)]
 class CustomKeyClientSession extends ClientSession
 {
-    protected ?string $primaryKey = 'participation_id';
 }

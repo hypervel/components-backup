@@ -78,7 +78,7 @@ class OidcFlowTest extends OidcTestCase
         Bus::fake();
         $tenancy = $this->app->make(TenancyManager::class);
         $tenants = [$this->tenant('first'), $this->tenant('second')];
-        $user = User::create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]);
+        $user = User::query()->create(['name' => 'Taylor', 'email' => 'taylor@example.com', 'password' => 'unused', 'remember_token' => null]);
         /** @var SharedClient $client */
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('Shared', ['https://rp.example/callback']);
         $client->forceFill(['backchannel_logout_uri' => 'https://rp.example/logout'])->save();
@@ -93,7 +93,7 @@ class OidcFlowTest extends OidcTestCase
         }
 
         $tenancy->forgetTenant();
-        $sessions = TenantClientSession::all();
+        $sessions = TenantClientSession::query()->get();
         $this->assertCount(2, $sessions);
         $this->assertCount(1, $sessions->pluck('sid')->unique());
         $this->assertEqualsCanonicalizing(array_map(fn (Tenant $tenant): string => $tenant->id, $tenants), $sessions->pluck('tenant_id')->all());
@@ -115,7 +115,7 @@ class OidcFlowTest extends OidcTestCase
         $this->post('/oidc/logout/confirm')->assertOk();
         $this->assertSame($tenants[0]->id, $tenancy->tenantKey());
         $tenancy->forgetTenant();
-        $this->assertSame([$unrelated->id], TenantClientSession::pluck('id')->all());
+        $this->assertSame([$unrelated->id], TenantClientSession::query()->pluck('id')->all());
         Bus::assertDispatchedTimes(SendBackChannelLogout::class, 2);
     }
 
@@ -146,7 +146,7 @@ class OidcFlowTest extends OidcTestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $owner = $this->tenant('owner');
         $tenancy->setTenant($owner);
-        $user = TenantUser::create(['name' => 'Taylor', 'email' => 'staff@example.com', 'password' => 'unused']);
+        $user = TenantUser::query()->create(['name' => 'Taylor', 'email' => 'staff@example.com', 'password' => 'unused']);
         /** @var SharedClient $client */
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('Shared', ['https://rp.example/callback']);
         $client->grantTenantAccess($owner);
