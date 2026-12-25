@@ -78,7 +78,7 @@ function test(User $user, Post $post, DatabaseNotification $notification): void
     assertType('Hypervel\Types\NamedScopes\PostBuilder<Hypervel\Types\NamedScopes\Post>', Post::query()->where('active', true));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<Hypervel\Types\NamedScopes\Post, Hypervel\Types\NamedScopes\User>', $user->posts()->where('active', true));
 
-    assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Notifications\DatabaseNotification>', DatabaseNotification::query()->read());
+    assertType('Hypervel\Notifications\DatabaseNotificationBuilder<Hypervel\Notifications\DatabaseNotification>', DatabaseNotification::query()->read());
     assertType('Hypervel\Notifications\DatabaseNotificationCollection<int, Hypervel\Notifications\DatabaseNotification>', DatabaseNotification::query()->unread()->get());
     assertType('bool', $notification->read());
 

@@ -28,7 +28,7 @@ class NotificationDatabaseChannelTest extends TestCase
         $notifiable = Double::for(AnonymousNotifiable::class)->strict();
 
         $notifiable->expects('routeNotificationFor')->returns($relation = Double::for(HasMany::class)->strict());
-        $relation->expects('create')->with([
+        $relation->expects('forceCreate')->with([
             'id' => '1',
             'type' => $notification::class,
             'data' => ['invoice_id' => '1'],
@@ -46,7 +46,7 @@ class NotificationDatabaseChannelTest extends TestCase
         $notifiable = Double::for(AnonymousNotifiable::class)->strict();
 
         $notifiable->expects('routeNotificationFor')->returns($relation = Double::for(HasMany::class)->strict());
-        $relation->expects('create')->with([
+        $relation->expects('forceCreate')->with([
             'id' => '1',
             'type' => $notification::class,
             'data' => ['invoice_id' => '1'],
@@ -67,7 +67,7 @@ class NotificationDatabaseChannelTest extends TestCase
         $notifiable = Double::for(AnonymousNotifiable::class)->strict();
 
         $notifiable->expects('routeNotificationFor')->returns($relation = Double::for(HasMany::class)->strict());
-        $relation->expects('create')->with([
+        $relation->expects('forceCreate')->with([
             'id' => '1',
             'type' => 'MONTHLY',
             'data' => ['invoice_id' => '1'],

@@ -35,7 +35,8 @@ class TenantScopedObserver
         }
 
         $tenantKey = $this->tenantKeyForWrite($model);
-        $preset = $model->getAttribute('tenant_id');
+        // A new model has no owner yet, and reading an unset declared column throws.
+        $preset = $model->tenant_id ?? null;
 
         if ($preset !== null && $preset !== $tenantKey) {
             throw TenantMismatchException::onCreate(

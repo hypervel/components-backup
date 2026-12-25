@@ -309,7 +309,7 @@ class ModelRuleHelper
      * Return the name of the attributed scope that can replace a legacy scope method.
      *
      * A model method already using that name keeps the legacy scope, which is then the only way to keep the scope's
-     * name, as DatabaseNotification's scopeRead() sits beside read(). Trait scopes must also work on
+     * name, as a scopeRead() beside a read() method. Trait scopes must also work on
      * models whose method names the trait author cannot control.
      */
     public function attributedScopeName(InClassMethodNode $node, Scope $scope): ?string

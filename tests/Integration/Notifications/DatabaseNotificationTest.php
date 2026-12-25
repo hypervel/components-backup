@@ -120,11 +120,11 @@ class DatabaseNotificationTest extends TestCase
             'data' => [],
         ];
 
-        DatabaseNotification::query()->create($attributes + [
+        DatabaseNotification::query()->forceCreate($attributes + [
             'id' => '00000000-0000-0000-0000-000000000001',
             'read_at' => now(),
         ]);
-        DatabaseNotification::query()->create($attributes + [
+        DatabaseNotification::query()->forceCreate($attributes + [
             'id' => '00000000-0000-0000-0000-000000000002',
             'read_at' => null,
         ]);

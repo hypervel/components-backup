@@ -122,7 +122,6 @@ use Hypervel\Tenancy\Http\TenantCorsPolicy;
 use Hypervel\Tenancy\Models\Tenant;
 use Hypervel\Tenancy\Models\TenantDomain;
 use Hypervel\Tenancy\Models\TenantNotification;
-use Hypervel\Tenancy\Observers\TenantScopedObserver;
 use Hypervel\Tenancy\Queue\TenantJobContext;
 use Hypervel\Tenancy\Resolution\DomainRole;
 use Hypervel\Tenancy\Resolution\DomainRoleRegistry;
@@ -431,13 +430,16 @@ class TenancyServiceProvider extends ServiceProvider
         $model = $this->app->rebinding(DatabaseNotification::MODEL_BINDING, $validate);
         $validate($this->app, $model);
 
-        $observer = $this->app->make(TenantScopedObserver::class);
-
+        // A stock notification has no tenant_id column, so it cannot live on a tenant-owned table.
+        // Queries on it are routed to the tenant model; only a model built or queried around that
+        // routing reaches these listeners.
         foreach (['creating', 'updating', 'deleting', 'retrieved'] as $event) {
             DatabaseNotification::{$event}(
-                static function (Model $notification) use ($policies, $observer, $event): void {
+                static function (Model $notification) use ($policies): void {
                     if (! $policies->declaresGlobalForModel($notification)) {
-                        $observer->{$event}($notification);
+                        throw MisconfigurationException::because(
+                            'A notification on the tenant-owned table [' . $notification->getTable() . '] must be a [' . DatabaseNotification::model() . '], not a [' . DatabaseNotification::class . '].',
+                        );
                     }
                 },
             );

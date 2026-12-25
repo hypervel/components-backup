@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Tenancy\TenantNotificationTest;
 
+use Carbon\CarbonImmutable;
 use Hypervel\Bus\Queueable;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Queue\ShouldQueue;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Database\Migrations\Migration;
@@ -142,6 +149,12 @@ class TenantNotificationTest extends TestCase
         $this->assertSame($idA, DatabaseNotification::find($idA)?->getKey());
     }
 
+    public function testTheTenantNotificationModelDeclaresTheColumnsOfItsTable(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [TenantNotification::class]])
+            ->assertSuccessful();
+    }
+
     public function testDatabaseNotificationQueryRoutingPreservesOverridesAndGuardsDirectSaves(): void
     {
         $tenant = $this->tenant('acme');
@@ -162,8 +175,8 @@ class TenantNotificationTest extends TestCase
         $this->assertInstanceOf(TenantNotification::class, $customTableBuilder->getModel());
         $this->assertSame('custom_notifications', $customTableBuilder->getModel()->getTable());
 
-        $makeDirectNotification = static function () use ($user): DatabaseNotification {
-            $notification = new DatabaseNotification;
+        $makeDirectNotification = static function (string $class) use ($user): DatabaseNotification {
+            $notification = new $class;
             $notification->id = (string) Str::uuid7();
             $notification->type = TenantDatabaseNotification::class;
             $notification->notifiable_type = $user->getMorphClass();
@@ -174,21 +187,34 @@ class TenantNotificationTest extends TestCase
         };
 
         $this->assertThrows(
-            static fn () => $makeDirectNotification()->save(),
+            static fn () => $makeDirectNotification(TenantNotification::class)->save(),
             TenantContextMissingException::class,
         );
 
         $tenancy->setTenant($archived);
         $this->assertThrows(
-            static fn () => $makeDirectNotification()->save(),
+            static fn () => $makeDirectNotification(TenantNotification::class)->save(),
             TenantArchivedException::class,
         );
 
         $tenancy->setTenant($tenant);
-        $saved = $makeDirectNotification();
+        $saved = $makeDirectNotification(TenantNotification::class);
         $saved->save();
         $this->assertSame($tenant->id, $saved->tenant_id);
         $this->assertSame([$saved->id], $user->notifications()->pluck('id')->all());
+
+        // A stock notification has no tenant_id column, so one built by hand cannot be stored here,
+        // and a query that skips the routing cannot read one.
+        $this->assertThrows(
+            static fn () => $makeDirectNotification(DatabaseNotification::class)->save(),
+            MisconfigurationException::class,
+            TenantNotification::class,
+        );
+        $this->assertThrows(
+            static fn () => (new DatabaseNotification)->newModelQuery()->get(),
+            MisconfigurationException::class,
+            TenantNotification::class,
+        );
     }
 
     public function testNotificationReadsAndWritesFailClosedAndEnforceLifecycleWriteFreeze(): void
@@ -352,7 +378,7 @@ class TenantNotificationTest extends TestCase
             $createCustomKey = static function (Tenant $owner, string $message) use ($tenancy): string {
                 $id = (string) Str::uuid7();
                 $tenancy->forTenant($owner, static function () use ($id, $message): void {
-                    CustomKeyTenantDatabaseNotification::create([
+                    CustomKeyTenantDatabaseNotification::query()->forceCreate([
                         'notice_uuid' => $id,
                         'type' => TenantDatabaseNotification::class,
                         'data' => ['message' => $message],
@@ -690,9 +716,8 @@ class CustomGlobalInboxUser extends Model
     }
 }
 
-class CustomTenantDatabaseNotification extends DatabaseNotification
+class CustomTenantDatabaseNotification extends TenantNotification
 {
-    use TenantScoped;
 }
 
 class CustomGlobalDatabaseNotification extends DatabaseNotification
@@ -800,13 +825,29 @@ class EarlyNotificationConsumerProvider extends ServiceProvider
     }
 }
 
-class CustomKeyTenantDatabaseNotification extends DatabaseNotification
+#[UseColumns(CustomKeyTenantDatabaseNotificationColumns::class)]
+class CustomKeyTenantDatabaseNotification extends TenantNotification
 {
-    use TenantScoped;
-
     protected ?string $table = 'custom_key_notifications';
+}
 
-    protected ?string $primaryKey = 'notice_uuid';
+class CustomKeyTenantDatabaseNotificationColumns extends Columns
+{
+    #[PrimaryKey]
+    #[Uuid]
+    public string $notice_uuid;
+
+    public string $tenant_id;
+
+    public string $type;
+
+    public array $data;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 class LateBootedNotificationModelProvider extends ServiceProvider

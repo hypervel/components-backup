@@ -18,7 +18,9 @@ class DatabaseChannel
      */
     public function send(mixed $notifiable, Notification $notification): Model
     {
-        return $notifiable->routeNotificationFor('database', $notification)->create(
+        // The payload is built here from the notification and is never request input, so no column
+        // of the model is fillable.
+        return $notifiable->routeNotificationFor('database', $notification)->forceCreate(
             $this->buildPayload($notifiable, $notification)
         );
     }

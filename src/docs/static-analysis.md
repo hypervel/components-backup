@@ -1611,7 +1611,7 @@ The analysis reports a legacy `scopePopular` method, naming the attributed scope
 
 A scope declaring no return type, `void`, `null` or a builder remains chainable. Other return types are preserved; for example, `Builder|int` returns either the calling query or an integer.
 
-The analysis skips the rename suggestion when the scope name cannot be declared as a PHP method or the model already has a method with that name, such as a notification's `read` method beside its `scopeRead` scope. It also skips scopes declared in traits, since a model using the trait may have a relationship or method with the same name. If other code calls a public scope or accessor directly, keep its public API and ignore the suggestion with a reason. You may disable these checks using the `noLegacyModelScopes` and `checkModelMethodVisibility` parameters.
+The analysis skips the rename suggestion when the scope name cannot be declared as a PHP method or the model already has a method with that name, such as a `read` method beside a `scopeRead` scope. It also skips scopes declared in traits, since a model using the trait may have a relationship or method with the same name. If other code calls a public scope or accessor directly, keep its public API and ignore the suggestion with a reason. You may disable these checks using the `noLegacyModelScopes` and `checkModelMethodVisibility` parameters.
 
 <a name="model-observers"></a>
 ### Model Observers

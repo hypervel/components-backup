@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Notifications;
 
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
@@ -16,43 +18,17 @@ use InvalidArgumentException;
 use function array_key_exists;
 use function is_a;
 
-/**
- * @property null|CarbonInterface $read_at
- */
+#[UseColumns(DatabaseNotificationColumns::class)]
+#[UseEloquentBuilder(DatabaseNotificationBuilder::class)]
 #[CollectedBy(DatabaseNotificationCollection::class)]
 class DatabaseNotification extends Model
 {
     public const string MODEL_BINDING = 'notifications.database_model';
 
     /**
-     * The "type" of the primary key ID.
-     */
-    protected string $keyType = 'string';
-
-    /**
-     * Indicates if the IDs are auto-incrementing.
-     */
-    public bool $incrementing = false;
-
-    /**
      * The table associated with the model.
      */
     protected ?string $table = 'notifications';
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes that should be cast to native types.
-     */
-    protected array $casts = [
-        'data' => 'array',
-        'read_at' => 'datetime',
-    ];
 
     /**
      * Get the configured database notification model class.
@@ -125,7 +101,7 @@ class DatabaseNotification extends Model
      */
     public function notifiable(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo('notifiable', 'notifiable_type', 'notifiable_id');
     }
 
     /**
@@ -167,40 +143,15 @@ class DatabaseNotification extends Model
     /**
      * Get the notification's read state.
      */
-    private function readAt(): ?CarbonInterface
+    private function readAt(): ?CarbonImmutable
     {
         if (! array_key_exists('read_at', $this->attributes)) {
             $this->throwMissingAttributeExceptionIfApplicable('read_at');
         }
 
-        return $this->getAttribute('read_at');
+        return $this->read_at;
     }
 
-    /**
-     * Scope a query to only include read notifications.
-     *
-     * @param Builder<static> $query
-     * @return Builder<static>
-     */
-    // @phpstan-ignore hypervel.noPublicModelScopeMethod (public API, kept as Laravel declares it)
-    public function scopeRead(Builder $query): Builder
-    {
-        $query->whereNotNull('read_at');
-
-        return $query;
-    }
-
-    /**
-     * Scope a query to only include unread notifications.
-     *
-     * @param Builder<static> $query
-     * @return Builder<static>
-     */
-    // @phpstan-ignore hypervel.noPublicModelScopeMethod (public API, kept as Laravel declares it)
-    public function scopeUnread(Builder $query): Builder
-    {
-        $query->whereNull('read_at');
-
-        return $query;
-    }
+    // Unlike Laravel, the read and unread query scopes are methods of DatabaseNotificationBuilder: a
+    // #[Scope] method cannot share a name with the read() and unread() checks above.
 }
