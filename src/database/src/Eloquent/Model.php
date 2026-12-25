@@ -25,10 +25,12 @@ use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\ConnectionResolverInterface as Resolver;
 use Hypervel\Database\DatabaseManager;
-use Hypervel\Database\Eloquent\Attributes\Scope as LocalScope;
+use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Concerns\HasUniqueStringIds;
+use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
@@ -122,9 +124,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     use Concerns\PreventsCircularRecursion;
     use Concerns\TransformsToResource;
     use ForwardsCalls;
-
-    /** @use HasCollection<Collection<array-key, static & self>> */
-    use HasCollection;
 
     /**
      * Context key for storing models that should ignore touch.
@@ -341,7 +340,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     protected static array $globalScopes = [];
 
-    // UseEloquentBuilder and CollectedBy replace Laravel's static $builder and $collectionClass.
+    // UseEloquentBuilder and CollectedBy replace Laravel's static $builder and $collectionClass, and its
+    // HasBuilder and HasCollection traits, which only repeat the attribute in a docblock.
 
     /**
      * Cache of resolved custom builder classes per model.
@@ -349,6 +349,13 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @var array<class-string<self>, class-string<Builder<*>>|false>
      */
     protected static array $resolvedBuilderClasses = [];
+
+    /**
+     * The resolved collection class names by model.
+     *
+     * @var array<class-string<self>, class-string<Collection<*, *>>>
+     */
+    protected static array $resolvedCollectionClasses = [];
 
     /**
      * Cache of whether each model class resolves its connection without overriding the resolution methods.
@@ -463,13 +470,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @var array<class-string<self>, bool>
      */
     protected static array $explicitPrimaryKeySettings = [];
-
-    /**
-     * Cache of whether methods are attributed local scopes.
-     *
-     * @var array<string, bool>
-     */
-    protected static array $scopeMethodAttributes = [];
 
     /**
      * Cache of whether methods are callable legacy local scopes.
@@ -786,6 +786,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $replacements = [
             'builder' => '#[UseEloquentBuilder] or override newEloquentBuilder()',
             'collectionClass' => '#[CollectedBy] or override newCollection()',
+            'factory' => '#[UseFactory]',
         ];
 
         foreach ($replacements as $name => $replacement) {
@@ -858,7 +859,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         self::$verifiedPrototypes = [];
         static::$serializationPlans = [];
         static::$explicitPrimaryKeySettings = [];
-        self::flushScopeCaches();
+        static::$legacyScopeMethods = [];
 
         static::$globalScopes = [];
     }
@@ -1173,6 +1174,36 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $model->fireModelEvent('retrieved', false);
 
         return $model;
+    }
+
+    /**
+     * Get a new factory instance for the model.
+     *
+     * Unlike Laravel, the model names its factory with #[UseFactory] on the class itself. Nothing is
+     * guessed from the model's name, and a subclass names its own factory.
+     *
+     * @template TParent of null|Model
+     *
+     * @param array<array-key, mixed>|(callable(array<array-key, mixed>, TParent): array<array-key, mixed>) $state
+     * @return Factory<static>
+     *
+     * @throws LogicException
+     */
+    public static function factory(callable|array $state = []): Factory
+    {
+        $attributes = (new ReflectionClass(static::class))->getAttributes(UseFactory::class);
+
+        if ($attributes === []) {
+            throw new LogicException(sprintf(
+                'The model [%s] names no factory. Add #[UseFactory] with its factory class to the model.',
+                static::class,
+            ));
+        }
+
+        /** @var Factory<static> $factory */
+        $factory = $attributes[0]->newInstance()->factoryClass::new();
+
+        return $factory->useModel(static::class)->state($state);
     }
 
     /**
@@ -2296,6 +2327,32 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
+     * Create a new Eloquent Collection instance.
+     *
+     * @param array<array-key, Model> $models
+     * @return Collection<array-key, static>
+     */
+    public function newCollection(array $models = []): Collection
+    {
+        $class = static::$resolvedCollectionClasses[static::class] ??= $this->resolveCollectionFromAttribute() ?? Collection::class;
+
+        /** @var Collection<array-key, static> */
+        return new $class($models);
+    }
+
+    /**
+     * Resolve the collection class name from the CollectedBy attribute.
+     *
+     * Unlike Laravel, the attribute is also read from the traits of the model and of each parent.
+     *
+     * @return null|class-string<Collection<*, *>>
+     */
+    public function resolveCollectionFromAttribute(): ?string
+    {
+        return static::resolveClassAttribute(CollectedBy::class, 'collectionClass');
+    }
+
+    /**
      * Get a new query builder instance for the connection.
      */
     protected function newBaseQueryBuilder(): QueryBuilder
@@ -2343,21 +2400,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     protected static function isScopeMethodWithAttribute(string $method): bool
     {
-        // Most forwarded calls are query methods. Only build cache keys for methods on the model.
-        if (! method_exists(static::class, $method)) {
-            return false;
-        }
-
-        $key = static::class . "\0" . strtolower($method);
-
-        if (isset(static::$scopeMethodAttributes[$key])) {
-            return static::$scopeMethodAttributes[$key];
-        }
-
-        $reflection = new ReflectionMethod(static::class, $method);
-
-        return static::$scopeMethodAttributes[$key] = ! $reflection->isPrivate()
-            && $reflection->getAttributes(LocalScope::class) !== [];
+        // Most forwarded calls are query methods the model does not have.
+        return method_exists(static::class, $method)
+            && isset(static::modelMethods()->scopes[strtolower($method)]);
     }
 
     /**
@@ -3567,15 +3612,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
-     * Flush local scope caches.
-     */
-    private static function flushScopeCaches(): void
-    {
-        static::$scopeMethodAttributes = [];
-        static::$legacyScopeMethods = [];
-    }
-
-    /**
      * Flush all static state.
      */
     public static function flushState(): void
@@ -3606,7 +3642,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         static::$explicitPrimaryKeySettings = [];
         static::$guessedResources = [];
         static::$resourceAttributes = [];
-        self::flushScopeCaches();
+        static::$legacyScopeMethods = [];
         static::$resolvedBuilderClasses = [];
         static::$isSoftDeletable = [];
         static::$isPrunable = [];

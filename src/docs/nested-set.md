@@ -166,7 +166,7 @@ class Category extends Model
 
 The trait adds the nested set query builder, relationships, node movement operations, and collection helpers used throughout this document.
 
-Custom Eloquent builders must extend the package's nested set builder:
+Custom Eloquent builders must extend the package's nested set builder. Make the builder generic so that [static analysis](/docs/{{version}}/static-analysis#custom-builders-and-collections) keeps the model's type:
 
 ```php
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
@@ -176,28 +176,6 @@ use Hypervel\NestedSet\Eloquent\QueryBuilder;
 class Category extends Model
 {
     use HasNode;
-}
-
-class CategoryQueryBuilder extends QueryBuilder
-{
-    // ...
-}
-```
-
-For [static analysis](/docs/{{version}}/static-analysis#custom-builders-and-collections), make the builder generic and add the `HasBuilder` trait with its type. Since `HasNode` already defines `newEloquentBuilder`, keep its version when adding the trait:
-
-```php
-use Hypervel\Database\Eloquent\HasBuilder;
-
-#[UseEloquentBuilder(CategoryQueryBuilder::class)]
-class Category extends Model
-{
-    use HasNode;
-
-    /** @use HasBuilder<CategoryQueryBuilder<static>> */
-    use HasBuilder {
-        HasNode::newEloquentBuilder insteadof HasBuilder;
-    }
 }
 
 /**

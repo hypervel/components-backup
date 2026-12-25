@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\NestedSet\Integrations\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Query\Builder as BaseQueryBuilder;
 use Hypervel\NestedSet\HasNode;
 use Hypervel\NestedSet\Integrations\Tenancy\TenantNestedSetBuilder;
@@ -30,10 +29,6 @@ trait TenantScopedNode
         scoped as protected nestedSetScoped;
     }
     use TenantScoped;
-
-    // PHPStan applies the last HasBuilder binding, so this follows HasNode's and TenantScoped's.
-    /** @use HasBuilder<TenantNestedSetBuilder<static>> */
-    use HasBuilder;
 
     /**
      * Create the model's tenant-aware nested set builder.

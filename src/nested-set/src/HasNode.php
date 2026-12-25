@@ -8,7 +8,6 @@ use Closure;
 use DateTimeInterface;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
@@ -51,9 +50,6 @@ use function ucfirst;
  */
 trait HasNode
 {
-    /** @use HasBuilder<QueryBuilder<static>> */
-    use HasBuilder;
-
     /**
      * Pending operations.
      *

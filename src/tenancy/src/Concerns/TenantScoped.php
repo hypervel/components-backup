@@ -6,7 +6,6 @@ namespace Hypervel\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Config\Repository;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Query\Builder as QueryBuilder;
@@ -25,9 +24,6 @@ use function is_a;
  */
 trait TenantScoped
 {
-    /** @use HasBuilder<TenantEloquentBuilder<static>> */
-    use HasBuilder;
-
     use HasTenantPivotRelations;
 
     /**

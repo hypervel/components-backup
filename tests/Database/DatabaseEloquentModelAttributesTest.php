@@ -23,6 +23,7 @@ use Hypervel\Database\Eloquent\Attributes\WithoutIncrementing;
 use Hypervel\Database\Eloquent\Attributes\WithoutTimestamps;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection;
+use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -117,6 +118,9 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'collection' => [static fn () => new class extends Model {
                 protected static string $collectionClass = Collection::class;
             }, '#[CollectedBy]'],
+            'factory' => [static fn () => new class extends Model {
+                protected static string $factory = Factory::class;
+            }, 'Use #[UseFactory] instead.'],
         ];
     }
 

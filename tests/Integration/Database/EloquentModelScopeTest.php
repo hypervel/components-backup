@@ -7,6 +7,7 @@ namespace Hypervel\Tests\Integration\Database;
 use Hypervel\Contracts\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Attributes\Scope;
 use Hypervel\Database\Eloquent\Model;
+use LogicException;
 
 class EloquentModelScopeTest extends DatabaseTestCase
 {
@@ -33,9 +34,11 @@ class EloquentModelScopeTest extends DatabaseTestCase
 
     public function testModelDoesNotHaveScopeWhenPrivateVisibility(): void
     {
-        $model = new TestScopeModel1;
+        // Unlike Laravel, which skips a private #[Scope] method without a word, the model is rejected.
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The #[Scope] method [' . TestScopeModel2::class . '::existsAsPrivate()] must be a public or protected instance method that takes the query as its first parameter.');
 
-        $this->assertFalse($model->hasNamedScope('existsAsPrivate'));
+        new TestScopeModel2;
     }
 }
 
@@ -51,7 +54,10 @@ class TestScopeModel1 extends Model
     {
         return $builder;
     }
+}
 
+class TestScopeModel2 extends Model
+{
     #[Scope]
     private function existsAsPrivate(Builder $builder): Builder
     {

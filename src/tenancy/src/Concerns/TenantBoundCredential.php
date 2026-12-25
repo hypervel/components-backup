@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Tenancy\Contracts\Tenant as TenantContract;
@@ -23,9 +22,6 @@ use function is_a;
  */
 trait TenantBoundCredential
 {
-    /** @use HasBuilder<TenantCredentialBuilder<static>> */
-    use HasBuilder;
-
     /**
      * Boot tenant ownership for the model.
      */

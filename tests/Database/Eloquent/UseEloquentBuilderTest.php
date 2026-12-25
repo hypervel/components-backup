@@ -12,6 +12,8 @@ use Hypervel\Testbench\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 
+use function array_keys;
+
 class UseEloquentBuilderTest extends TestCase
 {
     use VerifiesDoubles;
@@ -85,6 +87,32 @@ class UseEloquentBuilderTest extends TestCase
         $this->assertNotInstanceOf(CustomTestBuilder::class, $builder1);
         $this->assertInstanceOf(CustomTestBuilder::class, $builder2);
     }
+
+    public function testWithForwardsAllRelationshipNamesToTheCustomBuilder(): void
+    {
+        $builder = UseEloquentBuilderTestModelWithAttribute::with(['author', 'publisher']);
+
+        $this->assertInstanceOf(CustomTestBuilder::class, $builder);
+        $this->assertSame(['author', 'publisher'], array_keys($builder->getEagerLoads()));
+    }
+
+    public function testStringKeyRestorationUsesCustomBuilder(): void
+    {
+        $id = '018f89b4-8c37-7af8-a207-cc7ca9781383';
+
+        $builder = (new UseEloquentBuilderTestStringKeyModel)->newQueryForRestoration($id);
+
+        $this->assertInstanceOf(CustomTestBuilder::class, $builder);
+        $this->assertSame([
+            [
+                'type' => 'Basic',
+                'column' => 'test_models.id',
+                'operator' => '=',
+                'value' => $id,
+                'boolean' => 'and',
+            ],
+        ], $builder->getQuery()->wheres);
+    }
 }
 
 // Test fixtures
@@ -114,6 +142,14 @@ class UseEloquentBuilderTestModelWithAttribute extends Model
     {
         return $this->resolveCustomBuilderClass();
     }
+}
+
+#[UseEloquentBuilder(CustomTestBuilder::class)]
+class UseEloquentBuilderTestStringKeyModel extends Model
+{
+    protected ?string $table = 'test_models';
+
+    protected string $keyType = 'string';
 }
 
 /**

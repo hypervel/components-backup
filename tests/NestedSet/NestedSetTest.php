@@ -8,7 +8,6 @@ use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionResolverInterface;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\Builder as BaseQueryBuilder;
 use Hypervel\Database\Query\Grammars\Grammar as QueryGrammar;
@@ -349,11 +348,6 @@ class NestedSetTestCustomBuilder extends QueryBuilder
 class NestedSetTestCustomBuilderNodeModel extends Model
 {
     use HasNode;
-
-    /** @use HasBuilder<NestedSetTestCustomBuilder<static>> */
-    use HasBuilder {
-        HasNode::newEloquentBuilder insteadof HasBuilder;
-    }
 
     protected ?string $table = 'nested_set_test_custom_builder_nodes';
 }

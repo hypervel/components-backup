@@ -7,6 +7,7 @@ namespace Hypervel\Database\Eloquent;
 use Hypervel\Database\Eloquent\Attributes\Appended;
 use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
+use Hypervel\Database\Eloquent\Attributes\Scope;
 use Hypervel\Database\Eloquent\Attributes\Touches;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns\Fillable;
@@ -24,6 +25,7 @@ use function class_exists;
 use function is_a;
 use function reset;
 use function sprintf;
+use function strtolower;
 
 /**
  * What the methods of one model class are, read from their declarations in one pass.
@@ -44,6 +46,7 @@ class ModelMethods
      * @param list<string> $fillable the accessors marked #[Fillable]
      * @param list<string> $appended the accessors marked #[Appended]
      * @param array<string, class-string<Relation<*, *, *>>> $touches the declared return type of each relation marked #[Touches]
+     * @param array<string, true> $scopes the methods marked #[Scope], by name in lower case
      */
     public function __construct(
         public readonly array $boot,
@@ -52,6 +55,7 @@ class ModelMethods
         public readonly array $fillable,
         public readonly array $appended,
         public readonly array $touches,
+        public readonly array $scopes,
     ) {
     }
 
@@ -69,7 +73,7 @@ class ModelMethods
         $conventionalBootMethods = array_flip(array_map(static fn ($trait) => 'boot' . class_basename($trait), $traits));
         $conventionalInitMethods = array_flip(array_map(static fn ($trait) => 'initialize' . class_basename($trait), $traits));
 
-        $boot = $initialize = $accessors = $fillable = $appended = $touches = [];
+        $boot = $initialize = $accessors = $fillable = $appended = $touches = $scopes = [];
 
         foreach ($model->getMethods() as $method) {
             $name = $method->name;
@@ -79,13 +83,17 @@ class ModelMethods
                 $markers[$attribute->getName()] = true;
             }
 
-            if (($method->isStatic() && isset($conventionalBootMethods[$name])) || isset($markers[Boot::class])) {
+            if (isset($conventionalBootMethods[$name]) || isset($markers[Boot::class])) {
+                if (! $method->isStatic() || $method->isPrivate() || $method->getNumberOfRequiredParameters() > 0) {
+                    throw new LogicException("Model boot method [{$class}::{$name}()] must be a public or protected static method without required parameters.");
+                }
+
                 $boot[] = $method;
             }
 
             if (isset($conventionalInitMethods[$name]) || isset($markers[Initialize::class])) {
-                if ($method->isPrivate()) {
-                    throw new LogicException("Model initializer [{$class}::{$name}] must be protected or public.");
+                if ($method->isStatic() || $method->isPrivate() || $method->getNumberOfRequiredParameters() > 0) {
+                    throw new LogicException("Model initializer [{$class}::{$name}()] must be a public or protected instance method without required parameters.");
                 }
 
                 $initialize[] = $name;
@@ -144,6 +152,18 @@ class ModelMethods
                 $appended[] = $name;
             }
 
+            if (isset($markers[Scope::class])) {
+                if ($method->isStatic() || $method->isPrivate() || $method->getNumberOfParameters() === 0) {
+                    throw new LogicException(sprintf(
+                        'The #[Scope] method [%s::%s()] must be a public or protected instance method that takes the query as its first parameter.',
+                        $class,
+                        $name,
+                    ));
+                }
+
+                $scopes[strtolower($name)] = true;
+            }
+
             if (isset($markers[Touches::class])) {
                 if ($returns === null
                     || ! is_a($returns, Relation::class, true)
@@ -161,6 +181,6 @@ class ModelMethods
             }
         }
 
-        return new self($boot, $initialize, $accessors, $fillable, $appended, $touches);
+        return new self($boot, $initialize, $accessors, $fillable, $appended, $touches, $scopes);
     }
 }

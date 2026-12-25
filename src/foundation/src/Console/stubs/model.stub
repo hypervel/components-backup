@@ -9,8 +9,8 @@ use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 
 #[UseColumns({{ class }}Columns::class)]
+{{ factory }}
 class {{ class }} extends Model
 {
-{{ factory }}
     protected ?string $table = '{{ table }}';
 }

@@ -11,7 +11,6 @@ use Hypervel\Contracts\Config\Repository;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder as BaseBuilder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model as BaseModel;
 use Hypervel\Support\Facades\Date;
 use LogicException;
@@ -27,9 +26,6 @@ use function substr;
 #[UseEloquentBuilder(Builder::class)]
 class Model extends BaseModel
 {
-    /** @use HasBuilder<Builder<static>> */
-    use HasBuilder;
-
     public bool $incrementing = false;
 
     protected string $keyType = 'string';

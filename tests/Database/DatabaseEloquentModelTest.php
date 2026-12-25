@@ -27,6 +27,7 @@ use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\Initialize;
 use Hypervel\Database\Eloquent\Attributes\ObservedBy;
+use Hypervel\Database\Eloquent\Attributes\Scope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Builder;
@@ -93,7 +94,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 use ReflectionClassConstant;
-use ReflectionException;
 use ReflectionProperty;
 use RuntimeException;
 use stdClass;
@@ -2107,7 +2107,7 @@ class DatabaseEloquentModelTest extends TestCase
     {
         $model = new ModelStub;
         $this->addMockConnection($model);
-        $relation = $model->morphOne(SaveStub::class, 'morph');
+        $relation = $model->morphOne(SaveStub::class, 'morph_type', 'morph_id');
         $this->assertSame('save_stub.morph_id', $relation->getQualifiedForeignKeyName());
         $this->assertSame('save_stub.morph_type', $relation->getQualifiedMorphType());
         $this->assertEquals(ModelStub::class, $relation->getMorphClass());
@@ -2120,9 +2120,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         try {
             $this->assertEquals(ModelStub::class, $model->getMorphClass());
-
-            Relation::morphMap([0 => ModelStub::class, 'other' => ModelStub::class], false);
-            $this->assertSame('0', $model->getMorphClass());
 
             Relation::morphMap(['other' => ModelStub::class], false);
             $this->assertSame('other', $model->getMorphClass());
@@ -2151,7 +2148,7 @@ class DatabaseEloquentModelTest extends TestCase
     {
         $model = new ModelStub;
         $this->addMockConnection($model);
-        $relation = $model->morphMany(SaveStub::class, 'morph');
+        $relation = $model->morphMany(SaveStub::class, 'morph_type', 'morph_id');
         $this->assertSame('save_stub.morph_id', $relation->getQualifiedForeignKeyName());
         $this->assertSame('save_stub.morph_type', $relation->getQualifiedMorphType());
         $this->assertEquals(ModelStub::class, $relation->getMorphClass());
@@ -2255,13 +2252,13 @@ class DatabaseEloquentModelTest extends TestCase
         $model = new ModelStub;
         $model->setConnection('non_default');
         $this->addMockConnection($model);
-        $relation = $model->morphOne(NoConnectionModelStub::class, 'type');
+        $relation = $model->morphOne(NoConnectionModelStub::class, 'type_type', 'type_id');
         $this->assertSame('non_default', $relation->getRelated()->getConnectionName());
 
         $model = new ModelStub;
         $model->setConnection('non_default');
         $this->addMockConnection($model);
-        $relation = $model->morphOne(DifferentConnectionModelStub::class, 'type');
+        $relation = $model->morphOne(DifferentConnectionModelStub::class, 'type_type', 'type_id');
         $this->assertSame('different_connection', $relation->getRelated()->getConnectionName());
 
         // Belongs to
@@ -2711,8 +2708,8 @@ class DatabaseEloquentModelTest extends TestCase
 
     public function testAttributedBootMethodMustBeStatic(): void
     {
-        $this->expectException(ReflectionException::class);
-        $this->expectExceptionMessage('registerObservers');
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('::registerObservers()] must be a public or protected static method without required parameters.');
 
         new class extends Model {
             #[Boot]
@@ -2722,10 +2719,46 @@ class DatabaseEloquentModelTest extends TestCase
         };
     }
 
+    public function testConventionalBootMethodMustBeStatic(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('::bootHasInstanceBootMethod()] must be a public or protected static method without required parameters.');
+
+        new class extends Model {
+            use HasInstanceBootMethod;
+        };
+    }
+
+    public function testAttributedInitializerMustBeAnInstanceMethod(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('::applyDefaults()] must be a public or protected instance method without required parameters.');
+
+        new class extends Model {
+            #[Initialize]
+            protected static function applyDefaults(): void
+            {
+            }
+        };
+    }
+
+    public function testAttributedScopeMustTakeTheQuery(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('::active()] must be a public or protected instance method that takes the query as its first parameter.');
+
+        new class extends Model {
+            #[Scope]
+            protected function active(): void
+            {
+            }
+        };
+    }
+
     public function testPrivateModelInitializerReportsItsVisibility(): void
     {
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('::applyDefaults] must be protected or public');
+        $this->expectExceptionMessage('::applyDefaults()] must be a public or protected instance method without required parameters.');
 
         new class extends Model {
             #[Initialize]
@@ -4683,6 +4716,13 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertInstanceOf(CustomChildEloquentCollection::class, $collection);
     }
 
+    public function testCollectedByAttributeIsReadFromATrait(): void
+    {
+        $model = new ModelWithCollectedByAttributeOnTrait;
+
+        $this->assertInstanceOf(CustomEloquentCollection::class, $model->newCollection([$model]));
+    }
+
     public function testMalformedCollectedByAttributeFailsFast(): void
     {
         $this->expectException(ArgumentCountError::class);
@@ -4700,6 +4740,28 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertInstanceOf(ModelWithUseFactoryAttributeFactory::class, $model::newFactory());
         $this->assertEquals(ModelWithUseFactoryAttribute::class, $factory->modelName());
         $this->assertSame('test name', $instance->name); // Small smoke test to ensure the factory is working
+    }
+
+    public function testFactoryIsNamedByTheUseFactoryAttributeOfTheModel(): void
+    {
+        $factory = ModelNamingItsFactory::factory(['name' => 'test name']);
+
+        $this->assertInstanceOf(ModelWithUseFactoryAttributeFactory::class, $factory);
+        $this->assertSame(ModelNamingItsFactory::class, $factory->modelName());
+        $this->assertSame('test name', $factory->make()->name);
+    }
+
+    /**
+     * @param class-string<Model> $model
+     */
+    #[TestWith([ModelStub::class])]
+    #[TestWith([ChildOfModelNamingItsFactory::class])]
+    public function testAModelThatNamesNoFactoryHasNone(string $model): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("The model [{$model}] names no factory. Add #[UseFactory] with its factory class to the model.");
+
+        $model::factory();
     }
 
     public function testNestedModelBootingIsDisallowed(): void
@@ -5904,6 +5966,16 @@ class ModelChildWithCollectedByAttributeOverride extends ModelWithCollectedByAtt
 {
 }
 
+#[CollectedBy(CustomEloquentCollection::class)]
+trait HasCollectedByAttribute
+{
+}
+
+class ModelWithCollectedByAttributeOnTrait extends Model
+{
+    use HasCollectedByAttribute;
+}
+
 #[CollectedBy]
 class ModelWithMalformedCollectedByAttribute extends Model
 {
@@ -5929,6 +6001,22 @@ class ModelWithUseFactoryAttributeFactory extends Factory
 class ModelWithUseFactoryAttribute extends Model
 {
     use HasFactory;
+}
+
+#[UseFactory(ModelWithUseFactoryAttributeFactory::class)]
+class ModelNamingItsFactory extends Model
+{
+}
+
+class ChildOfModelNamingItsFactory extends ModelNamingItsFactory
+{
+}
+
+trait HasInstanceBootMethod
+{
+    public function bootHasInstanceBootMethod(): void
+    {
+    }
 }
 
 trait TraitBootingCallbackTestStub

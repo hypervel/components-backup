@@ -8,7 +8,6 @@ use Carbon\CarbonInterface;
 use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Support\Attributes\BootOnly;
@@ -23,9 +22,6 @@ use function is_a;
 #[CollectedBy(DatabaseNotificationCollection::class)]
 class DatabaseNotification extends Model
 {
-    /** @use HasCollection<DatabaseNotificationCollection<array-key, static & self>> */
-    use HasCollection;
-
     public const string MODEL_BINDING = 'notifications.database_model';
 
     /**

@@ -10,15 +10,14 @@ use Hypervel\Database\Eloquent\Factories\Factory;
 /**
  * Declare the factory class for a model using an attribute.
  *
- * When placed on a model class that uses the HasFactory trait, the specified
- * factory will be used when calling the model's factory() method.
+ * The model's factory() method builds the named factory. The attribute is read
+ * from the model's own class, so a subclass names its factory itself.
  *
  * @example
  * ```php
  * #[UseFactory(PostFactory::class)]
  * class Post extends Model
  * {
- *     use HasFactory;
  * }
  *
  * // Now Post::factory() will use PostFactory

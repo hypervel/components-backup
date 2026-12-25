@@ -93,9 +93,7 @@ The new factory class will be placed in your `database/factories` directory.
 <a name="factory-and-model-discovery-conventions"></a>
 #### Model and Factory Discovery Conventions
 
-Once you have defined your factories, you may use the static `factory` method provided to your models by the `Hypervel\Database\Eloquent\Factories\HasFactory` trait in order to instantiate a factory instance for that model.
-
-The `HasFactory` trait's `factory` method will use conventions to determine the proper factory for the model the trait is assigned to. Specifically, the method will look for a factory in the `Database\Factories` namespace that has a class name matching the model name and is suffixed with `Factory`. If these conventions do not apply to your particular application or factory, you may add the `UseFactory` attribute to the model to manually specify the model's factory:
+Once you have defined your factories, name each model's factory using the `UseFactory` attribute. The model's static `factory` method instantiates that factory:
 
 ```php
 use Database\Factories\Administration\FlightFactory;
@@ -109,19 +107,7 @@ class Flight extends Model
 }
 ```
 
-Alternatively, you may overwrite the `newFactory` method on your model to return an instance of the model's corresponding factory directly:
-
-```php
-use Database\Factories\Administration\FlightFactory;
-
-/**
- * Create a new factory instance for the model.
- */
-protected static function newFactory(): FlightFactory
-{
-    return FlightFactory::new();
-}
-```
+The `make:model` command adds the attribute when you pass the `--factory` option. Hypervel does not guess a factory from the model's name: the `factory` method throws a `LogicException` when the model names no factory.
 
 Then, specify the default model on the factory using its `$model` property.
 
@@ -141,7 +127,7 @@ You may also choose the model for an individual factory instance using the `useM
 $factory = SeatFactory::new()->useModel(PremiumSeat::class);
 ```
 
-The `useModel` method overrides the factory's default model. When a model declares `#[UseFactory]`, Eloquent calls `useModel` with that model's class, so several models may share the same factory. Subclasses can inherit a `newFactory` method. The attribute applies only to the class that declares it.
+The `useModel` method overrides the factory's default model. When a model declares `#[UseFactory]`, Eloquent calls `useModel` with that model's class, so several models may share the same factory. The attribute applies only to the class that declares it, so a subclass names its factory itself.
 
 <a name="factory-states"></a>
 ### Factory States
@@ -240,7 +226,7 @@ $user = User::factory()->withoutAfterCreating()->create();
 <a name="instantiating-models"></a>
 ### Instantiating Models
 
-Once you have defined your factories, you may use the static `factory` method provided to your models by the `Hypervel\Database\Eloquent\Factories\HasFactory` trait in order to instantiate a factory instance for that model. Let's take a look at a few examples of creating models. First, we'll use the `make` method to create models without persisting them to the database:
+Once you have defined your factories, you may use the model's static `factory` method to instantiate a factory instance for that model. Let's take a look at a few examples of creating models. First, we'll use the `make` method to create models without persisting them to the database:
 
 ```php
 use App\Models\User;

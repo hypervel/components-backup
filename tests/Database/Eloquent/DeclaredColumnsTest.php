@@ -49,6 +49,8 @@ use Hypervel\Database\Eloquent\Columns\Ulid;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Database\Eloquent\Factories\Factory;
+use Hypervel\Database\Eloquent\Factories\HasFactory;
 use Hypervel\Database\Eloquent\MassAssignmentException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
@@ -312,6 +314,8 @@ class DeclaredColumnsTest extends TestCase
             'attributes property' => [AttributesPropertyModel::class, 'The $attributes property is not supported on [' . AttributesPropertyModel::class . '], which declares its columns. Give each column its default value on [' . PlainColumns::class . '] instead'],
             'unique id flag' => [UniqueIdFlagModel::class, 'The $usesUniqueIds property is not supported on [' . UniqueIdFlagModel::class . '], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [' . PlainColumns::class . '] instead.'],
             'defaults method' => [DefaultsMethodModel::class, 'The defaults() method is not supported on [' . DefaultsMethodModel::class . ']'],
+            'factory trait' => [FactoryTraitModel::class, 'Using the HasFactory trait, or overriding factory() or newFactory(), is not supported on [' . FactoryTraitModel::class . '], which declares its columns. Name its factory with #[UseFactory] instead.'],
+            'factory method that nothing calls' => [NewFactoryMethodModel::class, 'Using the HasFactory trait, or overriding factory() or newFactory(), is not supported on [' . NewFactoryMethodModel::class . ']'],
             'unique id trait' => [UniqueIdTraitModel::class, 'using a unique id trait is not supported on [' . UniqueIdTraitModel::class . '], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [' . TextKeyColumns::class . '] instead'],
             'fillable accessor of a column' => [FillableColumnAccessorModel::class, 'The #[Fillable] method [' . FillableColumnAccessorModel::class . '::name()] names the column [name]. Mark the column on [' . PlainColumns::class . '] instead.'],
             'fillable accessor without declared columns' => [UndeclaredFillableModel::class, 'The #[Fillable] method [' . UndeclaredFillableModel::class . '::nickname()] is only read on a model that declares its columns. Add #[UseColumns] to the model.'],
@@ -1944,6 +1948,19 @@ class DefaultsMethodModel extends PlainModel
 class UniqueIdTraitModel extends Model
 {
     use HasUuids;
+}
+
+class FactoryTraitModel extends PlainModel
+{
+    use HasFactory;
+}
+
+class NewFactoryMethodModel extends PlainModel
+{
+    protected static function newFactory(): ?Factory
+    {
+        return null;
+    }
 }
 
 class FillableHelperModel extends PlainModel

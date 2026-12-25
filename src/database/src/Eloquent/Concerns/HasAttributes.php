@@ -740,6 +740,11 @@ trait HasAttributes
             throw new LogicException("The defaults() method is not supported on [{$class}], which declares its columns. Give each column its default value on [{$columns}] instead, or set a computed one in a creating hook.");
         }
 
+        // The HasFactory trait overrides factory(), and PHP would ignore a newFactory() that nothing calls.
+        if (! static::inheritsModelMethods(['factory']) || method_exists($class, 'newFactory')) {
+            throw new LogicException("Using the HasFactory trait, or overriding factory() or newFactory(), is not supported on [{$class}], which declares its columns. Name its factory with #[UseFactory] instead.");
+        }
+
         // The traits override these methods too, so a model that uses one is told the same thing.
         foreach (['uniqueIds', 'newUniqueId', 'usesUniqueIds', 'isValidUniqueId', 'setUniqueIds'] as $method) {
             if (! static::inheritsModelMethods([$method])) {

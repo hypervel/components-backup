@@ -260,12 +260,12 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('factory') || $this->option('all')) {
             $modelPath = (new Stringable($this->argument('name')))->studly()->replace('/', '\\')->toString();
 
-            $factoryNamespace = ($module = $this->localModule())
-                ? '\\' . $module->namespace() . 'Database\Factories\\' . $modelPath . 'Factory'
-                : '\Database\Factories\\' . $modelPath . 'Factory';
+            $factoryClass = ($module = $this->localModule())
+                ? $module->namespace() . 'Database\Factories\\' . $modelPath . 'Factory'
+                : 'Database\Factories\\' . $modelPath . 'Factory';
 
-            $replacements["{{ factory }}\n"] = "    /** @use HasFactory<{$factoryNamespace}> */\n    use HasFactory;\n\n";
-            $replacements['{{ factoryImport }}'] = 'use Hypervel\Database\Eloquent\Factories\HasFactory;';
+            $replacements["{{ factory }}\n"] = '#[UseFactory(' . class_basename($factoryClass) . "::class)]\n";
+            $replacements['{{ factoryImport }}'] = "use {$factoryClass};\nuse Hypervel\\Database\\Eloquent\\Attributes\\UseFactory;";
         } else {
             $replacements["{{ factory }}\n"] = '';
             $replacements["{{ factoryImport }}\n"] = '';
