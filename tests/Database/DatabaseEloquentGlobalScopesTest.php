@@ -11,8 +11,8 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Scope;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 
-use function array_key_first;
 use function array_keys;
 
 class DatabaseEloquentGlobalScopesTest extends TestCase
@@ -115,20 +115,15 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertSame([], $query->getBindings());
     }
 
-    public function testAnonymousGlobalScopeCanBeRetrievedAndRemovedByItsIdentifier(): void
+    // REMOVED: testAnonymousGlobalScopeCanBeRetrievedAndRemovedByItsIdentifier. A closure scope needs a
+    // name, so no scope is stored under a number.
+
+    public function testAGlobalScopeCannotBeNamedWithAnInteger(): void
     {
-        $model = new ClosureGlobalScopesModel;
-        $scopes = $model->getGlobalScopes();
-        $identifier = array_key_first($scopes);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The global scope name [1] must not be an integer.');
 
-        $this->assertIsInt($identifier);
-        $this->assertTrue($model::hasGlobalScope($identifier));
-        $this->assertSame($scopes[$identifier], $model::getGlobalScope($identifier));
-
-        $query = $model->newQueryWithoutScope($identifier);
-
-        $this->assertSame('select * from "table" where ("active" = ?)', $query->toSql());
-        $this->assertSame([1], $query->getBindings());
+        GlobalScopesModel::addGlobalScope('1', fn ($query) => $query->orderBy('name'));
     }
 
     public function testGlobalScopeWithADotInItsNameCanBeRetrievedAndRemoved(): void
@@ -164,6 +159,12 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $query = ClosureGlobalScopesModel::withoutGlobalScopes();
         $this->assertSame('select * from "table"', $query->toSql());
         $this->assertSame([], $query->getBindings());
+
+        // PHP stores a scope added to one query under a name such as '1' with an integer key.
+        $query = $model->newQuery()
+            ->withGlobalScope('1', fn ($query) => $query->orderBy('name'))
+            ->withoutGlobalScopes();
+        $this->assertSame('select * from "table"', $query->toSql());
     }
 
     public function testAllGlobalScopesCanBeRemovedExceptSpecified(): void
@@ -257,7 +258,7 @@ class ClosureGlobalScopesModel extends Model
 
     public static function boot(): void
     {
-        static::addGlobalScope(function ($query) {
+        static::addGlobalScope('order_scope', function ($query) {
             $query->orderBy('name');
         });
 
@@ -302,7 +303,7 @@ class ClosureGlobalScopesWithOrModel extends ClosureGlobalScopesModel
             $query->where('email', 'taylor@gmail.com')->orWhere('email', 'someone@else.com');
         });
 
-        static::addGlobalScope(function ($query) {
+        static::addGlobalScope('select_scope', function ($query) {
             $query->select('email', 'password');
         });
 
@@ -342,7 +343,7 @@ class GlobalScopesArrayModel extends Model
     {
         static::addGlobalScopes([
             'active_scope' => new ActiveScope,
-            fn ($query) => $query->orderBy('name'),
+            'order_scope' => fn ($query) => $query->orderBy('name'),
         ]);
 
         parent::boot();

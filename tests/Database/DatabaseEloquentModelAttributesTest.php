@@ -13,8 +13,10 @@ use Hypervel\Database\Eloquent\Attributes\DateFormat;
 use Hypervel\Database\Eloquent\Attributes\Fillable;
 use Hypervel\Database\Eloquent\Attributes\Guarded;
 use Hypervel\Database\Eloquent\Attributes\Hidden;
+use Hypervel\Database\Eloquent\Attributes\ObservedBy;
 use Hypervel\Database\Eloquent\Attributes\Refreshes;
 use Hypervel\Database\Eloquent\Attributes\RouteKey;
+use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Attributes\Table;
 use Hypervel\Database\Eloquent\Attributes\Touches;
 use Hypervel\Database\Eloquent\Attributes\Unguarded;
@@ -28,6 +30,7 @@ use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
+use Hypervel\Database\Eloquent\Scope;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Tests\TestCase;
 use LogicException;
@@ -125,6 +128,8 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'builder attribute naming another kind of class' => [static fn () => new #[UseEloquentBuilder(Model::class)] class extends Model {}, 'names [' . Model::class . '], which must be [' . Builder::class . '] or a class that extends it and can be built.'],
             'builder attribute naming a class that cannot be built' => [static fn () => new #[UseEloquentBuilder(AbstractAttributeTestBuilder::class)] class extends Model {}, 'names [' . AbstractAttributeTestBuilder::class . '], which must be [' . Builder::class . '] or a class that extends it and can be built.'],
             'collection attribute naming another kind of class' => [static fn () => new #[CollectedBy(Model::class)] class extends Model {}, 'names [' . Model::class . '], which must be [' . Collection::class . '] or a class that extends it and can be built.'],
+            'scope attribute naming a class that is not a scope' => [static fn () => new #[ScopedBy(Model::class)] class extends Model {}, 'names [' . Model::class . '], which must be a class that implements [' . Scope::class . '].'],
+            'observer attribute naming a class that does not exist' => [static fn () => new #[ObservedBy('App\Observers\MissingObserver')] class extends Model {}, 'names [App\Observers\MissingObserver], which must be a class that exists.'],
         ];
     }
 

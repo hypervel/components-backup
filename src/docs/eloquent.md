@@ -1640,7 +1640,7 @@ select * from `users` where `created_at` < 0021-02-18 00:00:00
 <a name="anonymous-global-scopes"></a>
 #### Anonymous Global Scopes
 
-Eloquent also allows you to define global scopes using closures, which is particularly useful for simple scopes that do not warrant a separate class of their own. When defining a global scope using a closure, you should provide a scope name of your own choosing as the first argument to the `addGlobalScope` method:
+Eloquent also allows you to define global scopes using closures, which is particularly useful for simple scopes that do not warrant a separate class of their own. When defining a global scope using a closure, you must provide a scope name of your own choosing as the first argument to the `addGlobalScope` method:
 
 ```php
 <?php

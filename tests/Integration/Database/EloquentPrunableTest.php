@@ -15,7 +15,6 @@ use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Event;
 use Hypervel\Support\Facades\Exceptions;
 use Hypervel\Support\Facades\Schema;
-use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Swoole\Coroutine\CanceledException;
@@ -51,12 +50,8 @@ class EloquentPrunableTest extends DatabaseTestCase
         });
     }
 
-    public function testPrunableMethodMustBeImplemented(): void
-    {
-        $this->expectExceptionObject(new LogicException('Please implement'));
-
-        PrunableTestModelMissingPrunableMethod::create()->pruneAll();
-    }
+    // REMOVED: testPrunableMethodMustBeImplemented. prunable() is abstract, so a model without it
+    // does not compile.
 
     public function testPrunesRecords(): void
     {
@@ -180,7 +175,7 @@ class PrunableTestModel extends Model
 {
     use Prunable;
 
-    public function prunable()
+    public function prunable(): Builder
     {
         return $this->where('id', '<=', 1001);
     }
@@ -191,7 +186,7 @@ class PrunableSoftDeleteTestModel extends Model
     use Prunable;
     use SoftDeletes;
 
-    public function prunable()
+    public function prunable(): Builder
     {
         return $this->where('id', '<=', 30);
     }
@@ -201,7 +196,7 @@ class PrunableWithCustomPruneMethodTestModel extends Model
 {
     use Prunable;
 
-    public function prunable()
+    public function prunable(): Builder
     {
         return $this->where('id', '<=', 10);
     }
@@ -218,7 +213,7 @@ class PrunableWithException extends Model
 {
     use Prunable;
 
-    public function prunable()
+    public function prunable(): Builder
     {
         return $this->where('id', '<=', 10);
     }
@@ -258,9 +253,4 @@ class PrunableWithCancellation extends Model
 
         return true;
     }
-}
-
-class PrunableTestModelMissingPrunableMethod extends Model
-{
-    use Prunable;
 }

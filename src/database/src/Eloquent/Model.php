@@ -26,6 +26,8 @@ use Hypervel\Database\ConnectionName;
 use Hypervel\Database\ConnectionResolverInterface as Resolver;
 use Hypervel\Database\DatabaseManager;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
+use Hypervel\Database\Eloquent\Attributes\ObservedBy;
+use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
@@ -337,7 +339,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * The array of global scopes on the model.
      *
-     * @var array<class-string<self>, array<int|string, Closure|Scope<*>>>
+     * @var array<class-string<self>, array<string, Closure|Scope<*>>>
      */
     protected static array $globalScopes = [];
 
@@ -797,6 +799,24 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                             $class,
                             $expected,
                         ));
+                    }
+                }
+
+                // Both fail when the model boots too. They are checked here so analysis, which does not boot a
+                // model, reports them as well.
+                $isScope = is_a($name, ScopedBy::class, true);
+
+                if ($isScope || $name === ObservedBy::class) {
+                    foreach (Arr::flatten($attribute->getArguments()) as $class) {
+                        if (! class_exists($class) || ($isScope && ! is_a($class, Scope::class, true))) {
+                            throw new LogicException(sprintf(
+                                'The #[%s] attribute on [%s] names [%s], which must be %s.',
+                                class_basename($name),
+                                $declaration->name,
+                                $class,
+                                $isScope ? 'a class that implements [' . Scope::class . ']' : 'a class that exists',
+                            ));
+                        }
                     }
                 }
             }
@@ -2299,10 +2319,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     /**
      * Get a new query instance without a given scope.
      *
-     * @param int|string $scope the scope's class name, or the name it was registered under
+     * @param string $scope the scope's class name, or the name it was registered under
      * @return Builder<static>
      */
-    public function newQueryWithoutScope(int|string $scope): Builder
+    public function newQueryWithoutScope(string $scope): Builder
     {
         return $this->newQuery()->withoutGlobalScope($scope);
     }
@@ -3586,6 +3606,17 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public static function isSoftDeletable(): bool
     {
         return static::$isSoftDeletable[static::class] ??= isset(class_uses_recursive(static::class)[SoftDeletes::class]);
+    }
+
+    /**
+     * Determine if the model is currently force deleting.
+     *
+     * Only a model that uses SoftDeletes can be: a hook that acts when the row is removed asks
+     * `! $model::isSoftDeletable() || $model->isForceDeleting()`.
+     */
+    public function isForceDeleting(): bool
+    {
+        return false;
     }
 
     /**

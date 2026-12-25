@@ -211,14 +211,14 @@ class Builder implements BuilderContract
     /**
      * Applied global scopes.
      *
-     * @var array<int|string, Closure|Scope<TModel>>
+     * @var array<string, Closure|Scope<TModel>>
      */
     protected array $scopes = [];
 
     /**
      * Removed global scopes.
      *
-     * @var list<int|string>
+     * @var list<string>
      */
     protected array $removedScopes = [];
 
@@ -261,7 +261,7 @@ class Builder implements BuilderContract
      * @param Closure|Scope<TModel> $scope
      * @return $this
      */
-    public function withGlobalScope(int|string $identifier, Closure|Scope $scope): static
+    public function withGlobalScope(string $identifier, Closure|Scope $scope): static
     {
         $this->scopes[$identifier] = $scope;
 
@@ -276,10 +276,10 @@ class Builder implements BuilderContract
      *
      * Unlike Laravel, a scope object is not accepted: only its class name was read.
      *
-     * @param int|string $scope the scope's class name, or the name it was registered under
+     * @param string $scope the scope's class name, or the name it was registered under
      * @return $this
      */
-    public function withoutGlobalScope(int|string $scope): static
+    public function withoutGlobalScope(string $scope): static
     {
         unset($this->scopes[$scope]);
 
@@ -291,7 +291,7 @@ class Builder implements BuilderContract
     /**
      * Remove all or passed registered global scopes.
      *
-     * @param null|array<int, int|string> $scopes
+     * @param null|array<int, string> $scopes
      * @return $this
      */
     public function withoutGlobalScopes(?array $scopes = null): static
@@ -301,7 +301,8 @@ class Builder implements BuilderContract
         }
 
         foreach ($scopes as $scope) {
-            $this->withoutGlobalScope($scope);
+            // PHP turns a name such as '1' into an integer key.
+            $this->withoutGlobalScope((string) $scope);
         }
 
         return $this;
@@ -310,7 +311,7 @@ class Builder implements BuilderContract
     /**
      * Remove all global scopes except the given scopes.
      *
-     * @param array<int, int|string> $scopes
+     * @param array<int, string> $scopes
      * @return $this
      */
     public function withoutGlobalScopesExcept(array $scopes = []): static
@@ -325,7 +326,7 @@ class Builder implements BuilderContract
     /**
      * Get an array of global scopes that were removed from the query.
      *
-     * @return list<int|string>
+     * @return list<string>
      */
     public function removedScopes(): array
     {

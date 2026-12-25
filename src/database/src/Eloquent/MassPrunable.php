@@ -72,12 +72,10 @@ trait MassPrunable
     /**
      * Get the prunable model query.
      *
-     * @return Builder<static>
+     * Unlike Laravel, the method is abstract, so a model that leaves it out fails when its class
+     * is loaded and not when it is first pruned.
      *
-     * @throws LogicException
+     * @return Builder<static>
      */
-    public function prunable(): Builder
-    {
-        throw new LogicException('Please implement the prunable method on your model.');
-    }
+    abstract public function prunable(): Builder;
 }

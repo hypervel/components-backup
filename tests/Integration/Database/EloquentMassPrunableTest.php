@@ -41,12 +41,8 @@ class EloquentMassPrunableTest extends DatabaseTestCase
         });
     }
 
-    public function testPrunableMethodMustBeImplemented(): void
-    {
-        $this->expectExceptionObject(new LogicException('Please implement'));
-
-        MassPrunableTestModelMissingPrunableMethod::create()->pruneAll();
-    }
+    // REMOVED: testPrunableMethodMustBeImplemented. prunable() is abstract, so a model without it
+    // does not compile.
 
     public function testPrunesRecords(): void
     {
@@ -213,9 +209,4 @@ class MassPrunableSoftDeleteTestModel extends Model
     {
         return $this->where('id', '<=', 3000);
     }
-}
-
-class MassPrunableTestModelMissingPrunableMethod extends Model
-{
-    use MassPrunable;
 }

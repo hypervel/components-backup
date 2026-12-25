@@ -22,7 +22,6 @@ use function get_parent_class;
 use function is_null;
 use function is_string;
 use function is_subclass_of;
-use function spl_object_id;
 
 trait HasGlobalScopes
 {
@@ -58,6 +57,9 @@ trait HasGlobalScopes
                 return (new Collection(get_parent_class(static::class)::resolveGlobalScopeAttributes()))
                     ->merge($attributes);
             })
+            // A model can reach a trait its parent also uses.
+            ->unique()
+            ->values()
             ->all();
     }
 
@@ -67,19 +69,24 @@ trait HasGlobalScopes
      * The scope persists in a static property for the worker lifetime and
      * applies to every query for this model class across all coroutines.
      *
-     * @param (Closure(Builder<static>): mixed)|Scope<static>|string $scope
+     * Unlike Laravel, a closure needs a name: `addGlobalScope('active', fn ...)`. One without a name
+     * was stored under a number no caller could pass to withoutGlobalScope().
+     *
+     * @param Scope<static>|string $scope a scope, the name of a scope class, or the name for the scope given second
      * @param null|(Closure(Builder<static>): mixed)|Scope<static> $implementation
      *
      * @throws InvalidArgumentException
      */
     #[BootOnly]
-    public static function addGlobalScope(Scope|Closure|string $scope, Scope|Closure|null $implementation = null): mixed
+    public static function addGlobalScope(Scope|string $scope, Scope|Closure|null $implementation = null): mixed
     {
-        if (is_string($scope) && ($implementation instanceof Closure || $implementation instanceof Scope)) {
+        if (is_string($scope) && $implementation !== null) {
+            // PHP turns a key such as '1' into an integer, so no scope is named with one.
+            if ((string) (int) $scope === $scope) {
+                throw new InvalidArgumentException("The global scope name [{$scope}] must not be an integer.");
+            }
+
             return static::$globalScopes[static::class][$scope] = $implementation;
-        }
-        if ($scope instanceof Closure) {
-            return static::$globalScopes[static::class][spl_object_id($scope)] = $scope;
         }
         if ($scope instanceof Scope) {
             return static::$globalScopes[static::class][$scope::class] = $scope;
@@ -89,7 +96,7 @@ trait HasGlobalScopes
             return static::$globalScopes[static::class][$scope] = Container::getInstance()->make($scope);
         }
 
-        throw new InvalidArgumentException('Global scope must be an instance of Closure or Scope or be a class name of a class extending ' . Scope::class);
+        throw new InvalidArgumentException('Global scope must be an instance of Scope, the name of a class implementing ' . Scope::class . ', or a name followed by a Closure or Scope.');
     }
 
     /**
@@ -116,9 +123,9 @@ trait HasGlobalScopes
     /**
      * Determine if a model has a global scope.
      *
-     * @param int|string $scope the scope's class name, or the name it was registered under
+     * @param string $scope the scope's class name, or the name it was registered under
      */
-    public static function hasGlobalScope(int|string $scope): bool
+    public static function hasGlobalScope(string $scope): bool
     {
         return ! is_null(static::getGlobalScope($scope));
     }
@@ -128,10 +135,10 @@ trait HasGlobalScopes
      *
      * Unlike Laravel, a scope object is not accepted: only its class name was read.
      *
-     * @param int|string $scope the scope's class name, or the name it was registered under
+     * @param string $scope the scope's class name, or the name it was registered under
      * @return null|(Closure(Builder<static>): mixed)|Scope<static>
      */
-    public static function getGlobalScope(int|string $scope): Scope|Closure|null
+    public static function getGlobalScope(string $scope): Scope|Closure|null
     {
         // Read directly: a dot path would split a scope name that contains a dot.
         return static::$globalScopes[static::class][$scope] ?? null;
@@ -140,7 +147,7 @@ trait HasGlobalScopes
     /**
      * Get all of the global scopes that are currently registered.
      *
-     * @return array<class-string<Model>, array<int|string, Closure|Scope<*>>>
+     * @return array<class-string<Model>, array<string, Closure|Scope<*>>>
      */
     public static function getAllGlobalScopes(): array
     {
@@ -153,7 +160,7 @@ trait HasGlobalScopes
     /**
      * Get the global scopes for this class instance.
      *
-     * @return array<int|string, Closure|Scope<static>>
+     * @return array<string, Closure|Scope<static>>
      */
     public function getGlobalScopes(): array
     {

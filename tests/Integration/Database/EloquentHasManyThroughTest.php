@@ -710,7 +710,7 @@ class UserWithGlobalScope extends Model
     {
         parent::boot();
 
-        static::addGlobalScope(function ($query) {
+        static::addGlobalScope('select_id', function ($query) {
             $query->select('users.id');
         });
     }

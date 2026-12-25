@@ -51,7 +51,7 @@ abstract class Model
     public function newQueryWithoutScopes(): Builder;
 
     /** @return builder-of<static> */
-    public function newQueryWithoutScope(int|string $scope): Builder;
+    public function newQueryWithoutScope(string $scope): Builder;
 
     /**
      * @param  array<mixed>|int|string  $ids

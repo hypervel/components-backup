@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Hypervel\Database\Eloquent\Attributes\UseFactory;
+use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Factories\HasFactory;
 use Hypervel\Database\Eloquent\MassPrunable;
@@ -21,6 +22,16 @@ class User extends Authenticatable
 
     use MassPrunable;
     use SoftDeletes;
+
+    /**
+     * Get the prunable model query.
+     *
+     * @return Builder<static>
+     */
+    public function prunable(): Builder
+    {
+        return static::query();
+    }
 }
 
 /** @extends Factory<User> */

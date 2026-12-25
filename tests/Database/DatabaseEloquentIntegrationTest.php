@@ -4152,7 +4152,7 @@ class UserWithGlobalScope extends User
     {
         parent::boot();
 
-        static::addGlobalScope(function ($builder) {
+        static::addGlobalScope('with_posts', function ($builder) {
             $builder->with('posts');
         });
     }
@@ -4164,7 +4164,7 @@ class UserWithOmittingGlobalScope extends User
     {
         parent::boot();
 
-        static::addGlobalScope(function ($builder) {
+        static::addGlobalScope('omit_taylor', function ($builder) {
             $builder->where('email', '!=', 'taylorotwell@gmail.com');
         });
     }
@@ -4180,7 +4180,7 @@ class UserWithGlobalScopeRemovingOtherScope extends Eloquent
 
     public static function boot(): void
     {
-        static::addGlobalScope(function ($builder) {
+        static::addGlobalScope('without_soft_deletes', function ($builder) {
             $builder->withoutGlobalScope(SoftDeletingScope::class);
         });
 
