@@ -4,27 +4,24 @@ declare(strict_types=1);
 
 namespace Hypervel\Ai\Models;
 
+use Hypervel\Ai\AiManager;
 use Hypervel\Ai\Concerns\HasConversationPartition;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use InvalidArgumentException;
 use Override;
 
+#[UseColumns(ConversationColumns::class)]
 class Conversation extends Model
 {
     use HasConversationPartition;
-    use HasUuids;
 
-    public const string DEFAULT_TABLE = 'agent_conversations';
-
-    /**
-     * The attributes that aren't mass assignable.
-     *
-     * @var array<int, string>
-     */
-    protected array $guarded = [];
+    // Upstream reads the table name from ai.conversations.tables. Hypervel's package tables have
+    // fixed names: an application that renames one extends the model (see DIFFERENCES.md).
+    protected ?string $table = 'agent_conversations';
 
     /**
      * Get the messages for the conversation.
@@ -35,7 +32,10 @@ class Conversation extends Model
     {
         $this->ensureConversationRelationshipPartition();
 
-        return $this->hasMany(ConversationMessage::class, 'conversation_id');
+        return $this->hasMany(
+            Container::getInstance()->make(AiManager::class)->conversationMessageModel(),
+            'conversation_id',
+        );
     }
 
     /**
@@ -47,16 +47,7 @@ class Conversation extends Model
     {
         $this->ensureConversationRelationshipPartition();
 
-        return $this->morphTo();
-    }
-
-    /**
-     * Get the table associated with the model.
-     */
-    #[Override]
-    public function getTable(): string
-    {
-        return config()->string('ai.conversations.tables.conversations', self::DEFAULT_TABLE);
+        return $this->morphTo('participant', 'participant_type', 'participant_id');
     }
 
     /**
@@ -65,7 +56,7 @@ class Conversation extends Model
     #[Override]
     public function getConnectionName(): ?string
     {
-        return config()->nullableString('ai.conversations.connection', null);
+        return parent::getConnectionName() ?? config()->nullableString('ai.conversations.connection', null);
     }
 
     /**

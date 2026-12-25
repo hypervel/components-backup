@@ -21,8 +21,6 @@ use Hypervel\Ai\Messages\AssistantMessage;
 use Hypervel\Ai\Messages\Message;
 use Hypervel\Ai\Messages\ToolResultMessage;
 use Hypervel\Ai\Messages\UserMessage;
-use Hypervel\Ai\Models\Conversation;
-use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Ai\Prompts\AgentPrompt;
 use Hypervel\Ai\Responses\AgentResponse;
 use Hypervel\Ai\Responses\Data\ProviderToolCall;
@@ -1025,18 +1023,18 @@ class DatabaseConversationStore implements ClaimsPendingApprovals, ConversationS
     }
 
     /**
-     * Resolve the conversations table name from config.
+     * Get the table of the conversation model.
      */
     protected function conversationsTable(): string
     {
-        return config()->string('ai.conversations.tables.conversations', Conversation::DEFAULT_TABLE);
+        return Container::getInstance()->make(AiManager::class)->conversationsTable();
     }
 
     /**
-     * Resolve the messages table name from config.
+     * Get the table of the conversation message model.
      */
     protected function messagesTable(): string
     {
-        return config()->string('ai.conversations.tables.messages', ConversationMessage::DEFAULT_TABLE);
+        return Container::getInstance()->make(AiManager::class)->conversationMessagesTable();
     }
 }

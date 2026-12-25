@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Hypervel\Ai\Concerns;
 
+use Hypervel\Ai\AiManager;
 use Hypervel\Ai\Models\Conversation;
+use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 
 trait HasConversations
@@ -16,6 +18,10 @@ trait HasConversations
      */
     public function conversations(): MorphMany
     {
-        return $this->morphMany(Conversation::class, 'participant_type', 'participant_id');
+        return $this->morphMany(
+            Container::getInstance()->make(AiManager::class)->conversationModel(),
+            'participant_type',
+            'participant_id',
+        );
     }
 }

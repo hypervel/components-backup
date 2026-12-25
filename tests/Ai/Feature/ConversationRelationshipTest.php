@@ -15,6 +15,8 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
 use Hypervel\Testbench\Attributes\WithConfig;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversation;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversationMessage;
 use Hypervel\Tests\Ai\TestCase;
 
 use function array_column;
@@ -37,10 +39,10 @@ class ConversationRelationshipTest extends TestCase
         });
     }
 
-    public function testDefaultTableNamesMatchTheShippedConfiguration(): void
+    public function testShippedConfigurationNamesTheStockModels(): void
     {
-        $this->assertSame(Conversation::DEFAULT_TABLE, config('ai.conversations.tables.conversations'));
-        $this->assertSame(ConversationMessage::DEFAULT_TABLE, config('ai.conversations.tables.messages'));
+        $this->assertSame(Conversation::class, config('ai.conversations.models.conversation'));
+        $this->assertSame(ConversationMessage::class, config('ai.conversations.models.message'));
     }
 
     public function testModelCanRetrieveConversationsUsingRelationship(): void
@@ -94,7 +96,7 @@ class ConversationRelationshipTest extends TestCase
     {
         $user = ConversationRelationshipUser::create(['name' => 'Taylor']);
 
-        $conversation = Conversation::create([
+        $conversation = Conversation::forceCreate([
             'id' => 'conversation-1',
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->id,
@@ -129,7 +131,7 @@ class ConversationRelationshipTest extends TestCase
     {
         $user = ConversationRelationshipUser::create(['name' => 'Taylor']);
 
-        $conversation = Conversation::create([
+        $conversation = Conversation::forceCreate([
             'id' => 'conversation-1',
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->id,
@@ -171,7 +173,7 @@ class ConversationRelationshipTest extends TestCase
     {
         $user = ConversationRelationshipUser::create(['name' => 'Taylor']);
 
-        $conversation = Conversation::create([
+        $conversation = Conversation::forceCreate([
             'id' => 'conversation-1',
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->id,
@@ -186,14 +188,14 @@ class ConversationRelationshipTest extends TestCase
     {
         $user = ConversationRelationshipUser::create(['name' => 'Taylor']);
 
-        $conversation = Conversation::create([
+        $conversation = Conversation::forceCreate([
             'id' => 'conversation-1',
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->id,
             'title' => 'Conversation',
         ]);
 
-        $message = $conversation->messages()->create([
+        $message = $conversation->messages()->forceCreate([
             'id' => 'message-1',
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->id,
@@ -213,8 +215,8 @@ class ConversationRelationshipTest extends TestCase
 
     public function testDeletingAConversationRemovesItsMessages(): void
     {
-        $conversation = Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Conversation']);
-        $message = $conversation->messages()->create([
+        $conversation = Conversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Conversation']);
+        $message = $conversation->messages()->forceCreate([
             'id' => (string) Str::uuid7(),
             'agent' => 'Agent',
             'role' => 'user',
@@ -228,7 +230,20 @@ class ConversationRelationshipTest extends TestCase
 
         $conversation->delete();
 
-        $this->assertFalse(DB::table(ConversationMessage::DEFAULT_TABLE)->where('id', $message->id)->exists());
+        $this->assertFalse(DB::table('agent_conversation_messages')->where('id', $message->id)->exists());
+    }
+
+    #[WithConfig('ai.conversations.models.conversation', AccountConversation::class)]
+    #[WithConfig('ai.conversations.models.message', AccountConversationMessage::class)]
+    public function testRelationshipsUseTheConfiguredModels(): void
+    {
+        $user = ConversationRelationshipUser::create(['name' => 'Taylor']);
+        $conversation = (new AccountConversation)->forceFill(['id' => (string) Str::uuid7()]);
+        $message = (new AccountConversationMessage)->forceFill(['conversation_id' => $conversation->id]);
+
+        $this->assertInstanceOf(AccountConversation::class, $user->conversations()->getRelated());
+        $this->assertInstanceOf(AccountConversationMessage::class, $conversation->messages()->getRelated());
+        $this->assertInstanceOf(AccountConversation::class, $message->conversation()->getRelated());
     }
 
     public function testConversationModelUsesConfiguredDatabaseConnection(): void

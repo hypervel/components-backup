@@ -17,6 +17,8 @@ use Hypervel\Ai\Contracts\Providers\TextProvider;
 use Hypervel\Ai\Embeddings;
 use Hypervel\Ai\Enums\MessageStatus;
 use Hypervel\Ai\Exceptions\ProviderOverloadedException;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversation;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversationMessage;
 use Hypervel\Ai\Jobs\GenerateEmbeddings;
 use Hypervel\Ai\Messages\UserMessage;
 use Hypervel\Ai\Models\Conversation;
@@ -126,6 +128,41 @@ class AiTenancyIntegrationTest extends TestCase
         $this->loadMigrationsFrom(dirname(__DIR__, 3) . '/src/ai/database/migrations');
     }
 
+    public function testTenancySelectsTheTenantConversationModels(): void
+    {
+        $this->assertSame(TenantConversation::class, Ai::conversationModel());
+        $this->assertSame(TenantConversationMessage::class, Ai::conversationMessageModel());
+    }
+
+    public function testTheTenantConversationModelsDeclareTheColumnsOfTheirTables(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [TenantConversation::class, TenantConversationMessage::class]])
+            ->assertSuccessful();
+    }
+
+    #[DataProvider('stockModelEntryPoints')]
+    public function testTheStockConversationModelFailsClosedUnderTenancy(Closure $use): void
+    {
+        $tenant = Tenant::factory()->create(['slug' => 'ai-stock-model']);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Conversations are partitioned by [tenant_id], which [' . Conversation::class . '] does not declare.');
+
+        $this->app->make(TenancyManager::class)->forTenant($tenant, $use);
+    }
+
+    /**
+     * Provide each way a model enters: a query, an insert and queued model restoration.
+     */
+    public static function stockModelEntryPoints(): array
+    {
+        return [
+            'query' => [static fn () => Conversation::query()->get()],
+            'insert' => [static fn () => Conversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Stock'])],
+            'restoration' => [static fn () => (new Conversation)->newQueryForRestoration((string) Str::uuid7())],
+        ];
+    }
+
     #[DataProvider('participantKeyTypes')]
     public function testConditionalMigrationCreatesTenantLayoutForSupportedMorphTypes(string $morphType, int|string $participantId, string $columnType): void
     {
@@ -146,13 +183,13 @@ class AiTenancyIntegrationTest extends TestCase
             $tenancy = $this->app->make(TenancyManager::class);
 
             $tenancy->forTenant($tenant, function () use ($participantId): void {
-                $conversation = Conversation::create([
+                $conversation = TenantConversation::forceCreate([
                     'id' => (string) Str::uuid7(),
                     'participant_type' => 'user',
                     'participant_id' => $participantId,
                     'title' => 'Scoped',
                 ]);
-                $message = $conversation->messages()->create([
+                $message = $conversation->messages()->forceCreate([
                     'id' => (string) Str::uuid7(),
                     'participant_type' => 'user',
                     'participant_id' => $participantId,
@@ -222,7 +259,7 @@ class AiTenancyIntegrationTest extends TestCase
 
         $tenancy->withoutTenantScope(function () use ($store): void {
             $this->assertThrows(
-                static fn () => Conversation::query()->count(),
+                static fn () => TenantConversation::query()->count(),
                 TenantContextMissingException::class,
             );
             $this->assertThrows(
@@ -263,7 +300,7 @@ class AiTenancyIntegrationTest extends TestCase
             $this->assertFalse($store->conversationBelongsTo($conversationA, 'user', 1));
             $this->assertTrue($store->conversationBelongsTo($conversationB, 'user', 1));
             $this->assertSame($conversationB, $store->latestConversationId('user', 1, AnonymousAgent::class));
-            $this->assertSame([$conversationB], Conversation::query()->pluck('id')->all());
+            $this->assertSame([$conversationB], TenantConversation::query()->pluck('id')->all());
         });
 
         $claim = $tenancy->forTenant($tenantA, static fn () => $store->claimPendingApprovals($conversationA, ['call-1']));
@@ -278,7 +315,7 @@ class AiTenancyIntegrationTest extends TestCase
             $this->assertSame($conversationA, $store->latestConversationId('user', 1, AnonymousAgent::class));
             $this->assertCount(3, $store->getLatestConversationMessages($conversationA, 10));
             $this->assertCount(2, $store->paginateConversationMessages($conversationA)->items());
-            $conversation = Conversation::query()->whereKey($conversationA)->firstOrFail();
+            $conversation = TenantConversation::query()->whereKey($conversationA)->firstOrFail();
             $conversation->refresh();
             $message = $conversation->messages()->firstOrFail();
 
@@ -301,10 +338,10 @@ class AiTenancyIntegrationTest extends TestCase
             }
 
             $modelWrites = [
-                static fn () => Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Blocked']),
-                static fn () => $conversation->update(['title' => 'Blocked']),
+                static fn () => TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Blocked']),
+                static fn () => $conversation->forceFill(['title' => 'Blocked'])->save(),
                 static fn () => $conversation->delete(),
-                static fn () => $message->update(['content' => 'Blocked']),
+                static fn () => $message->forceFill(['content' => 'Blocked'])->save(),
                 static fn () => $message->delete(),
             ];
 
@@ -330,7 +367,7 @@ class AiTenancyIntegrationTest extends TestCase
             }
 
             try {
-                Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Shell']);
+                TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Shell']);
                 $this->fail('Expected TenantLifecycleException on import shell model write.');
             } catch (TenantLifecycleException) {
             }
@@ -448,7 +485,7 @@ class AiTenancyIntegrationTest extends TestCase
                 }
             }))->usingContext(Ai::captureContext())->then(function () use (&$observedA, $tenancy): void {
                 $observedA['then'] = [$tenancy->tenantKey(), CoroutineContext::get('ai-test.marker')];
-                Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Streamed A']);
+                TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Streamed A']);
             });
         });
 
@@ -580,7 +617,7 @@ class AiTenancyIntegrationTest extends TestCase
                 $sawBypass = $tenancy->isBypassed();
                 yield new TextDelta('1', 'msg', 'Hello', 1);
             }))->usingContext(Ai::captureContext())->then(static function (): void {
-                Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Should fail after archive']);
+                TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Should fail after archive']);
             });
 
             config()->set('tenancy.data_operations.lock_store', 'array');
@@ -605,7 +642,7 @@ class AiTenancyIntegrationTest extends TestCase
             $stream2 = (new StreamableAgentResponse('inv-cleanup', static function (): Generator {
                 yield new TextDelta('1', 'msg', 'Hello', 1);
             }))->usingContext(Ai::captureContext())->then(static function (): void {
-                Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Blocked cleanup']);
+                TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Blocked cleanup']);
             });
 
             $tenancy->withExternalStateCleanup(function () use ($tenancy, $stream2): void {
@@ -635,7 +672,7 @@ class AiTenancyIntegrationTest extends TestCase
             static fn (): StreamableAgentResponse => (new StreamableAgentResponse($invocation, static function (): Generator {
                 yield new TextDelta('1', 'msg', 'Hello', 1);
             }))->usingContext(Ai::captureContext())->then(static function (): void {
-                Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Should fail after archive']);
+                TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Should fail after archive']);
             }),
         );
 
@@ -689,7 +726,7 @@ class AiTenancyIntegrationTest extends TestCase
         $tenancy->forTenant($tenantB, function () use ($tenancy, $tenantB, $stream): void {
             $this->assertThrows(static function () use ($stream): void {
                 $stream->then(static function (): void {
-                    Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Should fail on late then']);
+                    TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Should fail on late then']);
                 });
             }, TenantArchivedException::class);
 
@@ -817,12 +854,12 @@ class AiTenancyIntegrationTest extends TestCase
             static fn (): string => $tenancy->forTenant($tenantA, static function (): string {
                 usleep(5000);
 
-                return Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Concurrent A'])->id;
+                return TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Concurrent A'])->id;
             }),
             static fn (): string => $tenancy->forTenant($tenantB, static function (): string {
                 usleep(5000);
 
-                return Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Concurrent B'])->id;
+                return TenantConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Concurrent B'])->id;
             }),
         ]);
 

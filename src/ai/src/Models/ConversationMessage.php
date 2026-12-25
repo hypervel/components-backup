@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Hypervel\Ai\Models;
 
+use Hypervel\Ai\AiManager;
 use Hypervel\Ai\Approvals\PendingApproval;
 use Hypervel\Ai\Concerns\HasConversationPartition;
 use Hypervel\Ai\Enums\MessageStatus;
+use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Attributes\Appended;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Support\Arr;
@@ -19,60 +22,24 @@ use function array_filter;
 use function array_map;
 use function array_values;
 
-/**
- * @property string $id
- * @property string $role
- * @property ?string $content
- * @property null|array<array-key, array<string, mixed>> $attachments
- * @property null|list<array<string, mixed>> $steps
- * @property-read list<array<string, mixed>> $tool_calls
- * @property-read list<array<string, mixed>> $provider_tool_calls
- * @property-read list<array<string, mixed>> $tool_results
- * @property MessageStatus $status
- */
+#[UseColumns(ConversationMessageColumns::class)]
 class ConversationMessage extends Model
 {
     use HasConversationPartition;
-    use HasUuids;
 
-    public const string DEFAULT_TABLE = 'agent_conversation_messages';
-
-    /**
-     * The attributes that aren't mass assignable.
-     *
-     * @var array<int, string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The accessors to append to the model's array form.
-     *
-     * @var array<int, string>
-     */
-    protected array $appends = ['tool_calls', 'tool_results', 'provider_tool_calls'];
-
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'attachments' => 'array',
-        'steps' => 'array',
-        'usage' => 'array',
-        'meta' => 'array',
-        'status' => MessageStatus::class,
-        'has_replay_blocks' => 'boolean',
-    ];
+    // Upstream reads the table name from ai.conversations.tables. Hypervel's package tables have
+    // fixed names: an application that renames one extends the model (see DIFFERENCES.md).
+    protected ?string $table = 'agent_conversation_messages';
 
     /**
      * The tool calls made across every step of the turn, in step order.
      *
      * @return Attribute<list<array<string, mixed>>, never>
      */
+    #[Appended]
     protected function toolCalls(): Attribute
     {
-        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps ?? [], 'tool_calls')));
+        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps, 'tool_calls')));
     }
 
     /**
@@ -80,9 +47,10 @@ class ConversationMessage extends Model
      *
      * @return Attribute<list<array<string, mixed>>, never>
      */
+    #[Appended]
     protected function providerToolCalls(): Attribute
     {
-        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps ?? [], 'provider_tool_calls')));
+        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps, 'provider_tool_calls')));
     }
 
     /**
@@ -90,6 +58,7 @@ class ConversationMessage extends Model
      *
      * @return Attribute<list<array<string, mixed>>, never>
      */
+    #[Appended]
     protected function toolResults(): Attribute
     {
         return Attribute::get(fn (): array => array_values(array_map(
@@ -103,7 +72,7 @@ class ConversationMessage extends Model
      */
     public function canResumeApprovals(): bool
     {
-        return $this->status === MessageStatus::Paused && $this->getAttribute('approval_claim') === null;
+        return $this->status === MessageStatus::Paused && $this->approval_claim === null;
     }
 
     /**
@@ -115,16 +84,10 @@ class ConversationMessage extends Model
     {
         $this->ensureConversationRelationshipPartition();
 
-        return $this->belongsTo(Conversation::class, 'conversation_id');
-    }
-
-    /**
-     * Get the table associated with the model.
-     */
-    #[Override]
-    public function getTable(): string
-    {
-        return config()->string('ai.conversations.tables.messages', self::DEFAULT_TABLE);
+        return $this->belongsTo(
+            Container::getInstance()->make(AiManager::class)->conversationModel(),
+            'conversation_id',
+        );
     }
 
     /**
@@ -133,6 +96,6 @@ class ConversationMessage extends Model
     #[Override]
     public function getConnectionName(): ?string
     {
-        return config()->nullableString('ai.conversations.connection', null);
+        return parent::getConnectionName() ?? config()->nullableString('ai.conversations.connection', null);
     }
 }

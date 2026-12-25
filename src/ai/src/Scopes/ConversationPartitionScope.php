@@ -19,6 +19,8 @@ class ConversationPartitionScope implements Scope
         $partition = ConversationPartition::current();
 
         if ($partition) {
+            ConversationPartition::ensureColumnIsDeclared($partition->column, $model::class);
+
             $builder->where(
                 $builder->qualifyColumn($partition->column),
                 $partition->value,

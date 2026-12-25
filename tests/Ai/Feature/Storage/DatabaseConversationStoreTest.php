@@ -103,12 +103,12 @@ class DatabaseConversationStoreTest extends TestCase
         $this->assertTrue(DB::table('agent_conversations')->where('id', $conversationId)->where('title', 'Hello')->exists());
     }
 
-    public function testItWritesToOverriddenTableNamesFromConfig(): void
+    // Upstream renames the tables through ai.conversations.tables, which Hypervel does not support.
+    #[WithConfig('ai.conversations.models.conversation', CustomTableConversation::class)]
+    #[WithConfig('ai.conversations.models.message', CustomTableConversationMessage::class)]
+    public function testItWritesToTheTablesOfTheConfiguredModels(): void
     {
-        Config::set('ai.conversations.tables.conversations', 'custom_conversations');
-        Config::set('ai.conversations.tables.messages', 'custom_conversation_messages');
-
-        createConversationSchema();
+        createConversationSchema(conversationsTable: 'custom_conversations', messagesTable: 'custom_conversation_messages');
 
         $store = new DatabaseConversationStore;
         $conversationId = $store->storeConversation('user', 1, 'Hello');
@@ -2638,12 +2638,12 @@ function storeTestGeminiInteraction(array $steps): array
 /**
  * Create the storage tables on a custom name or connection.
  */
-function createConversationSchema(?string $connection = null): void
-{
+function createConversationSchema(
+    ?string $connection = null,
+    string $conversationsTable = 'agent_conversations',
+    string $messagesTable = 'agent_conversation_messages',
+): void {
     $schema = Schema::connection($connection);
-
-    $conversationsTable = config('ai.conversations.tables.conversations', 'agent_conversations');
-    $messagesTable = config('ai.conversations.tables.messages', 'agent_conversation_messages');
 
     $schema->create($conversationsTable, function (Blueprint $table): void {
         $table->uuid('id')->primary();
@@ -2768,4 +2768,14 @@ function insertStoredConversationMessages(string $conversationId, array $ids): v
 function insertPausedConversationTurn(string $conversationId, string $id, array $toolCalls, array $pending): void
 {
     insertAssistantTurn($conversationId, $id, 'Waiting on you.', [assistantStep($toolCalls)], $pending);
+}
+
+class CustomTableConversation extends Conversation
+{
+    protected ?string $table = 'custom_conversations';
+}
+
+class CustomTableConversationMessage extends ConversationMessage
+{
+    protected ?string $table = 'custom_conversation_messages';
 }

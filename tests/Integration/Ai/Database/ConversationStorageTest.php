@@ -46,8 +46,8 @@ class ConversationStorageTest extends TestCase
     public function testMessagesCanStoreMoreThanSixtyFourKilobytes(): void
     {
         $content = str_repeat('A paragraph from an attached document. ', 2048);
-        $conversation = Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Document review']);
-        $message = $conversation->messages()->create([
+        $conversation = Conversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Document review']);
+        $message = $conversation->messages()->forceCreate([
             'id' => (string) Str::uuid7(),
             'agent' => 'Agent',
             'role' => 'user',

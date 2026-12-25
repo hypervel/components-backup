@@ -7,8 +7,8 @@ namespace Hypervel\Tests\Integration\Ai\Database;
 use Hypervel\Ai\AiServiceProvider;
 use Hypervel\Ai\AnonymousAgent;
 use Hypervel\Ai\Enums\MessageStatus;
-use Hypervel\Ai\Models\Conversation;
-use Hypervel\Ai\Models\ConversationMessage;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversation;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversationMessage;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\DatabaseManager;
 use Hypervel\Database\QueryException;
@@ -109,13 +109,13 @@ class TenantAiMigrationDatabaseTest extends TestCase
                 $tenancy = $this->app->make(TenancyManager::class);
 
                 $conversationId = $tenancy->forTenant($tenantA, static function (): string {
-                    $conversation = Conversation::create([
+                    $conversation = TenantConversation::forceCreate([
                         'id' => (string) Str::uuid7(),
                         'participant_type' => 'user',
                         'participant_id' => 42,
                         'title' => 'Scoped',
                     ]);
-                    $conversation->messages()->create([
+                    $conversation->messages()->forceCreate([
                         'id' => (string) Str::uuid7(),
                         'participant_type' => 'user',
                         'participant_id' => 42,
@@ -134,7 +134,7 @@ class TenantAiMigrationDatabaseTest extends TestCase
 
                 try {
                     $tenancy->forTenant($tenantB, static function () use ($conversationId): void {
-                        ConversationMessage::create([
+                        TenantConversationMessage::forceCreate([
                             'id' => (string) Str::uuid7(),
                             'conversation_id' => $conversationId,
                             'participant_type' => 'user',
@@ -155,7 +155,7 @@ class TenantAiMigrationDatabaseTest extends TestCase
                 }
 
                 $tenancy->forTenant($tenantA, static function () use ($conversationId): void {
-                    Conversation::query()->whereKey($conversationId)->firstOrFail()->delete();
+                    TenantConversation::query()->whereKey($conversationId)->firstOrFail()->delete();
                 });
                 $this->assertSame(0, $connection->table('agent_conversation_messages')->count());
             } finally {

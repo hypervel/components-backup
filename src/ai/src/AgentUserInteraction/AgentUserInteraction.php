@@ -249,7 +249,7 @@ class AgentUserInteraction
                 continue;
             }
 
-            foreach ($message->tool_calls ?? [] as $call) {
+            foreach ($message->tool_calls as $call) {
                 if (! is_array($call) || ! isset($call['id']) || ! PendingApproval::isPending($call)) {
                     continue;
                 }
@@ -354,7 +354,7 @@ class AgentUserInteraction
     {
         $attachments = match (true) {
             $message instanceof UserMessage => $message->attachments,
-            $message instanceof ConversationMessage => (new Collection($message->attachments ?? []))
+            $message instanceof ConversationMessage => (new Collection($message->attachments))
                 ->map(fn (mixed $attachment): ?File => is_array($attachment) ? File::fromArray($attachment) : null)
                 ->filter(),
             default => new Collection,
@@ -410,7 +410,7 @@ class AgentUserInteraction
     {
         $calls = match (true) {
             $message instanceof AssistantMessage => $message->toolCalls->map(fn (ToolCall $call): array => $call->toArray())->all(),
-            $message instanceof ConversationMessage => $message->tool_calls ?? [],
+            $message instanceof ConversationMessage => $message->tool_calls,
             default => [],
         };
 

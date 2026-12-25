@@ -3365,7 +3365,9 @@ to the current tenant automatically:
   same-tenant foreign key from messages to conversations on the tenant database.
   The built-in database conversation store and models automatically partition
   conversations by `tenant_id` and block writes on archived tenants and import
-  shells while allowing reads. Their reads and writes require a current tenant;
+  shells while allowing reads. The models are `TenantConversation` and
+  `TenantConversationMessage` from `Hypervel\Ai\Integrations\Tenancy\Models`;
+  the stock models throw when queried. Their reads and writes require a current tenant;
   central use, including inside central `Tenancy::withoutTenantScope()`, throws
   `TenantContextMissingException`. Competing `Ai::resolveConversationPartitionUsing()`
   calls are rejected when Tenancy is enabled. Independent custom
@@ -3374,8 +3376,8 @@ to the current tenant automatically:
   `Tenancy::ensureTenantWriteAllowed('agent_conversations')` (passing the target
   table, model, or store name) before mutating data. For global UUID
   participants that must survive tenant export and import, declare the
-  `participant` morph and its stored morph alias on both configured AI tables
-  (`agent_conversations` and `agent_conversation_messages` by default) in
+  `participant` morph and its stored morph alias on both AI tables
+  (`agent_conversations` and `agent_conversation_messages`) in
   `tenancy.schema.global_morphs`
   (see [Schema Classification](#schema-classification)).
 - **Deferred streams:** A stream, its tool calls, and its callbacks run in the

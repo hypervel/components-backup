@@ -24,7 +24,6 @@ use function min;
 use function mt_getrandmax;
 use function mt_rand;
 use function random_int;
-use function strtolower;
 
 /**
  * Get an ad-hoc agent instance.
@@ -59,7 +58,7 @@ function pipeline(): Pipeline
  */
 function ulid(): string
 {
-    return strtolower((string) Str::ulid());
+    return (string) Str::ulid();
 }
 
 /**

@@ -6,21 +6,15 @@ namespace Hypervel\Ai\Concerns;
 
 use Hypervel\Ai\Scopes\ConversationPartitionScope;
 use Hypervel\Ai\Support\ConversationPartition;
+use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Builder;
 use LogicException;
 
 use function array_key_exists;
 
+#[ScopedBy(ConversationPartitionScope::class)]
 trait HasConversationPartition
 {
-    /**
-     * Boot the conversation partition global scope.
-     */
-    public static function bootHasConversationPartition(): void
-    {
-        static::addGlobalScope(new ConversationPartitionScope);
-    }
-
     /**
      * Populate the conversation partition before model creation events run.
      */
@@ -49,6 +43,8 @@ trait HasConversationPartition
         $partition = ConversationPartition::current(static::class);
 
         if ($partition) {
+            ConversationPartition::ensureColumnIsDeclared($partition->column, static::class);
+
             if (array_key_exists($partition->column, $this->attributes)) {
                 $this->ensureModelMatchesConversationPartition($partition);
             }
@@ -126,9 +122,14 @@ trait HasConversationPartition
         $query = parent::newQueryForRestoration($ids);
         $partition = ConversationPartition::current();
 
-        return $partition
-            ? $query->where($this->qualifyColumn($partition->column), $partition->value)
-            : $query;
+        if (! $partition) {
+            return $query;
+        }
+
+        // Restoration runs without the global scope, so it repeats the scope's check.
+        ConversationPartition::ensureColumnIsDeclared($partition->column, static::class);
+
+        return $query->where($this->qualifyColumn($partition->column), $partition->value);
     }
 
     /**

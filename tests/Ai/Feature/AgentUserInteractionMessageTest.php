@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Ai\Feature;
 
 use Generator;
 use Hypervel\Ai\AgentUserInteraction\AgentUserInteraction;
+use Hypervel\Ai\Enums\MessageStatus;
 use Hypervel\Ai\Files\Base64Audio;
 use Hypervel\Ai\Files\Base64Document;
 use Hypervel\Ai\Files\Base64Image;
@@ -378,10 +379,10 @@ class AgentUserInteractionMessageTest extends TestCase
     {
         // Both halves of the state read the same messages, so a generator must be spread before use...
         $state = AgentUserInteraction::toClientState((function (): Generator {
-            yield new ConversationMessage([
+            yield $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'status' => 'paused',
+                'status' => MessageStatus::Paused,
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => ['path' => 'a.txt'], 'approval_reason' => 'Deletes a file.']]]],
             ]);
         })());
@@ -395,10 +396,10 @@ class AgentUserInteractionMessageTest extends TestCase
         $schema = ['type' => 'object', 'properties' => ['answer' => ['type' => 'string']], 'required' => ['answer']];
 
         $interrupt = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'status' => 'paused',
+                'status' => MessageStatus::Paused,
                 'steps' => [['tool_calls' => [[
                     'id' => 'call-1',
                     'name' => 'ChoiceTool',
@@ -418,8 +419,8 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testStoredTextMessagesBecomeAgUiMessages(): void
     {
         $stored = [
-            new ConversationMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'What is Hypervel?']),
-            new ConversationMessage(['id' => 'msg-2', 'role' => 'assistant', 'content' => 'A PHP framework.']),
+            $this->storedMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'What is Hypervel?']),
+            $this->storedMessage(['id' => 'msg-2', 'role' => 'assistant', 'content' => 'A PHP framework.']),
         ];
 
         $this->assertSame([
@@ -434,10 +435,10 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testACompletedToolTurnHydratesAsToolCallsAndToolMessages(): void
     {
         $messages = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
+                'content' => '',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'getWeather', 'arguments' => ['city' => 'Lisbon'], 'result' => 'Sunny', 'result_id' => 'result-1', 'data' => ['high' => 24]]]]],
             ]),
         ])['messages'];
@@ -459,7 +460,7 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testAFoldedApprovalTurnHydratesItsResolvedResultAfterTheMessageThatCalledIt(): void
     {
         $messages = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-1',
                 'role' => 'assistant',
                 'content' => 'It is sunny.',
@@ -483,7 +484,7 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testANonStringToolResultIsEncodedAsJson(): void
     {
         $messages = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'getWeather', 'arguments' => [], 'result' => ['temp' => 21]]]]],
@@ -497,7 +498,7 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testADeniedToolCallHydratesAsAToolError(): void
     {
         $messages = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => ['path' => 'a.txt'], 'result' => null, 'denied' => true]]]],
@@ -516,7 +517,7 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testAFailedToolCallHydratesAsAToolErrorWithoutTheDeniedFlag(string $error): void
     {
         $messages = AgentUserInteraction::toClientState([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'ReadFile', 'arguments' => ['path' => 'a.txt'], 'result' => $error, 'failed' => true]]]],
@@ -542,10 +543,10 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testAPausedTurnHydratesItsPendingApprovalsAsInterrupts(): void
     {
         $interrupts = AgentUserInteraction::toInterrupts([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'status' => 'paused',
+                'status' => MessageStatus::Paused,
                 'steps' => [['tool_calls' => [
                     ['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => ['path' => 'a.txt'], 'approval_reason' => 'Deletes a file.'],
                     ['id' => 'call-2', 'name' => 'DeleteFile', 'arguments' => ['path' => 'b.txt'], 'approval_reason' => null],
@@ -587,18 +588,18 @@ class AgentUserInteractionMessageTest extends TestCase
             ],
         ], $interrupts);
 
-        $this->assertEquals(['kind' => 'approval', 'toolName' => '', 'input' => (object) []], AgentUserInteraction::toInterrupts([new ConversationMessage([
+        $this->assertEquals(['kind' => 'approval', 'toolName' => '', 'input' => (object) []], AgentUserInteraction::toInterrupts([$this->storedMessage([
             'id' => 'msg-2',
             'role' => 'assistant',
-            'status' => 'paused',
+            'status' => MessageStatus::Paused,
             'steps' => [['tool_calls' => [['id' => 'call-1', 'approval_reason' => null]]]],
         ])])[0]['metadata']);
     }
 
     public function testSettledOrClaimedTurnsDoNotOfferApprovalInterrupts(): void
     {
-        foreach ([['paused', 'claim'], ['failed', null], ['completed', null]] as [$status, $claim]) {
-            $message = new ConversationMessage([
+        foreach ([[MessageStatus::Paused, 'claim'], [MessageStatus::Failed, null], [MessageStatus::Completed, null]] as [$status, $claim]) {
+            $message = $this->storedMessage([
                 'role' => 'assistant',
                 'status' => $status,
                 'approval_claim' => $claim,
@@ -663,7 +664,7 @@ class AgentUserInteractionMessageTest extends TestCase
                 (new StoredImage('missing.png', 'attachments'))->withMimeType('image/png'),
                 new ProviderImage('file-123'),
             ]),
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'user',
                 'content' => 'And this',
@@ -688,8 +689,8 @@ class AgentUserInteractionMessageTest extends TestCase
     public function testAHydratedConversationRoundTripsBackIntoMessages(): void
     {
         $uiMessages = AgentUserInteraction::toClientState([
-            new ConversationMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Weather?']),
-            new ConversationMessage([
+            $this->storedMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Weather?']),
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'content' => 'It is sunny.',
@@ -736,6 +737,25 @@ class AgentUserInteractionMessageTest extends TestCase
         $this->assertCount(3, $chat->history());
         $this->assertSame('DeleteFile', $chat->history()[1]->toolCalls[0]->name);
         $this->assertSame('Deleted.', $chat->history()[2]->toolResults[0]->result);
+    }
+
+    /**
+     * Build a stored message with every column a reader may touch.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function storedMessage(array $attributes): ConversationMessage
+    {
+        return (new ConversationMessage)->forceFill([
+            'content' => '',
+            'attachments' => [],
+            'steps' => [],
+            'usage' => [],
+            'meta' => [],
+            'status' => MessageStatus::Completed,
+            'approval_claim' => null,
+            ...$attributes,
+        ]);
     }
 
     /**

@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 use Hypervel\Ai\Migrations\AiMigration;
-use Hypervel\Ai\Models\Conversation;
-use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Container\Container;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Schema;
-use Hypervel\Support\Str;
 use Hypervel\Tenancy\TenancyManager;
 
 return new class extends AiMigration {
@@ -17,15 +14,12 @@ return new class extends AiMigration {
      */
     public function up(): void
     {
-        $conversationsTable = config()->string('ai.conversations.tables.conversations', Conversation::DEFAULT_TABLE);
-        $messagesTable = config()->string('ai.conversations.tables.messages', ConversationMessage::DEFAULT_TABLE);
         $usesTenancy = Container::getInstance()->bound(TenancyManager::class);
         $tenantColumns = $usesTenancy ? ['tenant_id'] : [];
         $connection = Schema::getConnection();
         $prefix = $connection->getConfig('prefix_indexes') ? $connection->getTablePrefix() : '';
-        $indexName = static function (string $table, string $suffix) use ($prefix): string {
-            $stem = str_replace('-', '_', strtolower($prefix . Str::afterLast($table, '.')));
-            $name = $stem . $suffix;
+        $indexName = static function (string $name) use ($prefix): string {
+            $name = str_replace('-', '_', strtolower($prefix . $name));
 
             // PostgreSQL limits identifiers to 63 bytes; retain readable names when they fit.
             return strlen($name) <= 63
@@ -33,12 +27,12 @@ return new class extends AiMigration {
                 : mb_strcut($name, 0, 30, 'UTF-8') . '_' . hash('xxh128', $name);
         };
 
-        Schema::create($conversationsTable, function (Blueprint $table) use ($conversationsTable, $usesTenancy, $tenantColumns, $indexName): void {
+        Schema::create('agent_conversations', function (Blueprint $table) use ($usesTenancy, $tenantColumns, $indexName): void {
             $table->uuid('id')->primary();
 
             if ($usesTenancy) {
                 $table->foreignUuid('tenant_id')
-                    ->constrained('tenants', indexName: $indexName($conversationsTable, '_tenant_id_foreign'))
+                    ->constrained('tenants', indexName: $indexName('agent_conversations_tenant_id_foreign'))
                     ->restrictOnDelete();
             }
 
@@ -48,28 +42,28 @@ return new class extends AiMigration {
             $table->timestamps();
 
             if ($usesTenancy) {
-                $table->tenantUnique('id', $indexName($conversationsTable, '_tenant_id_unique'));
+                $table->tenantUnique('id', $indexName('agent_conversations_tenant_id_unique'));
             }
 
-            $table->index([...$tenantColumns, 'participant_type', 'participant_id', 'updated_at'], $indexName($conversationsTable, '_participant_index'));
+            $table->index([...$tenantColumns, 'participant_type', 'participant_id', 'updated_at'], $indexName('agent_conversations_participant_index'));
         });
 
-        Schema::create($messagesTable, function (Blueprint $table) use ($conversationsTable, $messagesTable, $usesTenancy, $tenantColumns, $indexName): void {
+        Schema::create('agent_conversation_messages', function (Blueprint $table) use ($usesTenancy, $tenantColumns, $indexName): void {
             $table->uuid('id')->primary();
 
             if ($usesTenancy) {
                 $table->foreignUuid('tenant_id')
-                    ->constrained('tenants', indexName: $indexName($messagesTable, '_tenant_id_foreign'))
+                    ->constrained('tenants', indexName: $indexName('agent_conversation_messages_tenant_id_foreign'))
                     ->restrictOnDelete();
                 $table->foreignUuid('conversation_id');
                 $table->sameTenantForeign(
-                    $conversationsTable,
+                    'agent_conversations',
                     'conversation_id',
-                    name: $indexName($messagesTable, '_conversation_id_foreign'),
+                    name: $indexName('agent_conversation_messages_conversation_id_foreign'),
                 )->cascadeOnDelete();
             } else {
                 $table->foreignUuid('conversation_id')
-                    ->constrained($conversationsTable, indexName: $indexName($messagesTable, '_conversation_id_foreign'))
+                    ->constrained('agent_conversations', indexName: $indexName('agent_conversation_messages_conversation_id_foreign'))
                     ->cascadeOnDelete();
             }
 
@@ -88,10 +82,10 @@ return new class extends AiMigration {
             $table->boolean('has_replay_blocks')->default(false);
             $table->timestamps();
 
-            $table->index([...$tenantColumns, 'conversation_id', 'id'], $indexName($messagesTable, '_conversation_index'));
-            $table->index([...$tenantColumns, 'participant_type', 'participant_id', 'agent', 'id'], $indexName($messagesTable, '_participant_index'));
-            $table->index([...$tenantColumns, 'conversation_id', 'status', 'id'], $indexName($messagesTable, '_status_index'));
-            $table->index([...$tenantColumns, 'conversation_id', 'has_replay_blocks', 'id'], $indexName($messagesTable, '_replay_index'));
+            $table->index([...$tenantColumns, 'conversation_id', 'id'], $indexName('agent_conversation_messages_conversation_index'));
+            $table->index([...$tenantColumns, 'participant_type', 'participant_id', 'agent', 'id'], $indexName('agent_conversation_messages_participant_index'));
+            $table->index([...$tenantColumns, 'conversation_id', 'status', 'id'], $indexName('agent_conversation_messages_status_index'));
+            $table->index([...$tenantColumns, 'conversation_id', 'has_replay_blocks', 'id'], $indexName('agent_conversation_messages_replay_index'));
         });
     }
 
@@ -100,7 +94,7 @@ return new class extends AiMigration {
      */
     public function down(): void
     {
-        Schema::dropIfExists(config()->string('ai.conversations.tables.messages', ConversationMessage::DEFAULT_TABLE));
-        Schema::dropIfExists(config()->string('ai.conversations.tables.conversations', Conversation::DEFAULT_TABLE));
+        Schema::dropIfExists('agent_conversation_messages');
+        Schema::dropIfExists('agent_conversations');
     }
 };

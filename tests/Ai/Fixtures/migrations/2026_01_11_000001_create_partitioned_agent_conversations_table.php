@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use Hypervel\Ai\Migrations\AiMigration;
-use Hypervel\Ai\Models\Conversation;
-use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\Schema\Builder;
 use Hypervel\Support\Facades\Schema;
@@ -15,10 +13,7 @@ return new class extends AiMigration {
      */
     public function up(): void
     {
-        $conversationsTable = config()->string('ai.conversations.tables.conversations', Conversation::DEFAULT_TABLE);
-        $messagesTable = config()->string('ai.conversations.tables.messages', ConversationMessage::DEFAULT_TABLE);
-
-        Schema::create($conversationsTable, function (Blueprint $table): void {
+        Schema::create('agent_conversations', function (Blueprint $table): void {
             $table->uuid('account_id');
             $table->uuid('id')->primary();
             $table->string('participant_type')->nullable();
@@ -34,13 +29,13 @@ return new class extends AiMigration {
             $table->index(['account_id', 'participant_type', 'participant_id', 'updated_at'], 'participant_updated_at_index');
         });
 
-        Schema::create($messagesTable, function (Blueprint $table) use ($conversationsTable): void {
+        Schema::create('agent_conversation_messages', function (Blueprint $table): void {
             $table->uuid('account_id');
             $table->uuid('id')->primary();
             $table->uuid('conversation_id');
             $table->foreign(['account_id', 'conversation_id'])
                 ->references(['account_id', 'id'])
-                ->on($conversationsTable)
+                ->on('agent_conversations')
                 ->cascadeOnDelete();
             $table->string('participant_type')->nullable();
             match (Builder::$defaultMorphKeyType) {
@@ -72,7 +67,7 @@ return new class extends AiMigration {
      */
     public function down(): void
     {
-        Schema::dropIfExists(config()->string('ai.conversations.tables.messages', ConversationMessage::DEFAULT_TABLE));
-        Schema::dropIfExists(config()->string('ai.conversations.tables.conversations', Conversation::DEFAULT_TABLE));
+        Schema::dropIfExists('agent_conversation_messages');
+        Schema::dropIfExists('agent_conversations');
     }
 };

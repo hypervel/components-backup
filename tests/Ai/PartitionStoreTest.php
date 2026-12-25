@@ -27,11 +27,15 @@ use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Str;
 use Hypervel\Testbench\Attributes\WithConfig;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversation;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversationMessage;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use LogicException;
 
 #[WithConfig('database.connections.testing.foreign_key_constraints', true)]
+#[WithConfig('ai.conversations.models.conversation', AccountConversation::class)]
+#[WithConfig('ai.conversations.models.message', AccountConversationMessage::class)]
 class PartitionStoreTest extends TestCase
 {
     use RefreshDatabase;

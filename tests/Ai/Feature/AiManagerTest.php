@@ -9,11 +9,14 @@ use Hypervel\Ai\AiManager;
 use Hypervel\Ai\Contracts\Providers\AudioProvider;
 use Hypervel\Ai\Contracts\Providers\TextProvider;
 use Hypervel\Ai\Gateway\OpenAi\OpenAiGateway;
+use Hypervel\Ai\Models\Conversation;
+use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Ai\Providers\OpenAiProvider;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Support\Facades\Facade;
+use Hypervel\Testbench\Attributes\WithConfig;
 use Hypervel\Tests\Ai\TestCase;
 use InvalidArgumentException;
 use JMac\Testing\Double;
@@ -195,6 +198,34 @@ class AiManagerTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('could not be resolved');
         $this->manager->conversationPartition();
+    }
+
+    public function testConversationModelsDefaultToTheStockModelsAndTheirTables(): void
+    {
+        $this->assertSame(Conversation::class, $this->manager->conversationModel());
+        $this->assertSame(ConversationMessage::class, $this->manager->conversationMessageModel());
+        $this->assertSame('agent_conversations', $this->manager->conversationsTable());
+        $this->assertSame('agent_conversation_messages', $this->manager->conversationMessagesTable());
+    }
+
+    #[WithConfig('ai.conversations.models.conversation', ConversationMessage::class)]
+    public function testAConfiguredConversationModelMustExtendTheStockModel(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('[ai.conversations.models.conversation] must be [' . Conversation::class . '] or a class that extends it');
+
+        $this->manager->conversationModel();
+    }
+
+    public function testAPartitionedApplicationMustNameModelsThatDeclareThePartitionColumn(): void
+    {
+        $this->assertSame(Conversation::class, $this->manager->conversationModel());
+        $this->manager->resolveConversationPartitionUsing('account_id', static fn (): string => 'account-one');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Conversations are partitioned by [account_id], which [' . Conversation::class . '] does not declare.');
+
+        $this->manager->conversationModel();
     }
 
     public function testEmbeddingsCacheScopeAllowsCentralUseButRejectsAnEmptyScope(): void

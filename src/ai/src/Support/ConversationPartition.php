@@ -6,6 +6,8 @@ namespace Hypervel\Ai\Support;
 
 use Hypervel\Ai\AiManager;
 use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Model;
+use LogicException;
 
 use function is_int;
 use function is_string;
@@ -40,6 +42,27 @@ readonly class ConversationPartition
         }
 
         return new self($column, $value);
+    }
+
+    /**
+     * Reject a model that declares its columns without the partition column.
+     *
+     * Such a model could not hold the partition it is filtered and stamped by. The stock models
+     * are that way on purpose: a partitioned application names models that declare the column.
+     *
+     * @param class-string<Model> $modelClass
+     *
+     * @throws LogicException
+     */
+    public static function ensureColumnIsDeclared(string $column, string $modelClass): void
+    {
+        $columns = $modelClass::columnMap();
+
+        if ($columns !== null && ! isset($columns->kinds[$column])) {
+            throw new LogicException(
+                "Conversations are partitioned by [{$column}], which [{$modelClass}] does not declare. Use the classes Ai::conversationModel() and Ai::conversationMessageModel() name: the tenant models under tenancy, or the models you set in [ai.conversations.models], whose columns classes declare [{$column}].",
+            );
+        }
     }
 
     /**

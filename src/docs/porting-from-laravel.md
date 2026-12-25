@@ -609,6 +609,8 @@ AG-UI approval interrupts use the protocol's `tool_call` reason instead of `appr
 
 Existing conversation data needs a schema migration. Compare column types and indexes with Hypervel's migration, add the approval claim and replay columns, and resolve messages whose conversations no longer exist before adding the foreign key. See [migrating conversation data](/docs/{{version}}/ai-sdk#migrating-conversation-data).
 
+The `ai.conversations.tables` option is not supported: the conversation tables have fixed names. If you renamed them, extend the `Conversation` and `ConversationMessage` models with your own `$table` and name them in `ai.conversations.models`. The models are not mass assignable, so replace `Conversation::create()` and `update()` calls with `forceCreate()` and `forceFill()`. See [remembering conversations](/docs/{{version}}/ai-sdk#remembering-conversations).
+
 Custom conversation stores must implement `ClaimsPendingApprovals` to resume stored approvals. Move overrides of the removed `ResumesToolApprovals::storeApprovalResultRecorderFor()` into your store's `ClaimsPendingApprovals::recordApprovalResult()` method. In `RememberConversation` subclasses, replace `openTurn()` overrides with `rememberTurn(): StoredTurn`. See [custom conversation stores](/docs/{{version}}/ai-sdk#custom-conversation-stores).
 
 <a name="mcp"></a>

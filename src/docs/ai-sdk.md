@@ -710,7 +710,7 @@ $response->assistantMessageId;
 
 The database conversation store saves each turn in a short transaction, so a storage failure won't leave only half of the turn in your history. Provider requests and title generation finish before this transaction begins.
 
-The store uses your default database connection unless `ai.conversations.connection` names another connection. You may customize the table names through `ai.conversations.tables`; set these values before running the published migrations.
+The store uses your default database connection unless `ai.conversations.connection` names another connection. Conversations are stored in the `agent_conversations` and `agent_conversation_messages` tables. To use other tables, extend the `Conversation` and `ConversationMessage` models with your own `$table` property, name your models in the `ai.conversations.models` configuration option, and rename the tables in the published migration before running it.
 
 <a name="conversation-titles"></a>
 #### Conversation Titles
@@ -897,7 +897,7 @@ Bind your store to `Hypervel\Ai\Contracts\ConversationStore` in an application s
 <a name="conversation-partitions"></a>
 #### Conversation Partitions
 
-When [Hypervel Tenancy](/docs/{{version}}/tenancy#ai-sdk) is enabled, the built-in database conversation store and models partition conversations by `tenant_id` and block writes on archived tenants and import shells. Their reads and writes require a current tenant (central use throws `TenantContextMissingException`), and you do not need to call `Ai::resolveConversationPartitionUsing()`. On a fresh installation, the stock migration creates the `tenant_id` columns, tenant-leading indexes, and composite same-tenant conversation foreign key without modification (requiring the `tenants` table on the same database connection). If your existing conversation tables are unpartitioned, convert those tables before switching layouts (see [Tenancy installation](/docs/{{version}}/tenancy#installation)).
+When [Hypervel Tenancy](/docs/{{version}}/tenancy#ai-sdk) is enabled, the built-in database conversation store and models partition conversations by `tenant_id` and block writes on archived tenants and import shells. Their reads and writes require a current tenant (central use throws `TenantContextMissingException`), and you do not need to call `Ai::resolveConversationPartitionUsing()`. The conversation models are then `Hypervel\Ai\Integrations\Tenancy\Models\TenantConversation` and `TenantConversationMessage`, which declare the `tenant_id` column. Query them in place of the stock models, which throw while Tenancy is enabled. On a fresh installation, the stock migration creates the `tenant_id` columns, tenant-leading indexes, and composite same-tenant conversation foreign key without modification (requiring the `tenants` table on the same database connection). If your existing conversation tables are unpartitioned, convert those tables before switching layouts (see [Tenancy installation](/docs/{{version}}/tenancy#installation)).
 
 Without Tenancy, applications that keep several accounts' conversations in the same tables may register a partition column and resolver during boot:
 
@@ -916,12 +916,45 @@ public function boot(): void
 
 Add the account ID to [Context](/docs/{{version}}/context) in your application's middleware before using conversations. Context carries it into queued jobs, including model restoration. The resolver may return an integer or string. Once partitioning is configured, a null or empty value throws instead of reading unpartitioned data. The database store and conversation models scope their reads and writes to that value. Partitioning does not replace authorization between users within the same account.
 
+The stock conversation models do not declare your partition column, so the SDK also needs models that do. Extend both models and give each a columns class that adds the column:
+
+```php
+use Hypervel\Ai\Models\Conversation;
+use Hypervel\Ai\Models\ConversationColumns;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+
+class AccountConversationColumns extends ConversationColumns
+{
+    public string $account_id;
+}
+
+#[UseColumns(AccountConversationColumns::class)]
+class AccountConversation extends Conversation
+{
+}
+```
+
+Extend `ConversationMessage` and `ConversationMessageColumns` the same way, then name both models in your application's `config/ai.php` configuration file:
+
+```php
+'conversations' => [
+    // ...
+
+    'models' => [
+        'conversation' => App\Models\AccountConversation::class,
+        'message' => App\Models\AccountConversationMessage::class,
+    ],
+],
+```
+
+Query these models in place of the stock ones. The `Ai::conversationModel` and `Ai::conversationMessageModel` methods return the configured classes, and the SDK throws when conversations are partitioned by a column those models do not declare.
+
 Without Tenancy, the published migration is unpartitioned. Before running it, add your partition column to both tables, using the same type as your account key. Prepend it to each conversation and message lookup index. Reuse the migration's `$indexName` closure when naming indexes and foreign keys so names remain distinct and fit database limits. For UUID accounts, the relevant additions to the conversation table are:
 
 ```php
 $table->uuid('account_id');
-$table->unique(['account_id', 'id'], $indexName($conversationsTable, '_account_id_unique'));
-$table->index(['account_id', 'participant_type', 'participant_id', 'updated_at'], $indexName($conversationsTable, '_participant_index'));
+$table->unique(['account_id', 'id'], $indexName('agent_conversations_account_id_unique'));
+$table->index(['account_id', 'participant_type', 'participant_id', 'updated_at'], $indexName('agent_conversations_participant_index'));
 ```
 
 In the messages table, replace the single-column conversation foreign key with a composite foreign key so a message cannot reference another account's conversation:
@@ -929,15 +962,15 @@ In the messages table, replace the single-column conversation foreign key with a
 ```php
 $table->uuid('account_id');
 $table->uuid('conversation_id');
-$table->foreign(['account_id', 'conversation_id'], $indexName($messagesTable, '_conversation_id_foreign'))
+$table->foreign(['account_id', 'conversation_id'], $indexName('agent_conversation_messages_conversation_id_foreign'))
     ->references(['account_id', 'id'])
-    ->on($conversationsTable)
+    ->on('agent_conversations')
     ->cascadeOnDelete();
 
-$table->index(['account_id', 'conversation_id', 'id'], $indexName($messagesTable, '_conversation_index'));
-$table->index(['account_id', 'participant_type', 'participant_id', 'agent', 'id'], $indexName($messagesTable, '_participant_index'));
-$table->index(['account_id', 'conversation_id', 'status', 'id'], $indexName($messagesTable, '_status_index'));
-$table->index(['account_id', 'conversation_id', 'has_replay_blocks', 'id'], $indexName($messagesTable, '_replay_index'));
+$table->index(['account_id', 'conversation_id', 'id'], $indexName('agent_conversation_messages_conversation_index'));
+$table->index(['account_id', 'participant_type', 'participant_id', 'agent', 'id'], $indexName('agent_conversation_messages_participant_index'));
+$table->index(['account_id', 'conversation_id', 'status', 'id'], $indexName('agent_conversation_messages_status_index'));
+$table->index(['account_id', 'conversation_id', 'has_replay_blocks', 'id'], $indexName('agent_conversation_messages_replay_index'));
 ```
 
 Replace the original indexes with these partitioned versions. Keep the remaining columns from the published migration. For existing data, assign and verify ownership before making the partition columns required and adding the composite constraint.

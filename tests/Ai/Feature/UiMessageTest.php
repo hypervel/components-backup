@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Ai\Feature;
 
 use Hypervel\Ai\Contracts\ConversationStore;
+use Hypervel\Ai\Enums\MessageStatus;
 use Hypervel\Ai\Files\Base64Image;
 use Hypervel\Ai\Files\Base64Video;
 use Hypervel\Ai\Files\ProviderImage;
@@ -433,7 +434,7 @@ class UiMessageTest extends TestCase
     public function testConversationMessageModelsKeepTheirStoredId(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Hello']),
+            $this->storedMessage(['id' => 'msg-1', 'role' => 'user', 'content' => 'Hello']),
         ]);
 
         $this->assertSame([
@@ -444,7 +445,7 @@ class UiMessageTest extends TestCase
     public function testConversationMessageModelsHydrateStoredReasoningBeforeText(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'content' => 'It is 12°C.',
@@ -461,7 +462,7 @@ class UiMessageTest extends TestCase
     public function testConversationMessageModelsHydrateTheReasoningOfEveryStep(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'content' => 'Done.',
@@ -481,7 +482,7 @@ class UiMessageTest extends TestCase
     public function testStoredProviderToolCallsHydrateAsTheCustomPartsTheStreamEmitted(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
                 'content' => 'Found it.',
@@ -503,10 +504,10 @@ class UiMessageTest extends TestCase
     public function testACompletedToolTurnHydratesAsASettledToolPartInsteadOfABlankBubble(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
+                'content' => '',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'getWeather', 'arguments' => ['city' => 'Lisbon'], 'result' => 'Sunny']]]],
             ]),
         ]);
@@ -521,13 +522,13 @@ class UiMessageTest extends TestCase
     }
 
     #[DataProvider('approvalStates')]
-    public function testAPausedTurnHydratesItsApprovalState(string $status, ?string $claim, bool $available, ?string $reason = 'Deletes a file.'): void
+    public function testAPausedTurnHydratesItsApprovalState(MessageStatus $status, ?string $claim, bool $available, ?string $reason = 'Deletes a file.'): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
+                'content' => '',
                 'status' => $status,
                 'approval_claim' => $claim,
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => ['path' => 'a.txt'], 'approval_reason' => $reason]]]],
@@ -547,7 +548,14 @@ class UiMessageTest extends TestCase
      */
     public static function approvalStates(): array
     {
-        return [['paused', null, true], ['paused', null, true, null], ['paused', null, true, '0'], ['paused', 'claim', false], ['failed', null, false], ['completed', null, false]];
+        return [
+            [MessageStatus::Paused, null, true],
+            [MessageStatus::Paused, null, true, null],
+            [MessageStatus::Paused, null, true, '0'],
+            [MessageStatus::Paused, 'claim', false],
+            [MessageStatus::Failed, null, false],
+            [MessageStatus::Completed, null, false],
+        ];
     }
 
     public function testATurnPausedOnInputHydratesTheSchemaAndDataTheClientRendersFrom(): void
@@ -558,11 +566,11 @@ class UiMessageTest extends TestCase
         ];
 
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
-                'status' => 'paused',
+                'content' => '',
+                'status' => MessageStatus::Paused,
                 'steps' => [['tool_calls' => [[
                     'id' => 'call-1',
                     'name' => 'PickPlan',
@@ -580,10 +588,10 @@ class UiMessageTest extends TestCase
     public function testAStoredToolResultHydratesTheDataItReturnedForTheClient(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
+                'content' => '',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'ReceiptTool', 'arguments' => [], 'result' => 'Total: $41.00', 'data' => ['total' => '$41.00']]]]],
             ]),
         ]);
@@ -598,10 +606,10 @@ class UiMessageTest extends TestCase
     {
         $call = new ToolCall('call-1', 'ReadFile', ['path' => 'a.txt']);
         $result = new ToolResult('call-1', 'ReadFile', $call->arguments, $output, failed: true);
-        $messages = $stored ? [new ConversationMessage([
+        $messages = $stored ? [$this->storedMessage([
             'id' => 'msg-1',
             'role' => 'assistant',
-            'status' => 'failed',
+            'status' => MessageStatus::Failed,
             'steps' => [['tool_calls' => [$result->toArray()]]],
         ])] : [new AssistantMessage('', collect([$call])), new ToolResultMessage(collect([$result]))];
 
@@ -628,10 +636,10 @@ class UiMessageTest extends TestCase
     public function testADeniedToolCallHydratesAsOutputDenied(): void
     {
         $ui = Vercel::toUiMessages([
-            new ConversationMessage([
+            $this->storedMessage([
                 'id' => 'msg-2',
                 'role' => 'assistant',
-                'content' => null,
+                'content' => '',
                 'steps' => [['tool_calls' => [['id' => 'call-1', 'name' => 'DeleteFile', 'arguments' => ['path' => 'a.txt'], 'approval_reason' => 'Deletes a file.', 'result' => null, 'denied' => true]]]],
             ]),
         ]);
@@ -715,6 +723,25 @@ class UiMessageTest extends TestCase
             'empty object' => [[], '{}'],
             'numeric property' => [[0 => 'value'], '{"0":"value"}'],
         ];
+    }
+
+    /**
+     * Build a stored message with every column a reader may touch.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private function storedMessage(array $attributes): ConversationMessage
+    {
+        return (new ConversationMessage)->forceFill([
+            'content' => '',
+            'attachments' => [],
+            'steps' => [],
+            'usage' => [],
+            'meta' => [],
+            'status' => MessageStatus::Completed,
+            'approval_claim' => null,
+            ...$attributes,
+        ]);
     }
 
     /**

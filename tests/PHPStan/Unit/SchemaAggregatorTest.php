@@ -3052,26 +3052,16 @@ class SchemaAggregatorTest extends PHPStanTestCase
             $this->assertSame([$intId, true], $stockConversations['participant_id']);
             $this->assertSame([$intId, true], $stockMessages['participant_id']);
 
-            // AI with Tenancy bound and custom table names: adds non-null string tenant_id on both tables.
-            $this->withConfig([
-                'ai.conversations.tables.conversations' => 'custom_conversations',
-                'ai.conversations.tables.messages' => 'custom_messages',
-            ], function () use ($runSources, $aiSource, $defaultConnection): void {
-                $resolver = null;
-                $tenant = $this->withTenancyContainer(true, [], static function () use ($runSources, $aiSource, &$resolver): SchemaAggregator {
-                    return $runSources([$aiSource], $resolver);
-                });
-                $tenantConversations = $this->columns($tenant, 'custom_conversations', $defaultConnection);
-                $tenantMessages = $this->columns($tenant, 'custom_messages', $defaultConnection);
-                $this->assertNotNull($tenantConversations);
-                $this->assertNotNull($tenantMessages);
-                $this->assertTrue($this->table($tenant, 'custom_conversations', $defaultConnection)->complete);
-                $this->assertTrue($this->table($tenant, 'custom_messages', $defaultConnection)->complete);
-                $this->assertSame(['string', false], $tenantConversations['tenant_id']);
-                $this->assertSame(['string', false], $tenantMessages['tenant_id']);
-                $this->assertArrayHasKey('ai.conversations.tables.conversations', $resolver->getConfiguredNames());
-                $this->assertArrayHasKey('ai.conversations.tables.messages', $resolver->getConfiguredNames());
-            });
+            // AI with Tenancy bound: adds non-null string tenant_id on both tables.
+            $tenant = $this->withTenancyContainer(true, [], static fn (): SchemaAggregator => $runSources([$aiSource]));
+            $tenantConversations = $this->columns($tenant, 'agent_conversations', $defaultConnection);
+            $tenantMessages = $this->columns($tenant, 'agent_conversation_messages', $defaultConnection);
+            $this->assertNotNull($tenantConversations);
+            $this->assertNotNull($tenantMessages);
+            $this->assertTrue($this->table($tenant, 'agent_conversations', $defaultConnection)->complete);
+            $this->assertTrue($this->table($tenant, 'agent_conversation_messages', $defaultConnection)->complete);
+            $this->assertSame(['string', false], $tenantConversations['tenant_id']);
+            $this->assertSame(['string', false], $tenantMessages['tenant_id']);
         });
     }
 

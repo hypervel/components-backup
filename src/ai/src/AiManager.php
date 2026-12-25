@@ -28,7 +28,11 @@ use Hypervel\Ai\Enums\Lab;
 use Hypervel\Ai\Gateway\Anthropic\AnthropicGateway;
 use Hypervel\Ai\Gateway\Gemini\GeminiGateway;
 use Hypervel\Ai\Gateway\OpenAi\OpenAiGateway;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversation;
+use Hypervel\Ai\Integrations\Tenancy\Models\TenantConversationMessage;
 use Hypervel\Ai\Integrations\Tenancy\TenancyIntegration;
+use Hypervel\Ai\Models\Conversation;
+use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Ai\Providers\AnthropicProvider;
 use Hypervel\Ai\Providers\AzureOpenAiProvider;
 use Hypervel\Ai\Providers\BedrockProvider;
@@ -49,16 +53,20 @@ use Hypervel\Ai\Providers\Provider;
 use Hypervel\Ai\Providers\TypeSafeProvider;
 use Hypervel\Ai\Providers\VoyageAiProvider;
 use Hypervel\Ai\Providers\XaiProvider;
+use Hypervel\Ai\Support\ConversationPartition;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\MultipleInstanceManager;
 use Hypervel\Tenancy\TenancyManager;
 use InvalidArgumentException;
 use LogicException;
+use ReflectionClass;
 
 use function hash;
+use function is_a;
 use function is_array;
 use function is_string;
 use function json_encode;
@@ -96,6 +104,13 @@ class AiManager extends MultipleInstanceManager
     protected ?Closure $contextCapture = null;
 
     protected ?TenancyIntegration $tenancy = null;
+
+    /**
+     * The resolved conversation model classes and their tables.
+     *
+     * @var null|array{conversation: class-string<Conversation>, message: class-string<ConversationMessage>, conversations_table: string, messages_table: string}
+     */
+    protected ?array $conversationModels = null;
 
     /**
      * Create a new AI manager instance.
@@ -813,6 +828,7 @@ class AiManager extends MultipleInstanceManager
 
         $this->conversationPartitionColumn = $column;
         $this->conversationPartitionResolver = $resolver;
+        $this->conversationModels = null;
     }
 
     /**
@@ -839,6 +855,92 @@ class AiManager extends MultipleInstanceManager
         }
 
         return $partition;
+    }
+
+    /**
+     * Get the conversation model class.
+     *
+     * @return class-string<Conversation>
+     */
+    public function conversationModel(): string
+    {
+        return $this->conversationModels()['conversation'];
+    }
+
+    /**
+     * Get the conversation message model class.
+     *
+     * @return class-string<ConversationMessage>
+     */
+    public function conversationMessageModel(): string
+    {
+        return $this->conversationModels()['message'];
+    }
+
+    /**
+     * Get the table of the conversation model.
+     */
+    public function conversationsTable(): string
+    {
+        return $this->conversationModels()['conversations_table'];
+    }
+
+    /**
+     * Get the table of the conversation message model.
+     */
+    public function conversationMessagesTable(): string
+    {
+        return $this->conversationModels()['messages_table'];
+    }
+
+    /**
+     * Resolve the conversation models and their tables.
+     *
+     * The result is kept until tenancy or a partition is attached, the two settings it depends on.
+     *
+     * @return array{conversation: class-string<Conversation>, message: class-string<ConversationMessage>, conversations_table: string, messages_table: string}
+     */
+    protected function conversationModels(): array
+    {
+        return $this->conversationModels ??= [
+            'conversation' => $conversation = $this->resolveConversationModel('conversation', Conversation::class, TenantConversation::class),
+            'message' => $message = $this->resolveConversationModel('message', ConversationMessage::class, TenantConversationMessage::class),
+            'conversations_table' => (new $conversation)->getTable(),
+            'messages_table' => (new $message)->getTable(),
+        ];
+    }
+
+    /**
+     * Resolve one configured conversation model class.
+     *
+     * @template TModel of Model
+     *
+     * @param class-string<TModel> $stockClass
+     * @param class-string<TModel> $tenantClass
+     * @return class-string<TModel>
+     */
+    protected function resolveConversationModel(string $key, string $stockClass, string $tenantClass): string
+    {
+        // An application that sets part of the conversations group replaces all of it, so the
+        // stock model is the answer when the key is left out, as the group's other settings default.
+        $class = $this->config->string("ai.conversations.models.{$key}", $stockClass);
+
+        if (! is_a($class, $stockClass, true) || ! (new ReflectionClass($class))->isInstantiable()) {
+            throw new InvalidArgumentException(
+                "Configuration value for key [ai.conversations.models.{$key}] must be [{$stockClass}] or a class that extends it and can be built, [{$class}] given.",
+            );
+        }
+
+        // The stock model has no tenant_id column, so tenancy gets the variant that declares it.
+        if ($class === $stockClass && $this->tenancy !== null) {
+            $class = $tenantClass;
+        }
+
+        if ($this->conversationPartitionColumn !== null) {
+            ConversationPartition::ensureColumnIsDeclared($this->conversationPartitionColumn, $class);
+        }
+
+        return $class;
     }
 
     /**
@@ -929,6 +1031,7 @@ class AiManager extends MultipleInstanceManager
     public function useTenancyIntegration(TenancyIntegration $tenancy): void
     {
         $this->tenancy = $tenancy;
+        $this->conversationModels = null;
     }
 
     /**

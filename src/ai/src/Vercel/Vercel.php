@@ -103,7 +103,7 @@ class Vercel
             ];
 
             if ($message instanceof ConversationMessage) {
-                foreach ($message->tool_results ?? [] as $toolResult) {
+                foreach ($message->tool_results as $toolResult) {
                     self::applyUiToolResult($result, $partRefs, $toolResult);
                 }
             }
@@ -120,9 +120,9 @@ class Vercel
     protected static function uiPartsFrom(Message|ConversationMessage $message): array
     {
         $parts = [];
-        $provider = $message instanceof ConversationMessage ? (string) (($message->meta ?? [])['provider'] ?? '') : '';
+        $provider = $message instanceof ConversationMessage ? (string) ($message->meta['provider'] ?? '') : '';
 
-        foreach ($message instanceof ConversationMessage ? $message->steps ?? [] : [] as $step) {
+        foreach ($message instanceof ConversationMessage ? $message->steps : [] as $step) {
             if (filled($step['reasoning'] ?? null)) {
                 $parts[] = ['type' => 'reasoning', 'text' => $step['reasoning']];
             }
@@ -260,7 +260,7 @@ class Vercel
     {
         return match (true) {
             $message instanceof UserMessage => $message->attachments,
-            $message instanceof ConversationMessage => (new Collection($message->attachments ?? []))
+            $message instanceof ConversationMessage => (new Collection($message->attachments))
                 ->map(fn (mixed $attachment): ?File => is_array($attachment) ? File::fromArray($attachment) : null)
                 ->filter()
                 ->values(),
@@ -277,7 +277,7 @@ class Vercel
     {
         return match (true) {
             $message instanceof AssistantMessage => $message->toolCalls->map(fn (ToolCall $toolCall): array => $toolCall->toArray()),
-            $message instanceof ConversationMessage => $message->tool_calls ?? [],
+            $message instanceof ConversationMessage => $message->tool_calls,
             default => [],
         };
     }

@@ -39,15 +39,11 @@ class ConversationMigrationTest extends TestCase
                 'foreign_key_constraints' => true,
             ],
             'ai.conversations.connection' => 'conversations',
-            'ai.conversations.tables' => [
-                'conversations' => 'custom_conversations',
-                'messages' => 'custom_messages',
-            ],
         ]);
     }
 
     #[DataProvider('participantKeys')]
-    public function testMigrationUsesConfiguredTablesConnectionAndParticipantKeys(string $morphType, int|string $participantId, string $columnType): void
+    public function testMigrationUsesTheConfiguredConnectionAndParticipantKeys(string $morphType, int|string $participantId, string $columnType): void
     {
         Builder::defaultMorphKeyType($morphType);
         $options = [
@@ -57,25 +53,25 @@ class ConversationMigrationTest extends TestCase
         $this->artisan('migrate', $options)->assertSuccessful();
 
         $schema = Schema::connection('conversations');
-        $this->assertFalse(Schema::hasTable('custom_conversations'));
-        $this->assertSame($columnType, $schema->getColumnType('custom_conversations', 'participant_id'));
-        $this->assertSame($columnType, $schema->getColumnType('custom_messages', 'participant_id'));
-        $this->assertSame('app_custom_conversations', $schema->getForeignKeys('custom_messages')[0]['foreign_table']);
-        $this->assertContains('app_custom_conversations_participant_index', array_column($schema->getIndexes('custom_conversations'), 'name'));
+        $this->assertFalse(Schema::hasTable('agent_conversations'));
+        $this->assertSame($columnType, $schema->getColumnType('agent_conversations', 'participant_id'));
+        $this->assertSame($columnType, $schema->getColumnType('agent_conversation_messages', 'participant_id'));
+        $this->assertSame('app_agent_conversations', $schema->getForeignKeys('agent_conversation_messages')[0]['foreign_table']);
+        $this->assertContains('app_agent_conversations_participant_index', array_column($schema->getIndexes('agent_conversations'), 'name'));
         $this->assertEqualsCanonicalizing([
-            'app_custom_messages_conversation_index',
-            'app_custom_messages_participant_index',
-            'app_custom_messages_status_index',
-            'app_custom_messages_replay_index',
-        ], array_column(array_filter($schema->getIndexes('custom_messages'), fn (array $index): bool => ! $index['primary']), 'name'));
+            'app_agent_conversation_messages_conversation_index',
+            'app_agent_conversation_messages_participant_index',
+            'app_agent_conversation_messages_status_index',
+            'app_agent_conversation_messages_replay_index',
+        ], array_column(array_filter($schema->getIndexes('agent_conversation_messages'), fn (array $index): bool => ! $index['primary']), 'name'));
 
-        $conversation = Conversation::create([
+        $conversation = Conversation::forceCreate([
             'id' => (string) Str::uuid7(),
             'title' => 'Conversation',
             'participant_type' => 'user',
             'participant_id' => $participantId,
         ]);
-        $message = $conversation->messages()->create([
+        $message = $conversation->messages()->forceCreate([
             'id' => (string) Str::uuid7(),
             'participant_type' => 'user',
             'participant_id' => $participantId,
@@ -92,8 +88,8 @@ class ConversationMigrationTest extends TestCase
         $this->assertSame((string) $participantId, (string) $message->fresh()->participant_id);
 
         $this->artisan('migrate:rollback', $options)->assertSuccessful();
-        $this->assertFalse($schema->hasTable('custom_messages'));
-        $this->assertFalse($schema->hasTable('custom_conversations'));
+        $this->assertFalse($schema->hasTable('agent_conversation_messages'));
+        $this->assertFalse($schema->hasTable('agent_conversations'));
     }
 
     /**
@@ -121,6 +117,6 @@ class ConversationMigrationTest extends TestCase
             '--realpath' => true,
         ])->assertSuccessful();
 
-        $this->assertTrue($schema->hasTable('custom_messages'));
+        $this->assertTrue($schema->hasTable('agent_conversation_messages'));
     }
 }

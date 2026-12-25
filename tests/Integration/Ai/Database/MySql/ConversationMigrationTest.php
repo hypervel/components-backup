@@ -20,15 +20,19 @@ use function strlen;
 #[RequiresDatabase('mysql')]
 class ConversationMigrationTest extends TestCase
 {
+    private const string PREFIX = 'customer_support_archive_2026_';
+
     /**
-     * Select long table names on the configured integration connection.
+     * Give the configured integration connection a long prefix that index names include.
      */
     protected function defineEnvironment(Application $app): void
     {
+        $connection = getenv('DB_CONNECTION') ?: 'testing';
+
         $app->make('config')->set([
-            'database.default' => getenv('DB_CONNECTION') ?: 'testing',
-            'ai.conversations.tables.conversations' => 'customer_support_archived_agent_conversations_2026',
-            'ai.conversations.tables.messages' => 'customer_support_archived_agent_conversation_messages_2026',
+            'database.default' => $connection,
+            "database.connections.{$connection}.prefix" => self::PREFIX,
+            "database.connections.{$connection}.prefix_indexes" => true,
         ]);
     }
 
@@ -39,11 +43,11 @@ class ConversationMigrationTest extends TestCase
     {
     }
 
-    public function testMigrationBoundsIndexAndForeignKeyNamesForLongTables(): void
+    public function testMigrationBoundsIndexAndForeignKeyNamesForALongPrefix(): void
     {
         $migration = require dirname(__DIR__, 5) . '/src/ai/database/migrations/2026_01_11_000001_create_agent_conversations_table.php';
-        $conversationsTable = config()->string('ai.conversations.tables.conversations');
-        $messagesTable = config()->string('ai.conversations.tables.messages');
+        $conversationsTable = 'agent_conversations';
+        $messagesTable = 'agent_conversation_messages';
 
         try {
             $migration->up();
@@ -63,7 +67,7 @@ class ConversationMigrationTest extends TestCase
             $foreignKeys = Schema::getForeignKeys($messagesTable);
             $this->assertCount(1, $foreignKeys);
             $this->assertLessThanOrEqual(63, strlen($foreignKeys[0]['name']));
-            $this->assertSame($conversationsTable, $foreignKeys[0]['foreign_table']);
+            $this->assertSame(self::PREFIX . $conversationsTable, $foreignKeys[0]['foreign_table']);
         } finally {
             $migration->down();
         }
@@ -72,7 +76,7 @@ class ConversationMigrationTest extends TestCase
         $this->assertFalse(Schema::hasTable($conversationsTable));
     }
 
-    public function testTenantMigrationBoundsIndexAndForeignKeyNamesForLongTables(): void
+    public function testTenantMigrationBoundsIndexAndForeignKeyNamesForALongPrefix(): void
     {
         config()->set('tenancy', require dirname(__DIR__, 5) . '/src/tenancy/config/tenancy.php');
         config()->set([
@@ -86,8 +90,8 @@ class ConversationMigrationTest extends TestCase
 
         $tenantsMigration = require dirname(__DIR__, 5) . '/src/tenancy/database/migrations/0000_00_00_000000_create_tenants_table.php';
         $migration = require dirname(__DIR__, 5) . '/src/ai/database/migrations/2026_01_11_000001_create_agent_conversations_table.php';
-        $conversationsTable = config()->string('ai.conversations.tables.conversations');
-        $messagesTable = config()->string('ai.conversations.tables.messages');
+        $conversationsTable = 'agent_conversations';
+        $messagesTable = 'agent_conversation_messages';
         $createdTenantsTable = ! Schema::hasTable('tenants');
 
         try {
@@ -113,7 +117,7 @@ class ConversationMigrationTest extends TestCase
             $conversationForeignKeys = Schema::getForeignKeys($conversationsTable);
             $this->assertCount(1, $conversationForeignKeys);
             $this->assertLessThanOrEqual(63, strlen($conversationForeignKeys[0]['name']));
-            $this->assertSame('tenants', $conversationForeignKeys[0]['foreign_table']);
+            $this->assertSame(self::PREFIX . 'tenants', $conversationForeignKeys[0]['foreign_table']);
 
             $messageForeignKeys = Schema::getForeignKeys($messagesTable);
             $this->assertCount(2, $messageForeignKeys);
@@ -123,8 +127,8 @@ class ConversationMigrationTest extends TestCase
             }
 
             $foreignTables = array_column($messageForeignKeys, 'foreign_table');
-            $this->assertContains('tenants', $foreignTables);
-            $this->assertContains($conversationsTable, $foreignTables);
+            $this->assertContains(self::PREFIX . 'tenants', $foreignTables);
+            $this->assertContains(self::PREFIX . $conversationsTable, $foreignTables);
         } finally {
             $migration->down();
 

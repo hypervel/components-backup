@@ -6,18 +6,20 @@ namespace Hypervel\Tests\Ai;
 
 use Hypervel\Ai\Ai;
 use Hypervel\Ai\Enums\MessageStatus;
-use Hypervel\Ai\Models\Conversation;
-use Hypervel\Ai\Models\ConversationMessage;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Database\QueryException;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Str;
 use Hypervel\Testbench\Attributes\WithConfig;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversation;
+use Hypervel\Tests\Ai\Fixtures\Models\AccountConversationMessage;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 #[WithConfig('database.connections.testing.foreign_key_constraints', true)]
+#[WithConfig('ai.conversations.models.conversation', AccountConversation::class)]
+#[WithConfig('ai.conversations.models.message', AccountConversationMessage::class)]
 class PartitionModelTest extends TestCase
 {
     use RefreshDatabase;
@@ -51,8 +53,8 @@ class PartitionModelTest extends TestCase
         $conversationB = $this->conversation();
         $messageB = $this->message($conversationB);
 
-        $this->assertSame([$conversationB->id], Conversation::query()->pluck('id')->all());
-        $this->assertSame([$messageB->id], ConversationMessage::query()->pluck('id')->all());
+        $this->assertSame([$conversationB->id], AccountConversation::query()->pluck('id')->all());
+        $this->assertSame([$messageB->id], AccountConversationMessage::query()->pluck('id')->all());
         $this->assertSame([$messageB->id], $conversationB->messages()->pluck('id')->all());
         $this->assertTrue($messageB->conversation()->getResults()->is($conversationB));
 
@@ -105,19 +107,19 @@ class PartitionModelTest extends TestCase
     {
         $conversation = $this->conversation();
         $message = $this->message($conversation);
-        $this->assertTrue((new Conversation)->newQueryForRestoration($conversation->id)->first()->is($conversation));
+        $this->assertTrue((new AccountConversation)->newQueryForRestoration($conversation->id)->first()->is($conversation));
 
         CoroutineContext::set('ai-test.account', self::ACCOUNT_B);
 
-        $this->assertNull((new Conversation)->newQueryForRestoration($conversation->id)->first());
-        $this->assertNull((new ConversationMessage)->newQueryForRestoration([$message->id])->first());
+        $this->assertNull((new AccountConversation)->newQueryForRestoration($conversation->id)->first());
+        $this->assertNull((new AccountConversationMessage)->newQueryForRestoration([$message->id])->first());
     }
 
     #[DataProvider('conversationModels')]
     public function testKeyLookupsValidateUuidsAndKeepThePartition(string $modelClass): void
     {
         $conversation = $this->conversation();
-        $model = $modelClass === Conversation::class ? $conversation : $this->message($conversation);
+        $model = $modelClass === AccountConversation::class ? $conversation : $this->message($conversation);
 
         $this->assertTrue($modelClass::query()->find($model->id)->is($model));
         $this->assertNull($modelClass::query()->find('not-a-uuid'));
@@ -131,17 +133,17 @@ class PartitionModelTest extends TestCase
      */
     public static function conversationModels(): array
     {
-        return [[Conversation::class], [ConversationMessage::class]];
+        return [[AccountConversation::class], [AccountConversationMessage::class]];
     }
 
     public function testBothInsertPathsStampBeforeCreatingListeners(): void
     {
         $partitions = [];
-        Conversation::creating(function (Conversation $conversation) use (&$partitions): void {
+        AccountConversation::creating(function (AccountConversation $conversation) use (&$partitions): void {
             $partitions[] = $conversation->account_id;
         });
         $this->conversation();
-        $conversation = new Conversation(['id' => (string) Str::uuid7(), 'title' => 'Inserted with saveOrIgnore']);
+        $conversation = (new AccountConversation)->forceFill(['id' => (string) Str::uuid7(), 'title' => 'Inserted with saveOrIgnore']);
 
         $this->assertTrue($conversation->saveOrIgnore());
         $this->assertSame([self::ACCOUNT_A, self::ACCOUNT_A], $partitions);
@@ -150,7 +152,7 @@ class PartitionModelTest extends TestCase
 
     public function testCreatingListenerCannotReplaceThePartition(): void
     {
-        Conversation::creating(static function (Conversation $conversation): void {
+        AccountConversation::creating(static function (AccountConversation $conversation): void {
             $conversation->account_id = self::ACCOUNT_B;
         });
 
@@ -163,7 +165,7 @@ class PartitionModelTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('does not belong to the current conversation partition');
 
-        Conversation::create([
+        AccountConversation::forceCreate([
             'id' => (string) Str::uuid7(),
             'title' => 'Another account',
             'account_id' => self::ACCOUNT_B,
@@ -172,8 +174,8 @@ class PartitionModelTest extends TestCase
 
     public function testCreatedListenerCanUseRelationshipsAndUpdateTheConversation(): void
     {
-        Conversation::created(static function (Conversation $conversation): void {
-            $conversation->messages()->create([
+        AccountConversation::created(static function (AccountConversation $conversation): void {
+            $conversation->messages()->forceCreate([
                 'id' => (string) Str::uuid7(),
                 'agent' => 'Agent',
                 'role' => 'assistant',
@@ -184,7 +186,8 @@ class PartitionModelTest extends TestCase
                 'meta' => [],
                 'status' => MessageStatus::Completed,
             ]);
-            $conversation->update(['title' => 'Welcome conversation']);
+            $conversation->title = 'Welcome conversation';
+            $conversation->save();
         });
 
         $conversation = $this->conversation()->fresh();
@@ -200,7 +203,7 @@ class PartitionModelTest extends TestCase
 
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('could not be resolved');
-        Conversation::query()->get();
+        AccountConversation::query()->get();
     }
 
     public function testQueryUpdatesAndDeletesOnlyAffectTheCurrentPartition(): void
@@ -210,11 +213,11 @@ class PartitionModelTest extends TestCase
         $conversationB = $this->conversation();
         $messageB = $this->message($conversationB);
 
-        $this->assertSame(1, Conversation::query()->update(['title' => 'Changed']));
-        $this->assertSame('Conversation', DB::table(Conversation::DEFAULT_TABLE)->where('id', $conversationA->id)->value('title'));
-        $this->assertSame(1, Conversation::query()->delete());
-        $this->assertFalse(DB::table(ConversationMessage::DEFAULT_TABLE)->where('id', $messageB->id)->exists());
-        $this->assertTrue(DB::table(Conversation::DEFAULT_TABLE)->where('id', $conversationA->id)->exists());
+        $this->assertSame(1, AccountConversation::query()->update(['title' => 'Changed']));
+        $this->assertSame('Conversation', DB::table('agent_conversations')->where('id', $conversationA->id)->value('title'));
+        $this->assertSame(1, AccountConversation::query()->delete());
+        $this->assertFalse(DB::table('agent_conversation_messages')->where('id', $messageB->id)->exists());
+        $this->assertTrue(DB::table('agent_conversations')->where('id', $conversationA->id)->exists());
     }
 
     public function testMessagesCannotReferenceAnotherPartitionsConversation(): void
@@ -229,17 +232,17 @@ class PartitionModelTest extends TestCase
     /**
      * Create a conversation owned by the current partition.
      */
-    private function conversation(): Conversation
+    private function conversation(): AccountConversation
     {
-        return Conversation::create(['id' => (string) Str::uuid7(), 'title' => 'Conversation']);
+        return AccountConversation::forceCreate(['id' => (string) Str::uuid7(), 'title' => 'Conversation']);
     }
 
     /**
      * Create a stored message through the model's ordinary insert path.
      */
-    private function message(Conversation $conversation): ConversationMessage
+    private function message(AccountConversation $conversation): AccountConversationMessage
     {
-        return ConversationMessage::create([
+        return AccountConversationMessage::forceCreate([
             'id' => (string) Str::uuid7(),
             'conversation_id' => $conversation->id,
             'agent' => 'Agent',

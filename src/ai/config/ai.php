@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Hypervel\Ai\Models\Conversation;
+use Hypervel\Ai\Models\ConversationMessage;
+
 return [
     /*
     |--------------------------------------------------------------------------
@@ -48,16 +51,18 @@ return [
     |--------------------------------------------------------------------------
     |
     | Conversations use your default database connection unless you choose
-    | another here. Title generation runs before the conversation is saved.
-    | Enable concurrent titles to generate them alongside the main response.
+    | another here. The models may be replaced with your own subclasses, for
+    | example to rename a table or to declare a partition column. Title
+    | generation runs before the conversation is saved. Enable concurrent
+    | titles to generate them alongside the main response.
     |
     */
 
     'conversations' => [
         'connection' => null,
-        'tables' => [
-            'conversations' => 'agent_conversations',
-            'messages' => 'agent_conversation_messages',
+        'models' => [
+            'conversation' => Conversation::class,
+            'message' => ConversationMessage::class,
         ],
         'generate_title' => true,
         'concurrent_title' => false,
