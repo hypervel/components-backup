@@ -135,6 +135,10 @@ class RelationConnectionsTest extends TestCase
         Passport::useClientModel(PassportCustomKeyClient::class);
         DB::connection()->getSchemaBuilder()->create('oauth_clients', static function (Blueprint $table): void {
             $table->uuid('client_uuid')->primary();
+            $table->string('subject_type')->default('public');
+            $table->string('id_token_signed_response_alg')->default('RS256');
+            $table->boolean('backchannel_logout_session_required')->default(false);
+            $table->boolean('require_auth_time')->default(false);
             $table->timestamps();
         });
         (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000002_create_oauth_access_tokens_table.php')->up();

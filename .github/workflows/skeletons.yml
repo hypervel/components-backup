@@ -125,7 +125,6 @@ jobs:
             hypervel/jwt:0.4.x-dev \
             hypervel/mcp:0.4.x-dev \
             hypervel/nested-set:0.4.x-dev \
-            hypervel/oidc:0.4.x-dev \
             hypervel/opentelemetry:0.4.x-dev \
             hypervel/passkeys:0.4.x-dev \
             hypervel/passport:0.4.x-dev \

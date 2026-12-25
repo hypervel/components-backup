@@ -63,7 +63,6 @@ class SecurityInvariantCoverageTest extends TestCase
             __DIR__ . '/../Integration/Tenancy',
             __DIR__ . '/../Jwt',
             __DIR__ . '/../NestedSet',
-            __DIR__ . '/../Oidc',
             __DIR__ . '/../OpenTelemetry',
             __DIR__ . '/../Passport',
             __DIR__ . '/../Pennant',

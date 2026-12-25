@@ -41,6 +41,7 @@ class PackageMetadataTest extends TestCase
             'hypervel/cookie',
             'hypervel/database',
             'hypervel/foundation',
+            'hypervel/queue',
             'hypervel/session',
             'lcobucci/jwt',
             'league/oauth2-server',
@@ -48,6 +49,7 @@ class PackageMetadataTest extends TestCase
             'psr/clock',
             'psr/http-message',
             'symfony/http-foundation',
+            'symfony/http-kernel',
             'symfony/psr-http-message-bridge',
         ] as $dependency) {
             $this->assertArrayHasKey($dependency, $composer['require']);

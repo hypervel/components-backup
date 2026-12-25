@@ -113,6 +113,7 @@ class PassportDatabaseTest extends PassportDatabaseTestCase
             'oauth_consents',
             'oauth_pushed_authorization_requests',
             'oauth_client_tenant',
+            'oidc_client_sessions',
             'tenants',
         ] as $table) {
             $this->assertFalse(Schema::hasTable($table), "Table [{$table}] was not rolled back.");
@@ -168,11 +169,12 @@ class PassportDatabaseTest extends PassportDatabaseTestCase
             $after = glob($directory . '/*.php') ?: [];
             $published = array_values(array_diff($after, $before));
             sort($published);
-            $this->assertCount(11, $published);
+            $this->assertCount(12, $published);
 
             if (! $rewriteDates) {
                 $this->assertContains('2016_06_01_000001_create_oauth_auth_codes_table.php', array_map(basename(...), $published));
                 $this->assertContains('2026_10_17_000004_add_oauth_tenant_foreign_keys.php', array_map(basename(...), $published));
+                $this->assertContains('2026_10_17_000005_create_oidc_client_sessions_table.php', array_map(basename(...), $published));
             } else {
                 $this->assertNotContains('2016_06_01_000001_create_oauth_auth_codes_table.php', array_map(basename(...), $published));
             }

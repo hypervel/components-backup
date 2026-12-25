@@ -24,7 +24,6 @@ class AnalysisServiceProvider extends ServiceProvider
             $root . '/ai/database/migrations',
             $root . '/sanctum/database/migrations',
             $root . '/passport/database/migrations',
-            $root . '/oidc/database/migrations',
             $root . '/permission/database/migrations',
             $root . '/pennant/database/migrations',
         ]);

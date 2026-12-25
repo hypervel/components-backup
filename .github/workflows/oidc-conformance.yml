@@ -24,7 +24,7 @@ jobs:
         run: |
           state=$(mktemp -d "$RUNNER_TEMP/oidc-state.XXXXXX")
           suite=$(mktemp -d "$RUNNER_TEMP/oidc-suite.XXXXXX")
-          fixture="$GITHUB_WORKSPACE/tests/Oidc/Fixtures/Conformance"
+          fixture="$GITHUB_WORKSPACE/tests/Passport/Oidc/Fixtures/Conformance"
           host=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
           {
             echo "OIDC_WORKBENCH_STATE=$state"

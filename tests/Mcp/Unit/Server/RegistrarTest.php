@@ -126,6 +126,10 @@ class RegistrarTest extends TestCase
             $table->nullableMorphs('owner');
             $table->boolean('third_party')->default(false);
             $table->string('token_endpoint_auth_method')->nullable();
+            $table->string('subject_type')->default('public');
+            $table->string('id_token_signed_response_alg')->default('RS256');
+            $table->boolean('backchannel_logout_session_required')->default(false);
+            $table->boolean('require_auth_time')->default(false);
             $table->boolean('revoked')->default(false);
 
             if ($withGrantTypesColumn) {

@@ -15,8 +15,10 @@ use Hypervel\Http\Request;
 use Hypervel\Jwt\JwtManager;
 use Hypervel\Mcp\Server\Middleware\ValidateOrigin;
 use Hypervel\Notifications\DatabaseNotification;
-use Hypervel\Oidc\Client as OidcClient;
 use Hypervel\Passkeys\Passkeys;
+use Hypervel\Passport\Client;
+use Hypervel\Passport\Oidc\ClientSession;
+use Hypervel\Passport\Oidc\Oidc;
 use Hypervel\Passport\Passport;
 use Hypervel\Pennant\Feature;
 use Hypervel\Permission\PermissionRegistrar;
@@ -62,7 +64,8 @@ class TenancyDisabledPackagesTest extends TestCase
 
         $this->assertNull($this->app->make(PermissionRegistrar::class)->resolvePartition());
         $this->assertSame(PersonalAccessToken::class, Sanctum::$personalAccessTokenModel);
-        $this->assertSame(OidcClient::class, Passport::clientModel());
+        $this->assertSame(Client::class, Passport::clientModel());
+        $this->assertSame(ClientSession::class, Oidc::clientSessionModel());
         $this->assertSame(OAuthAccount::class, OAuthAccounts::accountModel());
 
         $token = auth('jwt')->fromUser($user);

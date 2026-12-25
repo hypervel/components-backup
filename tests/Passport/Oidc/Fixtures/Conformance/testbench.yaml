@@ -1,0 +1,11 @@
+# Passport comes first: it merges its configuration, and the workbench then sets single keys of it.
+providers:
+  - Hypervel\Passport\PassportServiceProvider
+  - Hypervel\Tests\Passport\Oidc\Fixtures\Conformance\WorkbenchServiceProvider
+
+dont-discover:
+  - '*'
+
+workbench:
+  install: true
+  health: true
