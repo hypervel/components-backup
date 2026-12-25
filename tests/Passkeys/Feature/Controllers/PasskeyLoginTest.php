@@ -133,7 +133,7 @@ class PasskeyLoginTest extends TestCase
     {
         FormRequest::failOnUnknownFields();
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);

@@ -299,7 +299,7 @@ class PasskeysTest extends TestCase
 
     public function testItSupportsCustomSignInAuthorizationCallbacks(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

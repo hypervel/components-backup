@@ -23,7 +23,7 @@ class GenerateRegistrationOptionsTest extends TestCase
 {
     public function testItGeneratesRegistrationOptionsWithUserData(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -37,7 +37,7 @@ class GenerateRegistrationOptionsTest extends TestCase
 
     public function testItExcludesExistingCredentialsFromRegistration(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -64,7 +64,7 @@ class GenerateRegistrationOptionsTest extends TestCase
             static fn (Request $request): string => $request->getHost(),
         );
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -76,7 +76,7 @@ class GenerateRegistrationOptionsTest extends TestCase
 
     public function testItAllowsOverridingAuthenticatorSelectionWithACustomActionBinding(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -102,7 +102,7 @@ class GenerateRegistrationOptionsTest extends TestCase
 
     public function testItGeneratesTheRelyingPartyWithoutTriggeringADeprecation(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

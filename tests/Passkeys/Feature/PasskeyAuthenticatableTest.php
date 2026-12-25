@@ -27,7 +27,7 @@ class PasskeyAuthenticatableTest extends TestCase
 {
     public function testItUsesTheNameColumnForTheDisplayName(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -37,7 +37,7 @@ class PasskeyAuthenticatableTest extends TestCase
 
     public function testItUsesTheEmailColumnForTheUsername(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -53,7 +53,7 @@ class PasskeyAuthenticatableTest extends TestCase
             $table->timestamps();
         });
 
-        $user = MinimalUser::create(['email' => 'only@example.com'])->fresh();
+        $user = MinimalUser::query()->create(['email' => 'only@example.com'])->fresh();
 
         $this->assertSame('only@example.com', $user->getPasskeyDisplayName());
         $this->assertSame('only@example.com', $user->getPasskeyUsername());
@@ -66,7 +66,7 @@ class PasskeyAuthenticatableTest extends TestCase
             $table->timestamps();
         });
 
-        $user = BareUser::create()->fresh();
+        $user = BareUser::query()->create()->fresh();
 
         $this->assertSame((string) $user->id, $user->getPasskeyDisplayName());
         $this->assertSame((string) $user->id, $user->getPasskeyUsername());
@@ -76,7 +76,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'test-secret']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -87,7 +87,7 @@ class PasskeyAuthenticatableTest extends TestCase
             $handle,
         );
         $this->assertNotSame((string) $user->getKey(), $handle);
-        $this->assertSame($handle, User::find($user->id)->getPasskeyUserHandle());
+        $this->assertSame($handle, User::query()->find($user->id)->getPasskeyUserHandle());
         $this->assertSame(64, strlen($handle));
     }
 
@@ -95,7 +95,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'test-secret']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -110,7 +110,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'test-secret']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -125,7 +125,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'secret-a']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -140,8 +140,8 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'test-secret']);
 
-        $one = User::create(['name' => 'One', 'email' => 'one@example.com']);
-        $two = User::create(['name' => 'Two', 'email' => 'two@example.com']);
+        $one = User::query()->create(['name' => 'One', 'email' => 'one@example.com']);
+        $two = User::query()->create(['name' => 'Two', 'email' => 'two@example.com']);
 
         $this->assertNotSame($one->getPasskeyUserHandle(), $two->getPasskeyUserHandle());
     }
@@ -155,12 +155,12 @@ class PasskeyAuthenticatableTest extends TestCase
             $table->timestamps();
         });
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
 
-        $admin = AdminUser::create();
+        $admin = AdminUser::query()->create();
 
         $this->assertNotSame($user->getPasskeyUserHandle(), $admin->getPasskeyUserHandle());
     }
@@ -169,19 +169,19 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         config(['passkeys.user_handle_secret' => 'test-secret']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
 
-        $sameRowOwner = SameTableUser::findOrFail($user->getKey());
+        $sameRowOwner = SameTableUser::query()->findOrFail($user->getKey());
 
         $this->assertNotSame($user->getPasskeyUserHandle(), $sameRowOwner->getPasskeyUserHandle());
     }
 
     public function testDeletingOwnerDeletesRelatedPasskeys(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Alex Müller',
             'email' => 'alex@example.com',
         ]);
@@ -203,7 +203,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         $this->createSoftDeletingUsersTable();
 
-        $user = SoftDeletingPasskeyUser::create([
+        $user = SoftDeletingPasskeyUser::query()->create([
             'name' => 'Soft Delete',
             'email' => 'soft@example.com',
         ]);
@@ -221,7 +221,7 @@ class PasskeyAuthenticatableTest extends TestCase
     {
         $this->createSoftDeletingUsersTable();
 
-        $user = SoftDeletingPasskeyUser::create([
+        $user = SoftDeletingPasskeyUser::query()->create([
             'name' => 'Force Delete',
             'email' => 'force@example.com',
         ]);

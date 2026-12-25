@@ -32,7 +32,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsRegistrationOptionsForAuthenticatedUser(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -57,7 +57,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItOmitsNullValuesFromBrowserFacingRegistrationOptions(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -75,7 +75,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItStoresRegistrationOptionsInSession(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -90,12 +90,12 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testRegistrationOptionsRemainInSessionWhenTheAuthenticatedUserChanges(): void
     {
-        $firstUser = User::create([
+        $firstUser = User::query()->create([
             'name' => 'First User',
             'email' => 'first@example.com',
             'remember_token' => null,
         ]);
-        $secondUser = User::create([
+        $secondUser = User::query()->create([
             'name' => 'Second User',
             'email' => 'second@example.com',
         ]);
@@ -116,7 +116,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItRequiresPasswordConfirmationForRegistrationOptions(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -151,7 +151,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsValidationErrorWhenPasskeyIsInvalid(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -175,7 +175,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsValidationErrorWhenPasskeyCredentialFormatIsInvalid(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -200,7 +200,7 @@ class PasskeyRegistrationTest extends TestCase
         config()->set('passkeys.allowed_origins', ['https://localhost']);
         config()->set('passkeys.relying_party_id', 'localhost');
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -222,7 +222,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsValidationErrorsForEmptyAttributes(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -254,7 +254,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsValidationErrorsForInvalidAttributes(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -286,7 +286,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsValidationErrorWhenSessionHasExpired(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -303,7 +303,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItRequiresPasswordConfirmationToStoreAPasskey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -332,7 +332,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItReturnsNotFoundWhenTryingToDeleteANonExistingPasskey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -345,7 +345,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItDeletesAPasskeyForTheAuthenticatedUser(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -362,12 +362,12 @@ class PasskeyRegistrationTest extends TestCase
             ->assertOk()
             ->assertJson(['status' => 'passkey-deleted']);
 
-        $this->assertNull(Passkey::find($passkey->id));
+        $this->assertNull(Passkey::query()->find($passkey->id));
     }
 
     public function testItReturnsNotFoundForAPasskeyIdThatIsNotAKey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -383,7 +383,7 @@ class PasskeyRegistrationTest extends TestCase
         Passkeys::usePasskeyModel(ConfiguredPasskey::class);
         Event::fake([PasskeyDeleted::class]);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -412,7 +412,7 @@ class PasskeyRegistrationTest extends TestCase
         Relation::morphMap(['passkey-user' => User::class]);
 
         try {
-            $user = User::create([
+            $user = User::query()->create([
                 'name' => 'Morph User',
                 'email' => 'morph@example.com',
             ]);
@@ -454,7 +454,7 @@ class PasskeyRegistrationTest extends TestCase
             $table->timestamps();
         });
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Connection User',
             'email' => 'connection@example.com',
         ]);
@@ -476,12 +476,12 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItForbidsDeletingAnotherUsersPasskey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
 
-        $otherUser = User::create([
+        $otherUser = User::query()->create([
             'name' => 'Other User',
             'email' => 'other@example.com',
         ]);
@@ -509,7 +509,7 @@ class PasskeyRegistrationTest extends TestCase
 
     public function testItRequiresPasswordConfirmationToDeleteAPasskey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -527,14 +527,14 @@ class PasskeyRegistrationTest extends TestCase
                 'message' => 'Password confirmation required.',
             ]);
 
-        $this->assertNotNull(Passkey::find($passkey->id));
+        $this->assertNotNull(Passkey::query()->find($passkey->id));
     }
 
     public function testItStoresAPasskeyWhenUnknownFieldsAreRejected(): void
     {
         FormRequest::failOnUnknownFields();
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);

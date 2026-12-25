@@ -22,7 +22,7 @@ class DeletePasskeyTest extends TestCase
 
     public function testItDeletesThePasskey(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -35,14 +35,14 @@ class DeletePasskeyTest extends TestCase
 
         app(DeletePasskey::class)($user, $passkey);
 
-        $this->assertNull(Passkey::find($passkey->id));
+        $this->assertNull(Passkey::query()->find($passkey->id));
     }
 
     public function testItDispatchesPasskeyDeletedEvent(): void
     {
         Event::fake([PasskeyDeleted::class]);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -66,7 +66,7 @@ class DeletePasskeyTest extends TestCase
     {
         Event::fake([PasskeyDeleted::class]);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -87,7 +87,7 @@ class DeletePasskeyTest extends TestCase
 
     public function testItDoesNotDispatchPasskeyDeletedEventWithoutListeners(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

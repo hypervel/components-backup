@@ -51,7 +51,7 @@ class VerifyPasskeyTest extends TestCase
     {
         Event::fake([PasskeyVerified::class]);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -151,12 +151,12 @@ class VerifyPasskeyTest extends TestCase
 
     public function testItThrowsExceptionWhenPasskeyDoesNotBelongToExpectedUser(): void
     {
-        $owner = User::create([
+        $owner = User::query()->create([
             'name' => 'Passkey Owner',
             'email' => 'owner@example.com',
         ]);
 
-        $otherUser = User::create([
+        $otherUser = User::query()->create([
             'name' => 'Other User',
             'email' => 'other@example.com',
         ]);
@@ -192,7 +192,7 @@ class VerifyPasskeyTest extends TestCase
         config()->set('passkeys.relying_party_id', 'localhost');
         config()->set('passkeys.user_handle_secret', 'initial-user-handle-secret');
 
-        $user = User::create(['name' => 'John Doe', 'email' => 'john@example.com']);
+        $user = User::query()->create(['name' => 'John Doe', 'email' => 'john@example.com']);
         $credentialId = random_bytes(16);
         $initialUserHandle = $user->getPasskeyUserHandle();
 
@@ -226,7 +226,7 @@ class VerifyPasskeyTest extends TestCase
         config()->set('passkeys.allowed_origins', ['https://localhost']);
         config()->set('passkeys.relying_party_id', 'localhost');
 
-        $user = User::create(['name' => 'John Doe', 'email' => 'john@example.com']);
+        $user = User::query()->create(['name' => 'John Doe', 'email' => 'john@example.com']);
         $credentialId = random_bytes(16);
 
         // Credentials registered before the handle became hex encoded stored raw
@@ -259,7 +259,7 @@ class VerifyPasskeyTest extends TestCase
         config()->set('passkeys.allowed_origins', ['https://localhost']);
         config()->set('passkeys.relying_party_id', 'localhost');
 
-        $user = User::create(['name' => 'John Doe', 'email' => 'john@example.com']);
+        $user = User::query()->create(['name' => 'John Doe', 'email' => 'john@example.com']);
         $credentialId = random_bytes(16);
         $binaryHandle = hash_hmac('sha256', User::class . '|users|' . $user->id, 'legacy-secret', binary: true);
 
@@ -410,7 +410,7 @@ class VerifyPasskeyTest extends TestCase
     {
         Passkeys::usePasskeyModel(CustomConnectionPasskey::class);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -461,7 +461,7 @@ class VerifyPasskeyTest extends TestCase
         config()->set('passkeys.allowed_origins', ['https://localhost']);
         config()->set('passkeys.relying_party_id', 'localhost');
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

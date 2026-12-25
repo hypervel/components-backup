@@ -849,20 +849,23 @@ $passkey->authenticator_icon_dark;
 
 All three return `null` when the authenticator is unrecognized, and the icons also return `null` when the authenticator has no icon.
 
-Icons are not serialized by default, since the icon data is considerably larger than the name. To include them in `toArray()` / `toJson()`, append them per instance:
+Icons are not serialized, since the icon data is considerably larger than the name. To return them in a response, read them in an [API resource](/docs/{{version}}/eloquent-resources):
 
 ```php
-$passkey->append(['authenticator_icon_light', 'authenticator_icon_dark']);
-```
-
-Or on every passkey, by appending them on a [custom passkey model](#passkey-models):
-
-```php
-use Hypervel\Passkeys\Passkey as BasePasskey;
-
-class Passkey extends BasePasskey
+/**
+ * Transform the resource into an array.
+ *
+ * @return array<string, mixed>
+ */
+public function toArray(Request $request): array
 {
-    protected array $appends = ['authenticator', 'authenticator_icon_light', 'authenticator_icon_dark'];
+    return [
+        'id' => $this->id,
+        'name' => $this->name,
+        'authenticator' => $this->authenticator,
+        'authenticator_icon_light' => $this->authenticator_icon_light,
+        'authenticator_icon_dark' => $this->authenticator_icon_dark,
+    ];
 }
 ```
 

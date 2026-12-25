@@ -38,7 +38,7 @@ class PasskeyTest extends TestCase
             $table->unsignedBigInteger('user_id')->primary();
         });
 
-        $user = UserWithCustomPrimaryKey::create([
+        $user = UserWithCustomPrimaryKey::query()->create([
             'user_id' => 1234,
         ]);
 
@@ -86,19 +86,7 @@ class PasskeyTest extends TestCase
         $this->assertArrayNotHasKey('authenticator_icon_light', $passkey->toArray());
     }
 
-    public function testItIncludesAuthenticatorIconsInSerializationWhenExplicitlyAppended(): void
-    {
-        $passkey = new Passkey([
-            'name' => 'Test',
-            'credential_id' => 'cred',
-            'credential' => ['aaguid' => 'a11a5faa-9f32-4b8c-8c5d-2f7d13e8c942'],
-        ]);
-
-        $array = $passkey->append(['authenticator_icon_light', 'authenticator_icon_dark'])->toArray();
-
-        $this->assertStringStartsWith('data:image/svg+xml;base64,', $array['authenticator_icon_light']);
-        $this->assertStringStartsWith('data:image/svg+xml;base64,', $array['authenticator_icon_dark']);
-    }
+    // REMOVED: testItIncludesAuthenticatorIconsInSerializationWhenExplicitlyAppended - a model's appended accessors are fixed by #[Appended]. A resource reads the icons where a response needs them.
 }
 
 class UserWithCustomPrimaryKey extends Authenticatable implements PasskeyUser

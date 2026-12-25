@@ -55,7 +55,7 @@ class PasskeysGuardTest extends TestCase
         $auth = $this->app->make(AuthFactory::class);
         $auth->shouldUse('admin');
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'User',
             'email' => 'user@example.com',
         ]);
@@ -108,7 +108,7 @@ class PasskeysGuardTest extends TestCase
         Route::middleware(['web', 'auth:web'])
             ->get('/account/passkeys/confirm/options', [PasskeyConfirmationController::class, 'index']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'User',
             'email' => 'user@example.com',
         ]);
@@ -140,11 +140,11 @@ class PasskeysGuardTest extends TestCase
         Route::middleware(['web', 'auth:admin'])
             ->get('/admin/passkeys/options', [PasskeyRegistrationController::class, 'index']);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'User',
             'email' => 'user@example.com',
         ]);
-        $admin = Admin::create([
+        $admin = Admin::query()->create([
             'name' => 'Admin',
             'email' => 'admin@example.com',
         ]);

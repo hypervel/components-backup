@@ -44,7 +44,7 @@ class StorePasskeyTest extends TestCase
     {
         Event::fake([PasskeyRegistered::class]);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -81,7 +81,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItThrowsExceptionWhenCredentialIsAlreadyRegistered(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -116,7 +116,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItConvertsDuplicateCredentialInsertRaceIntoInvalidPasskeyException(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -135,11 +135,11 @@ class StorePasskeyTest extends TestCase
 
     public function testItRejectsCredentialRecordGeneratedForAnotherUser(): void
     {
-        $firstUser = User::create([
+        $firstUser = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
-        $secondUser = User::create([
+        $secondUser = User::query()->create([
             'name' => 'Jane Doe',
             'email' => 'jane@example.com',
         ]);
@@ -161,7 +161,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItConvertsWebAuthnRejectionsIntoInvalidPasskeyException(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -179,7 +179,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItDoesNotConvertWebAuthnFactoryFailures(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -203,7 +203,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItThrowsExceptionWhenResponseIsNotAnAttestationResponse(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -233,7 +233,7 @@ class StorePasskeyTest extends TestCase
         config()->set('passkeys.allowed_origins', ['https://localhost']);
         config()->set('passkeys.relying_party_id', 'localhost');
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -255,7 +255,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItUsesTheRelyingPartyIdStoredInRegistrationOptions(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -270,7 +270,7 @@ class StorePasskeyTest extends TestCase
 
     public function testItThrowsWhenRegistrationOptionsHaveNoRelyingPartyId(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

@@ -64,15 +64,15 @@ class TenantPruneOrphanedPasskeysRlsTest extends TestCase
                 $tenantA = Tenant::factory()->create(['slug' => 'alpha']);
                 $tenantB = Tenant::factory()->create(['slug' => 'beta']);
 
-                $userA = $tenancy->forTenant($tenantA, static fn (): RlsPasskeyUser => RlsPasskeyUser::create([
+                $userA = $tenancy->forTenant($tenantA, static fn (): RlsPasskeyUser => RlsPasskeyUser::query()->create([
                     'name' => 'Tenant A User',
                     'email' => 'a@example.test',
                 ]));
-                $userB = $tenancy->forTenant($tenantB, static fn (): RlsPasskeyUser => RlsPasskeyUser::create([
+                $userB = $tenancy->forTenant($tenantB, static fn (): RlsPasskeyUser => RlsPasskeyUser::query()->create([
                     'name' => 'Tenant B User',
                     'email' => 'b@example.test',
                 ]));
-                $orphanUser = $tenancy->forTenant($tenantA, static fn (): RlsPasskeyUser => RlsPasskeyUser::create([
+                $orphanUser = $tenancy->forTenant($tenantA, static fn (): RlsPasskeyUser => RlsPasskeyUser::query()->create([
                     'name' => 'Deleted User',
                     'email' => 'orphan@example.test',
                 ]));

@@ -14,8 +14,6 @@ use function array_filter;
 use function array_flip;
 use function class_exists;
 use function count;
-use function is_scalar;
-use function is_string;
 use function is_subclass_of;
 
 class PruneOrphanedPasskeys
@@ -36,8 +34,8 @@ class PruneOrphanedPasskeys
             ->distinct()
             ->orderBy('user_type')
             ->pluck('user_type')
-            ->each(function (mixed $userType) use ($passkeyModel, $dryRun, $chunkSize, $warn, &$counts): void {
-                if (! is_string($userType) || $userType === '') {
+            ->each(function (string $userType) use ($passkeyModel, $dryRun, $chunkSize, $warn, &$counts): void {
+                if ($userType === '') {
                     return;
                 }
 
@@ -114,15 +112,10 @@ class PruneOrphanedPasskeys
 
         $ownerIds = $passkeys
             ->pluck('user_id')
-            ->filter(static fn (mixed $identifier): bool => is_scalar($identifier))
-            ->map(static fn (mixed $identifier): string => (string) $identifier)
+            ->map(static fn (int|string $identifier): string => (string) $identifier)
             ->unique()
             ->values()
             ->all();
-
-        if ($ownerIds === []) {
-            return [];
-        }
 
         $existingOwnerIds = $owner->newQueryWithoutScopes()
             ->useWritePdo()
@@ -134,8 +127,7 @@ class PruneOrphanedPasskeys
         $existingOwnerIds = array_flip($existingOwnerIds);
 
         return $passkeys
-            ->filter(static fn (Passkey $passkey): bool => ! is_scalar($passkey->user_id)
-                || ! isset($existingOwnerIds[(string) $passkey->user_id]))
+            ->filter(static fn (Passkey $passkey): bool => ! isset($existingOwnerIds[(string) $passkey->user_id]))
             ->map(static fn (Passkey $passkey): mixed => $passkey->getKey())
             ->values()
             ->all();

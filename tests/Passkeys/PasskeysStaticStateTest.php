@@ -62,7 +62,7 @@ class PasskeysStaticStateTest extends TestCase
 
     public function testFlushStateResetsLoginAuthorizationCallback(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

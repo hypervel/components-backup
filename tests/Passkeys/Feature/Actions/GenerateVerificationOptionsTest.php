@@ -47,7 +47,7 @@ class GenerateVerificationOptionsTest extends TestCase
 
     public function testItUsesOnlyTheAuthenticatedUserPasskeysForAllowCredentials(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);

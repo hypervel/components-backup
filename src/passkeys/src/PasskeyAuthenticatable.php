@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Passkeys;
 
+use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Passkeys\Contracts\PasskeyUser;
@@ -20,6 +21,7 @@ trait PasskeyAuthenticatable
     /**
      * Boot the passkey authenticatable trait for a model.
      */
+    #[Boot]
     public static function bootPasskeyAuthenticatable(): void
     {
         static::deleting(static function (Model $model): void {

@@ -8,13 +8,11 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Passkeys\Actions\PruneOrphanedPasskeys;
 use Hypervel\Passkeys\Passkey;
-use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Tests\Passkeys\Fixtures\User;
 use Hypervel\Tests\Passkeys\TestCase;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
-use ReflectionMethod;
 use UnitEnum;
 
 use function hash;
@@ -23,7 +21,7 @@ class PruneOrphanedPasskeysTest extends TestCase
 {
     public function testItRemovesOrphansCreatedByMassDeletingAnOwner(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -45,7 +43,7 @@ class PruneOrphanedPasskeysTest extends TestCase
 
     public function testDryRunCommandDoesNotDeleteOrphans(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -70,7 +68,7 @@ class PruneOrphanedPasskeysTest extends TestCase
             'passkey-users' => User::class,
         ], false);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -102,7 +100,7 @@ class PruneOrphanedPasskeysTest extends TestCase
             'passkey-users' => User::class,
         ], false);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -175,7 +173,7 @@ class PruneOrphanedPasskeysTest extends TestCase
             'passkey-users' => User::class,
         ], false);
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -194,23 +192,11 @@ class PruneOrphanedPasskeysTest extends TestCase
         ]);
     }
 
-    public function testItIgnoresChunksWithNoScalarOwnerIds(): void
-    {
-        $passkey = new Passkey;
-        $passkey->forceFill([
-            'id' => 1,
-            'user_id' => ['not-scalar'],
-        ]);
-
-        $action = new PruneOrphanedPasskeys;
-        $method = new ReflectionMethod($action, 'orphanedPasskeyIds');
-
-        $this->assertSame([], $method->invoke($action, new Collection([$passkey]), User::class));
-    }
+    // REMOVED: testItIgnoresChunksWithNoScalarOwnerIds - a passkey declares its owner id as int|string, so an owner id of another type cannot be written or read.
 
     public function testItIgnoresOwnerGlobalScopesWhenCheckingForOrphans(): void
     {
-        $user = ScopedPasskeyUser::create([
+        $user = ScopedPasskeyUser::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -241,11 +227,11 @@ class PruneOrphanedPasskeysTest extends TestCase
             $ownerConnection = DB::connection('passkeys_replica_owner');
             $ownerConnection->statement('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, password TEXT, created_at TEXT, updated_at TEXT)');
 
-            $liveUser = ReplicaPasskeyUser::create([
+            $liveUser = ReplicaPasskeyUser::query()->create([
                 'name' => 'Live User',
                 'email' => 'live@example.com',
             ]);
-            $orphanUser = ReplicaPasskeyUser::create([
+            $orphanUser = ReplicaPasskeyUser::query()->create([
                 'name' => 'Deleted User',
                 'email' => 'deleted@example.com',
             ]);

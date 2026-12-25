@@ -22,7 +22,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItReturnsConfirmationOptionsForAuthenticatedUser(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -43,7 +43,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItStoresConfirmationOptionsInSession(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -76,7 +76,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItReturnsValidationErrorWhenPasskeyConfirmationIsInvalid(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -100,7 +100,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItReturnsValidationErrorsForEmptyAttributes(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -127,7 +127,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItReturnsValidationErrorsForInvalidAttributes(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -156,7 +156,7 @@ class PasskeyConfirmationTest extends TestCase
 
     public function testItMarksThePasswordAsConfirmedWhenPasskeyConfirmationSucceeds(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
@@ -192,7 +192,7 @@ class PasskeyConfirmationTest extends TestCase
     {
         FormRequest::failOnUnknownFields();
 
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);

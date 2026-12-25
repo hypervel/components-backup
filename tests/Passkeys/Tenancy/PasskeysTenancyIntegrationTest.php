@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Passkeys\Tenancy;
 
+use Carbon\CarbonImmutable;
 use Hypervel\Auth\Authenticatable;
 use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns\DeletedAt;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Relation;
@@ -21,6 +24,7 @@ use Hypervel\Passkeys\Contracts\PasskeyUser;
 use Hypervel\Passkeys\Integrations\Tenancy\TenantPasskeyPurger;
 use Hypervel\Passkeys\Passkey;
 use Hypervel\Passkeys\PasskeyAuthenticatable;
+use Hypervel\Passkeys\PasskeyColumns;
 use Hypervel\Passkeys\Passkeys;
 use Hypervel\Passkeys\PasskeysServiceProvider;
 use Hypervel\Passkeys\Support\WebAuthn;
@@ -301,7 +305,7 @@ class PasskeysTenancyIntegrationTest extends TestCase
                 ->create(['domain' => $host]));
         }
 
-        $user = PasskeyGlobalMemberUser::create([
+        $user = PasskeyGlobalMemberUser::query()->create([
             'name' => 'Member',
             'email' => 'member@example.test',
             'tenant_ids' => [$tenantA->id],
@@ -343,7 +347,7 @@ class PasskeysTenancyIntegrationTest extends TestCase
             ->type('app')->primary()->verified()->validated()->activated()
             ->create(['domain' => 'alpha.example.test']));
 
-        $user = PasskeyGlobalMemberUser::create([
+        $user = PasskeyGlobalMemberUser::query()->create([
             'name' => 'Member',
             'email' => 'member@example.test',
             'tenant_ids' => [$tenantA->id],
@@ -381,7 +385,7 @@ class PasskeysTenancyIntegrationTest extends TestCase
         Relation::morphMap(['tenant-passkey-user' => PasskeyTenantScopedUser::class], false);
 
         try {
-            $globalUser = PasskeyGlobalMemberUser::create([
+            $globalUser = PasskeyGlobalMemberUser::query()->create([
                 'name' => 'Global',
                 'email' => 'global@example.test',
                 'tenant_ids' => [$tenantA->id],
@@ -419,7 +423,7 @@ class PasskeysTenancyIntegrationTest extends TestCase
 
                 return $user;
             });
-            $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+            $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
                 'name' => 'B Active',
                 'email' => 'b@example.test',
             ]));
@@ -526,11 +530,11 @@ class PasskeysTenancyIntegrationTest extends TestCase
         $tenantB = Tenant::factory()->create(['slug' => 'beta']);
         $tenancy = $this->app->make(TenancyManager::class);
 
-        $userA = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+        $userA = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
             'name' => 'A',
             'email' => 'a@example.test',
         ]));
-        $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+        $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
             'name' => 'B',
             'email' => 'b@example.test',
         ]));
@@ -560,15 +564,15 @@ class PasskeysTenancyIntegrationTest extends TestCase
         $tenantB = Tenant::factory()->create(['slug' => 'beta']);
         $tenancy = $this->app->make(TenancyManager::class);
 
-        $userA = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+        $userA = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
             'name' => 'A',
             'email' => 'a@example.test',
         ]));
-        $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+        $userB = $tenancy->forTenant($tenantB, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
             'name' => 'B',
             'email' => 'b@example.test',
         ]));
-        $orphanUser = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::create([
+        $orphanUser = $tenancy->forTenant($tenantA, static fn (): PasskeyTenantScopedUser => PasskeyTenantScopedUser::query()->create([
             'name' => 'Orphan',
             'email' => 'orphan@example.test',
         ]));
@@ -690,9 +694,14 @@ class PasskeyTenantScopedUser extends Model implements AuthenticatableContract, 
     }
 }
 
+class SoftDeletingPasskeyColumns extends PasskeyColumns
+{
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
+}
+
+#[UseColumns(SoftDeletingPasskeyColumns::class)]
 class SoftDeletingPasskey extends Passkey
 {
     use SoftDeletes;
-
-    protected ?string $table = 'passkeys';
 }

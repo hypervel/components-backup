@@ -21,7 +21,7 @@ class PasskeyLoginControllerTest extends TestCase
 
     public function testItDoesNotLogInWhenCustomSignInAuthorizationCallbackReturnsFalse(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -49,7 +49,7 @@ class PasskeyLoginControllerTest extends TestCase
 
     public function testItReturnsTheCustomSignInAuthorizationValidationMessage(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'John Doe',
             'email' => 'john@example.com',
         ]);
@@ -82,7 +82,7 @@ class PasskeyLoginControllerTest extends TestCase
 
     public function testItLogsInWhenCustomSignInAuthorizationCallbackReturnsTrue(): void
     {
-        $user = User::create([
+        $user = User::query()->create([
             'name' => 'Jane Doe',
             'email' => 'jane@example.com',
         ]);
