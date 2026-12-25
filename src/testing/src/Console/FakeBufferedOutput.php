@@ -12,6 +12,7 @@ use function array_filter;
 use function array_map;
 use function array_search;
 use function array_values;
+use function implode;
 use function in_array;
 use function reset;
 use function str_contains;
@@ -107,6 +108,14 @@ class FakeBufferedOutput extends BufferedOutput
                 unset($this->expectedPromptFrames[$index]);
             }
         }
+    }
+
+    /**
+     * Get everything written to the output.
+     */
+    public function written(): string
+    {
+        return trim(implode("\n", $this->written));
     }
 
     /**

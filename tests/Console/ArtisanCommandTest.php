@@ -42,6 +42,20 @@ class ArtisanCommandTest extends TestCase
             ->assertOk();
     }
 
+    public function testExitCodeFailureShowsWhatTheCommandWrote(): void
+    {
+        Artisan::command('report', function () {
+            $this->line('The column [name] is not declared.');
+
+            return 1;
+        });
+
+        $this->expectExceptionObject(new AssertionFailedError("Expected status code 0 but received 1.\nThe command wrote:\nThe column [name] is not declared."));
+
+        $this->artisan('report')
+            ->assertOk();
+    }
+
     public function testConsoleCommandPassesWithOutput(): void
     {
         $this->registerSurveyCommand();

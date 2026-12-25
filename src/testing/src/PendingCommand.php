@@ -452,17 +452,21 @@ class PendingCommand
                 throw $exception;
             }
 
+            // The exit code alone does not say what went wrong, so a failure shows what the command wrote.
+            $written = $this->consoleOutput->getOutput()->written();
+            $written = $written === '' ? '' : "\nThe command wrote:\n{$written}";
+
             if ($this->expectedExitCode !== null) {
                 $this->test->assertEquals(
                     $this->expectedExitCode,
                     $exitCode,
-                    "Expected status code {$this->expectedExitCode} but received {$exitCode}."
+                    "Expected status code {$this->expectedExitCode} but received {$exitCode}.{$written}"
                 );
             } elseif ($this->unexpectedExitCode !== null) {
                 $this->test->assertNotEquals(
                     $this->unexpectedExitCode,
                     $exitCode,
-                    "Unexpected status code {$this->unexpectedExitCode} was received."
+                    "Unexpected status code {$this->unexpectedExitCode} was received.{$written}"
                 );
             }
 
