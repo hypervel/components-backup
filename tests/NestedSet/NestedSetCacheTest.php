@@ -17,8 +17,8 @@ class NestedSetCacheTest extends TestCase
 {
     public function testUsesSoftDeleteCheckIsCachedPerModelClass(): void
     {
-        $this->assertTrue(Category::usesSoftDelete());
-        $this->assertFalse(MenuItem::usesSoftDelete());
+        $this->assertTrue(Category::isSoftDeletable());
+        $this->assertFalse(MenuItem::isSoftDeletable());
 
         $this->assertSame([
             Category::class => true,

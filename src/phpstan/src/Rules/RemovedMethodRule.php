@@ -24,6 +24,7 @@ use Hypervel\Foundation\Http\FormRequest;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Resources\Json\JsonResource;
 use Hypervel\Mail\Mailable;
+use Hypervel\NestedSet\HasNode;
 use Hypervel\Passport\HasApiTokens;
 use Hypervel\Routing\PendingResourceRegistration;
 use Hypervel\Routing\Route;
@@ -187,6 +188,7 @@ class RemovedMethodRule implements Rule
         [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
         [[Relation::class], ['rawupdate'], 'Use withoutGlobalScopes()->update().'],
         [[ModelIdentifier::class], ['usemorphmap'], 'A queued model always stores its class name. Use class_alias() for a model class that moves while jobs are queued.'],
+        [[HasNode::class], ['usessoftdelete'], 'Use isSoftDeletable(), which every model has.'],
         [[Relation::class], ['buildmorphmapfrommodels'], "Give each model its alias in Relation::morphMap(), as in ['post' => Post::class]."],
         [[Factory::class], ['times'], 'Use count().'],
         [[Factory::class], ['lazy'], 'Write the closure, as in fn () => $factory->create().'],

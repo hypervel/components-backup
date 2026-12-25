@@ -9,7 +9,6 @@ use DateTimeInterface;
 use Hypervel\Ai\Embeddings;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Builder;
 use Hypervel\Scout\Contracts\ConfiguresFilterAttributes;
 use Hypervel\Scout\Contracts\DeletesByFilter;
@@ -102,7 +101,7 @@ class MeilisearchEngine extends Engine implements ConfiguresFilterAttributes, De
         $firstModel = $models->first();
         $index = $this->meilisearch->index($firstModel->indexableAs());
 
-        if ($this->usesSoftDelete($firstModel) && $this->softDelete) {
+        if ($firstModel::isSoftDeletable() && $this->softDelete) {
             $models->each->pushSoftDeleteMetadata();
         }
 
@@ -962,14 +961,6 @@ class MeilisearchEngine extends Engine implements ConfiguresFilterAttributes, De
         }
 
         return $embeddings;
-    }
-
-    /**
-     * Determine if the given model uses soft deletes.
-     */
-    protected function usesSoftDelete(Model $model): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 
     /**

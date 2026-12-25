@@ -14,7 +14,6 @@ use DateTimeInterface;
 use Hypervel\Context\RequestContext;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Builder;
 use Hypervel\Scout\Contracts\ConfiguresFilterAttributes;
 use Hypervel\Scout\Contracts\DeletesByFilter;
@@ -100,7 +99,7 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
         $firstModel = $models->first();
         $index = $firstModel->indexableAs();
 
-        if ($this->usesSoftDelete($firstModel) && $this->softDelete) {
+        if ($firstModel::isSoftDeletable() && $this->softDelete) {
             $models->each->pushSoftDeleteMetadata();
         }
 
@@ -666,14 +665,6 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
         }
 
         return $attribute;
-    }
-
-    /**
-     * Determine if the given model uses soft deletes.
-     */
-    protected function usesSoftDelete(Model $model): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 
     /**

@@ -10,7 +10,6 @@ use Hypervel\Database\Eloquent\Relations\MorphMany;
 use Hypervel\Passkeys\Contracts\PasskeyUser;
 
 use function hash_hmac;
-use function method_exists;
 
 /**
  * @phpstan-require-extends Model
@@ -25,7 +24,7 @@ trait PasskeyAuthenticatable
     public static function bootPasskeyAuthenticatable(): void
     {
         static::deleting(static function (Model $model): void {
-            if (method_exists($model, 'isForceDeleting') && ! $model->isForceDeleting()) {
+            if ($model::isSoftDeletable() && ! $model->isForceDeleting()) {
                 return;
             }
 

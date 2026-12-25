@@ -278,13 +278,7 @@ trait HasNode
         }
     }
 
-    /**
-     * Determine whether the model uses soft deletes.
-     */
-    public static function usesSoftDelete(): bool
-    {
-        return static::isSoftDeletable();
-    }
+    // Upstream's usesSoftDelete() is omitted: every model has isSoftDeletable().
 
     /**
      * Apply a raw node action.
@@ -976,7 +970,7 @@ trait HasNode
     protected function deleteDescendants(): void
     {
         if ($this->shouldFireDescendantEvents()) {
-            $this->deleteDescendantsWithEvents(static::isSoftDeletable() && $this->forceDeleting);
+            $this->deleteDescendantsWithEvents($this->isForceDeleting());
 
             return;
         }
@@ -1708,7 +1702,7 @@ trait HasNode
      */
     protected function hardDeleting(): bool
     {
-        return ! static::isSoftDeletable() || $this->forceDeleting;
+        return ! static::isSoftDeletable() || $this->isForceDeleting();
     }
 
     /**

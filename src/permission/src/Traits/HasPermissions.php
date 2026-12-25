@@ -207,7 +207,7 @@ trait HasPermissions
      */
     protected static function shouldDeletePermissionAssignments(Model $model): bool
     {
-        return ! method_exists($model, 'isForceDeleting') || $model->isForceDeleting();
+        return ! $model::isSoftDeletable() || $model->isForceDeleting();
     }
 
     /**

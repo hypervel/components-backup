@@ -9,7 +9,6 @@ use Closure;
 use Hypervel\Ai\Embeddings;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Http\Client\RequestException;
 use Hypervel\Scout\Builder;
 use Hypervel\Scout\Contracts\ConfiguresFilterAttributes;
@@ -87,7 +86,7 @@ class TurbopufferEngine extends Engine implements ConfiguresFilterAttributes, De
         /** @var EloquentCollection<int, Model&SearchableInterface> $models */
         $model = $models->first();
 
-        if ($this->usesSoftDelete($model) && $this->softDelete) {
+        if ($model::isSoftDeletable() && $this->softDelete) {
             $models->each->pushSoftDeleteMetadata();
         }
 
@@ -980,13 +979,5 @@ class TurbopufferEngine extends Engine implements ConfiguresFilterAttributes, De
         return $this->turbopuffer->namespace(
             $builder->index ?? $builder->model->searchableAs()
         );
-    }
-
-    /**
-     * Determine if the given model uses soft deletes.
-     */
-    protected function usesSoftDelete(Model $model): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 }

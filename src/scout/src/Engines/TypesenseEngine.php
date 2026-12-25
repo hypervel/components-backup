@@ -10,7 +10,6 @@ use Hypervel\Ai\Embeddings;
 use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Builder;
 use Hypervel\Scout\Contracts\ConfiguresFilterAttributes;
 use Hypervel\Scout\Contracts\DeletesByFilter;
@@ -117,7 +116,7 @@ class TypesenseEngine extends Engine implements ConfiguresFilterAttributes, Dele
         /** @var EloquentCollection<int, Model&SearchableInterface> $models */
         $firstModel = $models->first();
 
-        if ($this->usesSoftDelete($firstModel) && config()->boolean('scout.soft_delete')) {
+        if ($firstModel::isSoftDeletable() && config()->boolean('scout.soft_delete')) {
             $models->each->pushSoftDeleteMetadata();
         }
 
@@ -1271,14 +1270,6 @@ class TypesenseEngine extends Engine implements ConfiguresFilterAttributes, Dele
         unset($collections[$name]);
 
         return $collection;
-    }
-
-    /**
-     * Determine if model uses soft deletes.
-     */
-    protected function usesSoftDelete(Model $model): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 
     /**

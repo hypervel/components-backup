@@ -219,7 +219,7 @@ trait Searchable
             'model' => new static,
             'query' => $query,
             'callback' => $callback,
-            'softDelete' => static::usesSoftDelete() && config()->boolean('scout.soft_delete'),
+            'softDelete' => static::isSoftDeletable() && config()->boolean('scout.soft_delete'),
         ]);
     }
 
@@ -239,7 +239,7 @@ trait Searchable
     public static function makeAllSearchableQuery(): EloquentBuilder
     {
         $self = new static;
-        $softDelete = static::usesSoftDelete() && config()->boolean('scout.soft_delete');
+        $softDelete = static::isSoftDeletable() && config()->boolean('scout.soft_delete');
 
         $query = $self->makeAllSearchableUsing($self->newQuery());
 
@@ -365,7 +365,7 @@ trait Searchable
      */
     public function queryScoutModelsByIds(Builder $builder, array $ids): EloquentBuilder
     {
-        $query = static::usesSoftDelete()
+        $query = static::isSoftDeletable()
             // @phpstan-ignore method.notFound (only called when the model uses SoftDeletes)
             ? $this->withTrashed()
             : $this->newQuery();
@@ -750,13 +750,5 @@ trait Searchable
                 CoroutineContext::forget(self::SCOUT_RUNNER_CONTEXT_KEY);
             }
         }
-    }
-
-    /**
-     * Determine if the current class should use soft deletes with searching.
-     */
-    protected static function usesSoftDelete(): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive(static::class), true);
     }
 }

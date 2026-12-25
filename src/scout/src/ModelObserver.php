@@ -7,12 +7,10 @@ namespace Hypervel\Scout;
 use Closure;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Scout\Contracts\SearchableInterface;
 use Hypervel\Support\Facades\Config;
 
 use function get_class;
-use function in_array;
 use function is_object;
 
 /**
@@ -134,11 +132,11 @@ class ModelObserver
             return;
         }
 
-        if ($this->usesSoftDelete($model) && $model->isForceDeleting()) {
+        if ($model->isForceDeleting()) {
             return;
         }
 
-        if ($this->usingSoftDeletes && $this->usesSoftDelete($model)) {
+        if ($this->usingSoftDeletes && $model::isSoftDeletable()) {
             $this->whileForcingUpdate(function () use ($model): void {
                 $this->saved($model);
             });
@@ -186,13 +184,5 @@ class ModelObserver
         } finally {
             CoroutineContext::set(self::FORCE_SAVING_CONTEXT_KEY, $previous);
         }
-    }
-
-    /**
-     * Determine if the given model uses soft deletes.
-     */
-    protected function usesSoftDelete(Model $model): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($model), true);
     }
 }
