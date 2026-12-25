@@ -23,6 +23,11 @@ use function stream_get_contents;
 class AsBinary implements Castable
 {
     /**
+     * The format of a column whose bytes are read and written as they are.
+     */
+    public const string BYTES = 'bytes';
+
+    /**
      * Get the caster class to use when casting from / to this cast target.
      *
      * @param array{string} $arguments
@@ -48,11 +53,13 @@ class AsBinary implements Castable
                 $this->format = $this->arguments[0]
                     ?? throw new InvalidArgumentException('The binary codec format is required.');
 
-                if (! in_array($this->format, BinaryCodec::formats(), true)) {
+                $formats = [...BinaryCodec::formats(), AsBinary::BYTES];
+
+                if (! in_array($this->format, $formats, true)) {
                     throw new InvalidArgumentException(sprintf(
                         'Unsupported binary codec format [%s]. Allowed formats are: %s.',
                         $this->format,
-                        implode(', ', BinaryCodec::formats()),
+                        implode(', ', $formats),
                     ));
                 }
             }
@@ -62,17 +69,15 @@ class AsBinary implements Castable
              */
             public function get(Model $model, string $key, mixed $value, array $attributes): ?string
             {
-                $attribute = $attributes[$key] ?? null;
-
-                if (is_resource($attribute)) {
-                    $attributeStream = $attribute;
-                    $attribute = stream_get_contents($attributeStream, offset: 0);
+                if (is_resource($value)) {
+                    $stream = $value;
+                    $value = stream_get_contents($stream, offset: 0);
 
                     // Keep the PDO stream reusable when raw attributes are copied and rebound.
-                    rewind($attributeStream);
+                    rewind($stream);
                 }
 
-                return BinaryCodec::decode($attribute, $this->format);
+                return $this->format === AsBinary::BYTES ? $value : BinaryCodec::decode($value, $this->format);
             }
 
             /**
@@ -82,7 +87,7 @@ class AsBinary implements Castable
              */
             public function set(Model $model, string $key, mixed $value, array $attributes): array
             {
-                return [$key => BinaryCodec::encode($value, $this->format)];
+                return [$key => $this->format === AsBinary::BYTES ? $value : BinaryCodec::encode($value, $this->format)];
             }
         };
     }
@@ -104,10 +109,12 @@ class AsBinary implements Castable
     }
 
     /**
-     * Encode / decode values using the given format.
+     * Read and bind values as bytes, without converting them.
      */
-    public static function of(string $format): string
+    public static function bytes(): string
     {
-        return self::class . ':' . $format;
+        return self::class . ':' . self::BYTES;
     }
+
+    // Unlike Laravel, there is no of(): the formats are uuid(), ulid() and bytes().
 }

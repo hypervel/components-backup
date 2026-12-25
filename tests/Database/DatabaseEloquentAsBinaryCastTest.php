@@ -27,7 +27,7 @@ class DatabaseEloquentAsBinaryCastTest extends TestCase
 
     public function testCastThrowsOnInvalidFormat(): void
     {
-        $this->expectExceptionObject(new InvalidArgumentException('Unsupported binary codec format [invalid]. Allowed formats are: uuid, ulid.'));
+        $this->expectExceptionObject(new InvalidArgumentException('Unsupported binary codec format [invalid]. Allowed formats are: uuid, ulid, bytes.'));
 
         $model = new AsBinaryTestModel;
         $model->setRawAttributes(['invalid_format' => 'value']);
@@ -113,10 +113,32 @@ class DatabaseEloquentAsBinaryCastTest extends TestCase
         $this->assertSame(AsBinary::class . ':ulid', AsBinary::ulid());
     }
 
-    public function testOfHelperMethod(): void
+    public function testBytesAreReadAndStoredAsTheyAre(): void
     {
-        $this->assertSame(AsBinary::class . ':custom', AsBinary::of('custom'));
+        $model = new AsBinaryTestModel;
+        $model->bytes = "\x00\xff";
+
+        $this->assertSame("\x00\xff", $model->getAttributes()['bytes']);
+        $this->assertSame("\x00\xff", $model->bytes);
+
+        $model->bytes = null;
+
+        $this->assertNull($model->getAttributes()['bytes']);
+        $this->assertNull($model->bytes);
+
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, "\x00\xff");
+        $model->setRawAttributes(['bytes' => $stream]);
+
+        try {
+            $this->assertSame("\x00\xff", $model->bytes);
+            $this->assertSame(0, ftell($stream));
+        } finally {
+            fclose($stream);
+        }
     }
+
+    // REMOVED: testOfHelperMethod - there is no of(). The formats are uuid(), ulid() and bytes().
 }
 
 class AsBinaryTestModel extends Model
@@ -131,6 +153,7 @@ class AsBinaryTestModel extends Model
         return [
             'uuid' => AsBinary::class . ':uuid',
             'ulid' => AsBinary::class . ':ulid',
+            'bytes' => AsBinary::bytes(),
             'no_format' => AsBinary::class,
             'invalid_format' => AsBinary::class . ':invalid',
         ];

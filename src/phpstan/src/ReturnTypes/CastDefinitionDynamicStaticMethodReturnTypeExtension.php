@@ -42,7 +42,7 @@ class CastDefinitionDynamicStaticMethodReturnTypeExtension implements DynamicSta
      * @var array<class-string<Castable>, list<string>>
      */
     private const array HELPERS = [
-        AsBinary::class => ['of', 'ulid', 'uuid'],
+        AsBinary::class => ['bytes', 'ulid', 'uuid'],
         AsCollection::class => ['of', 'using'],
         AsEncryptedCollection::class => ['of', 'using'],
         AsEnumArrayObject::class => ['of'],

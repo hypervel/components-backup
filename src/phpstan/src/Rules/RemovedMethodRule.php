@@ -8,6 +8,7 @@ use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Routing\Registrar;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsBinary;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
@@ -27,6 +28,7 @@ use Hypervel\Routing\PendingResourceRegistration;
 use Hypervel\Routing\Route;
 use Hypervel\Routing\Router;
 use Hypervel\Routing\RouteRegistrar;
+use Hypervel\Support\BinaryCodec;
 use Hypervel\Support\Facades\App;
 use Hypervel\Support\Facades\Route as RouteFacade;
 use Hypervel\View\View;
@@ -197,6 +199,8 @@ class RemovedMethodRule implements Rule
         ],
         [[Json::class], ['encodeusing', 'decodeusing'], 'Use a custom cast on the column that needs its own encoding.'],
         [[AsCollection::class, AsArrayObject::class], ['nullable'], 'Null is always stored as SQL NULL. Name the cast without nullable().'],
+        [[AsBinary::class], ['of'], 'Name the format with uuid(), ulid() or bytes().'],
+        [[BinaryCodec::class], ['register'], 'Mark the column #[Binary] and convert its bytes in an Attribute accessor with a name of its own.'],
         [[HasApiTokens::class], ['token'], 'Use currentAccessToken().'],
         [[FormRequest::class], ['model', 'modelorfail', 'models'], 'Query for the model with the validated input.'],
         [[Application::class, App::class], ['abort'], 'Call the abort() helper.'],

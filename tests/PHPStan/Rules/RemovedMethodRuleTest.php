@@ -103,6 +103,8 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error('App\User::updateOrFail', $orFail, 173),
             $error('App\User::deleteOrFail', $orFail, 174),
             $error('Hypervel\Database\Eloquent\Casts\AsCollection::nullable', 'Null is always stored as SQL NULL. Name the cast without nullable().', 175),
+            $error('Hypervel\Database\Eloquent\Casts\AsBinary::of', 'Name the format with uuid(), ulid() or bytes().', 176),
+            $error('Hypervel\Support\BinaryCodec::register', 'Mark the column #[Binary] and convert its bytes in an Attribute accessor with a name of its own.', 177),
         ]);
     }
 

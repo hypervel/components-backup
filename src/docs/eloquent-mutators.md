@@ -651,6 +651,12 @@ return $user->uuid;
 // "6e8cdeed-2f32-40bd-b109-1e4405be2140"
 ```
 
+For a binary column that holds other bytes, such as a digest, you may use `AsBinary::bytes()`. The attribute is a string of the bytes themselves, which Eloquent binds as a binary value when the model is saved:
+
+```php
+'checksum' => AsBinary::bytes(),
+```
+
 Model saves, `fillAndInsert`, `fillAndInsertOrIgnore`, `fillAndInsertGetId`, and [factory inserts](/docs/{{version}}/eloquent-factories#persisting-models) apply the cast automatically. Direct query builder operations, including `where`, bulk `update`, and `upsert` calls, do not apply model casts. When those operations receive already-encoded binary strings, wrap them in a [binary parameter](/docs/{{version}}/database#binding-binary-values).
 
 A non-incrementing primary key may also use `AsBinary`. Eloquent uses the stored bytes when you save or reload a model or pass it to `find`, `whereKey`, or `whereKeyNot`. If you have the key bytes instead of the model, wrap them in a binary parameter. Eloquent does not automatically encode UUID or ULID text in lookups, queued model restoration, or relationship queries.
