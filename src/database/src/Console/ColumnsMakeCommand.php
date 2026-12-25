@@ -4,48 +4,26 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Console;
 
-use Carbon\CarbonImmutable;
 use Hypervel\Console\Command;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Binary;
-use Hypervel\Database\Eloquent\Columns\CreatedAt;
-use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
-use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
-use Hypervel\Database\Eloquent\Columns\DateOnly;
-use Hypervel\Database\Eloquent\Columns\Decimal;
-use Hypervel\Database\Eloquent\Columns\DeletedAt;
-use Hypervel\Database\Eloquent\Columns\PrimaryKey;
-use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Filesystem\Filesystem;
 use ReflectionClass;
 
-use function array_column;
 use function array_map;
 use function array_unique;
 use function class_exists;
 use function count;
 use function dirname;
 use function implode;
-use function in_array;
 use function is_subclass_of;
 use function ltrim;
-use function preg_match;
 use function sort;
 use function sprintf;
 
 class ColumnsMakeCommand extends Command
 {
-    /**
-     * The marker each timestamp column gets, by the name timestamps() and softDeletes() give it.
-     */
-    protected const array TIMESTAMP_MARKERS = [
-        'created_at' => CreatedAt::class,
-        'updated_at' => UpdatedAt::class,
-        'deleted_at' => DeletedAt::class,
-    ];
-
     /**
      * The console command signature.
      */
@@ -121,18 +99,20 @@ class ColumnsMakeCommand extends Command
         $properties = $undecided = [];
 
         foreach ($tableColumns as $column) {
-            if (preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/', $column['name']) !== 1) {
+            if (! ColumnDeclaration::canBeProperty($column['name'])) {
                 $this->fail("The table column [{$column['name']}] cannot be the name of a property, so a columns class cannot declare it.");
             }
 
-            [$lines, $used, $decided] = $this->declaration($column, $column['name'] === $key);
+            $declaration = ColumnDeclaration::for($column, $column['name'] === $key);
+            $lines = [...$declaration->markers, $declaration->property];
 
-            $properties[] = implode("\n", $lines);
-            $imports = [...$imports, ...$used];
-
-            if (! $decided) {
+            if ($declaration->choices !== null) {
                 $undecided[] = $column['name'];
+                $lines = ["// {$declaration->choices}.", ...$lines];
             }
+
+            $properties[] = '    ' . implode("\n    ", $lines);
+            $imports = [...$imports, ...$declaration->imports];
         }
 
         $imports = array_unique($imports);
@@ -156,109 +136,5 @@ class ColumnsMakeCommand extends Command
         $this->components->info('A table does not say which columns are #[Fillable], #[Hidden], #[Encrypted] or #[Hashed], which hold an enum, or which the model fills with a #[Uuid] or #[Ulid]. Add those by hand.');
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Get the lines that declare a table column, the classes they use, and whether the table decides the column's type.
-     *
-     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
-     * @return array{list<string>, list<class-string>, bool}
-     */
-    protected function declaration(array $column, bool $isKey): array
-    {
-        $fullType = $column['type'];
-        $generated = $column['generation'] !== null;
-        $type = $marker = $arguments = $choices = null;
-
-        switch (VerifyModelSchemaCommand::STORED_VALUES[$column['type_name']] ?? null) {
-            case 'integer':
-                // The type boolean() gives a column on MySQL, MariaDB and SQLite.
-                $type = $fullType === 'tinyint(1)' ? 'bool' : 'int';
-                break;
-            case 'float':
-                $type = 'float';
-                break;
-            case 'boolean':
-                $type = 'bool';
-                break;
-            case 'text':
-                $type = 'string';
-                break;
-            case 'json':
-                $type = 'array';
-                break;
-            case 'datetime':
-                $type = 'CarbonImmutable';
-                $marker = self::TIMESTAMP_MARKERS[$column['name']] ?? null;
-
-                // The model writes a marked column itself, and a deleted-at column is null until the row is deleted.
-                if ($generated || ($marker === DeletedAt::class && ! $column['nullable'])) {
-                    $marker = null;
-                }
-
-                break;
-            case 'date':
-                $type = 'CarbonImmutable';
-                $marker = DateOnly::class;
-                break;
-            case 'decimal':
-                if (($scale = VerifyModelSchemaCommand::decimalScale($fullType)) !== null) {
-                    $type = 'string';
-                    $marker = Decimal::class;
-                    $arguments = "({$scale})";
-                } else {
-                    $choices = 'mark it #[Decimal(n)] with its number of decimal places, and type it string';
-                }
-
-                break;
-            case 'binary':
-                // Sixteen bytes can be an id, and PostgreSQL and SQLite report no length at all.
-                if (in_array($column['type_name'], ['tinyblob', 'mediumblob', 'longblob'], true)
-                    || (preg_match('/\((\d+)\)/', $fullType, $matches) === 1 && $matches[1] !== '16')) {
-                    $type = 'string';
-                    $marker = Binary::class;
-                } else {
-                    $choices = 'mark it #[BinaryUuid] or #[BinaryUlid] if it holds one, or #[Binary] for other bytes, and type it string';
-                }
-
-                break;
-            default:
-                $choices = 'type it as what the application reads, with a #[Cast] class if the value needs converting';
-        }
-
-        $markers = [];
-
-        // Written for any key the table has: one a model cannot use then fails at boot, where no marker would fail nowhere.
-        if ($isKey) {
-            $markers[] = [PrimaryKey::class, $type === 'int' && ! $column['auto_increment'] ? '(incrementing: false)' : ''];
-        }
-
-        if ($marker !== null) {
-            $markers[] = [$marker, $arguments ?? ''];
-        }
-
-        if ($generated) {
-            $markers[] = [DatabaseGenerated::class, ''];
-        } elseif (! $isKey && ($column['auto_increment'] || $column['default'] !== null)) {
-            $markers[] = [DatabaseDefault::class, ''];
-        }
-
-        $lines = [];
-
-        if ($type === null) {
-            $lines[] = sprintf('    // %s%s: %s.', $fullType, $column['nullable'] ? ', nullable' : '', $choices);
-        }
-
-        foreach ($markers as [$markerClass, $markerArguments]) {
-            $lines[] = '    #[' . class_basename($markerClass) . $markerArguments . ']';
-        }
-
-        $lines[] = sprintf('    public %s$%s;', $type === null ? '' : ($column['nullable'] ? '?' : '') . $type . ' ', $column['name']);
-
-        return [
-            $lines,
-            [...array_column($markers, 0), ...($type === 'CarbonImmutable' ? [CarbonImmutable::class] : [])],
-            $type !== null,
-        ];
     }
 }

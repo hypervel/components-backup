@@ -25,36 +25,13 @@ use function array_diff;
 use function array_keys;
 use function count;
 use function explode;
+use function implode;
 use function in_array;
 use function is_subclass_of;
-use function preg_match;
 use function sprintf;
 
 class VerifyModelSchemaCommand extends Command
 {
-    /**
-     * The kind of value each database column type stores, by the type name the schema builder reports.
-     *
-     * A type missing here, such as a spatial type, is not compared.
-     */
-    public const array STORED_VALUES = [
-        'tinyint' => 'integer', 'smallint' => 'integer', 'mediumint' => 'integer', 'int' => 'integer',
-        'integer' => 'integer', 'bigint' => 'integer', 'int2' => 'integer', 'int4' => 'integer',
-        'int8' => 'integer', 'year' => 'integer',
-        'float' => 'float', 'double' => 'float', 'real' => 'float', 'float4' => 'float', 'float8' => 'float',
-        'decimal' => 'decimal', 'numeric' => 'decimal',
-        'bool' => 'boolean', 'boolean' => 'boolean',
-        'datetime' => 'datetime', 'timestamp' => 'datetime', 'timestamptz' => 'datetime',
-        'date' => 'date',
-        'json' => 'json', 'jsonb' => 'json',
-        'char' => 'text', 'varchar' => 'text', 'bpchar' => 'text', 'text' => 'text', 'tinytext' => 'text',
-        'mediumtext' => 'text', 'longtext' => 'text', 'citext' => 'text', 'uuid' => 'text', 'enum' => 'text',
-        'set' => 'text', 'inet' => 'text', 'cidr' => 'text', 'macaddr' => 'text', 'macaddr8' => 'text',
-        'time' => 'text', 'timetz' => 'text',
-        'binary' => 'binary', 'varbinary' => 'binary', 'blob' => 'binary', 'tinyblob' => 'binary',
-        'mediumblob' => 'binary', 'longblob' => 'binary', 'bytea' => 'binary',
-    ];
-
     /**
      * How a difference names each kind of declared column, and the stored values that suit it.
      */
@@ -200,12 +177,12 @@ class VerifyModelSchemaCommand extends Command
             $kind = $map->kinds[$name] ?? null;
 
             if ($kind === null) {
-                $differences[] = "The table column [{$name}] is not declared.";
+                $differences[] = "The table column [{$name}] is not declared. " . $this->howToDeclare($column, $name === $tableKey);
 
                 continue;
             }
 
-            $storedValue = self::STORED_VALUES[$column['type_name']] ?? null;
+            $storedValue = ColumnDeclaration::STORED_VALUES[$column['type_name']] ?? null;
 
             if ($storedValue !== null && $kind !== ColumnMap::CAST) {
                 [$declaredAs, $suitableValues] = self::DECLARED_KINDS[$kind];
@@ -213,8 +190,10 @@ class VerifyModelSchemaCommand extends Command
                 if (! in_array($storedValue, $suitableValues, true)) {
                     $differences[] = "The column [{$name}] is declared as {$declaredAs}, but its table column is [{$column['type_name']}]."
                         . ($storedValue === 'binary' ? ' A column that holds bytes is marked #[Binary], #[BinaryUuid] or #[BinaryUlid].' : '');
-                } elseif ($kind === ColumnMap::DECIMAL && ($scale = self::decimalScale($column['type'])) !== null && $scale !== $map->scales[$name]) {
+                } elseif ($kind === ColumnMap::DECIMAL && ($scale = ColumnDeclaration::decimalScale($column['type'])) !== null && $scale !== $map->scales[$name]) {
                     $differences[] = "The column [{$name}] is marked #[Decimal({$map->scales[$name]})], but its table column has a scale of {$scale}.";
+                } elseif (($kind === ColumnMap::BINARY_UUID || $kind === ColumnMap::BINARY_ULID) && ! in_array(ColumnDeclaration::binaryLength($column['type']), [null, 16], true)) {
+                    $differences[] = "The column [{$name}] holds a binary id, which is 16 bytes, but its table column is [{$column['type']}].";
                 }
             } elseif ($storedValue !== null) {
                 // A cast's arguments follow its name, and say nothing about what it stores.
@@ -268,12 +247,20 @@ class VerifyModelSchemaCommand extends Command
     }
 
     /**
-     * Get the scale a table column's full type states, or null when it states none.
+     * Say how a columns class declares a table column it leaves out.
      *
-     * SQLite and a PostgreSQL numeric with no precision state none.
+     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
      */
-    public static function decimalScale(string $type): ?int
+    protected function howToDeclare(array $column, bool $isKey): string
     {
-        return preg_match('/\(\d+,\s*(\d+)\)/', $type, $matches) === 1 ? (int) $matches[1] : null;
+        if (! ColumnDeclaration::canBeProperty($column['name'])) {
+            return 'Its name cannot be the name of a property, so a columns class cannot declare it.';
+        }
+
+        $declaration = ColumnDeclaration::for($column, $isKey);
+
+        return $declaration->choices === null
+            ? 'Declare it as: ' . implode(' ', [...$declaration->markers, $declaration->property])
+            : "The table does not say what it holds ({$declaration->choices}).";
     }
 }

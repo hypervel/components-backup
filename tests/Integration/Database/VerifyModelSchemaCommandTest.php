@@ -10,7 +10,7 @@ use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\Binary;
 use Hypervel\Database\Eloquent\Columns\BinaryUuid;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
@@ -18,6 +18,7 @@ use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\Encrypted;
 use Hypervel\Database\Eloquent\Columns\Hashed;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Collection;
@@ -25,6 +26,8 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Testbench\Attributes\RequiresDatabase;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+
+use function in_array;
 
 class VerifyModelSchemaCommandTest extends DatabaseTestCase
 {
@@ -70,6 +73,14 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             $table->uuid('reference')->unique();
             $table->primary(['id', 'region']);
         });
+
+        Schema::create('gates', function (Blueprint $table) {
+            $table->id();
+            $table->integer('lane')->default(1);
+            $table->binary('seal');
+            $table->string('gate-number');
+            $table->binary('badge', length: 20, fixed: true);
+        });
     }
 
     public function testModelsThatMatchTheirTablesPass(): void
@@ -113,6 +124,21 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
         $this->artisan('model:verify-schema', ['model' => [MismatchedFlight::class]])
             ->expectsOutputToContain('The column [price] is marked #[Decimal(4)], but its table column has a scale of 2')
             ->assertFailed();
+    }
+
+    public function testATableColumnThatIsNotDeclaredIsReportedWithItsDeclaration(): void
+    {
+        $command = $this->artisan('model:verify-schema', ['model' => [Gate::class]])
+            ->expectsOutputToContain('The table column [lane] is not declared. Declare it as: #[DatabaseDefault] public int $lane;')
+            ->expectsOutputToContain('The table column [seal] is not declared. The table does not say what it holds')
+            ->expectsOutputToContain('The table column [gate-number] is not declared. Its name cannot be the name of a property');
+
+        // PostgreSQL and SQLite state no length for a binary column.
+        if (in_array($this->driver, ['mariadb', 'mysql'], true)) {
+            $command->expectsOutputToContain('The column [badge] holds a binary id, which is 16 bytes, but its table column is [binary(20)]');
+        }
+
+        $command->assertFailed();
     }
 
     public function testKeyThatDoesNotAutoIncrementNeedsANonIncrementingMarker(): void
@@ -201,8 +227,6 @@ enum Cabin: int
 
 class FlightColumns extends Columns
 {
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
@@ -252,6 +276,12 @@ class FlightColumns extends Columns
 
     #[Binary]
     public ?string $manifest_digest;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(FlightColumns::class)]
@@ -336,8 +366,6 @@ class MisplacedKeyReading extends Model
 
 class MismatchedFlightColumns extends Columns
 {
-    use TimestampColumns;
-
     #[PrimaryKey(incrementing: false)]
     public int $id;
 
@@ -387,6 +415,12 @@ class MismatchedFlightColumns extends Columns
     public ?string $manifest_digest;
 
     public string $gate;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(MismatchedFlightColumns::class)]
@@ -421,6 +455,21 @@ class Unmigrated extends Model
 
 class Undeclared extends Model
 {
+}
+
+class GateColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    #[BinaryUuid]
+    public string $badge;
+}
+
+#[UseColumns(GateColumns::class)]
+class Gate extends Model
+{
+    protected ?string $table = 'gates';
 }
 
 #[UseColumns(FlightColumns::class)]
