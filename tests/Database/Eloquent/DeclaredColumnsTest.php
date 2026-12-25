@@ -192,6 +192,7 @@ class DeclaredColumnsTest extends TestCase
     public static function invalidColumnsClasses(): array
     {
         return [
+            'class that does not exist' => [__NAMESPACE__ . '\MissingColumns', 'The columns class [' . __NAMESPACE__ . '\MissingColumns] does not exist. Write it from the model\'s table with the make:columns command.'],
             'not a columns class' => [NotColumns::class, 'must extend [' . Columns::class . ']'],
             'protected property' => [ProtectedColumns::class, 'The column [name] on [' . ProtectedColumns::class . '] must be a public, non-static property.'],
             'static property' => [StaticColumns::class, 'The column [name] on [' . StaticColumns::class . '] must be a public, non-static property'],

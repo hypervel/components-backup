@@ -203,6 +203,10 @@ class ColumnMap
      */
     public static function fromClass(string $columns): self
     {
+        if (! class_exists($columns)) {
+            throw new LogicException(sprintf('The columns class [%s] does not exist. Write it from the model\'s table with the make:columns command.', $columns));
+        }
+
         if (! is_subclass_of($columns, Columns::class)) {
             throw new LogicException(sprintf('The columns class [%s] must extend [%s].', $columns, Columns::class));
         }
