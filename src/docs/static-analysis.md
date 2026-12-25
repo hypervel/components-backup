@@ -72,6 +72,7 @@
     - [Model Observers](#model-observers)
     - [Appended Attributes](#appended-attributes)
     - [Creating Models](#creating-models)
+    - [Model Factories](#model-factories)
     - [Query Results](#query-results)
     - [Starting Queries](#starting-queries)
     - [Schema Dumps](#schema-dumps)
@@ -521,12 +522,7 @@ class User extends Model
 $users = User::query()->active()->get();
 ```
 
-If a model trait overrides `newEloquentBuilder`, as the [nested set](/docs/{{version}}/nested-set#model-setup) `HasNode` trait does, you may declare your builder type using `HasBuilder`. This declaration takes precedence during analysis; keep the runtime builder configuration shown above:
-
-```php
-/** @use HasBuilder<UserBuilder<static>> */
-use HasBuilder;
-```
+If a model trait overrides `newEloquentBuilder`, as the [nested set](/docs/{{version}}/nested-set#model-setup) `HasNode` trait does, the attribute still types the model's queries when its builder extends the builder the trait declares.
 
 If your Eloquent builder uses a custom query builder, declare that type on the builder's `getQuery` method, so methods forwarded to the query builder are typed from it.
 
@@ -873,6 +869,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Model Observers](#model-observers) | `hypervel.observerAttribute` |
 | [Appended Attributes](#appended-attributes) | `hypervel.modelAppends` |
 | [Creating Models](#creating-models) | `hypervel.noModelMake` |
+| [Model Factories](#model-factories) | `hypervel.modelFactory` |
 | [Query Results](#query-results) | `hypervel.noUnnecessaryCollectionCall` |
 | [Starting Queries](#starting-queries) | `hypervel.noImplicitQueryBuilderCall` |
 | [Schema Dumps](#schema-dumps) | `hypervel.schemaDump` |
@@ -1669,6 +1666,18 @@ $user = new User(['name' => 'John']);
 ```
 
 This suggestion applies only when direct construction preserves the behavior of `make`. Models using the default connection, global scopes such as `SoftDeletes`, boot methods or custom construction are excluded, as are calls through `static` in extensible classes. You may disable the check using `noModelMake`.
+
+<a name="model-factories"></a>
+### Model Factories
+
+A model names its factory with the `UseFactory` attribute, and its `factory` method throws without one. A call on a model that names no factory is reported with the message the exception would carry:
+
+```php
+// The model [App\Models\Flight] names no factory. Add #[UseFactory] with its factory class to the model.
+$flight = Flight::factory()->create();
+```
+
+The attribute is read from the model's own class, so a subclass names its factory itself. Calls through `static` or `self` are reported only in a final class, since a subclass may name a factory.
 
 <a name="query-results"></a>
 ### Query Results

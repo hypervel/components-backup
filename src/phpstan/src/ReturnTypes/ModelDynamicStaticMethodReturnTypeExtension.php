@@ -76,7 +76,7 @@ class ModelDynamicStaticMethodReturnTypeExtension implements DynamicStaticMethod
             return $forwardedType;
         }
 
-        // Unlike upstream, a model's own declaration, such as HasBuilder's query(), is kept, and so is an
+        // Unlike upstream, a model's own declaration, such as an override of query(), is kept, and so is an
         // instance method's: parent::newQuery() runs on $this, so its late static model applies.
         if (! $this->isNativeModelMethod($methodReflection->getName())
             || ! $methodReflection->isStatic()

@@ -6,7 +6,6 @@ namespace Hypervel\Types\SoftDeletes;
 
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\SoftDeletes;
@@ -68,9 +67,6 @@ trait Archivable
 class Article extends Model
 {
     use Archivable;
-
-    /** @use HasBuilder<ArticleBuilder<static>> */
-    use HasBuilder;
 }
 
 class FeaturedArticle extends Article
@@ -97,9 +93,6 @@ class ArticleBuilder extends Builder
 class Archive extends Model
 {
     use SoftDeletes;
-
-    /** @use HasBuilder<ArticleBuilder<static>> */
-    use HasBuilder;
 
     /**
      * Limit the query to archives trashed for the given reason.

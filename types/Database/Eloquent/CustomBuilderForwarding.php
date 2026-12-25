@@ -7,7 +7,6 @@ namespace Hypervel\Types\CustomBuilderForwarding;
 use Hypervel\Contracts\Database\Query\Expression as ExpressionContract;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Query\Builder as QueryBuilder;
@@ -67,7 +66,7 @@ function test(User $user, ScopedUser $scoped, FixedUser $fixed): void
         assertType('stdClass', $row);
     });
 
-    // A model's own newQuery() replaces HasBuilder's, so forwarding falls back to the model's builder factory.
+    // A model's own newQuery() that declares the base builder leaves the builder to the model's builder factory.
     assertType('Hypervel\Types\CustomBuilderForwarding\UserBuilder<Hypervel\Types\CustomBuilderForwarding\ReplacedQueryUser>', ReplacedQueryUser::tenant('one'));
     assertType('Hypervel\Types\CustomBuilderForwarding\UserBuilder<Hypervel\Types\CustomBuilderForwarding\ReplacedQueryUser>', (new ReplacedQueryUser)->newQuery());
 }
@@ -75,9 +74,6 @@ function test(User $user, ScopedUser $scoped, FixedUser $fixed): void
 #[UseEloquentBuilder(UserBuilder::class)]
 class ReplacedQueryUser extends Model
 {
-    /** @use HasBuilder<UserBuilder<static>> */
-    use HasBuilder;
-
     public function newQuery(): Builder
     {
         return parent::newQuery();
@@ -87,9 +83,6 @@ class ReplacedQueryUser extends Model
 #[UseEloquentBuilder(UserBuilder::class)]
 class User extends Model
 {
-    /** @use HasBuilder<UserBuilder<static>> */
-    use HasBuilder;
-
     /**
      * Build a relationship retaining the concrete model type.
      *
@@ -278,9 +271,6 @@ class FixedBuilder extends UserBuilder
 #[UseEloquentBuilder(FixedBuilder::class)]
 class FixedUser extends Model
 {
-    /** @use HasBuilder<FixedBuilder<static>> */
-    use HasBuilder;
-
     /**
      * Create the fixed raw query used by this model.
      */

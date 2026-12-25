@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\NestedSet\Eloquent\Collection;
@@ -40,11 +39,6 @@ class NestedSetTypeMenuBuilder extends QueryBuilder
 class NestedSetTypeMenuItem extends Model
 {
     use HasNode;
-
-    /** @use HasBuilder<NestedSetTypeMenuBuilder<static>> */
-    use HasBuilder {
-        HasNode::newEloquentBuilder insteadof HasBuilder;
-    }
 }
 
 $category = new NestedSetTypeCategory;

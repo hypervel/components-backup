@@ -80,7 +80,7 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
 
         $classes = $model->getObjectClassReflections();
 
-        // PHPStan reports a receiver union in which a model has no factory().
+        // PHPStan reports a receiver union in which a class has no factory().
         if ($classes === [] || ! array_all($classes, static fn (ClassReflection $class): bool => $class->hasMethod('factory'))) {
             return null;
         }
@@ -89,12 +89,16 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
             function (ClassReflection $classReflection) use ($scope): Type {
                 // Unlike upstream's error type, a model whose factory is not known, or whose own factory()
                 // implementation decides it, keeps the declared return.
-                $factoryReflection = $this->usesHasFactoryMethod($classReflection, 'factory')
-                    ? $this->getFactoryReflection($classReflection, $scope)
-                    : null;
+                $factoryReflection = match (true) {
+                    // Model::factory() builds the factory the model itself names.
+                    $this->usesModelFactoryMethod($classReflection) => $this->getSelectedFactory($classReflection) ?: null,
+                    $this->usesHasFactoryMethod($classReflection, 'factory') => $this->getFactoryReflection($classReflection, $scope),
+                    default => null,
+                };
 
+                // Read through the model's type, so the declared Factory<static> names the called model.
                 if ($factoryReflection === null) {
-                    return $classReflection->getMethod('factory', $scope)->getVariants()[0]->getReturnType();
+                    return $classReflection->getObjectType()->getMethod('factory', $scope)->getVariants()[0]->getReturnType();
                 }
 
                 return $factoryReflection->getObjectType();
@@ -144,6 +148,15 @@ class ModelFactoryDynamicStaticMethodReturnTypeExtension implements DynamicStati
     private function isFactoryGenericBoundTo(ClassReflection $modelReflection): bool
     {
         return $modelReflection->getNativeReflection()->getMethod('factory')->getDeclaringClass()->getName() === $modelReflection->getName();
+    }
+
+    /**
+     * Determine whether the model's factory() is Model's own, which reads UseFactory from the model alone.
+     */
+    private function usesModelFactoryMethod(ClassReflection $modelReflection): bool
+    {
+        return $modelReflection->hasNativeMethod('factory')
+            && $modelReflection->getNativeReflection()->getMethod('factory')->getDeclaringClass()->getName() === Model::class;
     }
 
     /**

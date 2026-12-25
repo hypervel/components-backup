@@ -73,27 +73,26 @@ class NoUnnecessaryCollectionCallRuleTest extends RuleTestCase
     public function testOnlyEquivalentQueriesAreReported(): void
     {
         $this->analyse([__DIR__ . '/data/no-unnecessary-collection-call-hypervel.php'], [
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 148],
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 149],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 150],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 151],
-            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 152],
-            ['Called \'isNotEmpty\' on Hypervel collection, but could have been retrieved as a query with \'exists()\'.', 153],
-            ['Called \'take\' on Hypervel collection, but could have been retrieved as a query with \'take()->get()\'.', 154],
-            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 155],
-            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 156],
-            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 157],
-            ['Called \'modelKeys\' on Hypervel collection, but could have been retrieved as a query with \'modelKeys()\'.', 158],
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 159],
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 160],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 161],
-            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 162],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 163],
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 164],
-            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 165],
-            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 166],
-            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 167],
-            ['Called \'modelKeys\' on Hypervel collection, but could have been retrieved as a query with \'modelKeys()\'.', 168],
+            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 141],
+            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 142],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 143],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 144],
+            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 145],
+            ['Called \'isNotEmpty\' on Hypervel collection, but could have been retrieved as a query with \'exists()\'.', 146],
+            ['Called \'take\' on Hypervel collection, but could have been retrieved as a query with \'take()->get()\'.', 147],
+            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 148],
+            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 149],
+            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 150],
+            ['Called \'modelKeys\' on Hypervel collection, but could have been retrieved as a query with \'modelKeys()\'.', 151],
+            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 152],
+            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 153],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 154],
+            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 155],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 156],
+            ['Called \'count\' on Hypervel collection, but could have been retrieved as a query with \'count()\'.', 157],
+            ['Called \'isEmpty\' on Hypervel collection, but could have been retrieved as a query with \'doesntExist()\'.', 158],
+            ['Called \'pluck\' on Hypervel collection, but could have been retrieved as a query with \'pluck()\'.', 159],
+            ['Called \'modelKeys\' on Hypervel collection, but could have been retrieved as a query with \'modelKeys()\'.', 160],
         ]);
     }
 
@@ -103,10 +102,10 @@ class NoUnnecessaryCollectionCallRuleTest extends RuleTestCase
         $this->excludeMethods = ['count'];
 
         $this->analyse([__DIR__ . '/data/no-unnecessary-collection-call-hypervel.php'], [
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 150],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 151],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 161],
-            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 163],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 143],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 144],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 154],
+            ['Called \'first\' on Hypervel collection, but could have been retrieved as a query with \'first()\'.', 156],
         ]);
     }
 

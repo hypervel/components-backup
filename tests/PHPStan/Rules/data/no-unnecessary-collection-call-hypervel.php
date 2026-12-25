@@ -12,7 +12,6 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\AsStringable;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Collection;
-use Hypervel\Database\Eloquent\HasCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Facades\DB;
 
@@ -112,12 +111,6 @@ class ChildCountedMember extends CountedMember
 {
 }
 
-class CollectionTraitMember extends Member
-{
-    /** @use HasCollection<Collection<int, static>> */
-    use HasCollection;
-}
-
 class KeyNamedMember extends Member
 {
     public function getKeyName(): ?string
@@ -163,7 +156,6 @@ function collectionCalls(Member $member, Builder $query, string $column, int $li
     DB::table('users')->where('id', 1)->get()->first();
     DB::connection('sqlite')->table('users')->orderBy('id')->get()->count();
     DB::table('users')->pluck('email')->isEmpty();
-    CollectionTraitMember::all()->count();
     KeyNamedMember::all()->pluck('id');
     IssetMember::all()->modelKeys();
 

@@ -6,7 +6,6 @@ namespace Hypervel\Types\UseEloquentBuilder;
 
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 
 use function PHPStan\Testing\assertType;
@@ -21,8 +20,6 @@ function test(): void
 #[UseEloquentBuilder(PostBuilder::class)]
 class Post extends Model
 {
-    /** @use HasBuilder<PostBuilder<static>> */
-    use HasBuilder;
 }
 
 class FeaturedPost extends Post

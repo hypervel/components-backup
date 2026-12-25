@@ -10,7 +10,6 @@ use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\HasMany;
@@ -298,9 +297,6 @@ class User extends Model
 #[UseEloquentBuilder(CommonBuilder::class)]
 class Post extends Model
 {
-    /** @use HasBuilder<CommonBuilder<static>> */
-    use HasBuilder;
-
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
@@ -321,8 +317,6 @@ class ChildPost extends Post
 #[UseEloquentBuilder(CommentBuilder::class)]
 class Comment extends Model
 {
-    /** @use HasBuilder<CommentBuilder> */
-    use HasBuilder;
 }
 
 /**

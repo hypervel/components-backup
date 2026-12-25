@@ -6,7 +6,6 @@ namespace Hypervel\PHPStan\Methods;
 
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
 use Hypervel\PHPStan\Reflection\ReflectionHelper;
@@ -179,52 +178,58 @@ class BuilderHelper
             return EloquentBuilder::class;
         }
 
-        $builder = $this->overridingBuilder($modelReflection, 'newModelQuery');
-
-        if ($builder !== null) {
-            return $builder;
-        }
-
-        $method = $modelReflection->getNativeMethod('newEloquentBuilder');
-
-        // The override decides on its own, so its declared return is kept even when it is broader than the attribute.
-        if ($method->getDeclaringClass()->getName() !== Model::class) {
-            return $method->getVariants()[0]->getReturnType();
-        }
-
-        $builderClassName = $this->findUseEloquentBuilderClassName($modelReflection);
-
-        // Like Model::newEloquentBuilder(), ignore a class that is not an Eloquent builder subclass.
-        if ($builderClassName !== null
-            && $this->reflectionProvider->hasClass($builderClassName)
-            && $this->reflectionProvider->getClass($builderClassName)->isSubclassOfClass($this->reflectionProvider->getClass(EloquentBuilder::class))) {
-            return $builderClassName;
-        }
-
-        return EloquentBuilder::class;
+        return $this->overridingBuilder($modelReflection, 'newModelQuery')
+            ?? $this->determineEloquentBuilder($modelReflection);
     }
 
     /**
-     * Return the builder a model's override of a query factory names: HasBuilder's @use type, else a native return
-     * naming a builder subclass.
+     * Determine the builder the model's newEloquentBuilder() creates, which newModelQuery() binds the model to.
+     */
+    private function determineEloquentBuilder(ClassReflection $modelReflection): string|Type
+    {
+        $method = $modelReflection->getNativeMethod('newEloquentBuilder');
+        [$builderClassName, $attributedClass] = $this->findUseEloquentBuilder($modelReflection);
+
+        // Like Model::newEloquentBuilder(), ignore a class that is not an Eloquent builder subclass.
+        $builderReflection = $builderClassName !== null
+            && $this->reflectionProvider->hasClass($builderClassName)
+            && $this->reflectionProvider->getClass($builderClassName)->isSubclassOfClass($this->reflectionProvider->getClass(EloquentBuilder::class))
+                ? $this->reflectionProvider->getClass($builderClassName)
+                : null;
+
+        if ($method->getDeclaringClass()->getName() === Model::class) {
+            return $builderReflection?->getName() ?? EloquentBuilder::class;
+        }
+
+        $declaredType = $method->getVariants()[0]->getReturnType();
+        $declaredClassNames = $declaredType->getObjectClassNames();
+
+        // The override decides on its own, so its declared return is kept. One that reads the attribute, as Nested
+        // Set's HasNode does, builds the class it names: a class at or below the override that names a subclass of
+        // the declared builder gets that subclass. An override below the attribute replaced it.
+        return $builderReflection !== null
+            && $attributedClass->is($method->getDeclaringClass()->getName())
+            && count($declaredClassNames) === 1
+            && $builderReflection->getName() !== $declaredClassNames[0]
+            && $builderReflection->is($declaredClassNames[0])
+                ? $builderReflection->getName()
+                : $declaredType;
+    }
+
+    /**
+     * Return the builder a model's override of a query factory names: a native return naming a builder subclass.
      *
-     * HasBuilder's override declares the builder its @use names, even when another trait's newEloquentBuilder() wins
-     * the conflict, as Nested Set's HasNode does. Its origin is checked by file first: reflecting an undocumented
-     * override resolves the Model stub's builder-of<static> or model-query-of<static>, which calls back here. For
-     * the same reason only another override's native return is read, so a PHPDoc-only narrowing is not seen, and an
-     * override declaring the base builder (such as one calling its parent) leaves the builder to the factory it
+     * Reflecting an undocumented override resolves the Model stub's builder-of<static> or model-query-of<static>,
+     * which calls back here. So only the override's native return is read: a PHPDoc-only narrowing is not seen, and
+     * an override declaring the base builder (such as one calling its parent) leaves the builder to the factory it
      * builds on.
      */
-    private function overridingBuilder(ClassReflection $modelReflection, string $methodName): string|Type|null
+    private function overridingBuilder(ClassReflection $modelReflection, string $methodName): ?string
     {
         $method = $modelReflection->getNativeReflection()->getMethod($methodName);
 
         if ($method->getDeclaringClass()->getName() === Model::class) {
             return null;
-        }
-
-        if ($method->getFileName() === $this->reflectionProvider->getClass(HasBuilder::class)->getFileName()) {
-            return $modelReflection->getNativeMethod($methodName)->getVariants()[0]->getReturnType();
         }
 
         $returnType = $method->getReturnType();
@@ -240,8 +245,11 @@ class BuilderHelper
      * Mirror Model::resolveCustomBuilderClass(): the model, its traits, then each parent and its traits, nearest first.
      *
      * It instantiates the attribute, so the argument may also be named.
+     *
+     * @return array{?string, ?ClassReflection} the builder class name, and the class that carries the attribute or
+     *                                          uses the trait that does
      */
-    private function findUseEloquentBuilderClassName(ClassReflection $modelReflection): ?string
+    private function findUseEloquentBuilder(ClassReflection $modelReflection): array
     {
         foreach ([$modelReflection, ...$modelReflection->getParents()] as $classReflection) {
             foreach (ReflectionHelper::classAndTraits($classReflection) as $sourceReflection) {
@@ -253,11 +261,14 @@ class BuilderHelper
 
                 $arguments = $attributes[0]->getArgumentsExpressions();
 
-                return $this->attributeClassNames->resolve($arguments[0] ?? $arguments['builderClass'] ?? null, $sourceReflection, $modelReflection);
+                return [
+                    $this->attributeClassNames->resolve($arguments[0] ?? $arguments['builderClass'] ?? null, $sourceReflection, $modelReflection),
+                    $classReflection,
+                ];
             }
         }
 
-        return null;
+        return [null, null];
     }
 
     /**
@@ -267,14 +278,9 @@ class BuilderHelper
      */
     public function determineBuilderClass(string $modelClassName, Type $modelType, bool $modelQuery = false): ?Type
     {
-        // Unlike upstream, which crashes, a missing class is left to PHPStan's class.notFound report.
-        if (! $this->reflectionProvider->hasClass($modelClassName)) {
-            return null;
-        }
+        $modelReflection = $this->findModel($modelClassName);
 
-        $modelReflection = $this->reflectionProvider->getClass($modelClassName);
-
-        if (! $modelReflection->is(Model::class)) {
+        if ($modelReflection === null) {
             return null;
         }
 
@@ -283,6 +289,39 @@ class BuilderHelper
             : ($this->builders[$modelClassName] ??= $this->determineBuilder($modelReflection));
 
         return $this->getBuilderType(is_string($builder) ? new ObjectType($builder) : $builder, $modelType);
+    }
+
+    /**
+     * Return the builder type the model's newEloquentBuilder() creates, with the given model type bound to it.
+     *
+     * Unlike determineBuilderClass(), an override of newModelQuery() or newQuery() is not read: neither runs.
+     */
+    public function determineEloquentBuilderClass(string $modelClassName, Type $modelType): ?Type
+    {
+        $modelReflection = $this->findModel($modelClassName);
+
+        if ($modelReflection === null) {
+            return null;
+        }
+
+        $builder = $this->determineEloquentBuilder($modelReflection);
+
+        return $this->getBuilderType(is_string($builder) ? new ObjectType($builder) : $builder, $modelType);
+    }
+
+    /**
+     * Find the reflection of a model class.
+     */
+    private function findModel(string $modelClassName): ?ClassReflection
+    {
+        // Unlike upstream, which crashes, a missing class is left to PHPStan's class.notFound report.
+        if (! $this->reflectionProvider->hasClass($modelClassName)) {
+            return null;
+        }
+
+        $modelReflection = $this->reflectionProvider->getClass($modelClassName);
+
+        return $modelReflection->is(Model::class) ? $modelReflection : null;
     }
 
     /**

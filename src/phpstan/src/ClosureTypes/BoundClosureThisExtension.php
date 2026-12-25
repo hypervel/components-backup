@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\PHPStan\ClosureTypes;
 
 use Hypervel\Database\Eloquent\Factories\Factory;
-use Hypervel\Database\Eloquent\Factories\HasFactory;
+use Hypervel\Database\Eloquent\Model;
 use Hypervel\Filesystem\Concerns\InteractsWithPooledFilesystem;
 use Hypervel\Filesystem\FilesystemAdapter;
 use Hypervel\Filesystem\FilesystemManager;
@@ -55,7 +55,7 @@ class BoundClosureThisExtension implements MethodParameterClosureThisExtension, 
         return match ($method) {
             'command', 'extend', 'buildTemporaryUrlsUsing', 'buildTemporaryUploadUrlsUsing' => $name === 'callback',
             'directive', 'bindDirective' => $name === 'handler',
-            'factory' => $name === 'state' && isset($methodReflection->getDeclaringClass()->getTraits(true)[HasFactory::class]),
+            'factory' => $name === 'state' && $methodReflection->getDeclaringClass()->is(Model::class),
             'state', 'prependState' => $name === 'state' && $methodReflection->getDeclaringClass()->is(Factory::class),
             'new', 'raw', 'make', 'create' => $name === 'attributes' && $methodReflection->getDeclaringClass()->is(Factory::class),
             default => false,

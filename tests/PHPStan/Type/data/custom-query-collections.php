@@ -8,7 +8,6 @@ use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 
@@ -45,9 +44,6 @@ function legacyCollectionUnion(Collection $members): void
 #[UseEloquentBuilder(MemberBuilder::class)]
 class Member extends Model
 {
-    /** @use HasBuilder<MemberBuilder<static>> */
-    use HasBuilder;
-
     /** @return HasMany<Member, $this> */
     public function children(): HasMany
     {

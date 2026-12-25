@@ -6,7 +6,6 @@ namespace Hypervel\Types\ModelForwarding;
 
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 
 use function PHPStan\Testing\assertType;
@@ -39,8 +38,6 @@ class Admin extends User
 #[UseEloquentBuilder(PostBuilder::class)]
 class Post extends Model
 {
-    /** @use HasBuilder<PostBuilder<static>> */
-    use HasBuilder;
 }
 
 class EditorPost extends Post

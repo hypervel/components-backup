@@ -109,8 +109,9 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('ModelFactories\Gadget', Gadget::factory()->create());
     assertType('ModelFactories\WidgetFactory', Widget::factory());
     assertType('Hypervel\Database\Eloquent\Factories\Factory', $tagOrGizmo::factory());
-    // Hypervel: a receiver union with a model that has no factory() keeps PHPStan's own handling.
-    assertType('Hypervel\Database\Eloquent\Factories\Factory', $userOrAccount::factory());
+    // Hypervel: every model has factory(), so a receiver union keeps each model's factory. One that names none
+    // keeps the declared return.
+    assertType('Database\Factories\UserFactory|Hypervel\Database\Eloquent\Factories\Factory<App\Account>', $userOrAccount::factory());
 
     assertType('mixed', Gadget::factory()->payload());
 
@@ -125,6 +126,11 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('ModelFactories\Cog|ModelFactories\Sprocket', $genericFactory->make());
     assertType('ModelFactories\Lever', Lever::factory()->polished()->make());
     assertType('ModelFactories\Lever', LeverFactory::new()->make());
+
+    // Hypervel: factory() is a Model method that reads UseFactory from the called model alone.
+    assertType('ModelFactories\PulleyFactory', Pulley::factory());
+    assertType('ModelFactories\Pulley', Pulley::factory()->make());
+    assertType('Hypervel\Database\Eloquent\Factories\Factory<ModelFactories\BigPulley>', BigPulley::factory());
 }
 
 class Comment extends Model
@@ -327,6 +333,24 @@ class Cog extends Model
 class Lever extends Model
 {
     use HasFactory;
+}
+
+#[UseFactory(PulleyFactory::class)]
+class Pulley extends Model
+{
+}
+
+class BigPulley extends Pulley
+{
+}
+
+/** @extends Factory<Pulley> */
+class PulleyFactory extends Factory
+{
+    public function definition(): array
+    {
+        return [];
+    }
 }
 
 /**

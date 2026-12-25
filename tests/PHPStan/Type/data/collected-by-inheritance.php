@@ -4,7 +4,6 @@ namespace CollectedByInheritance;
 
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Collection;
-use Hypervel\Database\Eloquent\HasCollection;
 use Hypervel\Database\Eloquent\Model;
 use function PHPStan\Testing\assertType;
 
@@ -19,8 +18,12 @@ function test(): void
     assertType('CollectedByInheritance\TeamCollection', NamedArgumentChild::all());
     assertType('CollectedByInheritance\StringCollection<int, CollectedByInheritance\StringChild>', StringChild::all());
     assertType('CollectedByInheritance\StringCollection<int, CollectedByInheritance\LeadingBackslashString>', LeadingBackslashString::all());
-    assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitParentChild>', TraitParentChild::all());
-    assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitChild>', TraitChild::all());
+    // REMOVED: models that use HasCollection again - Hypervel has no such trait, newCollection() is on Model.
+    // Hypervel: the attribute is also read from a trait the model uses.
+    assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitMember>', TraitMember::all());
+    assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitMemberChild>', TraitMemberChild::all());
+    assertType('CollectedByInheritance\BaseCollection<(int|string), CollectedByInheritance\TraitMember>', (new TraitMember)->newCollection());
+    assertType('CollectedByInheritance\TeamCollection', (new Team)->newCollection());
 }
 
 #[CollectedBy(BaseCollection::class)]
@@ -78,19 +81,19 @@ class LeadingBackslashString extends Model
 }
 
 #[CollectedBy(BaseCollection::class)]
-abstract class TraitParent extends Model
-{
-    use HasCollection;
-}
-
-class TraitParentChild extends TraitParent
+trait CollectedInBase
 {
 
 }
 
-class TraitChild extends BaseModel
+class TraitMember extends Model
 {
-    use HasCollection;
+    use CollectedInBase;
+}
+
+class TraitMemberChild extends TraitMember
+{
+
 }
 
 /**

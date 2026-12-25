@@ -9,7 +9,6 @@ use Hypervel\Database\Eloquent\Attributes\Scope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection;
-use Hypervel\Database\Eloquent\HasBuilder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Query\Builder as QueryBuilder;
@@ -161,9 +160,6 @@ class BasePost extends Model
 class Post extends BasePost
 {
     use HasArchivedScope;
-
-    /** @use HasBuilder<PostBuilder<static>> */
-    use HasBuilder;
 
     #[Scope]
     protected function published(BuilderContract $query, bool $active = true): void

@@ -103,6 +103,8 @@ function testNewModelQueryOverride(ModelWithOwnModelQuery $model): void
     assertType('CustomEloquentBuilder\OwnModelQueryBuilder<CustomEloquentBuilder\ModelWithOwnModelQuery>', $model->newQueryWithoutScopes());
     assertType('CustomEloquentBuilder\OwnModelQueryBuilder<CustomEloquentBuilder\ModelWithOwnModelQuery>', $model->newQueryWithoutRelationships());
     assertType('CustomEloquentBuilder\OwnModelQueryBuilder<CustomEloquentBuilder\ModelWithOwnModelQuery>', ModelWithOwnModelQuery::active());
+    // newEloquentBuilder() called on its own does not run the override.
+    assertType('Hypervel\Database\Eloquent\Builder<CustomEloquentBuilder\ModelWithOwnModelQuery>', $model->newEloquentBuilder($model->newQuery()->getQuery()));
 }
 
 /**

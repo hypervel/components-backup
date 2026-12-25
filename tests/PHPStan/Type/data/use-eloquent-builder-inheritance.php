@@ -21,6 +21,9 @@ function test(): void
     assertType('UseEloquentBuilderInheritance\VideoBuilder<UseEloquentBuilderInheritance\TraitChild>', TraitChild::query());
     assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\NestedTraitModel>', NestedTraitModel::query());
     assertType('Hypervel\Database\Eloquent\Builder<UseEloquentBuilderInheritance\InvalidBuilderChild>', InvalidBuilderChild::query());
+    assertType('UseEloquentBuilderInheritance\NarrowBuilder<UseEloquentBuilderInheritance\NarrowedOverride>', NarrowedOverride::query());
+    assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\UnrelatedOverride>', UnrelatedOverride::query());
+    assertType('UseEloquentBuilderInheritance\BaseBuilder<UseEloquentBuilderInheritance\OverrideBelowAttribute>', OverrideBelowAttribute::query());
 }
 
 #[UseEloquentBuilder(BaseBuilder::class)]
@@ -110,6 +113,55 @@ abstract class InvalidBuilderParent extends Model
 }
 
 class InvalidBuilderChild extends InvalidBuilderParent
+{
+
+}
+
+/**
+ * Hypervel: an override that reads the attribute, as Nested Set's HasNode does, builds the class it names.
+ */
+trait BuildsFromAttribute
+{
+    /** @return BaseBuilder<static> */
+    public function newEloquentBuilder($query): BaseBuilder
+    {
+        $builderClass = $this->resolveCustomBuilderClass() ?: BaseBuilder::class;
+
+        return new $builderClass($query);
+    }
+}
+
+#[UseEloquentBuilder(NarrowBuilder::class)]
+class NarrowedOverride extends Model
+{
+    use BuildsFromAttribute;
+}
+
+/** The attribute names a builder the override does not declare, so the declaration is kept. */
+#[UseEloquentBuilder(VideoBuilder::class)]
+class UnrelatedOverride extends Model
+{
+    use BuildsFromAttribute;
+}
+
+#[UseEloquentBuilder(NarrowBuilder::class)]
+abstract class NarrowParent extends Model
+{
+
+}
+
+/** An override below the attribute replaced it, as Image's does. */
+class OverrideBelowAttribute extends NarrowParent
+{
+    use BuildsFromAttribute;
+}
+
+/**
+ * @template TModel of Model
+ *
+ * @extends BaseBuilder<TModel>
+ */
+class NarrowBuilder extends BaseBuilder
 {
 
 }

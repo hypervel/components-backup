@@ -7,11 +7,11 @@ namespace Hypervel\PHPStan\Support;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
-use Hypervel\Database\Eloquent\HasCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\PHPStan\Reflection\AttributeClassNameResolver;
 use Hypervel\PHPStan\Reflection\ForwardedMethodReflection;
+use Hypervel\PHPStan\Reflection\ReflectionHelper;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Enumerable;
 use Hypervel\Support\LazyCollection;
@@ -161,33 +161,28 @@ class CollectionHelper
 
     /**
      * Find the collection class of the nearest `CollectedBy` attribute, as
-     * HasCollection::resolveCollectionFromAttribute() does.
+     * Model::resolveCollectionFromAttribute() does: on the class, then its traits, then each parent.
      */
     private function findCollectedByClassName(ClassReflection $modelReflection): ?string
     {
-        foreach ([$modelReflection, ...$modelReflection->getParents()] as $classReflection) {
-            $attributes = $classReflection->getNativeReflection()->getAttributes(CollectedBy::class);
+        $attribute = ReflectionHelper::findClassAttribute($modelReflection, CollectedBy::class);
 
-            if ($attributes === []) {
-                continue;
-            }
-
-            // The attribute is instantiated, so its argument may be named.
-            $arguments = $attributes[0]->getArgumentsExpressions();
-
-            return $this->attributeClassNames->resolve($arguments['collectionClass'] ?? $arguments[0] ?? null, $classReflection, $modelReflection);
+        if ($attribute === null) {
+            return null;
         }
 
-        return null;
+        // The attribute is instantiated, so its argument may be named.
+        $arguments = $attribute[2]->getNativeReflection()->getAttributes(CollectedBy::class)[0]->getArgumentsExpressions();
+
+        return $this->attributeClassNames->resolve($arguments['collectionClass'] ?? $arguments[0] ?? null, $attribute[2], $modelReflection);
     }
 
     /**
-     * Determine whether the model creates collections with HasCollection::newCollection().
+     * Determine whether the model creates collections with Model::newCollection().
      */
     public function usesFrameworkNewCollection(ClassReflection $modelReflection): bool
     {
-        return $modelReflection->getNativeReflection()->getMethod('newCollection')->getFileName()
-            === $this->reflectionProvider->getClass(HasCollection::class)->getFileName();
+        return $modelReflection->getNativeReflection()->getMethod('newCollection')->class === Model::class;
     }
 
     /**

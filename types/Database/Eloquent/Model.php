@@ -9,7 +9,6 @@ use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Database\Eloquent\Attributes\CollectedBy;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Collection;
-use Hypervel\Database\Eloquent\HasCollection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Notifications\DatabaseNotification;
@@ -147,8 +146,6 @@ function test(User $user, Post $post, Comment $comment, Article $article, Databa
 #[CollectedBy(Posts::class)]
 class Post extends Model
 {
-    /** @use HasCollection<Posts<array-key, static>> */
-    use HasCollection;
 }
 
 /**
@@ -162,9 +159,6 @@ class Posts extends Collection
 
 final class Comment extends Model
 {
-    /** @use HasCollection<Comments> */
-    use HasCollection;
-
     /** @param  array<array-key, Comment>  $models */
     public function newCollection(array $models = []): Comments
     {
@@ -180,8 +174,6 @@ final class Comments extends Collection
 #[CollectedBy(Articles::class)]
 class Article extends Model
 {
-    /** @use HasCollection<Articles<array-key, static>> */
-    use HasCollection;
 }
 
 /**
