@@ -39,6 +39,7 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Hash;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
+use Hypervel\Testbench\Attributes\RequiresDatabase;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
 use InvalidArgumentException;
 use LogicException;
@@ -231,13 +232,15 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
 
         $ticket = Ticket::query()->create(['subject' => 'Lost luggage']);
 
-        $this->assertCount(1, $queries);
+        // MySQL has no RETURNING, so it reads the defaults back with a second query.
+        $this->assertCount($this->driver === 'mysql' ? 2 : 1, $queries);
         $this->assertSame('open', $ticket->status);
         $this->assertFalse($ticket->isDirty());
         $this->assertSame(36, strlen($ticket->id));
         $this->assertSame('Lost luggage', Ticket::query()->find($ticket->id)->subject);
     }
 
+    #[RequiresDatabase(['mariadb', 'pgsql', 'sqlite'])]
     public function testSaveOrIgnoreReadsDatabaseDefaultsFromTheInsertItself(): void
     {
         $queries = [];
