@@ -23,7 +23,7 @@ final readonly class CachedToken
             throw new UnexpectedValueException('The acquired OAuth token has already expired.');
         }
 
-        $this->refreshAt = TokenExpiry::refreshAt($authenticator->getExpiresAt());
+        $this->refreshAt = TokenExpiry::refreshAt($authenticator->getExpiresAt())?->getTimestamp();
     }
 
     /**

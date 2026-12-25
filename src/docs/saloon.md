@@ -1766,7 +1766,7 @@ $account = $user->oauthAccounts()->create([
 $request->authenticate($oauth->accountAuthenticator($account));
 ```
 
-Access and refresh tokens use encrypted casts and are hidden from model serialization. Client secrets remain in your application configuration. Reconnect by updating the selected account's credential fields, and disconnect locally by deleting the account. Deletion does not revoke the provider grant. The same owner may have several grants for one provider account, so Saloon does not infer which row a reconnect should replace.
+Access and refresh tokens are stored encrypted and are hidden from model serialization. Client secrets remain in your application configuration. Reconnect by updating the selected account's credential fields, and disconnect locally by deleting the account. Deletion does not revoke the provider grant. The same owner may have several grants for one provider account, so Saloon does not infer which row a reconnect should replace.
 
 To customize the table, connection or token behavior, extend `Hypervel\Saloon\OAuthAccount` and select the model during provider boot, before using accounts:
 
@@ -1856,7 +1856,26 @@ use Hypervel\Saloon\OAuthAccounts;
 OAuthAccounts::resolvePartitionUsing('tenant_id', fn () => $tenancy->currentKey());
 ```
 
-Add the partition column and suitable indexes to your published migration. The callback should capture a worker-safe context service and resolve the current key when called. Missing context fails explicitly. New accounts receive that partition and cannot move to another partition. Normal saves and deletes are rejected outside the account's partition. Retained authenticators are checked against it on every use, including warm cache reads and after provider calls.
+Add the partition column and suitable indexes to your published migration, and declare the column on an account model of your own. The callback returns the type that column declares:
+
+```php
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Saloon\OAuthAccount as BaseOAuthAccount;
+use Hypervel\Saloon\OAuthAccountColumns as BaseOAuthAccountColumns;
+
+class OAuthAccountColumns extends BaseOAuthAccountColumns
+{
+    public string $tenant_id;
+}
+
+#[UseColumns(OAuthAccountColumns::class)]
+class OAuthAccount extends BaseOAuthAccount
+{
+    // ...
+}
+```
+
+Select the model with `OAuthAccounts::useAccountModel` during provider boot. The callback should capture a worker-safe context service and resolve the current key when called. Missing context fails explicitly. New accounts receive that partition and cannot move to another partition. Normal saves and deletes are rejected outside the account's partition. Retained authenticators are checked against it on every use, including warm cache reads and after provider calls.
 
 Your model or integration still owns application-wide query scoping; Saloon does not install a global Eloquent scope. Platform-owned accounts use an explicit platform partition. Cached client-credentials tokens use grant identity instead, allowing identical platform credentials to share a token. Keep merchant-specific headers on the request or connector.
 

@@ -141,7 +141,7 @@ class SaloonIntegrationTest extends TestCase
             'tenancy.schema.global_tables' => [...config()->array('tenancy.schema.global_tables'), 'saloon_account_owners'],
         ]);
         $this->tenancy = $this->app->make(TenancyManager::class);
-        $this->owner = SaloonAccountOwner::create();
+        $this->owner = SaloonAccountOwner::query()->create();
     }
 
     /**
@@ -164,8 +164,8 @@ class SaloonIntegrationTest extends TestCase
 
         $this->tenancy->forTenant($first, function () use ($account, $other, $first): void {
             $this->assertSame([$account->id], $this->owner->oauthAccounts()->pluck('id')->all());
-            $this->assertNull(OAuthAccount::find($other->id));
-            $this->assertSame(0, OAuthAccount::whereKey($other->id)->update(['provider_account_id' => 'wrong']));
+            $this->assertNull(OAuthAccount::query()->find($other->id));
+            $this->assertSame(0, OAuthAccount::query()->whereKey($other->id)->update(['provider_account_id' => 'wrong']));
             $this->assertSame($first->id, $account->tenant_id);
             $this->assertTrue($account->owner()->getResults()->is($this->owner));
         });
@@ -268,7 +268,7 @@ class SaloonIntegrationTest extends TestCase
             $this->authorization($authenticator);
             $this->fail('A deleted account must not authenticate.');
         } catch (ModelNotFoundException) {
-            $this->assertNull(OAuthAccount::find($account->id));
+            $this->assertNull(OAuthAccount::query()->find($account->id));
         }
     }
 
@@ -288,7 +288,7 @@ class SaloonIntegrationTest extends TestCase
         $this->tenancy->setTenant($tenant);
         $tenant = $this->app->make(SuspendTenant::class)->handle($tenant);
         $authenticator = $account->authenticator(function () use ($other, $second): OAuthAuthenticator {
-            $this->tenancy->forTenant($other, fn () => $this->assertSame('second-token', OAuthAccount::findOrFail($second->id)->access_token));
+            $this->tenancy->forTenant($other, fn () => $this->assertSame('second-token', OAuthAccount::query()->findOrFail($second->id)->access_token));
             return new AccessTokenAuthenticator('renewed', 'rotated', CarbonImmutable::now()->addHour());
         });
         $this->assertSame('Bearer renewed', $this->authorization($authenticator));
@@ -383,6 +383,7 @@ class SaloonIntegrationTest extends TestCase
         $this->assertTrue($hasColumns(['tenant_id', 'owner_type', 'owner_id']));
         $this->assertTrue($hasColumns(['tenant_id', 'provider', 'provider_account_id']));
         $this->assertFalse($hasColumns(['tenant_id']));
+        $this->artisan('model:verify-schema', ['model' => [OAuthAccount::class]])->assertSuccessful();
     }
 
     public function testResponseCacheIsolatesTenantsIncludingCustomKeysInvalidationClearAndCentral(): void
@@ -545,7 +546,7 @@ class SaloonIntegrationTest extends TestCase
      */
     protected function tenant(string $slug, TenantStatus $status = TenantStatus::Active): Tenant
     {
-        return Tenant::create(['name' => $slug, 'slug' => $slug, 'status' => $status, 'settings' => []]);
+        return Tenant::query()->create(['name' => $slug, 'slug' => $slug, 'status' => $status, 'settings' => []]);
     }
 
     /**

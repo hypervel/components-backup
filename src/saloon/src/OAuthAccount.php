@@ -6,51 +6,19 @@ namespace Hypervel\Saloon;
 
 use Closure;
 use Hypervel\Container\Container;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Saloon\Contracts\OAuthAuthenticator;
 use Hypervel\Saloon\Http\Auth\AccessTokenAuthenticator;
 use Hypervel\Saloon\Http\Auth\OAuthAccountAuthenticator;
 use Hypervel\Saloon\Http\Auth\TokenExpiry;
-use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Str;
 
-/**
- * @property string $access_token
- * @property ?string $refresh_token
- * @property ?CarbonImmutable $expires_at
- * @property ?CarbonImmutable $refresh_at
- * @property null|list<string> $scopes
- * @property string $credential_revision
- * @property ?string $refresh_claim
- * @property ?CarbonImmutable $refresh_started_at
- */
+#[UseColumns(OAuthAccountColumns::class)]
 class OAuthAccount extends Model
 {
-    use HasUuids;
-
     protected ?string $table = 'oauth_accounts';
-
-    protected array $fillable = [
-        'provider',
-        'provider_account_id',
-        'access_token',
-        'refresh_token',
-        'expires_at',
-        'scopes',
-    ];
-
-    protected array $hidden = ['access_token', 'refresh_token'];
-
-    protected array $casts = [
-        'access_token' => 'encrypted',
-        'refresh_token' => 'encrypted',
-        'expires_at' => 'immutable_datetime',
-        'refresh_at' => 'immutable_datetime',
-        'refresh_started_at' => 'immutable_datetime',
-        'scopes' => 'array',
-    ];
 
     /**
      * Register credential revisions and committed cache invalidation.
@@ -69,7 +37,7 @@ class OAuthAccount extends Model
             }
 
             if (! $account->exists || $account->isDirty(['access_token', 'expires_at'])) {
-                $account->setAttribute('refresh_at', TokenExpiry::refreshAt($account->expires_at));
+                $account->refresh_at = TokenExpiry::refreshAt($account->expires_at);
             }
         });
 
@@ -87,7 +55,7 @@ class OAuthAccount extends Model
      */
     public function owner(): MorphTo
     {
-        return $this->morphTo('owner');
+        return $this->morphTo('owner', 'owner_type', 'owner_id');
     }
 
     /**

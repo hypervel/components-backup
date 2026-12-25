@@ -26,9 +26,16 @@ final readonly class OAuthAccountIdentity
         public string $table,
         public int|string $id,
         public ?string $partitionColumn,
-        public ?string $partition,
+        public int|string|null $partition,
     ) {
-        $this->key = hash('sha256', serialize([$model, ConnectionName::withoutWriteType($connection), $table, (string) $id, $partitionColumn, $partition]));
+        $this->key = hash('sha256', serialize([
+            $model,
+            ConnectionName::withoutWriteType($connection),
+            $table,
+            (string) $id,
+            $partitionColumn,
+            $partition === null ? null : (string) $partition,
+        ]));
     }
 
     /**

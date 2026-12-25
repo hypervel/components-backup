@@ -11,6 +11,7 @@ use GuzzleHttp\Psr7\Request as PsrRequest;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Hypervel\Contracts\Debug\ExceptionHandler;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
@@ -29,6 +30,7 @@ use Hypervel\Saloon\Http\Auth\OAuthAccountAuthenticator;
 use Hypervel\Saloon\Http\Faking\MockResponse;
 use Hypervel\Saloon\Http\Request;
 use Hypervel\Saloon\OAuthAccount;
+use Hypervel\Saloon\OAuthAccountColumns;
 use Hypervel\Saloon\OAuthAccounts;
 use Hypervel\Saloon\Traits\HasOAuthAccounts;
 use Hypervel\Support\Facades\Context;
@@ -108,6 +110,22 @@ class OAuthAccountTest extends TestCase
     }
 
     /**
+     * Select a model that declares a partition column.
+     */
+    protected function configurePartitionedAccountModel(): void
+    {
+        OAuthAccounts::useAccountModel(PartitionedAccount::class);
+    }
+
+    /**
+     * Select a model that declares an integer partition column.
+     */
+    protected function configureTeamAccountModel(): void
+    {
+        OAuthAccounts::useAccountModel(TeamAccount::class);
+    }
+
+    /**
      * Select a model with guarded credential writes.
      */
     protected function configureGuardedAccountModel(): void
@@ -156,7 +174,7 @@ class OAuthAccountTest extends TestCase
 
     public function testRelationPersistsEncryptedCredentialsAndCreatesFixedRenewalDeadline(): void
     {
-        $owner = Owner::create();
+        $owner = Owner::query()->create();
         $account = $owner->oauthAccounts()->create([
             'provider' => 'example',
             'provider_account_id' => 'external-id',
@@ -194,7 +212,7 @@ class OAuthAccountTest extends TestCase
 
     public function testWarmCredentialsRequireNoQueriesAndSaveAndDeleteInvalidateThem(): void
     {
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'first']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'first']);
         $accounts = $this->app->make(OAuthAccounts::class);
         $identity = $accounts->identity($account);
         $accounts->find($identity);
@@ -218,7 +236,7 @@ class OAuthAccountTest extends TestCase
 
     public function testWriteAliasesShareCredentialInvalidation(): void
     {
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'old']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'old']);
         $accounts = $this->app->make(OAuthAccounts::class);
         $identity = $accounts->identity($account);
         $authenticator = $account->authenticator(fn (): never => $this->fail('Non-expiring credentials must not refresh.'));
@@ -243,7 +261,7 @@ class OAuthAccountTest extends TestCase
 
         try {
             Date::setTestNow('2026-01-01 00:00:00');
-            $account = Owner::create()->oauthAccounts()->create([
+            $account = Owner::query()->create()->oauthAccounts()->create([
                 'provider' => 'example', 'access_token' => 'old', 'refresh_token' => 'refresh',
                 'expires_at' => Date::now()->addHour(),
             ]);
@@ -264,7 +282,7 @@ class OAuthAccountTest extends TestCase
     #[DefineEnvironment('disableCredentialCache')]
     public function testCachingCanBeDisabledWithoutChangingAuthentication(): void
     {
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'uncached']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'uncached']);
         $authenticator = $account->authenticator(fn (): never => $this->fail('Non-expiring credentials must not refresh.'));
         DB::enableQueryLog();
         DB::flushQueryLog();
@@ -278,7 +296,7 @@ class OAuthAccountTest extends TestCase
     public function testCustomModelTableAndTokenFactorySurviveSharedCaching(): void
     {
         Schema::rename('oauth_accounts', 'custom_oauth_accounts');
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'stored']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'stored']);
         $this->assertInstanceOf(CustomAccount::class, $account);
         $authenticator = $account->authenticator(fn (): never => $this->fail('Non-expiring credentials must not refresh.'));
 
@@ -289,7 +307,7 @@ class OAuthAccountTest extends TestCase
     public function testCapturedConnectionsKeepIdenticalAccountIdsSeparate(): void
     {
         DB::usingConnection('oauth-secondary', fn () => (require $this->migration)->up());
-        $first = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'first']);
+        $first = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'first']);
         $second = new OAuthAccount;
         $second->setConnection('oauth-secondary')->forceFill([
             'id' => $first->getKey(), 'owner_type' => Owner::class, 'owner_id' => 1,
@@ -338,7 +356,7 @@ class OAuthAccountTest extends TestCase
 
     public function testRollbackDoesNotPublishOrInvalidateUncommittedCredentials(): void
     {
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'committed']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'committed']);
         $accounts = $this->app->make(OAuthAccounts::class);
         $identity = $accounts->identity($account);
         $accounts->find($identity);
@@ -357,6 +375,7 @@ class OAuthAccountTest extends TestCase
         $this->assertSame([], DB::getQueryLog());
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     public function testCommittedSaveInvalidatesItsCapturedKeyAfterTheOuterContextIsRestored(): void
     {
         Schema::table('oauth_accounts', fn (Blueprint $table) => $table->string('partition_id')->nullable());
@@ -364,7 +383,7 @@ class OAuthAccountTest extends TestCase
         OAuthAccounts::resolvePartitionUsing('partition_id', static function () use (&$current): ?string {
             return $current;
         });
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'old']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'old']);
         $accounts = $this->app->make(OAuthAccounts::class);
         $identity = $accounts->identity($account);
         $this->assertSame('old', $accounts->find($identity)->access_token);
@@ -381,6 +400,7 @@ class OAuthAccountTest extends TestCase
         $this->assertSame('new', $accounts->find($identity)->access_token);
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     #[TestWith([false])]
     #[TestWith([true])]
     public function testPartitionMustMatchPersistedAccountBeforeReadingCredentials(bool $warm): void
@@ -390,7 +410,7 @@ class OAuthAccountTest extends TestCase
         OAuthAccounts::resolvePartitionUsing('partition_id', static function () use (&$current): ?string {
             return $current;
         });
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
         $this->assertSame('first', $account->partition_id);
         $accounts = $this->app->make(OAuthAccounts::class);
         $identity = $accounts->identity($account);
@@ -404,6 +424,7 @@ class OAuthAccountTest extends TestCase
         $accounts->find($identity);
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     public function testConcurrentPartitionsRenewAndReuseTheirOwnCredentials(): void
     {
         Schema::table('oauth_accounts', fn (Blueprint $table) => $table->string('partition_id')->nullable());
@@ -412,7 +433,7 @@ class OAuthAccountTest extends TestCase
 
         foreach (['first', 'second'] as $partition) {
             Context::add('oauth_partition', $partition);
-            $account = Owner::create()->oauthAccounts()->create([
+            $account = Owner::query()->create()->oauthAccounts()->create([
                 'provider' => 'example',
                 'access_token' => 'old-' . $partition,
                 'refresh_token' => 'refresh-' . $partition,
@@ -444,10 +465,11 @@ class OAuthAccountTest extends TestCase
         $this->assertSame('second', Context::get('oauth_partition'));
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     public function testCreationRejectsAConflictingPartition(): void
     {
         OAuthAccounts::resolvePartitionUsing('partition_id', static fn (): string => 'first');
-        $account = new OAuthAccount;
+        $account = new PartitionedAccount;
         $account->forceFill(['provider' => 'example', 'access_token' => 'secret', 'partition_id' => 'second']);
 
         $this->expectException(LogicException::class);
@@ -455,11 +477,12 @@ class OAuthAccountTest extends TestCase
         $account->save();
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     public function testSavingCannotMoveAnAccountToAnotherPartition(): void
     {
         Schema::table('oauth_accounts', fn (Blueprint $table) => $table->string('partition_id')->nullable());
         OAuthAccounts::resolvePartitionUsing('partition_id', static fn (): string => 'first');
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
         $account->partition_id = 'second';
 
         try {
@@ -472,6 +495,7 @@ class OAuthAccountTest extends TestCase
         $this->assertSame('first', $account->fresh()->partition_id);
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     #[TestWith(['save'])]
     #[TestWith(['delete'])]
     public function testMutationsRejectAnotherPartitionBeforeChangingTheRow(string $operation): void
@@ -481,7 +505,7 @@ class OAuthAccountTest extends TestCase
         OAuthAccounts::resolvePartitionUsing('partition_id', static function () use (&$partition): string {
             return $partition;
         });
-        $account = Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
         $authenticator = $account->authenticator(fn (): never => $this->fail('Non-expiring credentials must not refresh.'));
         $this->assertSame('Bearer secret', $this->authorization($authenticator));
         $account->access_token = 'changed';
@@ -500,12 +524,27 @@ class OAuthAccountTest extends TestCase
         $this->assertSame('Bearer secret', $this->authorization($authenticator));
     }
 
+    #[DefineEnvironment('configureTeamAccountModel')]
+    public function testAnIntegerPartitionIsStoredAsItsColumnDeclaresIt(): void
+    {
+        Schema::table('oauth_accounts', fn (Blueprint $table) => $table->unsignedBigInteger('team_id')->nullable());
+        OAuthAccounts::resolvePartitionUsing('team_id', static fn (): int => 7);
+        $account = Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
+
+        $this->assertSame(7, $account->fresh()->team_id);
+        $this->assertSame(7, $this->app->make(OAuthAccounts::class)->identity($account)->partition);
+        $this->assertSame(
+            'Bearer secret',
+            $this->authorization($account->authenticator(fn (): never => $this->fail('Non-expiring credentials must not refresh.'))),
+        );
+    }
+
     public function testMissingPartitionContextRejectsCreation(): void
     {
         OAuthAccounts::resolvePartitionUsing('partition_id', static fn (): null => null);
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('partition is not available');
-        Owner::create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
+        Owner::query()->create()->oauthAccounts()->create(['provider' => 'example', 'access_token' => 'secret']);
     }
 
     public function testConcurrentRenewalPersistsBeforeUseAndReleasesTheOnlyDatabaseSlot(): void
@@ -982,6 +1021,7 @@ class OAuthAccountTest extends TestCase
         }
     }
 
+    #[DefineEnvironment('configurePartitionedAccountModel')]
     #[TestWith([false])]
     #[TestWith([true])]
     public function testPartitionIsRecheckedAfterProviderYieldBeforeWritingOrUsingCredentials(bool $cancel): void
@@ -1021,7 +1061,7 @@ class OAuthAccountTest extends TestCase
      */
     protected function refreshableAccount(): OAuthAccount
     {
-        $account = Owner::create()->oauthAccounts()->create([
+        $account = Owner::query()->create()->oauthAccounts()->create([
             'provider' => 'example',
             'access_token' => 'old',
             'refresh_token' => 'refresh',
@@ -1062,6 +1102,26 @@ class CustomAccount extends OAuthAccount
     {
         return new AccessTokenAuthenticator('custom:' . $this->access_token, $this->refresh_token, $this->expires_at, $this->scopes);
     }
+}
+
+class PartitionedAccountColumns extends OAuthAccountColumns
+{
+    public ?string $partition_id;
+}
+
+#[UseColumns(PartitionedAccountColumns::class)]
+class PartitionedAccount extends OAuthAccount
+{
+}
+
+class TeamAccountColumns extends OAuthAccountColumns
+{
+    public ?int $team_id;
+}
+
+#[UseColumns(TeamAccountColumns::class)]
+class TeamAccount extends OAuthAccount
+{
 }
 
 class GuardedAccount extends OAuthAccount

@@ -151,6 +151,16 @@ class OAuthAccounts
      */
     public function partition(): ?string
     {
+        $partition = $this->resolvePartition();
+
+        return $partition === null ? null : (string) $partition;
+    }
+
+    /**
+     * Resolve the current partition as its resolver returns it, which is the type its column stores.
+     */
+    protected function resolvePartition(): int|string|null
+    {
         static::$initialized = true;
 
         if (static::$partitionResolver === null) {
@@ -163,7 +173,7 @@ class OAuthAccounts
             throw new LogicException('The current OAuth account partition is not available.');
         }
 
-        return (string) $partition;
+        return $partition;
     }
 
     /**
@@ -181,15 +191,16 @@ class OAuthAccounts
             return;
         }
 
-        $partition = $this->partition();
+        $partition = $this->resolvePartition();
 
         if (static::$partitionColumn === null) {
             return;
         }
 
-        $supplied = $account->getAttribute(static::$partitionColumn);
+        // An account that declares its columns has no partition to read until one is set.
+        $supplied = $account->{static::$partitionColumn} ?? null;
 
-        if ($supplied !== null && (string) $supplied !== $partition) {
+        if ($supplied !== null && (string) $supplied !== (string) $partition) {
             throw new LogicException('The OAuth account belongs to another partition.');
         }
 
@@ -201,7 +212,7 @@ class OAuthAccounts
      */
     public function identity(OAuthAccount $account): OAuthAccountIdentity
     {
-        $current = $this->partition();
+        $current = $this->resolvePartition();
 
         if (! $account->exists && $account->getRawOriginal($account->getKeyName()) === null) {
             throw new LogicException('Save the OAuth account before using its credentials.');
@@ -214,11 +225,12 @@ class OAuthAccounts
             $value = $original[static::$partitionColumn]
                 ?? ($account->wasRecentlyCreated ? $account->getAttribute(static::$partitionColumn) : null);
 
-            if ((! is_int($value) && ! is_string($value)) || $value === '' || (string) $value !== $current) {
+            if ((! is_int($value) && ! is_string($value)) || $value === '' || (string) $value !== (string) $current) {
                 throw new LogicException('The OAuth account belongs to another partition.');
             }
 
-            $partition = (string) $value;
+            // The stored value can come back as a string. The resolver's value has the type the column declares.
+            $partition = $current;
         }
 
         return new OAuthAccountIdentity(
@@ -236,7 +248,7 @@ class OAuthAccounts
      */
     public function ensurePartition(OAuthAccountIdentity $identity): void
     {
-        if ($this->partition() !== $identity->partition) {
+        if ($this->partition() !== ($identity->partition === null ? null : (string) $identity->partition)) {
             throw new LogicException('The OAuth account belongs to another partition.');
         }
     }
@@ -405,13 +417,12 @@ class OAuthAccounts
 
             $this->ensurePartition($identity);
 
-            $refreshAt = TokenExpiry::refreshAt($renewed->getExpiresAt());
             $replacement = clone $account;
             $replacement->forceFill([
                 'access_token' => $renewed->getAccessToken(),
                 'refresh_token' => $renewed->getRefreshToken() ?? $account->refresh_token,
-                'expires_at' => $renewed->getExpiresAt()?->getTimestamp(),
-                'refresh_at' => $refreshAt,
+                'expires_at' => $renewed->getExpiresAt(),
+                'refresh_at' => TokenExpiry::refreshAt($renewed->getExpiresAt()),
                 'scopes' => $renewed->getScopes() ?? $account->scopes,
                 'credential_revision' => (string) Str::uuid(),
                 'refresh_claim' => null,
