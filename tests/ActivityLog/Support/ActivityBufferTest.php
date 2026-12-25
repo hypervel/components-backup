@@ -4,15 +4,24 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ActivityLog\Support;
 
+use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use Hypervel\ActivityLog\Exceptions\CouldNotLogActivity;
 use Hypervel\ActivityLog\Exceptions\InvalidConfiguration;
 use Hypervel\ActivityLog\Models\Activity;
+use Hypervel\ActivityLog\Models\ActivityColumns;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
 use Hypervel\ActivityLog\Support\ActivityBuffer;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
 use Hypervel\Database\Connection;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
-use Hypervel\Database\Eloquent\Casts\AsBinary;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\BinaryUuid;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\QueryException;
 use Hypervel\Database\Schema\Blueprint;
@@ -581,6 +590,7 @@ class ActivityBufferTest extends TestCase
         Schema::table('activity_log', static function (Blueprint $table): void {
             $table->string('extra')->default('database default');
         });
+        config()->set('activity-log.activity_model', ActivityWithExtraColumn::class);
         config()->set('activity-log.buffer.batch_size', 10);
         $connection = $this->activityConnection();
         $connection->flushQueryLog();
@@ -712,8 +722,7 @@ class ActivityBufferTest extends TestCase
             $table->binary('token')->nullable();
         });
 
-        $activity = new Activity;
-        $activity->mergeCasts(['token' => AsBinary::class . ':uuid']);
+        $activity = new ActivityWithBinaryToken;
         $activity->setAttribute('description', 'binary value');
         $activity->setAttribute('token', '00112233-4455-6677-8899-aabbccddeeff');
         $this->buffer()->add($activity);
@@ -779,6 +788,7 @@ class ActivityBufferTest extends TestCase
         Schema::table('activity_log', static function (Blueprint $table): void {
             $table->string('extra')->nullable();
         });
+        config()->set('activity-log.activity_model', ActivityWithExtraColumn::class);
         config()->set('activity-log.buffer.batch_size', 2);
         $this->activityConnection()->statement(<<<'SQL'
             CREATE TRIGGER fail_later_activity_shape
@@ -945,21 +955,77 @@ class ActivityBufferTest extends TestCase
     }
 }
 
+#[UseColumns(ActivityLogWithoutTimestampsColumns::class)]
 class ActivityLogWithoutTimestamps extends Activity
 {
-    public bool $timestamps = false;
 }
 
+class ActivityLogWithoutTimestampsColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public int $id;
+}
+
+#[UseColumns(ActivityLogRenamedTimestampsColumns::class)]
 class ActivityLogRenamedTimestamps extends Activity
 {
-    public const ?string CREATED_AT = 'logged_at';
-
-    public const ?string UPDATED_AT = 'modified_at';
 }
 
+class ActivityLogRenamedTimestampsColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $logged_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $modified_at;
+}
+
+#[UseColumns(UuidActivityLogColumns::class)]
 class UuidActivityLog extends Activity
 {
-    use HasUuids;
-
     protected ?string $table = 'uuid_activity_log';
+}
+
+class UuidActivityLogColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    #[Uuid]
+    public string $id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
+}
+
+#[UseColumns(ActivityWithExtraColumnColumns::class)]
+class ActivityWithExtraColumn extends Activity
+{
+}
+
+class ActivityWithExtraColumnColumns extends ActivityColumns
+{
+    #[DatabaseDefault]
+    public ?string $extra;
+}
+
+#[UseColumns(ActivityWithBinaryTokenColumns::class)]
+class ActivityWithBinaryToken extends Activity
+{
+}
+
+class ActivityWithBinaryTokenColumns extends ActivityColumns
+{
+    #[BinaryUuid]
+    public ?string $token;
 }

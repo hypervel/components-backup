@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ActivityLog\Actions;
 
+use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use Hypervel\ActivityLog\Actions\CleanActivityLogAction;
 use Hypervel\ActivityLog\Exceptions\InvalidConfiguration;
 use Hypervel\ActivityLog\Models\Activity;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\Schema;
@@ -54,13 +61,13 @@ class CleanActivityLogActionTest extends TestCase
         config()->set('activity-log.clean_batch_size', 2);
 
         foreach (range(1, 5) as $index) {
-            Activity::query()->create([
+            Activity::query()->forceCreate([
                 'description' => "old activity {$index}",
                 'created_at' => CarbonImmutable::now()->subDays(30 + $index),
             ]);
         }
 
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'current activity',
             'created_at' => CarbonImmutable::now(),
         ]);
@@ -122,7 +129,7 @@ class CleanActivityLogActionTest extends TestCase
     public function testDeletesOnlyTheRequestedLog(): void
     {
         foreach (['target', 'target', 'other'] as $logName) {
-            Activity::query()->create([
+            Activity::query()->forceCreate([
                 'log_name' => $logName,
                 'description' => "{$logName} activity",
                 'created_at' => CarbonImmutable::now()->subDays(31),
@@ -137,15 +144,15 @@ class CleanActivityLogActionTest extends TestCase
     {
         $cutoff = CarbonImmutable::now()->subDays(30);
 
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'before cutoff',
             'created_at' => $cutoff->subSecond(),
         ]);
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'at cutoff',
             'created_at' => $cutoff,
         ]);
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'after cutoff',
             'created_at' => $cutoff->addSecond(),
         ]);
@@ -161,11 +168,11 @@ class CleanActivityLogActionTest extends TestCase
     {
         config()->set('activity-log.activity_model', UnixDateCleanActivity::class);
 
-        UnixDateCleanActivity::query()->create([
+        UnixDateCleanActivity::query()->forceCreate([
             'description' => 'old unix activity',
             'created_at' => CarbonImmutable::now()->subDays(31),
         ]);
-        UnixDateCleanActivity::query()->create([
+        UnixDateCleanActivity::query()->forceCreate([
             'description' => 'current unix activity',
             'created_at' => CarbonImmutable::now(),
         ]);
@@ -191,11 +198,11 @@ class CleanActivityLogActionTest extends TestCase
         );
 
         try {
-            RenamedCreatedAtCleanActivity::query()->create([
+            RenamedCreatedAtCleanActivity::query()->forceCreate([
                 'description' => 'old renamed activity',
                 'logged_at' => CarbonImmutable::now()->subDays(31),
             ]);
-            RenamedCreatedAtCleanActivity::query()->create([
+            RenamedCreatedAtCleanActivity::query()->forceCreate([
                 'description' => 'current renamed activity',
                 'logged_at' => CarbonImmutable::now(),
             ]);
@@ -212,17 +219,12 @@ class CleanActivityLogActionTest extends TestCase
 
     public function testKeylessActivitiesCanBeLoggedButCannotBeCleaned(): void
     {
-        $model = new class extends Activity {
-            protected ?string $primaryKey = null;
-
-            public bool $incrementing = false;
-        };
-        config()->set('activity-log.activity_model', $model::class);
+        config()->set('activity-log.activity_model', KeylessCleanActivity::class);
         activity()->log('keyless activity');
 
         $this->assertSame('keyless activity', Activity::query()->value('description'));
         $this->expectException(InvalidConfiguration::class);
-        $this->expectExceptionMessage('Cleaning the activity log requires a primary key on [' . $model::class . '].');
+        $this->expectExceptionMessage('Cleaning the activity log requires a primary key on [' . KeylessCleanActivity::class . '].');
         $this->action()->execute(30);
     }
 
@@ -244,11 +246,11 @@ class CleanActivityLogActionTest extends TestCase
 
     public function testRespectsActivityModelGlobalScopes(): void
     {
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'visible old activity',
             'created_at' => CarbonImmutable::now()->subDays(31),
         ]);
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'protected old activity',
             'created_at' => CarbonImmutable::now()->subDays(31),
         ]);
@@ -264,11 +266,11 @@ class CleanActivityLogActionTest extends TestCase
     public function testRechecksEligibilityBeforeDeletingASelectedRow(): void
     {
         config()->set('activity-log.clean_batch_size', 2);
-        $rowThatBecomesCurrent = Activity::query()->create([
+        $rowThatBecomesCurrent = Activity::query()->forceCreate([
             'description' => 'becomes current',
             'created_at' => CarbonImmutable::now()->subDays(31),
         ]);
-        Activity::query()->create([
+        Activity::query()->forceCreate([
             'description' => 'remains old',
             'created_at' => CarbonImmutable::now()->subDays(31),
         ]);
@@ -326,6 +328,8 @@ class ScopedCleanActivity extends Activity
      */
     protected static function booted(): void
     {
+        parent::booted();
+
         static::addGlobalScope(
             'protected activity',
             static fn (Builder $query): Builder => $query->where(
@@ -342,20 +346,48 @@ class UnixDateCleanActivity extends Activity
     protected ?string $dateFormat = 'U';
 }
 
+#[UseColumns(RenamedCreatedAtCleanActivityColumns::class)]
 class RenamedCreatedAtCleanActivity extends Activity
 {
-    public const ?string CREATED_AT = 'logged_at';
-
-    public const ?string UPDATED_AT = null;
-
     protected ?string $table = 'renamed_activity_log';
 }
 
+class RenamedCreatedAtCleanActivityColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $logged_at;
+}
+
+#[UseColumns(CleanActivityWithoutCreatedAtColumnColumns::class)]
 class CleanActivityWithoutCreatedAtColumn extends Activity
 {
-    public const ?string CREATED_AT = null;
+}
 
-    public const ?string UPDATED_AT = null;
+class CleanActivityWithoutCreatedAtColumnColumns extends Columns
+{
+    use SharedActivityColumns;
 
-    public bool $timestamps = false;
+    #[PrimaryKey]
+    public int $id;
+}
+
+#[UseColumns(KeylessCleanActivityColumns::class)]
+class KeylessCleanActivity extends Activity
+{
+}
+
+class KeylessCleanActivityColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
 }

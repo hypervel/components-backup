@@ -6,6 +6,7 @@ namespace Hypervel\ActivityLog\Integrations\Tenancy;
 
 use Closure;
 use Hypervel\ActivityLog\Contracts\Activity as ActivityContract;
+use Hypervel\ActivityLog\Integrations\Tenancy\Models\TenantActivity;
 use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
 use Hypervel\Contracts\Config\Repository;
@@ -13,7 +14,6 @@ use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Connection;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Tenancy\Concerns\TenantScoped;
 use Hypervel\Tenancy\Database\Graph\TenantTablePolicyRegistrar;
@@ -27,16 +27,12 @@ use Hypervel\Tenancy\Exceptions\TenantContextMissingException;
 use Hypervel\Tenancy\Exceptions\TenantLifecycleException;
 use Hypervel\Tenancy\Exceptions\TenantMismatchException;
 use Hypervel\Tenancy\Exceptions\TenantNotFoundException;
-use Hypervel\Tenancy\Models\Builders\TenantEloquentBuilder;
-use Hypervel\Tenancy\Models\Scopes\TenantScope;
 use Hypervel\Tenancy\Models\Tenant;
-use Hypervel\Tenancy\Observers\TenantScopedObserver;
 use Hypervel\Tenancy\TenancyManager;
 
 use function array_chunk;
 use function array_keys;
 use function count;
-use function is_a;
 use function is_string;
 use function sort;
 
@@ -47,9 +43,10 @@ class TenancyIntegration
      */
     protected const int OWNER_LOCK_CHUNK_SIZE = 500;
 
-    protected ?TenantScope $tenantScope = null;
-
-    protected ?TenantScopedObserver $observer = null;
+    /**
+     * The name of the global scope that rejects a model without an owner on a tenant-owned table.
+     */
+    protected const string UNSCOPED_MODEL_GUARD = 'activity_log_unscoped_model_guard';
 
     protected ?RlsSessionConfigurator $rlsSessionConfigurator = null;
 
@@ -66,31 +63,66 @@ class TenancyIntegration
     }
 
     /**
-     * Validate the configured activity model and ensure booted models carry tenancy hooks.
+     * Validate the configured activity model and guard the models that booted before Tenancy registered.
      *
-     * Attaches worker-lifetime Eloquent scopes and observers onto models booted before Tenancy registered.
+     * Attaches worker-lifetime Eloquent scopes onto those models.
      */
     #[BootOnly]
     public function initialize(ActivityLogConfiguration $configuration): void
     {
         $modelClass = $configuration->activityModel();
-        $activity = $configuration->activityModelInstance();
+        $activity = new $modelClass;
 
         if (
             $this->ownsModel($activity)
-            && ! is_a($modelClass, Activity::class, true)
             && ! isset(class_uses_recursive($modelClass)[TenantScoped::class])
         ) {
             throw MisconfigurationException::because(
-                "Activity model [{$modelClass}] must extend [" . Activity::class . '] or use [' . TenantScoped::class . '], or declare table [' . $activity->getTable() . '] global.',
+                "Activity model [{$modelClass}] must extend [" . TenantActivity::class . '] or use [' . TenantScoped::class . '], or declare table [' . $activity->getTable() . '] global.',
             );
         }
 
-        Activity::ensureActivityTenancyBooted();
+        $this->guardUnscopedModel(Activity::class);
+        $this->guardUnscopedModel($modelClass);
+    }
 
-        if ($modelClass !== Activity::class && is_a($modelClass, Activity::class, true)) {
-            $modelClass::ensureActivityTenancyBooted();
+    /**
+     * Make a model without an owner fail closed on a table tenancy owns.
+     *
+     * Registers a global scope and a creating listener on the model class for the worker lifetime.
+     * A model that uses TenantScoped is skipped here, so it pays nothing for the guard.
+     *
+     * @param class-string<Model> $modelClass
+     */
+    #[BootOnly]
+    public function guardUnscopedModel(string $modelClass): void
+    {
+        if (isset(class_uses_recursive($modelClass)[TenantScoped::class]) || $modelClass::hasGlobalScope(self::UNSCOPED_MODEL_GUARD)) {
+            return;
         }
+
+        $modelClass::addGlobalScope(self::UNSCOPED_MODEL_GUARD, function (EloquentBuilder $builder): void {
+            if ($this->ownsModel($model = $builder->getModel())) {
+                throw $this->unscopedModelException($model);
+            }
+        });
+
+        // An insert does not run through the model's global scopes.
+        $modelClass::creating(function (Model $model): void {
+            if ($this->ownsModel($model)) {
+                throw $this->unscopedModelException($model);
+            }
+        });
+    }
+
+    /**
+     * Create the exception for a model without an owner on a table tenancy owns.
+     */
+    protected function unscopedModelException(Model $model): MisconfigurationException
+    {
+        return MisconfigurationException::because(
+            'Activity model [' . $model::class . '] has no tenant owner and cannot be used on the tenant-owned table [' . $model->getTable() . ']. Use [' . TenantActivity::class . '], a model that uses [' . TenantScoped::class . '], or declare the table global.',
+        );
     }
 
     /**
@@ -120,22 +152,6 @@ class TenancyIntegration
     }
 
     /**
-     * Get the shared tenant global scope instance.
-     */
-    public function tenantScope(): TenantScope
-    {
-        return $this->tenantScope ??= $this->app->make(TenantScope::class);
-    }
-
-    /**
-     * Get the shared tenant-scoped observer instance.
-     */
-    public function observer(): TenantScopedObserver
-    {
-        return $this->observer ??= $this->app->make(TenantScopedObserver::class);
-    }
-
-    /**
      * Instantiate the configured tenant model without borrowing a database connection.
      */
     public function newTenantModel(): Tenant
@@ -160,33 +176,6 @@ class TenancyIntegration
     }
 
     /**
-     * Create a tenant-aware Eloquent builder for an owned activity model.
-     *
-     * @template TModel of Model
-     *
-     * @param TModel $model
-     * @return TenantEloquentBuilder<TModel>
-     */
-    public function newEloquentBuilder(
-        QueryBuilder $query,
-        Model $model,
-        ?string $declaredBuilder = null,
-    ): TenantEloquentBuilder {
-        $builderClass = $declaredBuilder ?? TenantEloquentBuilder::class;
-
-        if (! is_a($builderClass, TenantEloquentBuilder::class, true)) {
-            $modelClass = $model::class;
-
-            throw MisconfigurationException::because(
-                "Eloquent builder [{$builderClass}] declared by tenant-owned activity model [{$modelClass}] does not retain tenant write guards. Extend [" . TenantEloquentBuilder::class . '] with the custom builder.',
-            );
-        }
-
-        /** @var class-string<TenantEloquentBuilder<TModel>> $builderClass */
-        return new $builderClass($query, $this->tenancy);
-    }
-
-    /**
      * Require, validate, and stamp tenant ownership on an activity before persistence.
      */
     public function prepareForWrite(ActivityContract&Model $activity): void
@@ -195,12 +184,18 @@ class TenancyIntegration
             return;
         }
 
+        // A guarded model has no owner column to stamp, and a buffered insert fires no creating event.
+        if ($activity::hasGlobalScope(self::UNSCOPED_MODEL_GUARD)) {
+            throw $this->unscopedModelException($activity);
+        }
+
         $tenantKey = $this->tenancy->tenantKey()
             ?? throw TenantContextMissingException::forWrite($activity::class);
 
         $this->tenancy->ensureTenantWriteAllowed($activity::class);
 
-        $preset = $activity->getAttribute('tenant_id');
+        // A new activity has no owner yet, and reading an unset declared column throws.
+        $preset = $activity->tenant_id ?? null;
 
         if ($preset !== null && $preset !== $tenantKey) {
             throw TenantMismatchException::onCreate(

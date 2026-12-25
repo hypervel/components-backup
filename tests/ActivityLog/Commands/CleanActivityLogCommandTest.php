@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ActivityLog\Commands;
 
+use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use Hypervel\ActivityLog\Models\Activity;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\Artisan;
@@ -43,7 +50,7 @@ class CleanActivityLogCommandTest extends TestCase
     public function testCanCleanTheActivityLog(): void
     {
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
             ]);
@@ -65,7 +72,7 @@ class CleanActivityLogCommandTest extends TestCase
     public function testCanAcceptDaysAsOptionToOverrideConfigSetting(int $days): void
     {
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
             ]);
@@ -88,7 +95,7 @@ class CleanActivityLogCommandTest extends TestCase
         config()->set('activity-log.clean_after_days', $days);
 
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
             ]);
@@ -106,7 +113,7 @@ class CleanActivityLogCommandTest extends TestCase
     public function testCanCleanOnlyASpecificLog(): void
     {
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'log_name' => 'my-log',
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
@@ -114,7 +121,7 @@ class CleanActivityLogCommandTest extends TestCase
         }
 
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'log_name' => 'other-log',
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
@@ -133,7 +140,7 @@ class CleanActivityLogCommandTest extends TestCase
     public function testDoesNotCleanTheActivityLogWhenDaysOptionValueIsInvalid(mixed $days): void
     {
         foreach (range(1, 60) as $index) {
-            Activity::create([
+            Activity::query()->forceCreate([
                 'description' => "item {$index}",
                 'created_at' => CarbonImmutable::now()->subDays($index)->startOfDay(),
             ]);
@@ -171,22 +178,37 @@ class CleanActivityLogCommandTest extends TestCase
             $table->renameColumn('created_at', 'logged_at');
         });
 
-        $activityClass = new class extends Activity {
-            public const ?string CREATED_AT = 'logged_at';
-        };
-
-        config()->set('activity-log.activity_model', $activityClass::class);
+        config()->set('activity-log.activity_model', LoggedAtCommandActivity::class);
 
         activity()->createdAt(CarbonImmutable::now()->subDays(60))->log('old');
         activity()->log('recent');
 
         $this->assertSame(
             CarbonImmutable::now()->subDays(60)->toDateString(),
-            $activityClass::query()->orderBy('id')->firstOrFail()->logged_at->toDateString(),
+            LoggedAtCommandActivity::query()->orderBy('id')->firstOrFail()->logged_at->toDateString(),
         );
 
         Artisan::call('activity-log:clean');
 
-        $this->assertSame(['recent'], $activityClass::query()->pluck('description')->all());
+        $this->assertSame(['recent'], LoggedAtCommandActivity::query()->pluck('description')->all());
     }
+}
+
+#[UseColumns(LoggedAtCommandActivityColumns::class)]
+class LoggedAtCommandActivity extends Activity
+{
+}
+
+class LoggedAtCommandActivityColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $logged_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
 }

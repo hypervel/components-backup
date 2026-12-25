@@ -59,9 +59,9 @@ php artisan vendor:publish --tag=activity-log-migrations
 php artisan migrate
 ```
 
-The migration is publish-only so your application can adjust its table, indexes, or morph keys before running it. When [Tenancy](/docs/{{version}}/tenancy#activity-log) is enabled on a fresh install, the migration automatically creates a tenant-scoped UUID schema on the tenant database and `Activity` scopes reads and writes to the current tenant unless `activity_log` is declared global (see [Buffering](#buffering) for captured ownership across multi-tenant flushes).
+The migration is publish-only so your application can adjust its table, indexes, or morph keys before running it. When [Tenancy](/docs/{{version}}/tenancy#activity-log) is enabled on a fresh install, the migration automatically creates a tenant-scoped UUID schema on the tenant database and the package stores activities with its `TenantActivity` model, which scopes reads and writes to the current tenant, unless `activity_log` is declared global (see [Buffering](#buffering) for captured ownership across multi-tenant flushes).
 
-If your application already migrated the stock `activity_log` table before enabling Tenancy, re-running migrations will not alter it. Declare `activity_log` in `tenancy.schema.global_tables` before enabling Tenancy to retain the existing layout, or add an explicit upgrade migration to backfill `tenant_id` and align your model's primary-key settings before serving tenant traffic.
+If your application already migrated the stock `activity_log` table before enabling Tenancy, re-running migrations will not alter it. Declare `activity_log` in `tenancy.schema.global_tables` before enabling Tenancy to retain the existing layout, or add an explicit upgrade migration to backfill `tenant_id` and convert the primary key to the UUID that `TenantActivity` declares before serving tenant traffic.
 
 If you store activities on a separate database connection, customize the published migration to keep a plain indexed `tenant_id` column without a cross-database foreign key to `tenants`. External activity storage sits outside Tenancy's stock tenant table graph and archive operations.
 
@@ -694,7 +694,7 @@ The default cleanup action honors a renamed created-at column. If the activity m
 <a name="customizing-storage-and-actions"></a>
 ## Customizing Storage and Actions
 
-The configured activity model must extend Eloquent `Model`, implement `Contracts\Activity`, be concrete, and have no required constructor arguments. Extending the package model is the simplest way to preserve casts, relations, scopes, and property lookup:
+The configured activity model must extend Eloquent `Model`, implement `Contracts\Activity`, be concrete, and have no required constructor arguments. Extending the package model is the simplest way to preserve its columns, relations, and property lookup:
 
 ```php
 use Hypervel\ActivityLog\Models\Activity as BaseActivity;
@@ -707,6 +707,39 @@ class Activity extends BaseActivity
     protected ?string $table = 'audit_entries';
 }
 ```
+
+A subclass uses the package model's columns. If your table has a different key or different timestamp columns, give the model its own columns class. The `SharedActivityColumns` trait declares the package's other columns, so you only add the key and the timestamps:
+
+```php
+use Carbon\CarbonImmutable;
+use Hypervel\ActivityLog\Models\Activity as BaseActivity;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\Uuid;
+
+class AuditEntryColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    #[Uuid]
+    public string $id;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $logged_at;
+}
+
+#[UseColumns(AuditEntryColumns::class)]
+class AuditEntry extends BaseActivity
+{
+    protected ?string $table = 'audit_entries';
+}
+```
+
+A model that declares every column itself must type `attribute_changes` and `properties` as `?Collection`, because the logger writes collections to both.
 
 Set `activity_model` to the class and adapt the published migration. For a dedicated audit database, set the connection on both sides of each relationship. For example, set `$connection = 'audit'` on the activity model and `$connection = 'mysql'` on the subject and causer models. Eloquent inherits the parent model’s connection when the related model leaves its connection unset. This applies when reading a subject or causer from an activity and when reading activity history from a subject or causer.
 

@@ -4,22 +4,31 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ActivityLog\Tenancy\ActivityLogTenancyTest;
 
+use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use Hypervel\ActivityLog\Actions\CleanActivityLogAction;
 use Hypervel\ActivityLog\Actions\LogActivityAction;
 use Hypervel\ActivityLog\ActivityLogServiceProvider;
 use Hypervel\ActivityLog\Contracts\Activity as ActivityContract;
+use Hypervel\ActivityLog\Integrations\Tenancy\Models\TenantActivity;
+use Hypervel\ActivityLog\Integrations\Tenancy\Models\TenantActivityColumns;
 use Hypervel\ActivityLog\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\ActivityLog\Integrations\Tenancy\TenantCleanActivityLogAction;
 use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\ActivityLog\Models\Concerns\CausesActivity;
 use Hypervel\ActivityLog\Models\Concerns\LogsActivity;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
 use Hypervel\ActivityLog\Support\ActivityBuffer;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
 use Hypervel\ActivityLog\Support\LogOptions;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
-use Hypervel\Database\Eloquent\Concerns\HasUlids;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\Ulid;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
@@ -149,6 +158,12 @@ class ActivityLogTenancyTest extends TestCase
         }
     }
 
+    public function testTheTenantActivityModelDeclaresTheColumnsOfItsTable(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [TenantActivity::class]])
+            ->assertSuccessful();
+    }
+
     public function testDirectActivityModelEnforcesOwnershipUuidKeysRelationsRouteBindingAndLifecycleGuards(): void
     {
         Schema::create('activity_tenancy_articles', function (Blueprint $table): void {
@@ -177,39 +192,51 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertTrue(Str::isUuid((string) $loggedB->getKey(), 7));
         $this->assertSame($tenantB->id, $loggedB->tenant_id);
 
+        // The stock model has no owner column, so a query through it fails instead of reading every tenant's rows.
+        $this->assertThrows(
+            static fn () => Activity::query()->get(),
+            MisconfigurationException::class,
+            TenantActivity::class,
+        );
+        $this->assertThrows(
+            static fn () => Activity::query()->forceCreate(['log_name' => 'default', 'description' => 'unowned']),
+            MisconfigurationException::class,
+            TenantActivity::class,
+        );
+
         // Scoped queries, relations, and property reads stay isolated per tenant.
         $tenancy->setTenant($tenantA);
-        $this->assertEqualsCanonicalizing(['created', 'manual-a'], Activity::query()->pluck('description')->all());
-        $this->assertSame($loggedA->id, Activity::find($loggedA->id)?->id);
-        $this->assertNull(Activity::find($loggedB->id));
+        $this->assertEqualsCanonicalizing(['created', 'manual-a'], TenantActivity::query()->pluck('description')->all());
+        $this->assertSame($loggedA->id, TenantActivity::find($loggedA->id)?->id);
+        $this->assertNull(TenantActivity::find($loggedB->id));
         $this->assertEqualsCanonicalizing(['created', 'manual-a'], $articleA->activitiesAsSubject()->getResults()->pluck('description')->all());
         $this->assertSame(['manual-a'], $user->activitiesAsCauser()->getResults()->pluck('description')->all());
 
         // A key that is not a UUID matches no row, and is not sent to the database's UUID column.
-        $this->assertNull(Activity::query()->find('not-a-uuid'));
-        $this->assertSame([$loggedA->id], Activity::query()->findMany([$loggedA->id, 'not-a-uuid'])->modelKeys());
+        $this->assertNull(TenantActivity::query()->find('not-a-uuid'));
+        $this->assertSame([$loggedA->id], TenantActivity::query()->findMany([$loggedA->id, 'not-a-uuid'])->modelKeys());
 
         // Switching tenants on a shared causer requires unloading cached relations before property read.
         $tenancy->setTenant($tenantB);
         $user->unsetRelations();
         $this->assertSame(['manual-b'], $user->activitiesAsCauser()->getResults()->pluck('description')->all());
 
-        // Explicit connection on Activity::on() is preserved.
+        // Explicit connection on TenantActivity::on() is preserved.
         config()->set('database.connections.activity_secondary', [
             'driver' => 'sqlite',
             'database' => ':memory:',
         ]);
-        $this->assertSame('activity_secondary', Activity::on('activity_secondary')->getModel()->getConnectionName());
+        $this->assertSame('activity_secondary', TenantActivity::on('activity_secondary')->getModel()->getConnectionName());
 
         // Direct model writes and deletes respect scope and ownership.
         $tenancy->setTenant($tenantA);
-        $direct = new Activity;
+        $direct = new TenantActivity;
         $direct->log_name = 'default';
         $direct->description = 'direct-save';
         $direct->save();
         $this->assertTrue(Str::isUuid((string) $direct->id, 7));
         $this->assertSame($tenantA->id, $direct->tenant_id);
-        $this->assertSame(1, Activity::query()->whereKey($direct->id)->delete());
+        $this->assertSame(1, TenantActivity::query()->whereKey($direct->id)->delete());
 
         // App beforeLogging callbacks run normally, while tampering with tenant_id fails closed
         // on ordinary, bypassed, and buffered writes.
@@ -251,7 +278,7 @@ class ActivityLogTenancyTest extends TestCase
 
         // Missing tenant fails closed on reads, direct writes, and inside withoutTenantScope().
         $tenancy->forgetTenant();
-        $this->assertThrows(static fn () => Activity::query()->get(), TenantContextMissingException::class);
+        $this->assertThrows(static fn () => TenantActivity::query()->get(), TenantContextMissingException::class);
         $this->assertThrows(static fn () => activity()->log('no-tenant'), TenantContextMissingException::class);
         $this->assertThrows(
             static fn () => $tenancy->withoutTenantScope(static fn () => activity()->log('central-bypass-write')),
@@ -261,12 +288,12 @@ class ActivityLogTenancyTest extends TestCase
         // Archived and import-shell tenants allow reads and reject writes.
         $archived = $this->tenant('archived', TenantStatus::Archived);
         $tenancy->setTenant($archived);
-        $this->assertSame([], Activity::query()->get()->all());
+        $this->assertSame([], TenantActivity::query()->get()->all());
         $this->assertThrows(static fn () => activity()->log('archived-write'), TenantArchivedException::class);
 
         $importing = $this->tenant('importing', importShell: true);
         $tenancy->setTenant($importing);
-        $this->assertSame([], Activity::query()->get()->all());
+        $this->assertSame([], TenantActivity::query()->get()->all());
         $this->assertThrows(static fn () => activity()->log('import-write'), TenantLifecycleException::class);
 
         // Operator audit logs run cleanly under forLandlord() and stay isolated from customer tenants.
@@ -276,7 +303,7 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertNull($tenancy->tenant());
 
         $landlordDescriptions = $tenancy->forLandlord(
-            static fn (): array => Activity::query()->pluck('description')->all(),
+            static fn (): array => TenantActivity::query()->pluck('description')->all(),
         );
         $this->assertSame(['operator-audit'], $landlordDescriptions);
     }
@@ -287,28 +314,28 @@ class ActivityLogTenancyTest extends TestCase
         $tenantB = $this->tenant('beta');
         $tenancy = $this->app->make(TenancyManager::class);
 
-        // Subclass without TenantScoped inherits UUIDv7, TenantScope, TenantEloquentBuilder, and TenantScopedObserver.
+        // A subclass of the tenant model inherits UUIDv7, TenantScope, TenantEloquentBuilder, and TenantScopedObserver.
         $tenancy->setTenant($tenantA);
-        $custom = CustomTenantActivity::create(['log_name' => 'default', 'description' => 'subclass-a']);
+        $custom = CustomTenantActivity::query()->forceCreate(['log_name' => 'default', 'description' => 'subclass-a']);
         $this->assertTrue(Str::isUuid((string) $custom->id, 7));
         $this->assertSame($tenantA->id, $custom->tenant_id);
 
         $tenancy->setTenant($tenantB);
-        $this->assertNull(CustomTenantActivity::find($custom->id));
+        $this->assertNull(CustomTenantActivity::query()->find($custom->id));
         $custom->description = 'cross-tenant-mutation';
         $this->assertThrows(static fn () => $custom->save(), TenantMismatchException::class);
 
-        // Subclass that explicitly uses TenantScoped gets UUIDv7 without duplicate hooks.
+        // A model that uses TenantScoped itself and names the tenant columns gets the same key and owner.
         $tenancy->setTenant($tenantA);
-        $explicitScoped = ExplicitScopedTenantActivity::create(['log_name' => 'default', 'description' => 'explicit-scoped']);
+        $explicitScoped = ExplicitScopedTenantActivity::query()->forceCreate(['log_name' => 'default', 'description' => 'explicit-scoped']);
         $this->assertTrue(Str::isUuid((string) $explicitScoped->id, 7));
         $this->assertSame($tenantA->id, $explicitScoped->tenant_id);
 
-        // Subclass with HasUlids or explicit string key preserves its own key strategy.
-        $ulidModel = new UlidTenantActivity;
-        $this->assertTrue(Str::isUlid((string) $ulidModel->newUniqueId()));
+        // A subclass that declares another key in its own columns class keeps that key.
+        $ulid = UlidTenantActivity::query()->forceCreate(['log_name' => 'default', 'description' => 'ulid-key']);
+        $this->assertTrue(Str::isUlid($ulid->id));
 
-        $customKey = CustomKeyTenantActivity::create([
+        $customKey = CustomKeyTenantActivity::query()->forceCreate([
             'id' => 'custom-key-001',
             'log_name' => 'default',
             'description' => 'custom-key',
@@ -316,7 +343,7 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertSame('custom-key-001', $customKey->id);
         $this->assertSame($tenantA->id, $customKey->tenant_id);
 
-        // Tenant-owned subclasses explicitly declaring an integer primary key keep incrementing integer inserts.
+        // A tenant-owned subclass that declares an integer primary key keeps incrementing integer inserts.
         Schema::create('integer_tenant_activities', function (Blueprint $table): void {
             $table->id();
             $table->tenantUuid();
@@ -325,20 +352,15 @@ class ActivityLogTenancyTest extends TestCase
             $table->timestamps();
         });
 
-        foreach ([
-            'property-key-type' => PropertyKeyTypeIntegerTenantActivity::class,
-            'property-incrementing' => PropertyIncrementingIntegerTenantActivity::class,
-        ] as $description => $activityClass) {
-            $integerActivity = $activityClass::create([
-                'log_name' => 'default',
-                'description' => $description,
-            ]);
-            $this->assertFalse($integerActivity->usesUniqueIds());
-            $this->assertTrue($integerActivity->getIncrementing());
-            $this->assertSame('int', $integerActivity->getKeyType());
-            $this->assertIsInt($integerActivity->id);
-            $this->assertSame($tenantA->id, $integerActivity->tenant_id);
-        }
+        $integerActivity = IntegerKeyTenantActivity::query()->forceCreate([
+            'log_name' => 'default',
+            'description' => 'integer-key',
+        ]);
+        $this->assertFalse($integerActivity->usesUniqueIds());
+        $this->assertTrue($integerActivity->getIncrementing());
+        $this->assertSame('int', $integerActivity->getKeyType());
+        $this->assertIsInt($integerActivity->id);
+        $this->assertSame($tenantA->id, $integerActivity->tenant_id);
 
         // Subclass targeting an explicitly declared global table keeps auto-incrementing int keys and global access.
         Schema::create('global_custom_activities', function (Blueprint $table): void {
@@ -350,7 +372,7 @@ class ActivityLogTenancyTest extends TestCase
         $this->app->make(TenantTablePolicyRegistrar::class)->registerGlobal('test-global', 'global_custom_activities');
         $tenancy->forgetTenant();
 
-        $globalRecord = GlobalCustomTableActivity::create(['log_name' => 'default', 'description' => 'global-row']);
+        $globalRecord = GlobalCustomTableActivity::query()->forceCreate(['log_name' => 'default', 'description' => 'global-row']);
         $this->assertIsInt($globalRecord->id);
         $this->assertTrue($globalRecord->getIncrementing());
         $this->assertSame(['global-row'], GlobalCustomTableActivity::query()->pluck('description')->all());
@@ -379,8 +401,7 @@ class ActivityLogTenancyTest extends TestCase
     public function testGlobalActivityLogOptOutRetainsStockIntegerKeysAndStockCleanAction(): void
     {
         $this->assertFalse(Schema::hasColumn('activity_log', 'tenant_id'));
-        $this->assertTrue((new Activity)->getIncrementing());
-        $this->assertSame('int', (new Activity)->getKeyType());
+        $this->assertSame(Activity::class, $this->app->make(ActivityLogConfiguration::class)->activityModel());
         $this->assertSame(CleanActivityLogAction::class, $this->app->make(ActivityLogConfiguration::class)->cleanActivityLogAction()::class);
 
         $logged = activity()->log('central-global-event');
@@ -388,7 +409,7 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertIsInt($logged->id);
         $this->assertSame(['central-global-event'], Activity::query()->pluck('description')->all());
 
-        // Both boot() and booted() registerGlobal() opt-outs keep full global behavior even after earlier key reads.
+        // Both boot() and booted() registerGlobal() opt-outs keep full global behavior even after earlier reads of the activity model.
         foreach ([
             [
                 EarlyActivityObserverProvider::class,
@@ -414,8 +435,7 @@ class ActivityLogTenancyTest extends TestCase
                     $this->runActivityLogMigration();
 
                     $this->assertFalse(Schema::hasColumn('activity_log', 'tenant_id'));
-                    $this->assertTrue((new Activity)->getIncrementing());
-                    $this->assertSame('int', (new Activity)->getKeyType());
+                    $this->assertSame(Activity::class, $isolatedApp->make(ActivityLogConfiguration::class)->activityModel());
                     $this->assertSame(
                         CleanActivityLogAction::class,
                         $isolatedApp->make(ActivityLogConfiguration::class)->cleanActivityLogAction()::class,
@@ -453,7 +473,7 @@ class ActivityLogTenancyTest extends TestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $tenancy->withImportFinalization($shell, $hash, function () use ($shell): void {
             $entry = activity()->log('setup');
-            $this->assertSame($shell->id, Activity::findOrFail($entry->id)->tenant_id);
+            $this->assertSame($shell->id, TenantActivity::query()->findOrFail($entry->id)->tenant_id);
         });
         $this->app->make(ActivityBuffer::class)->flush();
     }
@@ -471,21 +491,27 @@ class ActivityLogTenancyTest extends TestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $buffer = $this->app->make(ActivityBuffer::class);
 
-        // Direct ActivityBuffer::add() rejects missing tenant, archived tenant, and foreign-stamped tenant_id.
+        // Direct ActivityBuffer::add() rejects the stock model, missing tenant, archived tenant, and foreign-stamped tenant_id.
         $this->assertThrows(
-            static fn () => $buffer->add((new Activity)->forceFill(['log_name' => 'default', 'description' => 'missing'])),
+            static fn () => $buffer->add((new Activity)->forceFill(['log_name' => 'default', 'description' => 'unowned'])),
+            MisconfigurationException::class,
+            TenantActivity::class,
+        );
+
+        $this->assertThrows(
+            static fn () => $buffer->add((new TenantActivity)->forceFill(['log_name' => 'default', 'description' => 'missing'])),
             TenantContextMissingException::class,
         );
 
         $tenancy->setTenant($archived);
         $this->assertThrows(
-            static fn () => $buffer->add((new Activity)->forceFill(['log_name' => 'default', 'description' => 'archived'])),
+            static fn () => $buffer->add((new TenantActivity)->forceFill(['log_name' => 'default', 'description' => 'archived'])),
             TenantArchivedException::class,
         );
 
         $tenancy->setTenant($tenantA);
         $this->assertThrows(
-            static fn () => $buffer->add((new Activity)->forceFill([
+            static fn () => $buffer->add((new TenantActivity)->forceFill([
                 'log_name' => 'default',
                 'description' => 'foreign',
                 'tenant_id' => $tenantB->id,
@@ -535,13 +561,13 @@ class ActivityLogTenancyTest extends TestCase
         $this->assertFalse($tenancy->isBypassed());
 
         $tenancy->setTenant($tenantA);
-        $this->assertSame(['a-1', 'a-2'], Activity::query()->orderBy('id')->pluck('description')->all());
+        $this->assertSame(['a-1', 'a-2'], TenantActivity::query()->orderBy('id')->pluck('description')->all());
         $tenancy->setTenant($tenantB);
-        $this->assertSame(['b-1'], Activity::query()->pluck('description')->all());
+        $this->assertSame(['b-1'], TenantActivity::query()->pluck('description')->all());
         $tenancy->forgetTenant();
         $this->assertSame(
             ['landlord-1'],
-            $tenancy->forLandlord(static fn (): array => Activity::query()->pluck('description')->all()),
+            $tenancy->forLandlord(static fn (): array => TenantActivity::query()->pluck('description')->all()),
         );
 
         // Deferred batch rejects atomically if an owner is purge-fenced before flush (neither A nor B persists).
@@ -626,7 +652,7 @@ class ActivityLogTenancyTest extends TestCase
 
         $this->app->make(TenancyIntegration::class)->withinOwnerTransaction(
             $readFallbackConnection,
-            Activity::class,
+            TenantActivity::class,
             [$tenant->id],
             function () use ($externalPdo, $tenant): void {
                 $statement = $externalPdo->prepare('UPDATE tenants SET name = ? WHERE id = ?');
@@ -992,8 +1018,7 @@ class ActivityLogTenancyTest extends TestCase
             providers: $providers,
             callback: function (Application $isolatedApp) use ($hasEarlyConsumer): void {
                 $this->assertSame($hasEarlyConsumer, EarlyActivityLogConsumerProvider::$bootQueryRejected);
-                $this->assertFalse((new Activity)->getIncrementing());
-                $this->assertSame('string', (new Activity)->getKeyType());
+                $this->assertSame(TenantActivity::class, $isolatedApp->make(ActivityLogConfiguration::class)->activityModel());
                 $this->assertInstanceOf(
                     TenantCleanActivityLogAction::class,
                     $isolatedApp->make(ActivityLogConfiguration::class)->cleanActivityLogAction(),
@@ -1001,12 +1026,11 @@ class ActivityLogTenancyTest extends TestCase
             },
         );
 
-        // Independent app without Tenancy keeps stock auto-increment integer Activity and stock clean action.
+        // Independent app without Tenancy keeps the stock Activity with its integer key and the stock clean action.
         $this->withIsolatedApplication(
             providers: [ActivityLogServiceProvider::class],
             callback: function (Application $isolatedApp): void {
-                $this->assertTrue((new Activity)->getIncrementing());
-                $this->assertSame('int', (new Activity)->getKeyType());
+                $this->assertSame(Activity::class, $isolatedApp->make(ActivityLogConfiguration::class)->activityModel());
                 $this->assertSame(
                     CleanActivityLogAction::class,
                     $isolatedApp->make(ActivityLogConfiguration::class)->cleanActivityLogAction()::class,
@@ -1035,7 +1059,7 @@ class ActivityLogTenancyTest extends TestCase
         ], false];
     }
 
-    public function testSettledTableOwnershipCacheSkipsRepeatedLookupsAndHonorsInstanceOverridesAndIsolatedApps(): void
+    public function testSettledTableOwnershipCacheSkipsRepeatedLookupsAndHonorsInstanceTables(): void
     {
         $countingRegistrar = new class($this->app->make('config')) extends TenantTablePolicyRegistrar {
             public int $declaresGlobalCalls = 0;
@@ -1050,37 +1074,15 @@ class ActivityLogTenancyTest extends TestCase
 
         $this->app->instance(TenantTablePolicyRegistrar::class, $countingRegistrar);
         $this->app->forgetInstance(TenancyIntegration::class);
-        $this->app->forgetInstance(ActivityLogConfiguration::class);
+        $integration = $this->app->make(TenancyIntegration::class);
 
-        $preWarmNonIncrementing = (new Activity)->setIncrementing(false);
-        $this->assertFalse($preWarmNonIncrementing->usesUniqueIds());
-        $this->assertSame(0, $countingRegistrar->declaresGlobalCalls);
-
-        $first = new Activity(['log_name' => 'default', 'description' => 'one']);
-        $second = new Activity(['log_name' => 'default', 'description' => 'two']);
-
-        $this->assertFalse($first->getIncrementing());
-        $this->assertSame('string', $first->getKeyType());
-        $this->assertSame('one', $first->description);
-        $this->assertSame('two', $second->description);
-        $this->assertFalse($second->getIncrementing());
+        $this->assertTrue($integration->ownsModel(new TenantActivity));
+        $this->assertTrue($integration->ownsModel(new TenantActivity));
         $this->assertSame(1, $countingRegistrar->declaresGlobalCalls);
 
-        $this->assertFalse((new Activity)->setIncrementing(false)->usesUniqueIds());
-        $this->assertFalse((new Activity)->setKeyType('string')->usesUniqueIds());
-
         $countingRegistrar->registerGlobal('test-custom-global', 'custom_global_activities');
-        $this->assertTrue((new Activity)->setTable('custom_global_activities')->getIncrementing());
-        $this->assertFalse((new Activity)->getIncrementing());
-
-        $this->withIsolatedApplication(
-            providers: [ActivityLogServiceProvider::class],
-            callback: function (): void {
-                $this->assertTrue((new Activity)->getIncrementing());
-            },
-        );
-
-        $this->assertFalse((new Activity)->getIncrementing());
+        $this->assertFalse($integration->ownsModel((new TenantActivity)->setTable('custom_global_activities')));
+        $this->assertTrue($integration->ownsModel(new TenantActivity));
     }
 
     #[WithMigration('cache')]
@@ -1182,7 +1184,7 @@ class ActivityLogTenancyTest extends TestCase
             $this->assertSame([$customerNotificationId], $user->notifications()->pluck('id')->all());
             $this->assertSame(['welcome-acme'], $user->notifications()->get()->pluck('data.message')->all());
 
-            $restoredActivity = Activity::query()->firstOrFail();
+            $restoredActivity = TenantActivity::query()->firstOrFail();
             $this->assertSame($customerActivity?->id, $restoredActivity->id);
             $this->assertSame('customer-action', $restoredActivity->description);
             $this->assertSame(ActivityTenancyUuidUser::class, $restoredActivity->causer_type);
@@ -1354,25 +1356,57 @@ class ActivityTenancyArticle extends Model
     }
 }
 
-class CustomTenantActivity extends Activity
+class CustomTenantActivity extends TenantActivity
 {
 }
 
+#[UseColumns(TenantActivityColumns::class)]
 class ExplicitScopedTenantActivity extends Activity
 {
     use TenantScoped;
 }
 
-class UlidTenantActivity extends Activity
+#[UseColumns(UlidTenantActivityColumns::class)]
+class UlidTenantActivity extends TenantActivity
 {
-    use HasUlids;
 }
 
-class CustomKeyTenantActivity extends Activity
+class UlidTenantActivityColumns extends Columns
 {
-    protected string $keyType = 'string';
+    use SharedActivityColumns;
 
-    public bool $incrementing = false;
+    #[PrimaryKey]
+    #[Ulid]
+    public string $id;
+
+    public string $tenant_id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
+}
+
+#[UseColumns(CustomKeyTenantActivityColumns::class)]
+class CustomKeyTenantActivity extends TenantActivity
+{
+}
+
+class CustomKeyTenantActivityColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public string $id;
+
+    public string $tenant_id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
 }
 
 class GlobalCustomTableActivity extends Activity
@@ -1380,26 +1414,34 @@ class GlobalCustomTableActivity extends Activity
     protected ?string $table = 'global_custom_activities';
 }
 
-class PropertyKeyTypeIntegerTenantActivity extends Activity
+#[UseColumns(IntegerKeyTenantActivityColumns::class)]
+class IntegerKeyTenantActivity extends TenantActivity
 {
     protected ?string $table = 'integer_tenant_activities';
-
-    protected string $keyType = 'int';
 }
 
-class PropertyIncrementingIntegerTenantActivity extends Activity
+class IntegerKeyTenantActivityColumns extends Columns
 {
-    protected ?string $table = 'integer_tenant_activities';
+    use SharedActivityColumns;
 
-    public bool $incrementing = true;
+    #[PrimaryKey]
+    public int $id;
+
+    public string $tenant_id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
 }
 
-class ExplicitWriteRoleActivity extends Activity
+class ExplicitWriteRoleActivity extends TenantActivity
 {
     protected string|UnitEnum|null $connection = 'tenancy_write_role::write';
 }
 
-class CustomDateFormatActivity extends Activity
+class CustomDateFormatActivity extends TenantActivity
 {
     protected string|UnitEnum|null $connection = 'activity_wal';
 
@@ -1407,6 +1449,8 @@ class CustomDateFormatActivity extends Activity
 
     protected static function booted(): void
     {
+        parent::booted();
+
         static::addGlobalScope('newest_projection', static function (EloquentBuilder $builder): void {
             $builder->select(['id', 'description'])->orderByDesc('created_at');
         });
@@ -1421,7 +1465,7 @@ class InvalidCustomActivityBuilder extends EloquentBuilder
 }
 
 #[UseEloquentBuilder(InvalidCustomActivityBuilder::class)]
-class InvalidBuilderTenantActivity extends Activity
+class InvalidBuilderTenantActivity extends TenantActivity
 {
 }
 
@@ -1469,7 +1513,7 @@ class EarlyActivityLogConsumerProvider extends ServiceProvider
     public function boot(): void
     {
         try {
-            Activity::query()->get();
+            TenantActivity::query()->get();
         } catch (TenantContextMissingException) {
             self::$bootQueryRejected = true;
         }
@@ -1485,7 +1529,7 @@ class EarlyActivityObserverProvider extends ServiceProvider
     public function boot(): void
     {
         Activity::observe(NoopActivityObserver::class);
-        (new Activity)->getIncrementing();
+        $this->app->make(ActivityLogConfiguration::class)->activityModel();
     }
 }
 
@@ -1501,8 +1545,8 @@ class LateBootedGlobalActivityRegistrarProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        $this->app->booted(static function (): void {
-            (new Activity)->getIncrementing();
+        $this->app->booted(function (): void {
+            $this->app->make(ActivityLogConfiguration::class)->activityModel();
         });
 
         $this->app->booted(function (): void {

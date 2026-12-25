@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ActivityLog\Support;
 
+use Carbon\CarbonImmutable as BaseCarbonImmutable;
 use Exception;
 use Hypervel\ActivityLog\Actions\LogActivityAction;
 use Hypervel\ActivityLog\Exceptions\CouldNotLogActivity;
@@ -11,9 +12,15 @@ use Hypervel\ActivityLog\Exceptions\InvalidConfiguration;
 use Hypervel\ActivityLog\Facades\ActivityLog as ActivityFacade;
 use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\ActivityLog\Models\Concerns\LogsActivity;
+use Hypervel\ActivityLog\Models\Concerns\SharedActivityColumns;
 use Hypervel\ActivityLog\Support\ActivityLogger;
 use Hypervel\ActivityLog\Support\CauserResolver;
 use Hypervel\ActivityLog\Support\LogOptions;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\CarbonImmutable;
@@ -29,8 +36,6 @@ use Hypervel\Tests\ActivityLog\TestCase;
 use InvalidArgumentException;
 use RuntimeException;
 use stdClass;
-
-use function array_replace;
 
 class ActivityLoggerTest extends TestCase
 {
@@ -209,7 +214,7 @@ class ActivityLoggerTest extends TestCase
         $this->assertSame($user->getKey(), $activity->causer()->getResults()?->getKey());
     }
 
-    public function testPreassignedCauserAndArrayPropertiesOnACustomActivity(): void
+    public function testPreassignedCauserOnACustomActivity(): void
     {
         $user = User::query()->findOrFail(2);
         Auth::login($user);
@@ -882,30 +887,66 @@ class ActivityLoggerTest extends TestCase
     }
 }
 
+#[UseColumns(ActivityWithDefaultCauserColumns::class)]
 class ActivityWithDefaultCauser extends Activity
 {
-    protected ?string $table = 'activity_log';
-
-    protected array $attributes = ['causer_type' => User::class, 'causer_id' => 1];
-
-    protected function casts(): array
-    {
-        return array_replace(parent::casts(), ['properties' => 'array']);
-    }
 }
 
+class ActivityWithDefaultCauserColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public ?string $log_name;
+
+    public string $description;
+
+    public ?string $subject_type;
+
+    public int|string|null $subject_id;
+
+    public ?string $event;
+
+    public ?string $causer_type = User::class;
+
+    public int|string|null $causer_id = 1;
+
+    public ?Collection $attribute_changes;
+
+    public ?Collection $properties;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?BaseCarbonImmutable $updated_at;
+}
+
+#[UseColumns(LoggerActivityWithRenamedCreatedAtColumns::class)]
 class LoggerActivityWithRenamedCreatedAt extends Activity
 {
-    public const ?string CREATED_AT = 'logged_at';
-
-    public const ?string UPDATED_AT = null;
 }
 
+class LoggerActivityWithRenamedCreatedAtColumns extends Columns
+{
+    use SharedActivityColumns;
+
+    #[PrimaryKey]
+    public int $id;
+
+    #[CreatedAt]
+    public ?BaseCarbonImmutable $logged_at;
+}
+
+#[UseColumns(LoggerActivityWithoutCreatedAtColumnColumns::class)]
 class LoggerActivityWithoutCreatedAtColumn extends Activity
 {
-    public const ?string CREATED_AT = null;
+}
 
-    public const ?string UPDATED_AT = null;
+class LoggerActivityWithoutCreatedAtColumnColumns extends Columns
+{
+    use SharedActivityColumns;
 
-    public bool $timestamps = false;
+    #[PrimaryKey]
+    public int $id;
 }

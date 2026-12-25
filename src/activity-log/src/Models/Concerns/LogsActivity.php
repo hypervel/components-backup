@@ -14,9 +14,9 @@ use Hypervel\ActivityLog\Support\ActivityLogStatus;
 use Hypervel\ActivityLog\Support\ChangeDetector;
 use Hypervel\ActivityLog\Support\LogOptions;
 use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphMany;
-use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
 use UnitEnum;
@@ -70,6 +70,7 @@ trait LogsActivity
     /**
      * Boot the activity logging concern.
      */
+    #[Boot]
     protected static function bootLogsActivity(): void
     {
         static::eventsToBeRecorded()->each(function (string $eventName): void {
@@ -183,7 +184,7 @@ trait LogsActivity
             ActivityEvent::Deleted->value,
         ]);
 
-        if (collect(class_uses_recursive(static::class))->contains(SoftDeletes::class)) {
+        if (static::isSoftDeletable()) {
             $events->push(ActivityEvent::Restored->value);
         }
 

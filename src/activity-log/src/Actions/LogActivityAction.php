@@ -80,7 +80,8 @@ class LogActivityAction
      */
     protected function resolveDescription(ActivityContract&Model $activity, string $description): string
     {
-        $activityDescription = $activity->getAttribute('description');
+        // The description is not set before the first log call, and reading an unset declared column throws.
+        $activityDescription = $activity->description ?? null;
 
         return $this->replacePlaceholders(
             $activityDescription === null ? $description : (string) $activityDescription,

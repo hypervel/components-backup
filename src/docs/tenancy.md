@@ -1333,8 +1333,9 @@ $platformNotifications = $tenancy->forLandlord(
 To customize database notification storage:
 
 - **Custom tenant notification model:** Call `DatabaseNotification::useModel(AppNotification::class)`
-  during application boot. Models targeting a non-global table must use
-  `TenantScoped` (or extend `TenantNotification`).
+  during application boot. A model that targets a non-global table should
+  extend `TenantNotification`, which declares the `tenant_id` column and the
+  tenant-aware query builder.
 - **Independent global inbox:** Override `routeNotificationForDatabase()` on the
   notifiable model to deliver to a separate global notification model and table,
   and read from the matching custom relation (`routeNotificationForDatabase()`
@@ -3398,17 +3399,19 @@ global, activity records are tenant-owned automatically:
 - **Migration and UUID keys:** Publishing and running the stock Activity Log
   migration creates a UUID primary key, a non-null `tenant_id` foreign key
   referencing `tenants`, and a `(tenant_id, created_at, id)` index alongside the
-  stock retention indexes. The built-in `Activity` model (and subclasses that do
-  not define their own key strategy) automatically generates UUIDv7 primary keys
-  for both immediate and buffered writes.
+  stock retention indexes. The package stores these records with its
+  `TenantActivity` model, which generates UUIDv7 primary keys for both immediate
+  and buffered writes. The stock `Activity` model declares the global table's
+  incrementing key, so querying a tenant-owned table through it throws. To use
+  your own activity model, extend `TenantActivity`.
 - **Scoping and lifecycle guards:** `activity()`, `LogsActivity`,
-  `CausesActivity`, `Activity::query()`, and direct saves
+  `CausesActivity`, `TenantActivity::query()`, and direct saves
   automatically stamp and filter by the current tenant and reject writes on
   archived tenants and import shells while allowing reads. `activity()` and
   `ActivityBuffer` always require a current tenant, even inside central
-  `Tenancy::withoutTenantScope()`, whereas direct `Activity::query()` and model
-  saves follow `TenantScope` and `TenantScopedObserver` and honor an explicit
-  bypass. If you switch tenants in memory on an already-loaded shared subject or
+  `Tenancy::withoutTenantScope()`, whereas direct `TenantActivity::query()` and
+  model saves follow `TenantScope` and `TenantScopedObserver` and honor an
+  explicit bypass. If you switch tenants in memory on an already-loaded shared subject or
   causer, call `unsetRelations()` before reusing cached relation properties.
 - **Operator audit records:** Log platform-level audit events (such as tenant
   archival or purge records) inside `$tenancy->forLandlord(...)` so purging a

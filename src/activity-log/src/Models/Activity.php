@@ -5,57 +5,39 @@ declare(strict_types=1);
 namespace Hypervel\ActivityLog\Models;
 
 use BackedEnum;
-use Carbon\CarbonInterface;
 use Hypervel\ActivityLog\Contracts\Activity as ActivityContract;
 use Hypervel\ActivityLog\Enums\ActivityEvent;
-use Hypervel\ActivityLog\Models\Concerns\HasActivityTenancy;
+use Hypervel\ActivityLog\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\ActivityLog\Support\ActivityLogConfiguration;
 use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Attributes\Scope;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\SoftDeletingScope;
 use Hypervel\Support\Arr;
-use Hypervel\Support\Collection;
+use Hypervel\Tenancy\TenancyManager;
 
 use function is_array;
 
-/**
- * @property int|string $id
- * @property null|string $log_name
- * @property string $description
- * @property null|string $subject_type
- * @property null|int|string $subject_id
- * @property null|string $causer_type
- * @property null|int|string $causer_id
- * @property null|string $event
- * @property null|Collection<string, mixed> $attribute_changes
- * @property null|Collection<string, mixed> $properties
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
- * @property-read null|Model $causer
- * @property-read null|Model $subject
- */
+#[UseColumns(ActivityColumns::class)]
 class Activity extends Model implements ActivityContract
 {
-    use HasActivityTenancy;
-
     protected ?string $table = 'activity_log';
 
-    protected array $guarded = [];
-
     /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+     * Perform any actions required after the model boots.
      */
-    protected function casts(): array
+    protected static function booted(): void
     {
-        return [
-            'attribute_changes' => 'collection',
-            'properties' => 'collection',
-        ];
+        $container = Container::getInstance();
+
+        // This model has no owner column. Under tenancy the tenant variant is the model of a table
+        // tenancy owns, and this one fails there instead of reading or writing across tenants.
+        if ($container->bound(TenancyManager::class)) {
+            $container->make(TenancyIntegration::class)->guardUnscopedModel(static::class);
+        }
     }
 
     /**
@@ -65,7 +47,7 @@ class Activity extends Model implements ActivityContract
      */
     public function subject(): MorphTo
     {
-        $relation = $this->morphTo();
+        $relation = $this->morphTo('subject', 'subject_type', 'subject_id');
 
         if (Container::getInstance()
             ->make(ActivityLogConfiguration::class)
@@ -83,7 +65,7 @@ class Activity extends Model implements ActivityContract
      */
     public function causer(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo('causer', 'causer_type', 'causer_id');
     }
 
     /**

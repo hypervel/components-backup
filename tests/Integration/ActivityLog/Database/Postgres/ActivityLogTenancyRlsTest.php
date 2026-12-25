@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\ActivityLog\Database\Postgres;
 
 use Hypervel\ActivityLog\ActivityLogServiceProvider;
-use Hypervel\ActivityLog\Models\Activity;
+use Hypervel\ActivityLog\Integrations\Tenancy\Models\TenantActivity;
 use Hypervel\ActivityLog\Support\ActivityBuffer;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Migrations\Migration;
@@ -161,13 +161,13 @@ class ActivityLogTenancyRlsTest extends TestCase
                 $this->assertRlsRejectsUnscopedQuery(static fn (): int => DB::table('activity_log')->count());
 
                 $tenancy->forTenant($tenantA, function (): void {
-                    $this->assertSame(['a-1', 'a-2', 'a-3'], Activity::query()->orderBy('id')->pluck('description')->all());
+                    $this->assertSame(['a-1', 'a-2', 'a-3'], TenantActivity::query()->orderBy('id')->pluck('description')->all());
                 });
                 $tenancy->forTenant($tenantB, function (): void {
-                    $this->assertSame(['b-1'], Activity::query()->pluck('description')->all());
+                    $this->assertSame(['b-1'], TenantActivity::query()->pluck('description')->all());
                 });
                 $tenancy->forLandlord(function (): void {
-                    $this->assertSame(['landlord-1'], Activity::query()->pluck('description')->all());
+                    $this->assertSame(['landlord-1'], TenantActivity::query()->pluck('description')->all());
                 });
 
                 // Deferred batch fails atomically when an owner is purge-fenced before flush.
@@ -187,7 +187,7 @@ class ActivityLogTenancyRlsTest extends TestCase
                 );
 
                 $tenancy->forTenant($tenantB, function (): void {
-                    $this->assertSame(['b-1'], Activity::query()->pluck('description')->all());
+                    $this->assertSame(['b-1'], TenantActivity::query()->pluck('description')->all());
                 });
             },
             globalTables: ['activity_rls_audit'],

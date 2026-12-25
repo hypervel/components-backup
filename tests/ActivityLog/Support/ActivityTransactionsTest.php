@@ -236,7 +236,7 @@ class ActivityTransactionsTest extends TestCase
             ->withChanges(['attributes' => ['name' => 'original']])->log('original');
         $activity->description = 'mutated';
         $activity->properties = $activity->properties->put('source', 'mutated');
-        $activity->attribute_changes = ['attributes' => ['name' => 'mutated']];
+        $activity->attribute_changes = collect(['attributes' => ['name' => 'mutated']]);
         $this->travel(1)->minute();
         DB::commit();
         ActivityBuffer::finalizeCurrent();

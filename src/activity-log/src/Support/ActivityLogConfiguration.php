@@ -8,8 +8,10 @@ use Hypervel\ActivityLog\Actions\CleanActivityLogAction;
 use Hypervel\ActivityLog\Actions\LogActivityAction;
 use Hypervel\ActivityLog\Contracts\Activity as ActivityContract;
 use Hypervel\ActivityLog\Exceptions\InvalidConfiguration;
+use Hypervel\ActivityLog\Integrations\Tenancy\Models\TenantActivity;
 use Hypervel\ActivityLog\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\ActivityLog\Integrations\Tenancy\TenantCleanActivityLogAction;
+use Hypervel\ActivityLog\Models\Activity;
 use Hypervel\Contracts\Config\Repository;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Database\Eloquent\Model;
@@ -34,6 +36,8 @@ class ActivityLogConfiguration
     protected ?string $cleanActivityLogActionClass = null;
 
     protected ?TenancyIntegration $tenancyIntegration = null;
+
+    protected ?Activity $stockActivity = null;
 
     public function __construct(
         protected Repository $config,
@@ -62,25 +66,34 @@ class ActivityLogConfiguration
      */
     public function activityModel(): string
     {
-        if ($this->activityModelClass !== null) {
-            return $this->activityModelClass;
+        if ($this->activityModelClass === null) {
+            $className = $this->config->string('activity-log.activity_model');
+
+            if (! is_a($className, ActivityContract::class, true)
+                || ! is_a($className, Model::class, true)) {
+                throw InvalidConfiguration::modelIsNotValid($className);
+            }
+
+            $reflection = new ReflectionClass($className);
+
+            if (! $reflection->isInstantiable()
+                || ($reflection->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0) {
+                throw InvalidConfiguration::modelIsNotValid($className);
+            }
+
+            $this->activityModelClass = $className;
         }
 
-        $className = $this->config->string('activity-log.activity_model');
-
-        if (! is_a($className, ActivityContract::class, true)
-            || ! is_a($className, Model::class, true)) {
-            throw InvalidConfiguration::modelIsNotValid($className);
+        // The stock model has an integer key and no owner column, so a table tenancy owns gets the
+        // tenant variant. This is asked on every call: a table can still be declared global, and
+        // tenancy bound, after the configured class was first read.
+        if ($this->activityModelClass === Activity::class
+            // @phpstan-ignore hypervel.workerSharedState (the kept model holds no request state: it only names the stock table)
+            && $this->tenancyIntegration()?->ownsModel($this->stockActivity ??= new Activity)) {
+            return TenantActivity::class;
         }
 
-        $reflection = new ReflectionClass($className);
-
-        if (! $reflection->isInstantiable()
-            || ($reflection->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0) {
-            throw InvalidConfiguration::modelIsNotValid($className);
-        }
-
-        return $this->activityModelClass = $className;
+        return $this->activityModelClass;
     }
 
     /**
