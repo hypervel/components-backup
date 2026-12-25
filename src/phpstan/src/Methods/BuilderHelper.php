@@ -190,10 +190,11 @@ class BuilderHelper
         $method = $modelReflection->getNativeMethod('newEloquentBuilder');
         [$builderClassName, $attributedClass] = $this->findUseEloquentBuilder($modelReflection);
 
-        // Like Model::newEloquentBuilder(), ignore a class that is not an Eloquent builder subclass.
+        // The model rejects a class that is not an Eloquent builder when it boots, which ModelDeclarationRule
+        // reports. Such a model is typed with the base builder.
         $builderReflection = $builderClassName !== null
             && $this->reflectionProvider->hasClass($builderClassName)
-            && $this->reflectionProvider->getClass($builderClassName)->isSubclassOfClass($this->reflectionProvider->getClass(EloquentBuilder::class))
+            && $this->reflectionProvider->getClass($builderClassName)->is(EloquentBuilder::class)
                 ? $this->reflectionProvider->getClass($builderClassName)
                 : null;
 

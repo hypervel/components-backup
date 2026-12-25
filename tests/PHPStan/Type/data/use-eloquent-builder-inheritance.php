@@ -105,7 +105,7 @@ class NestedTraitModel extends Model
     use UsesHasBaseBuilder;
 }
 
-/** Hypervel ignores a class that is not an Eloquent builder. */
+/** The model rejects a class that is not an Eloquent builder when it boots, and is typed with the base builder. */
 #[UseEloquentBuilder(Model::class)]
 abstract class InvalidBuilderParent extends Model
 {

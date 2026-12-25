@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\Contracts\Database\ModelIdentifier;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Routing\Registrar;
 use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
@@ -185,6 +186,7 @@ class RemovedMethodRule implements Rule
         [[Relation::class], ['chaperone'], "Use inverse() with the name of the inverse relationship, as in inverse('post')."],
         [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
         [[Relation::class], ['rawupdate'], 'Use withoutGlobalScopes()->update().'],
+        [[ModelIdentifier::class], ['usemorphmap'], 'A queued model always stores its class name. Use class_alias() for a model class that moves while jobs are queued.'],
         [[Relation::class], ['buildmorphmapfrommodels'], "Give each model its alias in Relation::morphMap(), as in ['post' => Post::class]."],
         [[Factory::class], ['times'], 'Use count().'],
         [[Factory::class], ['lazy'], 'Write the closure, as in fn () => $factory->create().'],
