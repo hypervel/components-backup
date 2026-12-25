@@ -27,6 +27,7 @@ use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\StrCache;
 
 use function array_key_exists;
+use function array_keys;
 use function array_pop;
 use function array_replace_recursive;
 use function array_search;
@@ -1087,7 +1088,9 @@ trait HasRelationships
      */
     public function getTouchedRelations(): array
     {
-        return $this->touches;
+        return (static::$columnMaps[static::class] ?? false)
+            ? array_keys(static::modelMethods()->touches)
+            : $this->touches;
     }
 
     /**
@@ -1098,6 +1101,8 @@ trait HasRelationships
      */
     public function setTouchedRelations(array $touches): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Put #[Touches] on each relation method.');
+
         $this->touches = $touches;
 
         return $this;

@@ -32,12 +32,11 @@ use Hypervel\Database\Eloquent\Casts\AsEnumCollection;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
-use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
-use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\InvalidCastException;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\ModelMethods;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SerializationPass;
 use Hypervel\Database\Eloquent\SerializationPlan;
@@ -65,7 +64,6 @@ use LogicException;
 use ReflectionClass;
 use ReflectionClassConstant;
 use ReflectionMethod;
-use ReflectionNamedType;
 use ReflectionProperty;
 use RuntimeException;
 use SensitiveParameter;
@@ -419,6 +417,13 @@ trait HasAttributes
     protected static array $fillableNames = [];
 
     /**
+     * The accessors each model class that declares its columns adds to its array form.
+     *
+     * @var array<class-string, list<string>>
+     */
+    protected static array $appendedNames = [];
+
+    /**
      * The built-in conversion of each declared column a model class reads without an accessor.
      *
      * @var array<class-string, array<string, int>>
@@ -637,11 +642,21 @@ trait HasAttributes
 
         if ($map === null) {
             $columns = static::resolveClassAttribute(UseColumns::class, 'class');
-            $map = $columns === null ? false : ColumnMap::fromClass($columns);
+            $methods = static::modelMethods();
 
-            if ($map !== false) {
+            if ($columns === null) {
+                self::ensureMethodsNeedNoColumns($methods);
+                $map = false;
+            } else {
+                $map = ColumnMap::fromClass($columns);
                 self::ensureModelSuitsDeclaredColumns($map, $columns);
-                static::$fillableNames[static::class] = $map->fillable + self::fillableMethodNames($map, $columns);
+                self::ensureDefaultsHaveNoAccessor($methods, $map, $columns);
+
+                $fillable = self::markedAttributeNames($methods->fillable, 'Fillable', "Mark the column on [{$columns}] instead.", $map);
+                $appended = self::markedAttributeNames($methods->appended, 'Appended', 'A column is in the array form already, so give the accessor a name of its own.', $map);
+
+                static::$fillableNames[static::class] = $map->fillable + array_fill_keys($fillable, true);
+                static::$appendedNames[static::class] = $appended;
             }
 
             static::$columnMaps[static::class] = $map;
@@ -695,6 +710,8 @@ trait HasAttributes
             'timestamps' => "Mark the columns with #[CreatedAt] and #[UpdatedAt] on [{$columns}] instead. A model that marks neither has no timestamps.",
             'attributes' => "Give each column its default value on [{$columns}] instead, as in [public int \$votes = 0;].",
             'usesUniqueIds' => "Mark each column with #[Uuid] or #[Ulid] on [{$columns}] instead.",
+            'appends' => 'Put #[Appended] on each accessor method instead.',
+            'touches' => 'Put #[Touches] on each relation method instead.',
         ] as $property => $replacement) {
             $declarer = (new ReflectionProperty($class, $property))->getDeclaringClass()->getName();
 
@@ -740,10 +757,9 @@ trait HasAttributes
 
         if ($softDeletes && $map->deletedAt === null) {
             throw new LogicException(sprintf(
-                'The model [%s] uses soft deletes, so [%s] must mark a column with #[DeletedAt]. Use the [%s] trait there.',
+                'The model [%s] uses soft deletes, so [%s] must mark a column with #[DeletedAt].',
                 $class,
                 $columns,
-                SoftDeleteColumns::class,
             ));
         }
 
@@ -759,59 +775,99 @@ trait HasAttributes
     }
 
     /**
-     * Get the names the model's #[Fillable] accessor methods add to its fillable columns, as keys.
-     *
-     * Only the declarations are read. Whether an accessor has a setter is known once it is called,
-     * so that is checked when the name is first written.
-     *
-     * @param class-string $columns
-     * @return array<string, true>
+     * Ensure a model that declares no columns marks none of its methods with what only declared columns read.
      *
      * @throws LogicException
      */
-    private static function fillableMethodNames(ColumnMap $map, string $columns): array
+    private static function ensureMethodsNeedNoColumns(ModelMethods $methods): void
+    {
+        foreach (['Fillable' => $methods->fillable, 'Appended' => $methods->appended, 'Touches' => array_keys($methods->touches)] as $marker => $marked) {
+            if ($marked !== []) {
+                throw new LogicException(sprintf(
+                    'The #[%s] method [%s::%s()] is only read on a model that declares its columns. Add #[UseColumns] to the model.',
+                    $marker,
+                    static::class,
+                    $marked[0],
+                ));
+            }
+        }
+    }
+
+    /**
+     * Ensure no column with a default value has an accessor method.
+     *
+     * Whether an accessor has a setter is known once it is called, so any accessor is rejected.
+     *
+     * @param class-string $columns
+     *
+     * @throws LogicException
+     */
+    private static function ensureDefaultsHaveNoAccessor(ModelMethods $methods, ColumnMap $map, string $columns): void
+    {
+        foreach (array_keys($methods->accessors) as $method) {
+            $column = self::columnOfAccessor($map, $method);
+
+            if ($column !== null && array_key_exists($column, $map->defaults)) {
+                throw new LogicException(sprintf(
+                    'The column [%s] on [%s] cannot have a default value: [%s::%s()] is its accessor, and a default is stored as written, without the accessor\'s setter. Set it in a creating hook.',
+                    $column,
+                    $columns,
+                    static::class,
+                    $method,
+                ));
+            }
+        }
+    }
+
+    /**
+     * Get the attribute names of the accessor methods that carry a marker.
+     *
+     * Only the declarations are read. Whether an accessor has a getter or a setter is known once it
+     * is called, so that is checked when the name is first used.
+     *
+     * @param list<string> $methods
+     * @return list<string>
+     *
+     * @throws LogicException
+     */
+    private static function markedAttributeNames(array $methods, string $marker, string $replacement, ColumnMap $map): array
     {
         $names = [];
 
-        foreach ((new ReflectionClass(static::class))->getMethods() as $method) {
-            // The base model's own methods carry no marker, and they are most of the list.
-            if ($method->class === self::class || $method->getAttributes(Fillable::class) === []) {
-                continue;
-            }
-
-            $returnType = $method->getReturnType();
-
-            if ($method->isStatic()
-                || $method->isPrivate()
-                || $method->getNumberOfRequiredParameters() > 0
-                || ! $returnType instanceof ReflectionNamedType
-                || $returnType->allowsNull()
-                || $returnType->getName() !== Attribute::class) {
+        foreach ($methods as $method) {
+            if (($column = self::columnOfAccessor($map, $method)) !== null) {
                 throw new LogicException(sprintf(
-                    'The #[Fillable] method [%s::%s()] must be a public or protected instance method without required parameters that returns [%s].',
+                    'The #[%s] method [%s::%s()] names the column [%s]. %s',
+                    $marker,
                     static::class,
-                    $method->name,
-                    Attribute::class,
+                    $method,
+                    $column,
+                    $replacement,
                 ));
             }
 
             // The same spelling the accessor is found under.
-            $name = lcfirst(static::$snakeAttributes ? StrCache::snake($method->name) : $method->name);
-
-            if (isset($map->kinds[$name])) {
-                throw new LogicException(sprintf(
-                    'The #[Fillable] method [%s::%s()] names the column [%s]. Mark the column on [%s] instead.',
-                    static::class,
-                    $method->name,
-                    $name,
-                    $columns,
-                ));
-            }
-
-            $names[$name] = true;
+            $names[] = lcfirst(static::$snakeAttributes ? StrCache::snake($method) : $method);
         }
 
         return $names;
+    }
+
+    /**
+     * Get the declared column an accessor method serves, if there is one.
+     *
+     * A column is read through the method named in camel case after it, so [firstName()] serves
+     * both a column of that name and [first_name].
+     */
+    private static function columnOfAccessor(ColumnMap $map, string $method): ?string
+    {
+        if (isset($map->kinds[$method])) {
+            return $method;
+        }
+
+        $snake = StrCache::snake($method);
+
+        return isset($map->kinds[$snake]) ? $snake : null;
     }
 
     /**
@@ -1289,7 +1345,7 @@ trait HasAttributes
 
         // The appended accessors that are not left out, as getArrayableAppends() gives them.
         // Known difference: a name listed twice runs its accessor twice, where that method lists it once.
-        foreach ($this->appends as $key) {
+        foreach (static::$appendedNames[static::class] ?? $this->appends as $key) {
             if (! isset($hidden[$key])) {
                 $attributes[$key] = $this->mutateAttributeForArray($key, $this->getAttributeFromArray($key));
             }
@@ -1714,13 +1770,13 @@ trait HasAttributes
      */
     protected function getArrayableAppends(): array
     {
-        if (! count($this->appends)) {
+        $appends = static::$appendedNames[static::class] ?? $this->appends;
+
+        if ($appends === []) {
             return [];
         }
 
-        return $this->getArrayableItems(
-            array_combine($this->appends, $this->appends)
-        );
+        return $this->getArrayableItems(array_combine($appends, $appends));
     }
 
     /**
@@ -2229,12 +2285,11 @@ trait HasAttributes
             return $this->rememberAttributeMutator(static::$attributeMutatorCache, $key, false);
         }
 
-        $returnType = (new ReflectionMethod($this, $method))->getReturnType();
-
+        // PHP finds a method in any letter case, and the class's accessors are listed by the name each declares.
         return $this->rememberAttributeMutator(
             static::$attributeMutatorCache,
             $key,
-            $returnType instanceof ReflectionNamedType && $returnType->getName() === Attribute::class
+            isset(static::modelMethods()->accessors[(new ReflectionMethod($this, $method))->name])
         );
     }
 
@@ -2955,13 +3010,10 @@ trait HasAttributes
             return $this->rememberAttributeMutator(static::$setAttributeMutatorCache, $key, false);
         }
 
-        $returnType = (new ReflectionMethod($this, $method))->getReturnType();
-
         return $this->rememberAttributeMutator(
             static::$setAttributeMutatorCache,
             $key,
-            $returnType instanceof ReflectionNamedType
-                && $returnType->getName() === Attribute::class
+            isset(static::modelMethods()->accessors[(new ReflectionMethod($this, $method))->name])
                 && is_callable($this->{$method}()->set)
         );
     }
@@ -4562,6 +4614,8 @@ trait HasAttributes
      */
     public function append(array|string $attributes): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Put #[Appended] on the accessor method. Output that differs per response belongs in an API resource.');
+
         $this->appends = array_values(array_unique(
             array_merge($this->appends, is_string($attributes) ? func_get_args() : $attributes)
         ));
@@ -4576,7 +4630,7 @@ trait HasAttributes
      */
     public function getAppends(): array
     {
-        return $this->appends;
+        return static::$appendedNames[static::class] ?? $this->appends;
     }
 
     /**
@@ -4587,6 +4641,8 @@ trait HasAttributes
      */
     public function setAppends(array $appends): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Put #[Appended] on the accessor method. Output that differs per response belongs in an API resource.');
+
         $this->appends = $appends;
 
         return $this;
@@ -4600,6 +4656,8 @@ trait HasAttributes
      */
     public function mergeAppends(array $appends): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Put #[Appended] on the accessor method. Output that differs per response belongs in an API resource.');
+
         if ($appends === []) {
             return $this;
         }
@@ -4614,7 +4672,7 @@ trait HasAttributes
      */
     public function hasAppended(string $attribute): bool
     {
-        return in_array($attribute, $this->appends, true);
+        return in_array($attribute, static::$appendedNames[static::class] ?? $this->appends, true);
     }
 
     /**
@@ -4624,6 +4682,8 @@ trait HasAttributes
      */
     public function withoutAppends(): static
     {
+        $this->ensureColumnsAreNotDeclared(__FUNCTION__, 'Put #[Appended] on the accessor method. Output that differs per response belongs in an API resource.');
+
         return $this->setAppends([]);
     }
 
@@ -4685,16 +4745,19 @@ trait HasAttributes
     protected static function getAttributeMarkedMutatorMethods(mixed $class): array
     {
         $instance = is_object($class) ? $class : new $class;
+        $modelMethods = $instance::modelMethods();
 
         $methods = [];
 
-        foreach ((new ReflectionClass($instance))->getMethods() as $method) {
-            $returnType = $method->getReturnType();
-
-            if ($returnType instanceof ReflectionNamedType
-                && $returnType->getName() === Attribute::class
-                && is_callable($method->invoke($instance)->get)) {
-                $methods[] = $method->name;
+        foreach ($modelMethods->accessors as $name => $method) {
+            if (is_callable($method->invoke($instance)->get)) {
+                $methods[] = $name;
+            } elseif (in_array($name, $modelMethods->appended, true)) {
+                throw new LogicException(sprintf(
+                    'The #[Appended] method [%s::%s()] returns an Attribute without a getter, so there is nothing to add to the array form.',
+                    $instance::class,
+                    $name,
+                ));
             }
         }
 

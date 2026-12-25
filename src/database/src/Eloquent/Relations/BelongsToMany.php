@@ -39,6 +39,7 @@ use function array_unique;
 use function class_exists;
 use function count;
 use function func_num_args;
+use function is_a;
 use function is_array;
 use function is_null;
 use function is_string;
@@ -782,7 +783,10 @@ class BelongsToMany extends Relation
         $this->withTrashed();
 
         return tap($this->firstOrCreate($attributes, $values, $joining, $touch), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 
@@ -801,7 +805,10 @@ class BelongsToMany extends Relation
         $this->withTrashed();
 
         return tap($this->createOrFirst($attributes, $values, $joining, $touch), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 
@@ -1383,7 +1390,30 @@ class BelongsToMany extends Relation
      */
     protected function touchingParent(): bool
     {
-        return $this->getRelated()->touches($this->guessInverseRelation());
+        if (! $this->related::declaresColumns()) {
+            return $this->related->touches($this->guessInverseRelation());
+        }
+
+        // Unlike Laravel, the other side is found among the relations the related model touches,
+        // whatever its name, where a guess from the parent's class name misses any other name.
+        foreach ($this->related::modelMethods()->touches as $name => $type) {
+            if (! is_a($type, self::class, true) && ! is_a(self::class, $type, true)) {
+                continue;
+            }
+
+            $relation = Relation::noConstraints(fn () => $this->related->{$name}());
+
+            // The other side reads the same pivot table with the two keys swapped, and relates the parent's class.
+            if ($relation instanceof self
+                && $relation->table === $this->table
+                && $relation->foreignPivotKey === $this->relatedPivotKey
+                && $relation->relatedPivotKey === $this->foreignPivotKey
+                && is_a($this->parent, $relation->related::class)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

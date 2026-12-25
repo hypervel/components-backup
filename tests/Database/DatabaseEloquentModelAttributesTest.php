@@ -107,8 +107,8 @@ class DatabaseEloquentModelAttributesTest extends TestCase
             'broadcastAfterCommit' => [static fn () => new class extends Model {
                 public bool $broadcastAfterCommit = true;
             }, 'The $broadcastAfterCommit property'],
-            'Appends' => [static fn () => new #[Appends] class extends Model {}, '$appends'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
-            'Touches' => [static fn () => new #[Touches] class extends Model {}, '$touches'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Appends' => [static fn () => new #[Appends] class extends Model {}, 'Put #[Appended] on each accessor method instead.'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
+            'Touches' => [static fn () => new #[Touches] class extends Model {}, 'Put #[Touches] on each relation method instead.'], // @phpstan-ignore attribute.target (The test asserts that the method marker is rejected on a class.)
             'Refreshes' => [static fn () => new #[Refreshes] class extends Model {}, '$refreshes'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
             'RouteKey' => [static fn () => new #[RouteKey] class extends Model {}, 'There is no route model binding'], // @phpstan-ignore attribute.notFound (The test asserts that this removed attribute is rejected.)
             'builder' => [static fn () => new class extends Model {

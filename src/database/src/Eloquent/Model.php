@@ -25,8 +25,6 @@ use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\ConnectionResolverInterface as Resolver;
 use Hypervel\Database\DatabaseManager;
-use Hypervel\Database\Eloquent\Attributes\Boot;
-use Hypervel\Database\Eloquent\Attributes\Initialize;
 use Hypervel\Database\Eloquent\Attributes\Scope as LocalScope;
 use Hypervel\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
@@ -201,8 +199,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         'Hypervel\Database\Eloquent\Attributes\Unguarded' => 'Declare the model\'s $guarded property as [] instead.',
         'Hypervel\Database\Eloquent\Attributes\Hidden' => 'Declare the model\'s $hidden property instead.',
         'Hypervel\Database\Eloquent\Attributes\Visible' => 'List the attributes to leave out in the $hidden property, or return the model through an API resource.',
-        'Hypervel\Database\Eloquent\Attributes\Appends' => 'Declare the model\'s $appends property instead.',
-        'Hypervel\Database\Eloquent\Attributes\Touches' => 'Declare the model\'s $touches property instead.',
+        'Hypervel\Database\Eloquent\Attributes\Appends' => 'Put #[Appended] on each accessor method instead.',
+        'Hypervel\Database\Eloquent\Attributes\Touches' => 'Put #[Touches] on each relation method instead.',
         'Hypervel\Database\Eloquent\Attributes\Refreshes' => 'Declare the model\'s $refreshes property instead.',
         'Hypervel\Database\Eloquent\Attributes\RouteKey' => 'There is no route model binding. Query by the column in the controller, and pass its value to route().',
     ];
@@ -327,14 +325,14 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     protected static array $traitInitializers = [];
 
     /**
-     * The resolved boot and initialize methods for each model.
+     * What the methods of each model class are.
      *
      * A class's methods cannot change at runtime, so these survive clearing the booted models and
      * flushing static state. A test suite would otherwise scan every model's methods in every test.
      *
-     * @var array<class-string<self>, array{boot: list<ReflectionMethod>, initialize: list<string>}>
+     * @var array<class-string<self>, ModelMethods>
      */
-    protected static array $traitMethods = [];
+    protected static array $modelMethods = [];
 
     /**
      * The array of global scopes on the model.
@@ -696,54 +694,35 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     protected static function bootTraits(): void
     {
-        $class = static::class;
+        $methods = static::modelMethods();
 
-        $methods = static::$traitMethods[$class] ??= static::resolveTraitMethods();
+        static::$traitInitializers[static::class] = $methods->initialize;
 
-        static::$traitInitializers[$class] = $methods['initialize'];
-
-        foreach ($methods['boot'] as $method) {
+        foreach ($methods->boot as $method) {
             $method->invoke(null);
         }
     }
 
     /**
-     * Resolve the boot and initialize methods of the model's traits.
+     * Get what the methods of the model class are, read from their declarations once.
      *
-     * @return array{boot: list<ReflectionMethod>, initialize: list<string>}
+     * @internal
+     *
+     * @throws LogicException
      */
-    protected static function resolveTraitMethods(): array
+    public static function modelMethods(): ModelMethods
     {
         $class = static::class;
-        $reflection = new ReflectionClass($class);
-        $uses = class_uses_recursive($class);
-        static::ensureSupportedModelConfiguration($reflection, $uses);
 
-        $conventionalBootMethods = array_flip(array_map(static fn ($trait) => 'boot' . class_basename($trait), $uses));
-        $conventionalInitMethods = array_flip(array_map(static fn ($trait) => 'initialize' . class_basename($trait), $uses));
-
-        $boot = [];
-        $initialize = [];
-
-        foreach ($reflection->getMethods() as $method) {
-            $name = $method->getName();
-
-            if (($method->isStatic() && isset($conventionalBootMethods[$name]))
-                || $method->getAttributes(Boot::class) !== []) {
-                $boot[] = $method;
-            }
-
-            if (isset($conventionalInitMethods[$name])
-                || $method->getAttributes(Initialize::class) !== []) {
-                if ($method->isPrivate()) {
-                    throw new LogicException("Model initializer [{$class}::{$name}] must be protected or public.");
-                }
-
-                $initialize[] = $name;
-            }
+        if (isset(static::$modelMethods[$class])) {
+            return static::$modelMethods[$class];
         }
 
-        return ['boot' => $boot, 'initialize' => $initialize];
+        $reflection = new ReflectionClass($class);
+        $traits = class_uses_recursive($class);
+        static::ensureSupportedModelConfiguration($reflection, $traits);
+
+        return static::$modelMethods[$class] = ModelMethods::fromClass($reflection, $traits);
     }
 
     /**
@@ -758,7 +737,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public static function ensureValidDeclaration(): void
     {
-        static::resolveTraitMethods();
+        // Reading the columns reads the methods first, and each rejects what it cannot accept.
         static::columnMap();
     }
 
@@ -1154,7 +1133,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $prototype = $this->newInstance([], true);
 
-        if (! $prototype->ignoresModelEvent('retrieved') || $prototype->appends !== [] || $prototype->relations !== []) {
+        if (! $prototype->ignoresModelEvent('retrieved') || $prototype->getAppends() !== [] || $prototype->relations !== []) {
             return null;
         }
 
@@ -3661,6 +3640,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         static::$declaredCasts = [];
         static::$columnMaps = [];
         static::$fillableNames = [];
+        static::$appendedNames = [];
         static::$columnReads = [];
         static::$columnWrites = [];
         static::$casterCache = [];

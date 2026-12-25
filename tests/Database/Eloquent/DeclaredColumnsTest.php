@@ -14,6 +14,8 @@ use Hypervel\Contracts\Database\Eloquent\Castable;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Database\BinaryParameter;
+use Hypervel\Database\Eloquent\Attributes\Appended;
+use Hypervel\Database\Eloquent\Attributes\Touches;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
@@ -32,8 +34,6 @@ use Hypervel\Database\Eloquent\Columns\BinaryUlid;
 use Hypervel\Database\Eloquent\Columns\BinaryUuid;
 use Hypervel\Database\Eloquent\Columns\Cast;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
-use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
@@ -52,6 +52,7 @@ use Hypervel\Database\Eloquent\Concerns\HasUuids;
 use Hypervel\Database\Eloquent\MassAssignmentException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Encryption\Encrypter;
@@ -304,7 +305,7 @@ class DeclaredColumnsTest extends TestCase
             'creation time constant' => [CreatedAtConstantModel::class, 'The CREATED_AT constant is not supported on [' . CreatedAtConstantModel::class . '], which declares its columns. Mark the column with #[CreatedAt] on [' . PlainColumns::class . '] instead.'],
             'update time constant' => [UpdatedAtConstantModel::class, 'The UPDATED_AT constant is not supported on [' . UpdatedAtConstantModel::class . ']'],
             'deletion time constant' => [DeletedAtConstantModel::class, 'The DELETED_AT constant is not supported on [' . DeletedAtConstantModel::class . '], which declares its columns. Mark the column with #[DeletedAt] on [' . PlainColumns::class . '] instead.'],
-            'soft deletes without a marked column' => [SoftDeletingModel::class, 'uses soft deletes, so [' . PlainColumns::class . '] must mark a column with #[DeletedAt]. Use the [' . SoftDeleteColumns::class . '] trait there.'],
+            'soft deletes without a marked column' => [SoftDeletingModel::class, 'uses soft deletes, so [' . PlainColumns::class . '] must mark a column with #[DeletedAt].'],
             'marked deletion time without soft deletes' => [HardDeletingModel::class, '[' . ArticleColumns::class . '] marks [deleted_at] with #[DeletedAt], so the model [' . HardDeletingModel::class . '] must use the [' . SoftDeletes::class . '] trait.'],
             'fillable method that is no accessor' => [FillableHelperModel::class, 'The #[Fillable] method [' . FillableHelperModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
             'fillable accessor that may be null' => [FillableNullableAccessorModel::class, 'The #[Fillable] method [' . FillableNullableAccessorModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
@@ -313,6 +314,16 @@ class DeclaredColumnsTest extends TestCase
             'defaults method' => [DefaultsMethodModel::class, 'The defaults() method is not supported on [' . DefaultsMethodModel::class . ']'],
             'unique id trait' => [UniqueIdTraitModel::class, 'using a unique id trait is not supported on [' . UniqueIdTraitModel::class . '], which declares its columns. Mark each column with #[Uuid] or #[Ulid] on [' . TextKeyColumns::class . '] instead'],
             'fillable accessor of a column' => [FillableColumnAccessorModel::class, 'The #[Fillable] method [' . FillableColumnAccessorModel::class . '::name()] names the column [name]. Mark the column on [' . PlainColumns::class . '] instead.'],
+            'fillable accessor without declared columns' => [UndeclaredFillableModel::class, 'The #[Fillable] method [' . UndeclaredFillableModel::class . '::nickname()] is only read on a model that declares its columns. Add #[UseColumns] to the model.'],
+            'appends property' => [AppendsPropertyModel::class, 'The $appends property is not supported on [' . AppendsPropertyModel::class . '], which declares its columns. Put #[Appended] on each accessor method instead.'],
+            'appended method that is no accessor' => [AppendedHelperModel::class, 'The #[Appended] method [' . AppendedHelperModel::class . '::nickname()] must be a public or protected instance method without required parameters that returns [' . Attribute::class . '].'],
+            'appended accessor of a column' => [AppendedColumnAccessorModel::class, 'The #[Appended] method [' . AppendedColumnAccessorModel::class . '::name()] names the column [name]. A column is in the array form already, so give the accessor a name of its own.'],
+            'appended accessor without declared columns' => [UndeclaredAppendedModel::class, 'The #[Appended] method [' . UndeclaredAppendedModel::class . '::nickname()] is only read on a model that declares its columns. Add #[UseColumns] to the model.'],
+            'touches property' => [TouchesPropertyModel::class, 'The $touches property is not supported on [' . TouchesPropertyModel::class . '], which declares its columns. Put #[Touches] on each relation method instead.'],
+            'touches method that returns no relation' => [TouchesHelperModel::class, 'The #[Touches] method [' . TouchesHelperModel::class . '::owner()] must be a public instance method without required parameters whose return type is a relation class.'],
+            'touches method without declared columns' => [UndeclaredTouchesModel::class, 'The #[Touches] method [' . UndeclaredTouchesModel::class . '::owner()] is only read on a model that declares its columns. Add #[UseColumns] to the model.'],
+            'accessor of a column with a default' => [DefaultedAccessorModel::class, 'The column [is_active] on [' . DefaultedColumns::class . '] cannot have a default value: [' . DefaultedAccessorModel::class . '::isActive()] is its accessor, and a default is stored as written, without the accessor\'s setter. Set it in a creating hook.'],
+            'method attribute whose class does not exist' => [UnknownMethodAttributeModel::class, 'The attribute #[' . __NAMESPACE__ . '\Appnded] on [' . UnknownMethodAttributeModel::class . '::nickname()] names a class that does not exist. Check its use line and its spelling.'],
         ];
     }
 
@@ -911,6 +922,33 @@ class DeclaredColumnsTest extends TestCase
         (new ArticleModel)->fill(['summary' => 'Short']);
     }
 
+    public function testMarkedAccessorsAreAppended(): void
+    {
+        $model = (new ContactModel)->forceFill(['name' => 'taylor otwell']);
+
+        $this->assertSame(['initials'], $model->getAppends());
+        $this->assertTrue($model->hasAppended('initials'));
+        $this->assertFalse($model->hasAppended('name'));
+        $this->assertSame(['name' => 'taylor otwell', 'initials' => 'TO'], $model->toArray());
+    }
+
+    public function testAnAppendedAccessorWithoutAGetterCannotBeSerialized(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The #[Appended] method [' . AppendedSetterModel::class . '::nickname()] returns an Attribute without a getter, so there is nothing to add to the array form.');
+
+        (new AppendedSetterModel)->toArray();
+    }
+
+    public function testMarkedRelationsAreTouched(): void
+    {
+        $model = new ContactModel;
+
+        $this->assertSame(['owner'], $model->getTouchedRelations());
+        $this->assertTrue($model->touches('owner'));
+        $this->assertFalse($model->touches('initials'));
+    }
+
     public function testMarkedColumnsAreHidden(): void
     {
         $model = (new ArticleModel)->forceFill(['title' => 'First', 'price' => '1.00']);
@@ -944,6 +982,11 @@ class DeclaredColumnsTest extends TestCase
             'merged fillable' => [fn (PlainModel $model) => $model->mergeFillable(['name']), 'mergeFillable'],
             'guarded' => [fn (PlainModel $model) => $model->guard([]), 'guard'],
             'merged guarded' => [fn (PlainModel $model) => $model->mergeGuarded(['name']), 'mergeGuarded'],
+            'appended' => [fn (PlainModel $model) => $model->append('name'), 'append'],
+            'appends' => [fn (PlainModel $model) => $model->setAppends(['name']), 'setAppends'],
+            'merged appends' => [fn (PlainModel $model) => $model->mergeAppends(['name']), 'mergeAppends'],
+            'no appends' => [fn (PlainModel $model) => $model->withoutAppends(), 'withoutAppends'],
+            'touched relations' => [fn (PlainModel $model) => $model->setTouchedRelations(['owner']), 'setTouchedRelations'],
         ];
     }
 }
@@ -990,9 +1033,6 @@ class BaseArticleColumns extends Columns
 
 class ArticleColumns extends BaseArticleColumns
 {
-    use SoftDeleteColumns;
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
@@ -1028,6 +1068,15 @@ class ArticleColumns extends BaseArticleColumns
 
     #[DatabaseDefault]
     public int $views;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
 }
 
 class NotColumns
@@ -1673,9 +1722,13 @@ class RenamedTimestampColumns extends Columns
 
 class StampedPivotColumns extends Columns
 {
-    use TimestampColumns;
-
     public int $article_id;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(ArticleColumns::class)]
@@ -1923,5 +1976,141 @@ class FillableColumnAccessorModel extends PlainModel
     protected function name(): Attribute
     {
         return Attribute::make(set: fn (string $value): string => $value);
+    }
+}
+
+#[UseColumns(PlainColumns::class)]
+class ContactModel extends Model
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Appended]
+    protected function initials(): Attribute
+    {
+        return Attribute::make(get: fn (): string => implode('', array_map(
+            static fn (string $word): string => strtoupper($word[0]),
+            explode(' ', $this->name),
+        )));
+    }
+
+    /**
+     * @return BelongsTo<PlainModel, $this>
+     */
+    #[Touches]
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(PlainModel::class, 'id');
+    }
+}
+
+class AppendedSetterModel extends PlainModel
+{
+    /**
+     * @return Attribute<never, string>
+     */
+    #[Appended]
+    protected function nickname(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['name' => $value]);
+    }
+}
+
+class AppendsPropertyModel extends PlainModel
+{
+    protected array $appends = ['nickname'];
+}
+
+class AppendedHelperModel extends PlainModel
+{
+    #[Appended]
+    public function nickname(): string
+    {
+        return 'nickname';
+    }
+}
+
+class AppendedColumnAccessorModel extends PlainModel
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Appended]
+    protected function name(): Attribute
+    {
+        return Attribute::make(get: fn (string $value): string => $value);
+    }
+}
+
+class TouchesPropertyModel extends PlainModel
+{
+    protected array $touches = ['owner'];
+}
+
+class TouchesHelperModel extends PlainModel
+{
+    #[Touches]
+    public function owner(): PlainModel
+    {
+        return new PlainModel;
+    }
+}
+
+class UndeclaredFillableModel extends Model
+{
+    /**
+     * @return Attribute<never, string>
+     */
+    #[Fillable]
+    protected function nickname(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['name' => $value]);
+    }
+}
+
+class UndeclaredAppendedModel extends Model
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Appended]
+    protected function nickname(): Attribute
+    {
+        return Attribute::make(get: fn (): string => 'nickname');
+    }
+}
+
+class UndeclaredTouchesModel extends Model
+{
+    /**
+     * @return BelongsTo<PlainModel, $this>
+     */
+    #[Touches]
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(PlainModel::class, 'owner_id');
+    }
+}
+
+class DefaultedAccessorModel extends DefaultedModel
+{
+    /**
+     * @return Attribute<never, bool>
+     */
+    protected function isActive(): Attribute
+    {
+        return Attribute::make(set: fn (bool $value): bool => $value);
+    }
+}
+
+class UnknownMethodAttributeModel extends PlainModel
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Appnded] // @phpstan-ignore attribute.notFound (The test asserts that an attribute whose class does not exist is rejected.)
+    protected function nickname(): Attribute
+    {
+        return Attribute::make(get: fn (): string => 'nickname');
     }
 }

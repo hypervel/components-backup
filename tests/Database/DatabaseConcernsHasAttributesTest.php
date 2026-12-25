@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Database;
 use ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\Attribute;
-use Hypervel\Database\Eloquent\Concerns\HasAttributes;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
 use Hypervel\Tests\TestCase;
@@ -16,6 +15,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use function json_decode;
 use function json_encode;
 use function json_last_error;
+use function strtoupper;
 
 class DatabaseConcernsHasAttributesTest extends TestCase
 {
@@ -31,6 +31,14 @@ class DatabaseConcernsHasAttributesTest extends TestCase
         $instance = new HasAttributesWithConstructorArguments(null);
         $attributes = $instance->getMutatedAttributes();
         $this->assertEquals(['some_attribute'], $attributes);
+    }
+
+    public function testAMethodThatBuildsAnAttributeFromArgumentsIsNotAnAccessor(): void
+    {
+        $model = new HasAttributesWithAttributeHelper;
+
+        $this->assertSame(['some_attribute'], $model->getMutatedAttributes());
+        $this->assertFalse($model->hasAttributeMutator('uppercase'));
     }
 
     public function testRelationsToArray(): void
@@ -107,10 +115,8 @@ class HasAttributesWithCachedObjects extends Model
     }
 }
 
-class HasAttributesWithoutConstructor
+class HasAttributesWithoutConstructor extends Model
 {
-    use HasAttributes;
-
     /**
      * Get the attribute definition.
      */
@@ -131,10 +137,19 @@ class HasAttributesWithConstructorArguments extends HasAttributesWithoutConstruc
     }
 }
 
-class HasAttributesWithArrayCast
+class HasAttributesWithAttributeHelper extends HasAttributesWithoutConstructor
 {
-    use HasAttributes;
+    /**
+     * Get an attribute definition that reads a column in upper case.
+     */
+    protected function uppercase(string $column): Attribute
+    {
+        return Attribute::make(get: fn (): string => strtoupper($this->attributes[$column]));
+    }
+}
 
+class HasAttributesWithArrayCast extends Model
+{
     /**
      * Get the fixture attributes.
      */

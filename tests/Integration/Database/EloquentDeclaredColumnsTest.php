@@ -7,18 +7,19 @@ namespace Hypervel\Tests\Integration\Database\EloquentDeclaredColumnsTest;
 use Carbon\CarbonImmutable;
 use DateTime;
 use DateTimeZone;
+use Hypervel\Database\Eloquent\Attributes\Touches;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
+use Hypervel\Database\Eloquent\Columns\DeletedAt;
 use Hypervel\Database\Eloquent\Columns\Fillable;
 use Hypervel\Database\Eloquent\Columns\Hashed;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Columns\Uuid;
 use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
@@ -400,6 +401,27 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->assertSame($passenger->id, $loaded->pivot->passenger_id);
     }
 
+    public function testAMarkedPivotRelationIsTouchedAndFoundFromItsOtherSide(): void
+    {
+        CarbonImmutable::setTestNow('2017-10-10 08:10:10');
+
+        $carrier = Carrier::query()->create(['name' => 'Hypervel Air']);
+        $traveler = Traveler::query()->create(['name' => 'Taylor']);
+
+        CarbonImmutable::setTestNow('2017-10-10 09:10:10');
+
+        // The carrier touches its frequent flyers, so attaching one from the traveler's side touches the traveler.
+        $traveler->carriers()->attach($carrier->id);
+
+        $this->assertSame('2017-10-10 09:10:10', $traveler->fresh()->updated_at->toDateTimeString());
+
+        CarbonImmutable::setTestNow('2017-10-10 10:10:10');
+
+        $carrier->update(['name' => 'Hypervel Airways']);
+
+        $this->assertSame('2017-10-10 10:10:10', $traveler->fresh()->updated_at->toDateTimeString());
+    }
+
     public function testNewModelsWorkWithKeysAndQueries(): void
     {
         $airline = new Airline(['name' => 'Unsaved']);
@@ -570,20 +592,21 @@ enum FlightStatus: string
 
 class AirlineColumns extends Columns
 {
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
     #[Fillable]
     public string $name;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 class FlightColumns extends Columns
 {
-    use SoftDeleteColumns;
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
@@ -631,12 +654,19 @@ class FlightColumns extends Columns
     #[Fillable]
     #[DateOnly]
     public ?CarbonImmutable $inspected_on;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
 }
 
 class PassengerColumns extends Columns
 {
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
@@ -645,17 +675,27 @@ class PassengerColumns extends Columns
 
     #[DatabaseDefault]
     public int $miles;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 class SeatColumns extends Columns
 {
-    use TimestampColumns;
-
     public int $flight_id;
 
     public int $passenger_id;
 
     public ?string $seat;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 class NoteColumns extends Columns
@@ -793,6 +833,31 @@ class Passenger extends Model
 #[UseColumns(SeatColumns::class)]
 class Seat extends Pivot
 {
+}
+
+#[UseColumns(AirlineColumns::class)]
+class Carrier extends Model
+{
+    protected ?string $table = 'airlines';
+
+    /** @return BelongsToMany<Traveler, $this> */
+    #[Touches]
+    public function frequentFlyers(): BelongsToMany
+    {
+        return $this->belongsToMany(Traveler::class, 'airline_passenger', 'airline_id', 'passenger_id');
+    }
+}
+
+#[UseColumns(PassengerColumns::class)]
+class Traveler extends Model
+{
+    protected ?string $table = 'passengers';
+
+    /** @return BelongsToMany<Carrier, $this> */
+    public function carriers(): BelongsToMany
+    {
+        return $this->belongsToMany(Carrier::class, 'airline_passenger', 'passenger_id', 'airline_id');
+    }
 }
 
 #[UseColumns(NoteColumns::class)]
