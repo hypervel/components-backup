@@ -305,7 +305,10 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->firstOrCreate($attributes, $values), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 
@@ -323,7 +326,10 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->createOrFirst($attributes, $values), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 

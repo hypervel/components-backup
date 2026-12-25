@@ -188,6 +188,38 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
 
         $this->assertSame(1, $user->roles()->count());
     }
+
+    public function testARowThatWasNotTrashedIsNotRestored(): void
+    {
+        $restored = [];
+        Post::restored(function (Post $post) use (&$restored) {
+            $restored[] = $post->title;
+        });
+        Role::restored(function (Role $role) use (&$restored) {
+            $restored[] = $role->name;
+        });
+
+        $country = Country::create();
+        $user = User::create(['country_id' => $country->id]);
+
+        Post::query()->restoreOrCreate(['title' => 'Created by the builder']);
+        Post::query()->createOrRestore(['title' => 'Created by the builder again']);
+        $user->posts()->restoreOrCreate(['title' => 'Created through has many']);
+        $user->posts()->createOrRestore(['title' => 'Created through has many again']);
+        $user->posts()->restoreOrCreate(['title' => 'Created through has many']);
+        $country->posts()->restoreOrCreate(['title' => 'Created through a through relation']);
+        $country->posts()->createOrRestore(['title' => 'Created through a through relation again']);
+        $user->roles()->restoreOrCreate(['name' => 'created through belongs to many']);
+        $user->roles()->createOrRestore(['name' => 'created through belongs to many again']);
+
+        $this->assertSame([], $restored);
+
+        $post = Post::query()->create(['title' => 'Trashed']);
+        $post->delete();
+        Post::query()->restoreOrCreate(['title' => 'Trashed']);
+
+        $this->assertSame(['Trashed'], $restored);
+    }
 }
 
 class Country extends Model

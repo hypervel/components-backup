@@ -2074,7 +2074,10 @@ class Builder implements BuilderContract
         $this->ensureSoftDeletes(__FUNCTION__);
 
         return tap($this->withTrashed()->firstOrCreate($attributes, $values), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 
@@ -2092,7 +2095,10 @@ class Builder implements BuilderContract
         $this->ensureSoftDeletes(__FUNCTION__);
 
         return tap($this->withTrashed()->createOrFirst($attributes, $values), function ($instance) {
-            $instance->restore();
+            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
         });
     }
 
