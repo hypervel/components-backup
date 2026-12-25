@@ -10,9 +10,8 @@ use Hypervel\Cache\Repository as CacheRepository;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Concerns\SoftDeleteColumns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\DeletedAt;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\SoftDeletes;
@@ -1765,11 +1764,16 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
 class StringKeyTokenColumns extends Columns
 {
-    use TimestampColumns;
     use TokenColumns;
 
     #[PrimaryKey]
     public string $id;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(StringKeyTokenColumns::class)]
@@ -1785,11 +1789,16 @@ class EagerTokenablePersonalAccessToken extends PersonalAccessToken
 
 class NamespacedTokenColumns extends Columns
 {
-    use TimestampColumns;
     use TokenColumns;
 
     #[PrimaryKey]
     public int $token_id;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(NamespacedTokenColumns::class)]
@@ -1808,7 +1817,8 @@ class NamespacedPersonalAccessToken extends PersonalAccessToken
 
 class SoftDeletingTokenColumns extends PersonalAccessTokenColumns
 {
-    use SoftDeleteColumns;
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
 }
 
 #[UseColumns(SoftDeletingTokenColumns::class)]

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Sanctum\Tenancy;
 
+use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Sanctum\Integrations\Tenancy\Concerns\TenantBoundToken;
@@ -226,8 +228,6 @@ class TenantBoundTokenTest extends TestCase
  */
 class TenantBoundTokenFixtureColumns extends Columns
 {
-    use TimestampColumns;
-
     #[PrimaryKey]
     public int $id;
 
@@ -237,6 +237,12 @@ class TenantBoundTokenFixtureColumns extends Columns
 
     #[DatabaseDefault]
     public string $name;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 #[UseColumns(TenantBoundTokenFixtureColumns::class)]

@@ -7,10 +7,11 @@ namespace DeclaredColumns;
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DateOnly;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Support\Collection;
 
@@ -21,9 +22,19 @@ enum Status: string
     case Open = 'open';
 }
 
+// Columns two classes share are declared in a trait, which the analyzer reads like the class's own.
+trait StampedColumns
+{
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
 class TicketColumns extends Columns
 {
-    use TimestampColumns;
+    use StampedColumns;
 
     #[PrimaryKey]
     public int $id;
