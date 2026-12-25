@@ -12,6 +12,7 @@ use Hypervel\Database\Eloquent\Relations\HasMany;
 /**
  * @property string $id
  * @property null|string $consent_id
+ * @property null|array<string, mixed> $oidc
  * @property null|CarbonInterface $revoked_at
  * @property null|CarbonInterface $created_at
  * @property null|CarbonInterface $updated_at
@@ -37,7 +38,10 @@ class RefreshTokenFamily extends Model
      *
      * @var array<string, string>
      */
-    protected array $casts = ['revoked_at' => 'datetime'];
+    protected array $casts = [
+        'oidc' => 'array',
+        'revoked_at' => 'datetime',
+    ];
 
     /**
      * Get the refresh tokens that belong to the family.

@@ -248,6 +248,64 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | OpenID Connect
+    |--------------------------------------------------------------------------
+    |
+    | Passport is a plain OAuth server until this is enabled. Enabling it adds
+    | the discovery, UserInfo and logout endpoints, the standard identity
+    | scopes, ID tokens and browser session tracking for single logout.
+    |
+    | The path prefixes UserInfo and logout; discovery follows the issuer.
+    | Middleware applies to every identity route, so keep browser-only
+    | middleware on the logout browser routes themselves. Lifetimes are in
+    | seconds. Scopes select the available profile claims; the user's
+    | approval and your current policy control their release.
+    |
+    | Set a durable, random pairwise secret before enabling pairwise clients
+    | and preserve it when moving this issuer: changing it changes the users'
+    | pairwise subjects. A browser session ends when its lifetime has passed
+    | and is never extended. Use a durable queue for back-channel logout so
+    | slow relying parties do not delay the user's request. Pruning ends
+    | expired sessions and queues their logout notifications; if you disable
+    | its schedule, run oidc:prune regularly yourself.
+    |
+    */
+
+    'oidc' => [
+        'enabled' => (bool) env('PASSPORT_OIDC_ENABLED', false),
+
+        'path' => 'oidc',
+        'middleware' => [],
+
+        'id_token_lifetime' => 300,
+
+        'scope_claims' => [
+            'openid' => [],
+            'profile' => [
+                'name', 'family_name', 'given_name', 'middle_name', 'nickname',
+                'preferred_username', 'profile', 'picture', 'website', 'gender',
+                'birthdate', 'zoneinfo', 'locale', 'updated_at',
+            ],
+            'email' => ['email', 'email_verified'],
+            'address' => ['address'],
+            'phone' => ['phone_number', 'phone_number_verified'],
+            'offline_access' => [],
+        ],
+
+        'pairwise_secret' => env('PASSPORT_OIDC_PAIRWISE_SECRET') ?: null,
+
+        'session_lifetime' => 2592000,
+        'logout_connection' => null,
+        'logout_queue' => null,
+
+        'pruning' => [
+            'enabled' => (bool) env('PASSPORT_OIDC_PRUNING_ENABLED', true),
+            'schedule' => env('PASSPORT_OIDC_PRUNING_SCHEDULE', '* * * * *'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Multi-Tenancy
     |--------------------------------------------------------------------------
     |

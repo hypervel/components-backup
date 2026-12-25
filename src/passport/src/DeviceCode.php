@@ -16,6 +16,7 @@ use Hypervel\Database\Eloquent\Model;
  * @property string $user_code
  * @property array<int, string> $scopes
  * @property null|array<string, list<string>> $resources
+ * @property null|array<string, mixed> $oidc
  * @property bool $revoked
  * @property null|CarbonInterface $user_approved_at
  * @property null|CarbonInterface $last_polled_at
@@ -58,6 +59,7 @@ class DeviceCode extends Model
     protected array $casts = [
         'scopes' => 'array',
         'resources' => 'array',
+        'oidc' => 'array',
         'revoked' => 'bool',
         'user_approved_at' => 'datetime',
         'last_polled_at' => 'datetime',

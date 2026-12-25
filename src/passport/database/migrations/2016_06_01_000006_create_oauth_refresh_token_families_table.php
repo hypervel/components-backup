@@ -25,6 +25,7 @@ return new class extends Migration {
             }
 
             $table->uuid('consent_id')->nullable()->index();
+            $table->jsonb('oidc')->nullable();
             $table->timestamp('revoked_at')->nullable();
             $table->timestamps();
         });

@@ -46,6 +46,15 @@ return new class extends Migration {
             $table->boolean('dpop_bound_access_tokens')->default(false);
             $table->boolean('require_pushed_authorization_requests')->default(false);
             $table->string('application_type')->default('web');
+            $table->string('subject_type')->default('public');
+            $table->text('sector_identifier_uri')->nullable();
+            $table->string('id_token_signed_response_alg')->default('RS256');
+            $table->jsonb('post_logout_redirect_uris')->nullable();
+            $table->text('backchannel_logout_uri')->nullable();
+            $table->boolean('backchannel_logout_session_required')->default(false);
+            $table->boolean('require_auth_time')->default(false);
+            $table->unsignedBigInteger('default_max_age')->nullable();
+            $table->jsonb('default_acr_values')->nullable();
             $table->boolean('revoked');
             $table->timestamps();
 

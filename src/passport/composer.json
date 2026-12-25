@@ -1,12 +1,14 @@
 {
     "name": "hypervel/passport",
-    "description": "The Hypervel Passport OAuth2 server package.",
+    "description": "The Hypervel Passport OAuth2 server and OpenID Connect provider package.",
     "license": "MIT",
     "type": "library",
     "keywords": [
         "php",
         "passport",
         "oauth2",
+        "openid-connect",
+        "oidc",
         "swoole",
         "hypervel"
     ],
@@ -49,6 +51,7 @@
         "hypervel/foundation": "^0.4",
         "hypervel/http": "^0.4",
         "hypervel/macroable": "^0.4",
+        "hypervel/queue": "^0.4",
         "hypervel/rate-limiter": "^0.4",
         "hypervel/routing": "^0.4",
         "hypervel/session": "^0.4",
@@ -61,6 +64,7 @@
         "psr/clock": "^1.0",
         "psr/http-message": "^2.0",
         "symfony/http-foundation": "^8.2.2",
+        "symfony/http-kernel": "^8.2.2",
         "symfony/psr-http-message-bridge": "^8.2.2",
         "symfony/uid": "^8.2.1"
     },

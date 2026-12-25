@@ -23,6 +23,7 @@ use function in_array;
  * @property null|array<int, string> $scopes
  * @property null|list<string> $audience
  * @property null|string $dpop_jkt
+ * @property null|array<string, mixed> $oidc
  * @property bool $revoked
  * @property null|CarbonInterface $created_at
  * @property null|CarbonInterface $updated_at
@@ -62,6 +63,7 @@ class Token extends Model
     protected array $casts = [
         'scopes' => 'array',
         'audience' => 'array',
+        'oidc' => 'array',
         'revoked' => 'bool',
         'expires_at' => 'datetime',
     ];

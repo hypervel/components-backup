@@ -30,6 +30,7 @@ return new class extends Migration {
             $table->uuid('consent_id')->nullable()->index();
             $table->jsonb('resources')->nullable();
             $table->char('dpop_jkt', 43)->nullable();
+            $table->jsonb('oidc')->nullable();
             $table->boolean('revoked');
             $table->dateTime('expires_at')->nullable();
 

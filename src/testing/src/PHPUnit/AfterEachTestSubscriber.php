@@ -389,7 +389,6 @@ class AfterEachTestSubscriber implements FinishedSubscriber
         $this->flushJwtState();
         $this->flushMcpState();
         $this->flushNestedSetState();
-        $this->flushOidcState();
         $this->flushPasskeysState();
         $this->flushPassportState();
         $this->flushPennantState();
@@ -536,14 +535,6 @@ class AfterEachTestSubscriber implements FinishedSubscriber
     }
 
     /**
-     * Flush OIDC state.
-     */
-    protected function flushOidcState(): void
-    {
-        $this->callIfLoaded(\Hypervel\Oidc\Oidc::class);
-    }
-
-    /**
      * Flush Passkeys state.
      */
     protected function flushPasskeysState(): void
@@ -559,6 +550,7 @@ class AfterEachTestSubscriber implements FinishedSubscriber
     protected function flushPassportState(): void
     {
         $this->callIfLoaded(\Hypervel\Passport\Passport::class);
+        $this->callIfLoaded(\Hypervel\Passport\Oidc\Oidc::class);
         $this->callIfLoaded(\Hypervel\Passport\Guards\TokenGuard::class);
     }
 

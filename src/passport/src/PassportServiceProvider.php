@@ -24,6 +24,7 @@ use Hypervel\Passport\Http\Responses\ApprovedDeviceAuthorizationResponse;
 use Hypervel\Passport\Http\Responses\DeniedDeviceAuthorizationResponse;
 use Hypervel\Passport\Http\Responses\ReauthenticationResponse;
 use Hypervel\Passport\Integrations\Tenancy\TenancyIntegration;
+use Hypervel\Passport\Oidc\OidcServiceProvider;
 use Hypervel\RateLimiter\Limit;
 use Hypervel\RateLimiter\RateLimiter;
 use Hypervel\Support\Facades\Cookie;
@@ -132,6 +133,9 @@ class PassportServiceProvider extends ServiceProvider
         $this->registerAuthorizationServer();
         $this->registerResourceServer();
         $this->registerGuard();
+
+        // Passport owns the OpenID Connect schema, so its wiring is registered with Passport and never discovered by itself.
+        $this->app->register(OidcServiceProvider::class);
     }
 
     /**

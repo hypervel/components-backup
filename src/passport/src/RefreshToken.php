@@ -16,6 +16,7 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
  * @property null|string $consent_id
  * @property null|array<string, list<string>> $resources
  * @property null|string $dpop_jkt
+ * @property null|array<string, mixed> $oidc
  * @property bool $revoked
  * @property null|CarbonInterface $expires_at
  */
@@ -50,6 +51,7 @@ class RefreshToken extends Model
      */
     protected array $casts = [
         'resources' => 'array',
+        'oidc' => 'array',
         'revoked' => 'bool',
         'expires_at' => 'datetime',
     ];

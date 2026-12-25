@@ -35,6 +35,7 @@ return new class extends Migration {
             $table->char('user_code', 8)->unique();
             $table->jsonb('scopes');
             $table->jsonb('resources')->nullable();
+            $table->jsonb('oidc')->nullable();
             $table->boolean('revoked');
             $table->dateTime('user_approved_at')->nullable();
             $table->dateTime('last_polled_at')->nullable();

@@ -1,6 +1,6 @@
 # Hypervel Passport
 
-OAuth2 server and personal access token authentication for Hypervel.
+OAuth2 server, OpenID Connect provider and personal access token authentication for Hypervel.
 
 - Documentation: https://hypervel.org/docs/passport
 - Differences from upstream: [DIFFERENCES.md](DIFFERENCES.md)

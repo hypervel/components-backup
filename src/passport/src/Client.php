@@ -40,6 +40,15 @@ use function in_array;
  * @property bool $dpop_bound_access_tokens
  * @property bool $require_pushed_authorization_requests
  * @property string $application_type
+ * @property string $subject_type
+ * @property null|string $sector_identifier_uri
+ * @property string $id_token_signed_response_alg
+ * @property null|list<string> $post_logout_redirect_uris
+ * @property null|string $backchannel_logout_uri
+ * @property bool $backchannel_logout_session_required
+ * @property bool $require_auth_time
+ * @property null|int $default_max_age
+ * @property null|list<string> $default_acr_values
  * @property bool $revoked
  * @property null|CarbonInterface $created_at
  * @property null|CarbonInterface $updated_at
@@ -87,6 +96,23 @@ class Client extends Model
         'require_pushed_authorization_requests' => 'bool',
         'revoked' => 'bool',
         'third_party' => 'bool',
+        'post_logout_redirect_uris' => 'array',
+        'backchannel_logout_session_required' => 'bool',
+        'require_auth_time' => 'bool',
+        'default_max_age' => 'int',
+        'default_acr_values' => 'array',
+    ];
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $attributes = [
+        'subject_type' => 'public',
+        'id_token_signed_response_alg' => 'RS256',
+        'backchannel_logout_session_required' => false,
+        'require_auth_time' => false,
     ];
 
     /**

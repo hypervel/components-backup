@@ -31,5 +31,6 @@
 - `HasApiTokens::token()` is removed. Use `currentAccessToken()`, the name the `OAuthenticatable` contract and Sanctum use.
 - Token and client relations return `TokenRelation` and `ClientRelation`, subclasses of their upstream relation types. `personalAccessClient()` filters grant types in SQL; override that repository method if a custom model stores grant types differently.
 - `Client::revoke()`, `Token::revoke()`, `RefreshToken::revoke()`, `Consent::forget()`, `Consent::revoke()` and `ClientRepository::regenerateSecret()` return nothing and throw when the write fails. Upstream returns the result of the save, which in Hypervel returns nothing.
+- Passport includes an OpenID Connect provider under `Hypervel\Passport\Oidc`, off until `passport.oidc.enabled` is set. Passport's migrations create the identity columns and `oidc_client_sessions` whether or not it is enabled. See the [OpenID Connect documentation](https://hypervel.org/docs/oidc).
 
 See the [Passport porting guide](https://hypervel.org/docs/porting-from-laravel#passport) for migration guidance.
