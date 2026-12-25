@@ -45,7 +45,8 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             $table->double('distance');
             $table->boolean('is_charter');
             $table->integer('votes')->default(0);
-            $table->integer('doubled_capacity')->storedAs('capacity * 2');
+            // The PostgreSQL grammar writes a generated column as not null unless it is marked nullable.
+            $table->integer('doubled_capacity')->storedAs('capacity * 2')->nullable();
             $table->dateTime('departed_at')->nullable();
             $table->date('inspected_on')->nullable();
             $table->nullableMorphs('operator');
@@ -102,6 +103,15 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             ->expectsOutputToContain('The table column [status] is not declared')
             ->expectsOutputToContain('The declared column [gate] is not in the table')
             ->doesntExpectOutputToContain('[reference]')
+            ->assertFailed();
+    }
+
+    // SQLite states no scale for a decimal column.
+    #[RequiresDatabase(['mariadb', 'mysql', 'pgsql'])]
+    public function testADecimalScaleThatDiffersFromTheTableIsReported(): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [MismatchedFlight::class]])
+            ->expectsOutputToContain('The column [price] is marked #[Decimal(4)], but its table column has a scale of 2')
             ->assertFailed();
     }
 
@@ -340,7 +350,7 @@ class MismatchedFlightColumns extends Columns
 
     public int $capacity;
 
-    #[Decimal(2)]
+    #[Decimal(4)]
     public ?string $price;
 
     #[Encrypted]

@@ -108,6 +108,23 @@ php artisan make:model Member -p
 php artisan make:model Member --morph-pivot
 ```
 
+<a name="generating-the-columns-class"></a>
+#### Generating the Columns Class
+
+A generated model names its columns class with the `UseColumns` attribute and sets its `$table`. The columns class itself is written from the model's database table, so the model cannot be used until its table exists and the class has been generated. Once you have run the model's migration, pass the model's class name to the `make:columns` Artisan command:
+
+```shell
+php artisan make:columns "App\Models\Flight"
+```
+
+The command writes a `FlightColumns` class beside the model, with a typed property for each column of the table. When a table does not say what a column holds, such as a 16 byte binary column that may hold a UUID, the property is written without a type and with a comment listing your choices, and the model cannot be used until you have typed each of these properties. Since SQLite stores JSON as text, a JSON column on SQLite is typed `string`, and you should change it to `array`.
+
+A table also does not say how your application uses a column, so attributes such as `Fillable` and `Hidden` are yours to add. The command never changes a columns class that already exists. To compare an existing columns class with its table, use the `model:verify-schema` command:
+
+```shell
+php artisan model:verify-schema "App\Models\Flight"
+```
+
 <a name="inspecting-models"></a>
 #### Inspecting Models
 

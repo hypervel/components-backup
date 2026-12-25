@@ -27,8 +27,8 @@ use function count;
 use function explode;
 use function in_array;
 use function is_subclass_of;
+use function preg_match;
 use function sprintf;
-use function strtoupper;
 
 class VerifyModelSchemaCommand extends Command
 {
@@ -37,7 +37,7 @@ class VerifyModelSchemaCommand extends Command
      *
      * A type missing here, such as a spatial type, is not compared.
      */
-    protected const array STORED_VALUES = [
+    public const array STORED_VALUES = [
         'tinyint' => 'integer', 'smallint' => 'integer', 'mediumint' => 'integer', 'int' => 'integer',
         'integer' => 'integer', 'bigint' => 'integer', 'int2' => 'integer', 'int4' => 'integer',
         'int8' => 'integer', 'year' => 'integer',
@@ -213,6 +213,8 @@ class VerifyModelSchemaCommand extends Command
                 if (! in_array($storedValue, $suitableValues, true)) {
                     $differences[] = "The column [{$name}] is declared as {$declaredAs}, but its table column is [{$column['type_name']}]."
                         . ($storedValue === 'binary' ? ' A column that holds bytes is marked #[Binary], #[BinaryUuid] or #[BinaryUlid].' : '');
+                } elseif ($kind === ColumnMap::DECIMAL && ($scale = self::decimalScale($column['type'])) !== null && $scale !== $map->scales[$name]) {
+                    $differences[] = "The column [{$name}] is marked #[Decimal({$map->scales[$name]})], but its table column has a scale of {$scale}.";
                 }
             } elseif ($storedValue !== null) {
                 // A cast's arguments follow its name, and say nothing about what it stores.
@@ -244,11 +246,10 @@ class VerifyModelSchemaCommand extends Command
                 $differences[] = "The column [{$name}] is marked #[DatabaseGenerated], but the database does not generate it.";
             }
 
-            // MariaDB reports the default of a nullable column that has none as the text NULL.
             if ($column['generation'] === null
                 && in_array($name, $map->databaseDefaults, true)
                 && ! $column['auto_increment']
-                && ($column['default'] === null || ($column['nullable'] && strtoupper($column['default']) === 'NULL'))) {
+                && $column['default'] === null) {
                 $differences[] = "The column [{$name}] is marked #[DatabaseDefault], but its table column has no default.";
             }
 
@@ -264,5 +265,15 @@ class VerifyModelSchemaCommand extends Command
         }
 
         return $differences;
+    }
+
+    /**
+     * Get the scale a table column's full type states, or null when it states none.
+     *
+     * SQLite and a PostgreSQL numeric with no precision state none.
+     */
+    public static function decimalScale(string $type): ?int
+    {
+        return preg_match('/\(\d+,\s*(\d+)\)/', $type, $matches) === 1 ? (int) $matches[1] : null;
     }
 }

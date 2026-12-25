@@ -12,6 +12,7 @@ use Hypervel\Core\Events\BeforeServerFork;
 use Hypervel\Core\Events\BeforeWorkerStart;
 use Hypervel\Core\Events\TaskTerminated;
 use Hypervel\Database\Connectors\ConnectionFactory;
+use Hypervel\Database\Console\ColumnsMakeCommand;
 use Hypervel\Database\Console\DbCommand;
 use Hypervel\Database\Console\DumpCommand;
 use Hypervel\Database\Console\Factories\FactoryMakeCommand;
@@ -80,6 +81,7 @@ class DatabaseServiceProvider extends ServiceProvider
         });
 
         $this->commands([
+            ColumnsMakeCommand::class,
             DbCommand::class,
             DumpCommand::class,
             FactoryMakeCommand::class,
