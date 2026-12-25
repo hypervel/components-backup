@@ -13,18 +13,19 @@
     - [Back-Channel Delivery](#back-channel-delivery)
 - [Signing Key Retention](#signing-key-retention)
 
-OpenID Connect adds user identity to OAuth authorization. This package builds on [Passport](/docs/{{version}}/passport) and uses its clients, credentials, signing keys and consent. Applications supply their login experience, profile data and authentication policy.
+OpenID Connect adds user identity to OAuth authorization. It is part of [Passport](/docs/{{version}}/passport) and uses its clients, credentials, signing keys and consent. Applications supply their login experience, profile data and authentication policy.
 
 ## Installation
 
-Install the package alongside Passport, then publish its configuration and migrations:
+OpenID Connect ships with Passport and is off until you enable it. After [installing Passport](/docs/{{version}}/passport#installation), enable it in your environment:
 
-```shell
-composer require hypervel/oidc
-php artisan vendor:publish --tag=oidc-config
-php artisan vendor:publish --tag=oidc-migrations
-php artisan migrate
+```ini
+PASSPORT_OIDC_ENABLED=true
 ```
+
+Its settings are the `oidc` group of `config/passport.php`, referred to below by their full keys, such as `passport.oidc.path`.
+
+Passport's migrations create the columns and the `oidc_client_sessions` table OpenID Connect uses, so enabling it needs no further migration. While it is disabled, Passport registers no OIDC routes, scopes, listeners or token response.
 
 Configure Passport's HTTPS issuer and signing keys first. Keep its login, confirmation, account-selection and consent views configured as described in the [Passport authorization code guide](/docs/{{version}}/passport#authorization-code-grant). Browser interactions use the normal `web` middleware and a session store with shared session-blocking locks. OIDC does not provide a separate login system.
 
@@ -37,13 +38,13 @@ Discovery is available at `{issuer}/.well-known/openid-configuration`. It publis
 | `oidc.logout.store` | POST `/oidc/logout` |
 | `oidc.logout.confirm` | POST `/oidc/logout/confirm` |
 
-The `oidc.middleware` list applies to every OIDC route, including discovery. Use it for tenant resolution or other protocol-wide middleware; do not add `web`, browser authentication or CSRF middleware to this list. Change `oidc.path` and `oidc.middleware` for your application, or call `Oidc::ignoreRoutes()` in your application's provider `register()` method and mount them inside your own route group (without a route name prefix) with `Oidc::routes()`. Preserve the browser routes' web middleware, frame protection and session blocking if you define custom routes. The protocol logout POST and UserInfo do not use browser authentication or CSRF middleware.
+The `passport.oidc.middleware` list applies to every OIDC route, including discovery. Use it for tenant resolution or other protocol-wide middleware; do not add `web`, browser authentication or CSRF middleware to this list. Change `passport.oidc.path` and `passport.oidc.middleware` for your application, or call `Oidc::ignoreRoutes()` in your application's provider `register()` method and mount them inside your own route group (without a route name prefix) with `Oidc::routes()`. Preserve the browser routes' web middleware, frame protection and session blocking if you define custom routes. The protocol logout POST and UserInfo do not use browser authentication or CSRF middleware.
 
 For browser-based relying parties, include the UserInfo and discovery paths in the application's `config/cors.php` paths, alongside Passport's token and key endpoints. Use the framework's CORS middleware and configure the permitted origins, methods and headers for your clients; OIDC does not maintain a second CORS policy.
 
 ## Authorization and ID Tokens
 
-Clients request `openid` through Passport's authorization code flow, normally with PKCE. Additional scopes such as `profile` and `email` request profile claims. The token response includes an RS256 `id_token` addressed to the client ID used at authorization, including a stateless identifier or resolver URL. Refreshed ID tokens retain that audience. Use the access token when calling APIs. ID tokens expire after `oidc.id_token_lifetime` seconds, independently of access tokens and browser sessions.
+Clients request `openid` through Passport's authorization code flow, normally with PKCE. Additional scopes such as `profile` and `email` request profile claims. The token response includes an RS256 `id_token` addressed to the client ID used at authorization, including a stateless identifier or resolver URL. Refreshed ID tokens retain that audience. Use the access token when calling APIs. ID tokens expire after `passport.oidc.id_token_lifetime` seconds, independently of access tokens and browser sessions.
 
 Include `redirect_uri` in each authorization request, even when the client has only one registered callback.
 
@@ -62,8 +63,8 @@ Your user model implements `OidcAuthenticatable` alongside Passport's `HasApiTok
 ```php
 use Hypervel\Foundation\Auth\User as Authenticatable;
 use Hypervel\Passport\HasApiTokens;
-use Hypervel\Oidc\Concerns\HasOidcIdentity;
-use Hypervel\Oidc\Contracts\OidcAuthenticatable;
+use Hypervel\Passport\Oidc\Concerns\HasOidcIdentity;
+use Hypervel\Passport\Oidc\Contracts\OidcAuthenticatable;
 
 class User extends Authenticatable implements OidcAuthenticatable
 {
@@ -97,13 +98,13 @@ public function getOidcClaims(Token $token): array
 
 Only access relationships your requested claims need. Returning a value does not automatically authorize its release: the scope-to-claim policy, client limits and the user's approved claim names also apply. Protocol claims such as `iss`, `sub`, `aud`, `auth_time` and `sid` belong to the package and cannot be replaced by profile data. Passport also reserves `passport_client_id` to identify the stored registration. The OAuth fields `client_id` and `scopes`, and the logout `events` claim, are also reserved so profile data cannot give an ID token the shape of another signed credential.
 
-Configure available profile data through `oidc.scope_claims`. Standard defaults include `profile`, `email`, `address` and `phone`. Requested claim values are constraints: a value that does not match is omitted. Values are compared as the JSON the client receives, so an object never matches a list. Optional `auth_time` and `amr` follow these constraints; when `max_age`, an essential request or client policy requires `auth_time`, the actual authentication timestamp is returned. Ordinary claims marked essential may still be omitted; required subject or authentication-assurance constraints have separate protocol checks.
+Configure available profile data through `passport.oidc.scope_claims`. Standard defaults include `profile`, `email`, `address` and `phone`. Requested claim values are constraints: a value that does not match is omitted. Values are compared as the JSON the client receives, so an object never matches a list. Optional `auth_time` and `amr` follow these constraints; when `max_age`, an essential request or client policy requires `auth_time`, the actual authentication timestamp is returned. Ordinary claims marked essential may still be omitted; required subject or authentication-assurance constraints have separate protocol checks.
 
 ## Pairwise Subjects
 
 Public subjects are stable across clients. Pairwise subjects provide a different identifier for each client sector. Clients sharing a validated sector share the same pairwise subject for a user under the same issuer.
 
-Set `OIDC_PAIRWISE_SECRET` to a durable random secret of at least 32 bytes before registering pairwise clients. Preserve it when moving the issuer to another deployment. It is independent of `app.key` and Passport signing-key rotation. Changing it changes pairwise subjects.
+Set `PASSPORT_OIDC_PAIRWISE_SECRET` to a durable random secret of at least 32 bytes before registering pairwise clients. Preserve it when moving the issuer to another deployment. It is independent of `app.key` and Passport signing-key rotation. Changing it changes pairwise subjects.
 
 A pairwise client without `sector_identifier_uri` must have one hostname across its redirect URIs. Clients with different redirect hosts, or native callbacks without a host, register an HTTPS sector document containing every registered redirect URI. The document is fetched and validated during registration or metadata updates, not during ordinary authentication requests.
 
@@ -114,7 +115,7 @@ The package tracks actual authentication time separately from the lifetime of a 
 Password and passkey confirmation use the framework's guard-scoped `passwordConfirmed` session method. Its `PasswordConfirmed` event updates the time and clears previous assurance, because the generic event does not establish which factors were used. A custom authentication flow can record its known assurance after recording confirmation:
 
 ```php
-use Hypervel\Oidc\AuthenticationContext;
+use Hypervel\Passport\Oidc\AuthenticationContext;
 
 $request->session()->passwordConfirmed('web');
 $authentication->recordAuthentication(
@@ -144,9 +145,9 @@ Post-logout callbacks use Passport's HTTPS and native-application URI rules. Bac
 
 ## Models and Storage
 
-The service provider installs OIDC credential and client subclasses when the application still uses Passport's defaults. When [Tenancy](/docs/{{version}}/tenancy#openid-connect) is enabled, OIDC automatically selects its combined tenant-aware credential, client and session models unless you register custom overrides. It preserves explicitly configured application models. Custom client models use `HasOidcClientMetadata`; custom auth-code, device-code, access-token, refresh-token and refresh-family models use `HasOidcContext`. These concerns preserve the existing casts.
+OpenID Connect stores its data on Passport's own models: client metadata on the client, and a nullable `oidc` context on auth codes, device codes, access tokens, refresh tokens and refresh token families. Custom Passport models that extend the stock ones need nothing extra. When [Tenancy](/docs/{{version}}/tenancy#openid-connect) is enabled, Passport selects its tenant-aware models and OIDC selects its tenant-aware session model, unless you register custom overrides.
 
-The identity migrations add client metadata, nullable credential context and `oidc_client_sessions`. Browser participation belongs on the same database connection as Passport credentials so authorization and redemption can update it atomically. There is no separate token cache or signing-key store.
+Relying-party browser sessions are stored in `oidc_client_sessions`. They belong on the same database connection as Passport credentials so authorization and redemption can update them atomically. There is no separate token cache or signing-key store.
 
 Custom relying-party session models extend `ClientSession` and are registered with `Oidc::useClientSessionModel()`. Register boot-time model choices in your application's service provider. Do not change them during requests.
 
@@ -171,12 +172,12 @@ UserInfo loads the token's recorded user through its configured provider and res
 
 The package keeps an encrypted, HttpOnly `oidc_session_*` cookie for each approving guard. Keep these cookies under the web middleware's encryption; do not add them to encryption exclusions. They use the application's login-cookie domain and path, SameSite=Lax, and Secure in production. Sharing a cookie across subdomains is an explicit application choice.
 
-`oidc.session_lifetime` sets a fixed browser-session lifetime, defaulting to 30 days, starting at first OIDC approval. Ordinary login alone does not create an OIDC cookie. Repeated authorization and remember-cookie restoration do not extend continuity or invent a new authentication time. A genuine login ends previous participation; the next approval starts a fresh browser identity. Reauthentication preserves it. Remember-cookie restoration also ends previous participation if it restores a different user or provider. Each relying party receives its own session identifier (`sid`) for that browser and issuer. Repeated approvals for the same client reuse its participation until it ends.
+`passport.oidc.session_lifetime` sets a fixed browser-session lifetime, defaulting to 30 days, starting at first OIDC approval. Ordinary login alone does not create an OIDC cookie. Repeated authorization and remember-cookie restoration do not extend continuity or invent a new authentication time. A genuine login ends previous participation; the next approval starts a fresh browser identity. Reauthentication preserves it. Remember-cookie restoration also ends previous participation if it restores a different user or provider. Each relying party receives its own session identifier (`sid`) for that browser and issuer. Repeated approvals for the same client reuse its participation until it ends.
 
 Register a logout confirmation view in your provider's boot method:
 
 ```php
-use Hypervel\Oidc\Oidc;
+use Hypervel\Passport\Oidc\Oidc;
 
 Oidc::logoutView('auth.oidc-logout');
 ```
@@ -203,12 +204,12 @@ Ordinary application logout and other-device logout also end the relevant RP par
 
 Clients register an HTTPS `backchannel_logout_uri`. Notifications are queued after the transaction commits and contain a fresh, short-lived signed `logout_token` with the original issuer, client audience, subject and session identifier. No private keys are serialized into jobs. Deliveries have bounded time and response size, do not follow redirects, and retry connection failures, HTTP 408/429 and server errors with a limited backoff. Permanent client errors are not retried.
 
-Set `oidc.logout_connection` and `oidc.logout_queue` to your queue settings and run a normal queue worker. Use a durable queue in production; a sync queue performs HTTP delivery during the request. Queue failures surface normally, and this is not an exactly-once delivery guarantee. Custom server-context integrations replace `BackChannelLogoutDispatcher` and its job through normal bindings; delivery must restore the saved issuer rather than sign with another server's keys.
+Set `passport.oidc.logout_connection` and `passport.oidc.logout_queue` to your queue settings and run a normal queue worker. Use a durable queue in production; a sync queue performs HTTP delivery during the request. Queue failures surface normally, and this is not an exactly-once delivery guarantee. Custom server-context integrations replace `BackChannelLogoutDispatcher` and its job through normal bindings; delivery must restore the saved issuer rather than sign with another server's keys.
 
-The scheduler runs `oidc:prune` every minute to end expired participation in batches and queue logout notifications for the affected relying parties. Change `pruning.schedule` in `config/oidc.php` to choose another interval. If you disable `pruning.enabled`, run the command regularly yourself so expired sessions are removed and notifications are sent.
+The scheduler runs `oidc:prune` every minute to end expired participation in batches and queue logout notifications for the affected relying parties. Change `passport.oidc.pruning.schedule` to choose another interval. If you disable `passport.oidc.pruning.enabled`, run the command regularly yourself so expired sessions are removed and notifications are sent.
 
 ## Signing Key Retention
 
-An expired ID token may still identify a live browser session during logout. Database signing keys are retained for the longer of the ID-token lifetime and that session's remaining lifetime. Refresh preserves the original session deadline; it does not extend the browser session or the ID token's short expiry. Reducing `oidc.session_lifetime` affects new sessions, while existing sessions keep their original expiry.
+An expired ID token may still identify a live browser session during logout. Database signing keys are retained for the longer of the ID-token lifetime and that session's remaining lifetime. Refresh preserves the original session deadline; it does not extend the browser session or the ID token's short expiry. Reducing `passport.oidc.session_lifetime` affects new sessions, while existing sessions keep their original expiry.
 
 When using file keys, keep each rotated public key in `passport.verification_keys` until the sessions it signed for have expired, as well as any longer-lived access tokens. Account for the previous session lifetime when reducing that setting. When moving file keys to the database, use `passport:keys:import --retain-until` with a date covering those existing sessions; the command's default retention accounts for access tokens only.

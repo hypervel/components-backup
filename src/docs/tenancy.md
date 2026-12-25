@@ -167,7 +167,7 @@ Before migrating and running `tenancy:schema:check`, configure user ownership:
   makes `tenant_id` non-null with a foreign key to `tenants`, and replaces the
   global `email` unique index with `$table->tenantUnique('email')`.
 
-For fresh installations, stock migrations for Sanctum, Passport, OpenID Connect,
+For fresh installations, stock migrations for Sanctum, Passport,
 Permission, Pennant, AI SDK, and Activity Log automatically create tenant-aware
 schemas when Tenancy is enabled—publish and run them normally without replacement
 migrations. If your
@@ -3094,37 +3094,31 @@ Passport's rotation schedule, arrange key maintenance through your own scheduler
 <a name="openid-connect"></a>
 ### OpenID Connect
 
-Install `hypervel/oidc` to add identity tokens, UserInfo and relying-party
-logout to the [Passport integration](#passport). Configure Passport's client
-layout and server mode first. OIDC uses the same credentials, issuer, signing
+Enable Passport's OpenID Connect support (`PASSPORT_OIDC_ENABLED=true`) to add identity
+tokens, UserInfo and relying-party logout to the [Passport integration](#passport).
+Configure Passport's client layout and server mode first. OIDC uses the same credentials, issuer, signing
 keys and cache; it does not introduce another tenant registry. See
 [OpenID Connect](/docs/{{version}}/oidc) for authentication, claims and logout
 configuration.
 
 #### Models and Migrations
 
-OIDC automatically selects its combined stock tenant-aware models from
-`Hypervel\Oidc\Integrations\Tenancy\Models` (`TenantClient` or `SharedClient`,
-`TenantAuthCode`, `TenantDeviceCode`, `TenantToken`, `TenantRefreshToken`,
-`TenantRefreshTokenFamily`, and `TenantClientSession`) whenever Passport and
-OIDC are still using their stock defaults, regardless of provider registration
-order. You do not need to define boilerplate subclasses unless your application
-customizes those models.
+OIDC stores its identity data on Passport's own tenant-aware models, so the
+models Passport selects for tenancy are the ones OIDC uses. Its one model of
+its own, the relying-party session, is selected the same way:
+`Hypervel\Passport\Oidc\Integrations\Tenancy\Models\TenantClientSession`
+replaces the stock `ClientSession` unless your application registers its own.
 
 Your user model implements OIDC's `OidcAuthenticatable` contract and may use
 `HasOidcIdentity`, alongside its existing `HasTenantAccess` implementation.
-When supplying custom models, add `HasOidcClientMetadata` to your client model,
-add `HasOidcContext` to your auth-code, device-code, access-token,
-refresh-token and refresh-family models (both concerns live in
-`Hypervel\Oidc\Concerns` and compose with Passport's tenant concerns), and
-extend `ClientSession` with `TenantBoundOidcClientSession` if you customize
+Extend `ClientSession` with `TenantBoundOidcClientSession` if you customize
 relying-party sessions:
 
 ```php
 namespace App\Models\OAuth;
 
-use Hypervel\Oidc\ClientSession as BaseClientSession;
-use Hypervel\Oidc\Integrations\Tenancy\Concerns\TenantBoundOidcClientSession;
+use Hypervel\Passport\Oidc\ClientSession as BaseClientSession;
+use Hypervel\Passport\Oidc\Integrations\Tenancy\Concerns\TenantBoundOidcClientSession;
 use Hypervel\Tenancy\Contracts\HasTenantAccess;
 
 class ClientSession extends BaseClientSession implements HasTenantAccess
@@ -3135,20 +3129,12 @@ class ClientSession extends BaseClientSession implements HasTenantAccess
 
 Register custom session models during provider boot with
 `Oidc::useClientSessionModel(App\Models\OAuth\ClientSession::class)`, importing
-`Hypervel\Oidc\Oidc`. Do not add ordinary `TenantScoped` to this model:
+`Hypervel\Passport\Oidc\Oidc`. Do not add ordinary `TenantScoped` to this model:
 central logout and credential processing must be able to find recorded ownership.
 The model must use `database.default` so participation and credential writes
 commit together.
 
-Publish and run the normal OIDC configuration and migrations:
-
-```shell
-php artisan vendor:publish --tag=oidc-config
-php artisan vendor:publish --tag=oidc-migrations
-php artisan migrate
-```
-
-OIDC's migrations add identity metadata to the Passport tables and create tenant-owned participation with uniqueness on tenant, `sid`, and client, matching your configured `passport.tenancy.clients` foreign-key layout automatically. In shared-client mode, OIDC also registers its `oidc_client_sessions.client_id` global archive reference to `oauth_clients` automatically.
+Passport's migrations hold the identity metadata on its own tables and create tenant-owned participation with uniqueness on tenant, `sid`, and client, matching your configured `passport.tenancy.clients` foreign-key layout automatically. In shared-client mode, OIDC also registers its `oidc_client_sessions.client_id` global archive reference to `oauth_clients` automatically.
 
 Live participation is excluded from export and removed during tenant purge.
 Central session lookup is explicitly exempt from PostgreSQL RLS, like the
@@ -3158,10 +3144,10 @@ logout, and expiry pruning. Import never restores usable browser participation.
 
 #### Server Policy and Routes
 
-With `passport.tenancy.servers = shared`, OIDC policy comes from `config/oidc.php`
+With `passport.tenancy.servers = shared`, OIDC policy comes from the `oidc` group of `config/passport.php`
 even while processing a tenant-owned credential. With `tenant`, the selected
 tenant's `settings.oidc` may override `id_token_lifetime` and `scope_claims`.
-Omitted values inherit global defaults. Keep `oidc.pairwise_secret` in deployment
+Omitted values inherit global defaults. Keep `passport.oidc.pairwise_secret` in deployment
 configuration, not tenant settings: settings are ordinary JSON included in tenant
 snapshots and exports. The issuer already separates subjects derived with one
 secret. An application needing independently managed per-issuer secrets can bind
@@ -3172,10 +3158,9 @@ tenant snapshot, without a separate per-request settings query.
 Resolve separate tenant servers before every OIDC endpoint. For domain-based
 resolution, configure an `oauth` [role](#roles-and-surfaces) with the domain
 resolver and assign serving tenant domains to it. Use the default routes with
-these middleware lists in the corresponding configuration files:
+this middleware list for both `passport.middleware` and `passport.oidc.middleware`:
 
 ```php
-// config/passport.php and config/oidc.php
 'middleware' => ['tenancy.resolve:oauth', 'tenancy.require'],
 ```
 
@@ -3187,13 +3172,13 @@ configured) to verify bound sessions, while intentionally omitting
 `tenancy.access` so non-members or revoked users can still sign out.
 
 For path-based resolution, call `Oidc::ignoreRoutes()` in your application
-provider's `register()` method, leave `oidc.middleware` empty (or pass
+provider's `register()` method, leave `passport.oidc.middleware` empty (or pass
 `middleware: []`), and mount OIDC's package-owned routes under the tenant path
 outside an automatic `web` group so the protocol POST endpoints do not inherit
 CSRF middleware:
 
 ```php
-use Hypervel\Oidc\Oidc;
+use Hypervel\Passport\Oidc\Oidc;
 use Hypervel\Support\Facades\Route;
 
 Route::prefix('{tenant}')
@@ -3210,7 +3195,7 @@ issuer's canonical URL. Keep each issuer's canonical UserInfo URL in that server
 resource catalog when using resource indicators.
 
 For shared servers, keep discovery and logout central. Configure the stock routes
-through `config/oidc.php`:
+through `passport.oidc.middleware`:
 
 ```php
 'middleware' => ['tenancy.credential-tenant'],
@@ -3240,8 +3225,8 @@ fail through the existing worker policy rather than falling back to landlord
 keys. A changed issuer also fails delivery rather than changing the notification's
 identity.
 
-The OIDC package schedules `oidc:prune` centrally to end expired participation
-in bounded batches. Configure or disable the task in `oidc.pruning`.
+Passport schedules `oidc:prune` centrally to end expired participation
+in bounded batches. Configure or disable the task in `passport.oidc.pruning`.
 Existing Passport key rotation and retention also cover identity and logout
 tokens; no additional OIDC rotation schedule is needed.
 

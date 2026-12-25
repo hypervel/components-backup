@@ -2034,7 +2034,7 @@ Passport's access token entity also exposes its saved model through `getToken()`
 
 `ServerFactory::jwks()` returns the public JSON Web Key Set for the selected server. `ServerFactory::signingKey(DateInterval $lifetime)` returns the current signing key and ensures it will be retained for the additional token's lifetime. Both methods use the settings and key selected when issuance began, even if another key activates before the response completes.
 
-[Hypervel OpenID Connect](/docs/{{version}}/oidc) uses these extension points to add ID tokens, discovery, UserInfo and logout to Passport's authorization flows.
+Passport's [OpenID Connect](/docs/{{version}}/oidc) support uses these extension points to add ID tokens, discovery, UserInfo and logout to Passport's authorization flows.
 
 <a name="testing"></a>
 ## Testing
