@@ -125,6 +125,8 @@ A table also does not say how your application uses a column, so attributes such
 php artisan model:verify-schema "App\Models\Flight"
 ```
 
+When a later migration adds a column, the command reports the column together with the property `make:columns` would have written for it, so you may copy the property into the columns class.
+
 <a name="inspecting-models"></a>
 #### Inspecting Models
 
@@ -1601,6 +1603,8 @@ class User extends Model
     //
 }
 ```
+
+A scope named in the `ScopedBy` attribute is resolved by the [service container](/docs/{{version}}/container), so its constructor may type-hint any dependencies the scope needs. Every model that names the scope shares one instance of it, so a scope should not keep state for a single model or request.
 
 Or, you may manually register the global scope by overriding the model's `booted` method and invoke the model's `addGlobalScope` method. The `addGlobalScope` method accepts an instance of your scope as its only argument:
 
