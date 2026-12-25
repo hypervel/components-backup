@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Sanctum\Integrations\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
+use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Sanctum\Integrations\Tenancy\TenantPersonalAccessTokenColumns;
@@ -24,6 +25,7 @@ trait TenantBoundToken
     /**
      * Boot tenant binding for the token model.
      */
+    #[Boot]
     public static function bootTenantBoundToken(): void
     {
         static::creating(static::bindCredentialToCurrentTenant(...));

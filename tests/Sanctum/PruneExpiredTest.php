@@ -45,7 +45,7 @@ class PruneExpiredTest extends TestCase
             ->set(['sanctum.expiration' => 60]);
 
         // Create tokens with different expiration times
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_1',
@@ -53,7 +53,7 @@ class PruneExpiredTest extends TestCase
             'created_at' => CarbonImmutable::now()->subMinutes(181),
         ]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_2',
@@ -61,7 +61,7 @@ class PruneExpiredTest extends TestCase
             'created_at' => CarbonImmutable::now()->subMinutes(179),
         ]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_3',
@@ -82,7 +82,7 @@ class PruneExpiredTest extends TestCase
         $this->app->make('config')
             ->set(['sanctum.expiration' => null]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test',
@@ -119,7 +119,7 @@ class PruneExpiredTest extends TestCase
         $this->app->make('config')
             ->set(['sanctum.expiration' => 60]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_1',
@@ -127,7 +127,7 @@ class PruneExpiredTest extends TestCase
             'expires_at' => CarbonImmutable::now()->subMinutes(121),
         ]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_2',
@@ -135,7 +135,7 @@ class PruneExpiredTest extends TestCase
             'expires_at' => CarbonImmutable::now()->subMinutes(119),
         ]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Test_3',
@@ -154,7 +154,7 @@ class PruneExpiredTest extends TestCase
             ];
         }
         foreach (array_chunk($expired, 100) as $tokens) {
-            PersonalAccessToken::insert($tokens);
+            PersonalAccessToken::query()->insert($tokens);
         }
 
         $this->artisan('sanctum:prune-expired --hours=2')
@@ -190,7 +190,7 @@ class PruneExpiredTest extends TestCase
     {
         $this->app->make('config')->set(['sanctum.expiration' => null]);
 
-        PersonalAccessToken::forceCreate([
+        PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => 'App\Models\User',
             'tokenable_id' => 1,
             'name' => 'Expired Now',

@@ -526,7 +526,7 @@ class SanctumAuthenticationFlowTest extends TestCase
     ): SanctumTenantScopedUser {
         return $this->app->make(TenancyManager::class)->forTenant(
             $tenant,
-            static fn (): SanctumTenantScopedUser => SanctumTenantScopedUser::create(['name' => 'Taylor']),
+            static fn (): SanctumTenantScopedUser => SanctumTenantScopedUser::query()->create(['name' => 'Taylor']),
         );
     }
 
@@ -535,7 +535,7 @@ class SanctumAuthenticationFlowTest extends TestCase
      */
     protected function globalUser(): SanctumGlobalUser
     {
-        return SanctumGlobalUser::create(['name' => 'Taylor']);
+        return SanctumGlobalUser::query()->create(['name' => 'Taylor']);
     }
 
     /**

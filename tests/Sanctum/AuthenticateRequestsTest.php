@@ -69,14 +69,14 @@ class AuthenticateRequestsTest extends DatabaseTestCase
     public function testCanAuthorizeValidUserUsingAuthorizationHeader(): void
     {
         // Create a user in the database
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
         ]);
 
         // Create token
-        $token = PersonalAccessToken::forceCreate([
+        $token = PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => get_class($user),
             'tokenable_id' => $user->id,
             'name' => 'Test Token',
@@ -96,7 +96,7 @@ class AuthenticateRequestsTest extends DatabaseTestCase
     public function testCanAuthorizeValidUserUsingSanctumActingAs(?string $guard): void
     {
         // Create a user in the database
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -121,14 +121,14 @@ class AuthenticateRequestsTest extends DatabaseTestCase
     public function testCannotAuthorizeWithInvalidToken(): void
     {
         // Create a user in the database
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
         ]);
 
         // Create token
-        $token = PersonalAccessToken::forceCreate([
+        $token = PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => get_class($user),
             'tokenable_id' => $user->id,
             'name' => 'Test Token',
@@ -185,14 +185,14 @@ class AuthenticateRequestsTest extends DatabaseTestCase
     public function testCannotAuthorizeWithExpiredToken(): void
     {
         // Create a user in the database
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
         ]);
 
         // Create an expired token
-        $token = PersonalAccessToken::forceCreate([
+        $token = PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => get_class($user),
             'tokenable_id' => $user->id,
             'name' => 'Test Token',

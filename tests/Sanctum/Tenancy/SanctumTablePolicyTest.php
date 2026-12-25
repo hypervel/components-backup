@@ -9,6 +9,7 @@ use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Sanctum\Integrations\Tenancy\Concerns\TenantBoundToken;
+use Hypervel\Sanctum\Integrations\Tenancy\TenantPersonalAccessToken;
 use Hypervel\Sanctum\PersonalAccessToken;
 use Hypervel\Sanctum\Sanctum;
 use Hypervel\Sanctum\SanctumServiceProvider;
@@ -126,7 +127,7 @@ class SanctumTablePolicyTest extends TestCase
         $tenants = [];
 
         foreach (['first', 'second'] as $slug) {
-            $tenant = Tenant::create([
+            $tenant = Tenant::query()->create([
                 'name' => $slug,
                 'slug' => $slug,
                 'status' => TenantStatus::Provisioning,
@@ -176,6 +177,19 @@ class SanctumTablePolicyTest extends TestCase
             $this->assertTrue(Schema::hasColumn('personal_access_tokens', 'tenant_id'));
             $this->assertTrue(Schema::hasForeignKey('personal_access_tokens', ['tenant_id']));
             $this->assertTrue(Schema::hasIndex('personal_access_tokens', ['tenant_id']));
+        } finally {
+            $migration->down();
+        }
+    }
+
+    public function testTheTenantTokenModelDeclaresTheColumnsOfItsTable(): void
+    {
+        $migration = require __DIR__ . '/../../../src/sanctum/database/migrations/2023_08_03_000000_create_personal_access_tokens_table.php';
+        $migration->up();
+
+        try {
+            $this->artisan('model:verify-schema', ['model' => [TenantPersonalAccessToken::class]])
+                ->assertSuccessful();
         } finally {
             $migration->down();
         }

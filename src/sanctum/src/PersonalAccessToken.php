@@ -54,7 +54,7 @@ class PersonalAccessToken extends Model implements HasAbilities
      */
     public function tokenable(): MorphTo
     {
-        return $this->morphTo('tokenable');
+        return $this->morphTo('tokenable', 'tokenable_type', 'tokenable_id');
     }
 
     /**

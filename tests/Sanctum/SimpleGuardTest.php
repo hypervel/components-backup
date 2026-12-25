@@ -47,7 +47,7 @@ class SimpleGuardTest extends DatabaseTestCase
     public function testAuthenticationWithTokenIfNoSessionPresent(): void
     {
         // Create a user
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),

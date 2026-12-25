@@ -183,7 +183,7 @@ class GuardTest extends DatabaseTestCase
      */
     protected function createUserWithToken(array $abilities = ['*'], ?string $plainTextToken = 'test'): array
     {
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -225,7 +225,7 @@ class GuardTest extends DatabaseTestCase
     public function testAuthenticationIsAttemptedWithWebMiddleware(): void
     {
         // Create a user in the database
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -455,7 +455,7 @@ class GuardTest extends DatabaseTestCase
     public function testExplicitUserOverridesAnUnrelatedBearerTokenAndForgetRestoresTokenAuthentication(): void
     {
         [$tokenUser, , $plainToken] = $this->createUserWithToken();
-        $explicitUser = TestUser::create([
+        $explicitUser = TestUser::query()->create([
             'name' => 'Explicit User',
             'email' => 'explicit@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -485,12 +485,12 @@ class GuardTest extends DatabaseTestCase
         $this->assertNotNull($provider);
         $firstGuard = new SanctumGuard('first', $provider, $this->app, []);
         $secondGuard = new SanctumGuard('second', $provider, $this->app, []);
-        $firstUser = TestUser::forceCreate([
+        $firstUser = TestUser::query()->forceCreate([
             'name' => 'First User',
             'email' => 'first@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
         ]);
-        $secondUser = TestUser::forceCreate([
+        $secondUser = TestUser::query()->forceCreate([
             'name' => 'Second User',
             'email' => 'second@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -558,7 +558,7 @@ class GuardTest extends DatabaseTestCase
     {
         $this->app->make('config')->set('auth.guards.sanctum.session_guards', []);
 
-        $sessionUser = TestUser::create([
+        $sessionUser = TestUser::query()->create([
             'name' => 'Session User',
             'email' => 'session@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -666,7 +666,7 @@ class GuardTest extends DatabaseTestCase
         $config->set('auth.guards.web.provider', 'admins');
         $this->app->make('auth')->forgetGuards();
 
-        $sessionUser = SanctumTestUser::create([
+        $sessionUser = SanctumTestUser::query()->create([
             'name' => 'Session User',
             'email' => 'session@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -699,7 +699,7 @@ class GuardTest extends DatabaseTestCase
         $config->set('auth.guards.sanctum.session_guards', ['admin', 'web']);
         $this->app->make('auth')->forgetGuards();
 
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test-second@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -729,7 +729,7 @@ class GuardTest extends DatabaseTestCase
         $config->set('auth.guards.sanctum.session_guards', ['null-stateful', 'web']);
         $auth->forgetGuards();
 
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test-null-stateful@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -793,7 +793,7 @@ class GuardTest extends DatabaseTestCase
 
     public function testAuthenticationWithTokenFailsIfExpiresAtHasPassed(): void
     {
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -837,7 +837,7 @@ class GuardTest extends DatabaseTestCase
 
     public function testProviderMismatchDoesNotUpdateLastUsedAt(): void
     {
-        $user = SanctumTestUser::create([
+        $user = SanctumTestUser::query()->create([
             'name' => 'Other User',
             'email' => 'other@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -882,12 +882,12 @@ class GuardTest extends DatabaseTestCase
         $this->app->make('config')->set('auth.providers.users.model', TokenlessUser::class);
         $this->app->make('auth')->forgetGuards();
 
-        $user = TokenlessUser::create([
+        $user = TokenlessUser::query()->create([
             'name' => 'Tokenless User',
             'email' => 'tokenless@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
         ]);
-        $token = PersonalAccessToken::forceCreate([
+        $token = PersonalAccessToken::query()->forceCreate([
             'tokenable_type' => TokenlessUser::class,
             'tokenable_id' => $user->getKey(),
             'name' => 'Tokenless Token',
@@ -1181,7 +1181,7 @@ class GuardTest extends DatabaseTestCase
 
     public function testActingAsUserAuthentication(): void
     {
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),

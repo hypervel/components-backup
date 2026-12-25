@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Sanctum;
 
 use DateTimeInterface;
+use Hypervel\Database\Eloquent\Attributes\Boot;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Sanctum\Contracts\HasAbilities;
 use Hypervel\Support\Str;
@@ -17,6 +18,8 @@ use function sprintf;
 
 /**
  * @template TToken of HasAbilities = PersonalAccessToken
+ *
+ * @phpstan-require-extends Model
  */
 trait HasApiTokens
 {
@@ -30,6 +33,7 @@ trait HasApiTokens
     /**
      * Bootstrap the API token concern.
      */
+    #[Boot]
     public static function bootHasApiTokens(): void
     {
         $invalidateTokenableCache = static function (Model $tokenable): void {

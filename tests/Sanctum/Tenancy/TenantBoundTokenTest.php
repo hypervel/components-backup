@@ -119,16 +119,16 @@ class TenantBoundTokenTest extends TestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $firstTenant = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542d9');
         $secondTenant = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542da');
-        $first = $tenancy->forTenant($firstTenant, fn () => TenantBoundTokenFixture::create());
-        $second = $tenancy->forTenant($secondTenant, fn () => TenantBoundTokenFixture::create());
+        $first = $tenancy->forTenant($firstTenant, fn () => TenantBoundTokenFixture::query()->create());
+        $second = $tenancy->forTenant($secondTenant, fn () => TenantBoundTokenFixture::query()->create());
 
-        $this->assertSame(2, TenantBoundTokenFixture::count());
+        $this->assertSame(2, TenantBoundTokenFixture::query()->count());
         $tenancy->setTenant($firstTenant);
         $this->assertSame([$first->id], TenantBoundTokenFixture::query()->from('tenant_bound_token_fixtures', 'tokens')->pluck('tokens.id')->all());
         $this->assertSame(1, TenantBoundTokenFixture::query()->delete());
 
         $tenancy->forgetTenant();
-        $this->assertSame([$second->id], TenantBoundTokenFixture::pluck('id')->all());
+        $this->assertSame([$second->id], TenantBoundTokenFixture::query()->pluck('id')->all());
     }
 
     #[DataProvider('crossTenantWrites')]
@@ -137,7 +137,7 @@ class TenantBoundTokenTest extends TestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $owner = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542d9');
         $current = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542da');
-        $token = $tenancy->forTenant($owner, fn () => TenantBoundTokenFixture::forceCreate([
+        $token = $tenancy->forTenant($owner, fn () => TenantBoundTokenFixture::query()->forceCreate([
             'token' => hash('sha256', 'plain-token'),
         ]));
         $tenancy->setTenant($current);
@@ -178,7 +178,7 @@ class TenantBoundTokenTest extends TestCase
     {
         $tenancy = $this->app->make(TenancyManager::class);
         $owner = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542d9');
-        $token = $tenancy->forTenant($owner, fn () => TenantBoundTokenFixture::create());
+        $token = $tenancy->forTenant($owner, fn () => TenantBoundTokenFixture::query()->create());
         $partial = TenantBoundTokenFixture::query()->select(['id', 'name'])->findOrFail($token->id);
 
         $partial->forceFill(['name' => 'Central'])->save();
@@ -194,7 +194,7 @@ class TenantBoundTokenTest extends TestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $tenant = $this->tenant('019bf7ad-4dbc-7a5c-b971-ea427aa542d9');
         $tenancy->setTenant($tenant);
-        $token = TenantBoundTokenFixture::create();
+        $token = TenantBoundTokenFixture::query()->create();
         $tenant->status = TenantStatus::Archived;
 
         $deleting = false;

@@ -9,6 +9,7 @@ use Hypervel\Cache\CacheManager;
 use Hypervel\Cache\Repository as CacheRepository;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\DeletedAt;
@@ -265,10 +266,10 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         $this->createStringKeyTokenTable();
 
-        $token = StringKeyPersonalAccessToken::forceCreate([
+        $token = StringKeyPersonalAccessToken::query()->forceCreate([
             'id' => 'token_01',
             'tokenable_type' => TestUser::class,
-            'tokenable_id' => TestUser::create([
+            'tokenable_id' => TestUser::query()->create([
                 'name' => 'Test User',
                 'email' => 'string-key@example.com',
                 'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -293,7 +294,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testStringKeyTokenRelationDeleteInvalidatesTheSelectedToken(): void
     {
         $this->createStringKeyTokenTable();
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'string-relation@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -668,11 +669,11 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         DB::enableQueryLog();
 
-        $this->assertNull(PersonalAccessToken::findTokenable(PersonalAccessToken::findOrFail($token->id)));
+        $this->assertNull(PersonalAccessToken::findTokenable(PersonalAccessToken::query()->findOrFail($token->id)));
         $this->assertSame(1, $this->countQueriesForTable('users'));
         $this->assertNull($this->cacheRepository()->getRaw($this->tokenableCacheKey($token)));
 
-        TestUser::forceCreate([
+        TestUser::query()->forceCreate([
             'id' => $tokenableId,
             'name' => 'Restored User',
             'email' => 'restored@example.com',
@@ -681,7 +682,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         DB::flushQueryLog();
 
-        $tokenable = PersonalAccessToken::findTokenable(PersonalAccessToken::findOrFail($token->id));
+        $tokenable = PersonalAccessToken::findTokenable(PersonalAccessToken::query()->findOrFail($token->id));
 
         $this->assertInstanceOf(TestUser::class, $tokenable);
         $this->assertSame($tokenableId, $tokenable->getKey());
@@ -698,7 +699,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         DB::enableQueryLog();
 
-        $tokenable = PersonalAccessToken::findTokenable(PersonalAccessToken::findOrFail($token->id));
+        $tokenable = PersonalAccessToken::findTokenable(PersonalAccessToken::query()->findOrFail($token->id));
 
         $this->assertInstanceOf(TestUser::class, $tokenable);
         $this->assertSame($token->tokenable_id, $tokenable->getKey());
@@ -709,7 +710,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testValidTokenableIsCached(): void
     {
         $token = $this->createToken();
-        $accessToken = PersonalAccessToken::findOrFail($token->id);
+        $accessToken = PersonalAccessToken::query()->findOrFail($token->id);
 
         DB::enableQueryLog();
 
@@ -724,7 +725,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertSame($tokenable, PersonalAccessToken::findTokenable($accessToken));
         $this->assertSame(0, $this->countQueriesForTable('users'));
 
-        $accessToken = PersonalAccessToken::findOrFail($token->id);
+        $accessToken = PersonalAccessToken::query()->findOrFail($token->id);
         $cachedTokenable = PersonalAccessToken::findTokenable($accessToken);
 
         $this->assertInstanceOf(TestUser::class, $cachedTokenable);
@@ -929,7 +930,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testClearTokenCacheForgetsOnlyTheTokenEntry(): void
     {
         $token = $this->createToken();
-        $foundToken = PersonalAccessToken::findOrFail($token->id);
+        $foundToken = PersonalAccessToken::query()->findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
         $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
@@ -984,7 +985,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testUpdatingTokenForgetsOnlyTheTokenEntry(): void
     {
         $token = $this->createToken();
-        $foundToken = PersonalAccessToken::findOrFail($token->id);
+        $foundToken = PersonalAccessToken::query()->findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
         $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
@@ -1090,7 +1091,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testDeletingTokenForgetsOnlyTheTokenEntry(): void
     {
         $token = $this->createToken();
-        $foundToken = PersonalAccessToken::findOrFail($token->id);
+        $foundToken = PersonalAccessToken::query()->findOrFail($token->id);
 
         $this->assertTrue($token->is(PersonalAccessToken::findToken($token->id . '|secret')));
         $this->assertTrue($token->tokenable()->getResults()->is(PersonalAccessToken::findTokenable($foundToken)));
@@ -1214,7 +1215,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $token->delete();
 
         $this->assertNotNull(
-            SoftDeletingPersonalAccessToken::withTrashed()->findOrFail($token->id)->deleted_at,
+            SoftDeletingPersonalAccessToken::query()->withTrashed()->findOrFail($token->id)->deleted_at,
         );
         $this->assertNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
 
@@ -1248,7 +1249,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertSame(1, $user->tokens()->delete());
 
         $this->assertNotNull(
-            SoftDeletingPersonalAccessToken::withTrashed()->findOrFail($token->id)->deleted_at,
+            SoftDeletingPersonalAccessToken::query()->withTrashed()->findOrFail($token->id)->deleted_at,
         );
         $this->assertNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
     }
@@ -1463,7 +1464,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationUsesTheConfiguredTokenModelConnectionForCreationAndAuthentication(): void
     {
         $this->createSecondaryConnectionTokenTable();
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'owner-connection-create@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -1508,7 +1509,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationInvalidationFollowsTheTokenModelConnection(): void
     {
         $this->createSecondaryConnectionTokenTable();
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'secondary-token@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -1542,7 +1543,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenRelationInvalidationFailsClosedWithoutManagerDuringTransaction(): void
     {
         $this->createSecondaryConnectionTokenTable();
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'managerless-relation@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -1672,7 +1673,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
      */
     protected function createToken(?int $id = null): PersonalAccessToken
     {
-        $user = TestUser::create([
+        $user = TestUser::query()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => password_hash('password', PASSWORD_DEFAULT),
@@ -1784,7 +1785,13 @@ class StringKeyPersonalAccessToken extends PersonalAccessToken
 
 class EagerTokenablePersonalAccessToken extends PersonalAccessToken
 {
-    protected array $with = ['tokenable'];
+    /**
+     * Load the tokenable with every token query.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('tokenable', static fn (Builder $query) => $query->with('tokenable'));
+    }
 }
 
 class NamespacedTokenColumns extends Columns
