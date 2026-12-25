@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\Database\Eloquent\Concerns;
 
 use Closure;
+use Hypervel\Container\Container;
 use Hypervel\Database\Eloquent\Attributes\ScopedBy;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
@@ -84,7 +85,8 @@ trait HasGlobalScopes
             return static::$globalScopes[static::class][$scope::class] = $scope;
         }
         if (class_exists($scope) && is_subclass_of($scope, Scope::class)) {
-            return static::$globalScopes[static::class][$scope] = new $scope;
+            // Unlike Laravel, the container builds the scope, so one named in #[ScopedBy] can take dependencies.
+            return static::$globalScopes[static::class][$scope] = Container::getInstance()->make($scope);
         }
 
         throw new InvalidArgumentException('Global scope must be an instance of Closure or Scope or be a class name of a class extending ' . Scope::class);

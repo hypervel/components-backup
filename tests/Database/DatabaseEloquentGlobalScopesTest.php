@@ -75,6 +75,14 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertEquals([1], $query->getBindings());
     }
 
+    public function testGlobalScopeInAttributeIsBuiltByTheContainer(): void
+    {
+        $query = (new GlobalScopeWithDependencyModel)->newQuery();
+
+        $this->assertSame('select * from "table" where ("status" = ?)', $query->toSql());
+        $this->assertEquals(['published'], $query->getBindings());
+    }
+
     public function testGlobalScopeInParentClassAttributeIsApplied(): void
     {
         $model = new GlobalScopeInAttributeChildModel;
@@ -343,6 +351,29 @@ class GlobalScopesArrayModel extends Model
 
 #[ScopedBy(ActiveScope::class)]
 class GlobalScopeInAttributeModel extends Model
+{
+    protected ?string $table = 'table';
+}
+
+class GlobalScopeDependency
+{
+    public string $status = 'published';
+}
+
+class GlobalScopeWithDependency implements Scope
+{
+    public function __construct(protected GlobalScopeDependency $dependency)
+    {
+    }
+
+    public function apply(Builder $builder, Model $model): void
+    {
+        $builder->where('status', $this->dependency->status);
+    }
+}
+
+#[ScopedBy(GlobalScopeWithDependency::class)]
+class GlobalScopeWithDependencyModel extends Model
 {
     protected ?string $table = 'table';
 }
