@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Hypervel\PHPStan\Rules;
 
 use Error;
+use Hypervel\Database\Eloquent\Attributes\Appended;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
@@ -21,6 +22,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\NeverType;
+use PHPStan\Type\Type;
 
 use function class_exists;
 use function lcfirst;
@@ -69,7 +71,7 @@ class ModelDeclarationRule implements Rule
 
             $isColumnsClass ? ColumnMap::fromClass($class) : $class::ensureValidDeclaration();
 
-            return $isColumnsClass || ! $class::declaresColumns() ? [] : $this->fillableAccessorsWithoutSetter($classReflection, $scope->getFile());
+            return $isColumnsClass || ! $class::declaresColumns() ? [] : $this->unusableMarkedAccessors($classReflection, $scope->getFile());
         } catch (LogicException $exception) {
             return [
                 RuleErrorBuilder::message($exception->getMessage())
@@ -82,44 +84,63 @@ class ModelDeclarationRule implements Rule
     }
 
     /**
-     * Report each #[Fillable] accessor whose declared type says it has no setter.
+     * Report each marked accessor whose declared type says it lacks what its marker needs.
      *
-     * The model finds this out when the name is first written, since only calling the accessor shows its
-     * setter. Here the declared Attribute type answers without running it. An accessor that does not
-     * declare its Attribute's types is not reported.
+     * A #[Fillable] accessor needs a setter and an #[Appended] one a getter. The model finds this out
+     * when the name is first used, since only calling the accessor shows what it has. Here the declared
+     * Attribute type answers without running it. An accessor that does not declare its Attribute's
+     * types is not reported.
      *
      * @return list<IdentifierRuleError>
      */
-    private function fillableAccessorsWithoutSetter(ClassReflection $classReflection, string $file): array
+    private function unusableMarkedAccessors(ClassReflection $classReflection, string $file): array
     {
         $errors = [];
 
         foreach ($classReflection->getNativeReflection()->getMethods() as $method) {
             // The base model's own methods carry no marker, and they are most of the list.
-            if ($method->class === Model::class || $method->getAttributes(Fillable::class) === []) {
+            if ($method->class === Model::class) {
                 continue;
             }
 
-            $setType = $classReflection->getNativeMethod($method->getName())->getVariants()[0]->getReturnType()->getTemplateType(Attribute::class, 'TSet');
+            $messages = [];
 
-            if (! $setType instanceof NeverType) {
-                continue;
+            if ($method->getAttributes(Fillable::class) !== [] && $this->accessorType($classReflection, $method->getName(), 'TSet') instanceof NeverType) {
+                $messages[] = sprintf(
+                    'The #[Fillable] accessor for [%s] on [%s] has no setter, so nothing can be assigned to it.',
+                    lcfirst(Str::snake($method->getName())),
+                    $classReflection->getName(),
+                );
             }
 
-            $error = RuleErrorBuilder::message(sprintf(
-                'The #[Fillable] accessor for [%s] on [%s] has no setter, so nothing can be assigned to it.',
-                lcfirst(Str::snake($method->getName())),
-                $classReflection->getName(),
-            ))->identifier('hypervel.modelDeclaration');
-
-            // An accessor from a trait or a parent in another file is reported on the class, as the other declarations are.
-            if ($method->getFileName() === $file && ($line = $method->getStartLine()) !== false) {
-                $error->line($line);
+            if ($method->getAttributes(Appended::class) !== [] && $this->accessorType($classReflection, $method->getName(), 'TGet') instanceof NeverType) {
+                $messages[] = sprintf(
+                    'The #[Appended] method [%s::%s()] returns an Attribute without a getter, so there is nothing to add to the array form.',
+                    $classReflection->getName(),
+                    $method->getName(),
+                );
             }
 
-            $errors[] = $error->build();
+            foreach ($messages as $message) {
+                $error = RuleErrorBuilder::message($message)->identifier('hypervel.modelDeclaration');
+
+                // An accessor from a trait or a parent in another file is reported on the class, as the other declarations are.
+                if ($method->getFileName() === $file && ($line = $method->getStartLine()) !== false) {
+                    $error->line($line);
+                }
+
+                $errors[] = $error->build();
+            }
         }
 
         return $errors;
+    }
+
+    /**
+     * Get the get or set type an accessor method declares for its Attribute.
+     */
+    private function accessorType(ClassReflection $classReflection, string $method, string $template): Type
+    {
+        return $classReflection->getNativeMethod($method)->getVariants()[0]->getReturnType()->getTemplateType(Attribute::class, $template);
     }
 }

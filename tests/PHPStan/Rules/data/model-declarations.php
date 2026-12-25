@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ModelColumns;
 
+use Hypervel\Database\Eloquent\Attributes\Appended;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
@@ -83,4 +84,30 @@ class ListedTicket extends Model
 class TraitSummarizedTicket extends Model
 {
     use SummarizesTickets;
+}
+
+#[UseColumns(TicketColumns::class)]
+class LabeledTicket extends Model
+{
+    /**
+     * @return Attribute<never, string>
+     */
+    #[Appended]
+    protected function label(): Attribute
+    {
+        return Attribute::make(set: fn (string $value): array => ['subject' => $value]);
+    }
+}
+
+// A marker on a method is only read on a model that declares its columns.
+class UndeclaredLabeledTicket extends Model
+{
+    /**
+     * @return Attribute<string, never>
+     */
+    #[Appended]
+    protected function label(): Attribute
+    {
+        return Attribute::make(get: fn (): string => 'label');
+    }
 }

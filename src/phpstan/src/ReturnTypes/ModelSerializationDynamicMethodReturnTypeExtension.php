@@ -108,8 +108,8 @@ class ModelSerializationDynamicMethodReturnTypeExtension implements DynamicMetho
                 return null;
             }
 
-            $appends = $this->configuredNames($class, 'appends');
-            // A model that declares its columns marks the hidden ones there.
+            // A model that declares its columns marks its appended accessors, and the hidden columns there.
+            $appends = $this->properties->getDeclaredAppendedNames($class) ?? $this->configuredNames($class, 'appends');
             $hidden = $this->properties->getDeclaredHiddenNames($class) ?? $this->configuredNames($class, 'hidden');
             $names = array_unique(array_merge($databaseNames, $appends));
 

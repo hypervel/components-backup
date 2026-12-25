@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
 use Hypervel\Contracts\Database\Eloquent\CastsInboundAttributes;
 use Hypervel\Contracts\Support\Arrayable;
+use Hypervel\Database\Eloquent\Attributes\Appended;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns;
@@ -523,12 +524,21 @@ class DeclaredSerializationColumns extends Columns
 #[UseColumns(DeclaredSerializationColumns::class)]
 class DeclaredSerializationModel extends Model
 {
+    /**
+     * @return Attribute<int, never>
+     */
+    #[Appended]
+    protected function nameLength(): Attribute
+    {
+        return Attribute::make(get: fn (): int => strlen($this->name));
+    }
 }
 
-// A model that declares its columns marks the hidden ones on its columns class.
+// A model that declares its columns marks the hidden ones on its columns class, and its appended accessors.
 function declaredSerialization(DeclaredSerializationModel $model): void
 {
     assertType('string', $model->attributesToArray()['name']);
+    assertType('int', $model->attributesToArray()['name_length']);
     assertType('mixed', $model->attributesToArray()['secret']);
     assertType('string|null', $model->attributesToArray()['tracking_id']);
     assertType('mixed', $model->attributesToArray()['digest']);

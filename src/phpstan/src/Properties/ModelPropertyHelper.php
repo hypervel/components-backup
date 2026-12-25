@@ -6,6 +6,7 @@ namespace Hypervel\PHPStan\Properties;
 
 use DateTimeInterface;
 use Hypervel\Contracts\Database\Eloquent\CastsAttributes;
+use Hypervel\Database\Eloquent\Attributes\Appended;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
@@ -48,6 +49,7 @@ use function array_keys;
 use function array_values;
 use function in_array;
 use function is_string;
+use function lcfirst;
 use function mb_check_encoding;
 use function method_exists;
 use function realpath;
@@ -302,6 +304,29 @@ class ModelPropertyHelper
         }
 
         return $this->declaredColumnMap($columns)->hidden ?? [];
+    }
+
+    /**
+     * Get the accessors a model marks #[Appended], or null for a model that declares no columns.
+     *
+     * @return null|list<string>
+     */
+    public function getDeclaredAppendedNames(ClassReflection $classReflection): ?array
+    {
+        if ($this->declaredColumns($classReflection) === null) {
+            return null;
+        }
+
+        $names = [];
+
+        foreach ($classReflection->getNativeReflection()->getMethods() as $method) {
+            // The base model's own methods carry no marker, and they are most of the list.
+            if ($method->class !== Model::class && $method->getAttributes(Appended::class) !== []) {
+                $names[] = lcfirst(Str::snake($method->getName()));
+            }
+        }
+
+        return $names;
     }
 
     /**
