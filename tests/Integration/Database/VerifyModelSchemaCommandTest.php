@@ -6,7 +6,10 @@ namespace Hypervel\Tests\Integration\Database\VerifyModelSchemaCommandTest;
 
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Binary;
+use Hypervel\Database\Eloquent\Columns\BinaryUuid;
 use Hypervel\Database\Eloquent\Columns\Concerns\TimestampColumns;
 use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\DatabaseGenerated;
@@ -46,6 +49,8 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             $table->dateTime('departed_at')->nullable();
             $table->date('inspected_on')->nullable();
             $table->nullableMorphs('operator');
+            $table->binary('tracking_id', length: 16, fixed: true)->nullable();
+            $table->binary('manifest_digest')->nullable();
             $table->timestamps();
         });
 
@@ -87,6 +92,11 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             ->expectsOutputToContain('The column [rating] is marked #[DatabaseDefault], but its table column has no default')
             ->expectsOutputToContain('The column [cabin] is marked #[Encrypted], which stores text, but its table column is')
             ->expectsOutputToContain('The column [is_charter] is marked #[Hashed], which stores text, but its table column is')
+            ->expectsOutputToContain('The column [departed_at] is converted by [' . AsCollection::class . '], which stores JSON, but its table column is')
+            ->expectsOutputToContain('The column [notes] is declared as bytes, but its table column is')
+            ->expectsOutputToContain('The column [tracking_id] is declared as a string, but its table column is')
+            ->expectsOutputToContain('A column that holds bytes is marked')
+            ->doesntExpectOutputToContain('[manifest_digest]')
             ->doesntExpectOutputToContain('[votes]')
             ->expectsOutputToContain('The key [id] auto-increments in the table, but it is marked #[PrimaryKey(incrementing: false)]')
             ->expectsOutputToContain('The table column [status] is not declared')
@@ -226,6 +236,12 @@ class FlightColumns extends Columns
     public ?string $operator_type;
 
     public int|string|null $operator_id;
+
+    #[BinaryUuid]
+    public ?string $tracking_id;
+
+    #[Binary]
+    public ?string $manifest_digest;
 }
 
 #[UseColumns(FlightColumns::class)]
@@ -319,6 +335,7 @@ class MismatchedFlightColumns extends Columns
 
     public int $number;
 
+    #[Binary]
     public ?string $notes;
 
     public int $capacity;
@@ -346,13 +363,18 @@ class MismatchedFlightColumns extends Columns
 
     public ?int $doubled_capacity;
 
-    public ?CarbonImmutable $departed_at;
+    public ?Collection $departed_at;
 
     public ?string $inspected_on;
 
     public ?string $operator_type;
 
     public int|string|null $operator_id;
+
+    public ?string $tracking_id;
+
+    #[Binary]
+    public ?string $manifest_digest;
 
     public string $gate;
 }

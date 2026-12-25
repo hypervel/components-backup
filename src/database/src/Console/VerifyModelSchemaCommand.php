@@ -5,8 +5,15 @@ declare(strict_types=1);
 namespace Hypervel\Database\Console;
 
 use Hypervel\Console\Command;
+use Hypervel\Database\Eloquent\Casts\AsArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsCollection;
 use Hypervel\Database\Eloquent\Casts\AsEncryptedArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEncryptedCollection;
+use Hypervel\Database\Eloquent\Casts\AsEnumArrayObject;
+use Hypervel\Database\Eloquent\Casts\AsEnumCollection;
+use Hypervel\Database\Eloquent\Casts\AsHtmlString;
+use Hypervel\Database\Eloquent\Casts\AsStringable;
+use Hypervel\Database\Eloquent\Casts\AsUri;
 use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelDiscovery;
@@ -17,9 +24,10 @@ use function array_column;
 use function array_diff;
 use function array_keys;
 use function count;
+use function explode;
 use function in_array;
 use function is_subclass_of;
-use function str_starts_with;
+use function sprintf;
 use function strtoupper;
 
 class VerifyModelSchemaCommand extends Command
@@ -48,21 +56,42 @@ class VerifyModelSchemaCommand extends Command
     ];
 
     /**
-     * How a difference names each kind of declared column, and the stored values that suit it. A cast column suits any,
-     * unless it is marked #[Encrypted] or #[Hashed].
+     * How a difference names each kind of declared column, and the stored values that suit it.
      */
     protected const array DECLARED_KINDS = [
         ColumnMap::INT => ['an int', ['integer']],
         ColumnMap::FLOAT => ['a float', ['float', 'decimal']],
         ColumnMap::BOOL => ['a bool', ['boolean', 'integer']],
-        ColumnMap::STRING => ['a string', ['text', 'binary']],
+        ColumnMap::STRING => ['a string', ['text']],
         ColumnMap::JSON => ['an array', ['json', 'text']],
         ColumnMap::DATETIME => ['a date and time', ['datetime']],
         ColumnMap::DATE => ['a date', ['date', 'datetime']],
         ColumnMap::DECIMAL => ['a decimal', ['decimal']],
         ColumnMap::STRING_ENUM => ['a string enum', ['text']],
         ColumnMap::INT_ENUM => ['an int enum', ['integer']],
-        ColumnMap::ID => ['an int or string', ['integer', 'text', 'binary']],
+        ColumnMap::ID => ['an int or string', ['integer', 'text']],
+        ColumnMap::BINARY => ['bytes', ['binary']],
+        ColumnMap::BINARY_UUID => ['a binary UUID', ['binary']],
+        ColumnMap::BINARY_ULID => ['a binary ULID', ['binary']],
+    ];
+
+    /**
+     * The marker that gives a column each built-in cast, or null when its type or a #[Cast] does, and what the cast stores.
+     *
+     * A cast class missing here, such as an application's own, suits any column.
+     */
+    protected const array BUILT_IN_CASTS = [
+        'hashed' => ['Hashed', 'text'],
+        'encrypted' => ['Encrypted', 'text'],
+        AsEncryptedArrayObject::class => ['Encrypted', 'text'],
+        AsEncryptedCollection::class => ['Encrypted', 'text'],
+        AsStringable::class => [null, 'text'],
+        AsHtmlString::class => [null, 'text'],
+        AsUri::class => [null, 'text'],
+        AsCollection::class => [null, 'JSON'],
+        AsArrayObject::class => [null, 'JSON'],
+        AsEnumCollection::class => [null, 'JSON'],
+        AsEnumArrayObject::class => [null, 'JSON'],
     ];
 
     /**
@@ -182,19 +211,22 @@ class VerifyModelSchemaCommand extends Command
                 [$declaredAs, $suitableValues] = self::DECLARED_KINDS[$kind];
 
                 if (! in_array($storedValue, $suitableValues, true)) {
-                    $differences[] = "The column [{$name}] is declared as {$declaredAs}, but its table column is [{$column['type_name']}].";
+                    $differences[] = "The column [{$name}] is declared as {$declaredAs}, but its table column is [{$column['type_name']}]."
+                        . ($storedValue === 'binary' ? ' A column that holds bytes is marked #[Binary], #[BinaryUuid] or #[BinaryUlid].' : '');
                 }
-            } elseif ($storedValue !== null && $storedValue !== 'text') {
-                // The casts the column map gives a marked column, which stores text whatever its declared type.
-                $cast = $map->casts[$name];
-                $marker = match (true) {
-                    $cast === 'hashed' => 'Hashed',
-                    $cast === 'encrypted', $cast === 'encrypted:array', $cast === AsEncryptedArrayObject::class, str_starts_with($cast, AsEncryptedCollection::class) => 'Encrypted',
-                    default => null,
-                };
+            } elseif ($storedValue !== null) {
+                // A cast's arguments follow its name, and say nothing about what it stores.
+                $cast = explode(':', $map->casts[$name], 2)[0];
+                [$marker, $stores] = self::BUILT_IN_CASTS[$cast] ?? [null, null];
 
-                if ($marker !== null) {
-                    $differences[] = "The column [{$name}] is marked #[{$marker}], which stores text, but its table column is [{$column['type_name']}].";
+                if ($stores !== null && ! in_array($storedValue, $stores === 'JSON' ? ['json', 'text'] : ['text'], true)) {
+                    $differences[] = sprintf(
+                        'The column [%s] is %s, which stores %s, but its table column is [%s].',
+                        $name,
+                        $marker === null ? "converted by [{$cast}]" : "marked #[{$marker}]",
+                        $stores,
+                        $column['type_name'],
+                    );
                 }
             }
 
