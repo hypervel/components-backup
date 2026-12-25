@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace {{ namespace }};
 
 {{ factoryImport }}
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 
+#[UseColumns({{ class }}Columns::class)]
 class {{ class }} extends Pivot
 {
-    {{ factory }}
+{{ factory }}
+    protected ?string $table = '{{ table }}';
 }

@@ -20,6 +20,7 @@ use function file_exists;
 use function Hypervel\Prompts\confirm;
 use function Hypervel\Prompts\multiselect;
 use function is_dir;
+use function sprintf;
 use function str_replace;
 use function trim;
 
@@ -60,7 +61,9 @@ class ModelMakeCommand extends GeneratorCommand
      */
     public function handle(): bool|int
     {
-        if (parent::handle() === false && ! $this->option('force')) {
+        $created = parent::handle() !== false;
+
+        if (! $created && ! $this->option('force')) {
             if (! confirm('Do you want to generate additional components for the model?')) {
                 return false;
             }
@@ -98,6 +101,15 @@ class ModelMakeCommand extends GeneratorCommand
             $this->createPolicy();
         }
 
+        // A columns class written before the table exists could only guess, so the model names one and waits for it.
+        if ($created) {
+            $this->components->info(sprintf(
+                'Next: migrate the [%s] table, then run [make:columns %s] to write the model\'s columns class from it.',
+                $this->tableName(),
+                $this->qualifyClass($this->getNameInput()),
+            ));
+        }
+
         return static::SUCCESS;
     }
 
@@ -119,11 +131,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function createMigration(): void
     {
-        $table = Str::snake(Str::pluralStudly(class_basename($this->argument('name'))));
-
-        if ($this->option('pivot')) {
-            $table = Str::singular($table);
-        }
+        $table = $this->tableName();
 
         $this->call('make:migration', [
             'name' => "create_{$table}_table",
@@ -231,7 +239,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function buildClass(string $name): string
     {
-        $replace = $this->buildFactoryReplacements();
+        $replace = $this->buildFactoryReplacements() + ['{{ table }}' => $this->tableName()];
 
         return str_replace(
             array_keys($replace),
@@ -256,20 +264,24 @@ class ModelMakeCommand extends GeneratorCommand
                 ? '\\' . $module->namespace() . 'Database\Factories\\' . $modelPath . 'Factory'
                 : '\Database\Factories\\' . $modelPath . 'Factory';
 
-            $factoryCode = <<<EOT
-            /** @use HasFactory<{$factoryNamespace}> */
-                use HasFactory;
-            EOT;
-
-            $replacements['{{ factory }}'] = $factoryCode;
+            $replacements["{{ factory }}\n"] = "    /** @use HasFactory<{$factoryNamespace}> */\n    use HasFactory;\n\n";
             $replacements['{{ factoryImport }}'] = 'use Hypervel\Database\Eloquent\Factories\HasFactory;';
         } else {
-            $replacements['{{ factory }}'] = '//';
+            $replacements["{{ factory }}\n"] = '';
             $replacements["{{ factoryImport }}\n"] = '';
-            $replacements["{{ factoryImport }}\r\n"] = '';
         }
 
         return $replacements;
+    }
+
+    /**
+     * Get the name of the model's table.
+     */
+    protected function tableName(): string
+    {
+        $table = Str::snake(Str::pluralStudly(class_basename($this->getNameInput())));
+
+        return $this->option('pivot') ? Str::singular($table) : $table;
     }
 
     /**

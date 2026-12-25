@@ -37,13 +37,18 @@ class ModelMakeCommandTest extends TestCase
     public function testItCanGenerateModelFile(): void
     {
         $this->artisan('make:model', ['name' => 'Foo'])
+            ->expectsOutputToContain('make:columns App\Models\Foo')
             ->assertExitCode(0);
 
         $this->assertFileContains([
             'namespace App\Models;',
+            'use Hypervel\Database\Eloquent\Attributes\UseColumns;',
             'use Hypervel\Database\Eloquent\Model;',
-            'class Foo extends Model',
+            "#[UseColumns(FooColumns::class)]\nclass Foo extends Model\n{\n    protected ?string \$table = 'foos';\n}",
         ], 'app/Models/Foo.php');
+
+        // The columns class is written from the table, by make:columns.
+        $this->assertFilenameNotExists('app/Models/FooColumns.php');
 
         $this->assertFileDoesNotContains([
             '{{ factoryImport }}',
@@ -67,7 +72,7 @@ class ModelMakeCommandTest extends TestCase
         $this->assertFileContains([
             'namespace App\Models;',
             'use Hypervel\Database\Eloquent\Relations\Pivot;',
-            'class Foo extends Pivot',
+            "#[UseColumns(FooColumns::class)]\nclass Foo extends Pivot\n{\n    protected ?string \$table = 'foo';\n}",
         ], 'app/Models/Foo.php');
     }
 
@@ -101,7 +106,7 @@ class ModelMakeCommandTest extends TestCase
         $this->assertFileContains([
             'namespace App\Models;',
             'use Hypervel\Database\Eloquent\Relations\MorphPivot;',
-            'class Foo extends MorphPivot',
+            "#[UseColumns(FooColumns::class)]\nclass Foo extends MorphPivot\n{\n    protected ?string \$table = 'foos';\n}",
         ], 'app/Models/Foo.php');
     }
 
@@ -169,8 +174,7 @@ class ModelMakeCommandTest extends TestCase
             'use Hypervel\Database\Eloquent\Factories\HasFactory;',
             'use Hypervel\Database\Eloquent\Model;',
             'class Foo extends Model',
-            '/** @use HasFactory<\Database\Factories\FooFactory> */',
-            'use HasFactory;',
+            "{\n    /** @use HasFactory<\\Database\\Factories\\FooFactory> */\n    use HasFactory;\n\n    protected ?string \$table = 'foos';\n}",
         ], 'app/Models/Foo.php');
 
         $this->assertFileNotContains([
@@ -192,9 +196,10 @@ class ModelMakeCommandTest extends TestCase
             'namespace App\Models\Foo;',
             'use Hypervel\Database\Eloquent\Factories\HasFactory;',
             'use Hypervel\Database\Eloquent\Model;',
-            'class Bar extends Model',
+            "#[UseColumns(BarColumns::class)]\nclass Bar extends Model",
             '/** @use HasFactory<\Database\Factories\Foo\BarFactory> */',
             'use HasFactory;',
+            "protected ?string \$table = 'bars';",
         ], 'app/Models/Foo/Bar.php');
 
         $this->assertFileNotContains([

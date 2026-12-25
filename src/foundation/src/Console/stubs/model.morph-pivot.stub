@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace {{ namespace }};
 
 {{ factoryImport }}
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
 
+#[UseColumns({{ class }}Columns::class)]
 class {{ class }} extends MorphPivot
 {
-    {{ factory }}
+{{ factory }}
+    protected ?string $table = '{{ table }}';
 }
