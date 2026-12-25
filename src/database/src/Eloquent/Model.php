@@ -3620,6 +3620,16 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
+     * Determine whether the model is being saved by restore().
+     *
+     * Only a model that uses SoftDeletes can be.
+     */
+    public function isBeingRestored(): bool
+    {
+        return false;
+    }
+
+    /**
      * Determine if the model is prunable.
      */
     public static function isPrunable(): bool

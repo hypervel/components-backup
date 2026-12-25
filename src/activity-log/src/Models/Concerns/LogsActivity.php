@@ -33,7 +33,6 @@ use function array_replace;
 use function array_values;
 use function explode;
 use function in_array;
-use function method_exists;
 use function str_contains;
 use function str_replace;
 use function strrpos;
@@ -224,7 +223,7 @@ trait LogsActivity
      */
     protected function isRestoring(): bool
     {
-        return method_exists($this, 'isBeingRestored') && $this->isBeingRestored();
+        return $this->isBeingRestored();
     }
 
     /**
