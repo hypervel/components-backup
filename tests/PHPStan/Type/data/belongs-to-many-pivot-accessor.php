@@ -39,7 +39,7 @@ class Member extends Model
     /** @return MorphToMany<Tag, $this, MorphPivot, 'tagging'> */
     public function tags(): MorphToMany
     {
-        return $this->morphToMany(Tag::class, 'taggable')->as('tagging');
+        return $this->morphToMany(Tag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id')->as('tagging');
     }
 }
 

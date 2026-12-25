@@ -336,7 +336,7 @@ class Store extends Model
 
     public function notes(): MorphMany
     {
-        return $this->morphMany(Note::class, 'notable');
+        return $this->morphMany(Note::class, 'notable_type', 'notable_id');
     }
 
     public function posts(): BelongsToMany

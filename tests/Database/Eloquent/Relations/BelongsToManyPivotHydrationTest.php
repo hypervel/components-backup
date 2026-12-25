@@ -145,7 +145,7 @@ class BelongsToManyPivotHydrationTest extends TestCase
         $connection->statement('create table snapshots (post_id integer, post_type text, created_at text, updated_at text, note text)');
         $post = Post::find(1);
         $relation = $factory === 'morph'
-            ? $post->morphToMany(Tag::class, 'post', 'snapshots', 'post_id', 'created_at', relation: 'snapshots')
+            ? $post->morphToMany(Tag::class, 'post_type', 'snapshots', 'post_id', 'created_at', relation: 'snapshots')
             : $post->belongsToMany(Tag::class, 'snapshots', 'post_id', 'created_at', relation: 'snapshots');
         if ($factory === 'custom') {
             $relation->using(CountedPivot::class);
@@ -437,7 +437,7 @@ class Post extends Model
      */
     public function morphedTags(): MorphToMany
     {
-        return $this->morphToMany(Tag::class, 'taggable')->withPivot('position');
+        return $this->morphToMany(Tag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id')->withPivot('position');
     }
 
     /**

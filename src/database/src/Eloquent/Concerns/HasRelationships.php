@@ -28,11 +28,8 @@ use Hypervel\Support\StrCache;
 
 use function array_key_exists;
 use function array_keys;
-use function array_pop;
 use function array_replace_recursive;
-use function array_search;
 use function debug_backtrace;
-use function explode;
 use function get_parent_class;
 use function implode;
 use function in_array;
@@ -220,16 +217,16 @@ trait HasRelationships
     /**
      * Define a polymorphic one-to-one relationship.
      *
+     * Unlike Laravel, the type and id columns are named, not a prefix they are built from.
+     *
      * @template TRelatedModel of Model
      *
      * @param class-string<TRelatedModel> $related
      * @return MorphOne<TRelatedModel, $this>
      */
-    public function morphOne(string $related, string $name, ?string $type = null, ?string $id = null, ?string $localKey = null): MorphOne
+    public function morphOne(string $related, string $type, string $id, ?string $localKey = null): MorphOne
     {
         $instance = $this->newRelatedInstance($related);
-
-        [$type, $id] = $this->getMorphs($name, $type, $id);
 
         if ($localKey === null || $localKey === '') {
             $localKey = $this->getKeyName();
@@ -318,11 +315,10 @@ trait HasRelationships
         // use that to get both the class and foreign key that will be utilized.
         $name = $name ?: $this->guessBelongsToRelation();
 
-        [$type, $id] = $this->getMorphs(
-            StrCache::snake($name),
-            $type,
-            $id
-        );
+        // Hypervel has no getMorphs(): the other morph relations name their columns.
+        $prefix = StrCache::snake($name);
+        $type = $type === null || $type === '' ? $prefix . '_type' : $type;
+        $id = $id === null || $id === '' ? $prefix . '_id' : $id;
 
         // If the type value is null it is probably safe to assume we're eager loading
         // the relationship. In this case we'll just pass in a dummy query where we
@@ -372,7 +368,7 @@ trait HasRelationships
      *
      * @return MorphTo<Model, $this>
      */
-    protected function morphInstanceTo(string|int $target, string $name, string $type, string $id, ?string $ownerKey): MorphTo
+    protected function morphInstanceTo(string $target, string $name, string $type, string $id, ?string $ownerKey): MorphTo
     {
         $instance = $this->newRelatedInstance(
             static::getActualClassNameForMorph($target)
@@ -413,20 +409,18 @@ trait HasRelationships
      *
      * @throws ClassMorphViolationException
      */
-    public static function getActualClassNameForMorph(string|int $class): string
+    public static function getActualClassNameForMorph(string $class): string
     {
-        if (isset(Relation::$morphMap[$class])) {
-            return Relation::$morphMap[$class];
+        if (($mapped = Relation::getMorphedModel($class)) !== null) {
+            return $mapped;
         }
 
         if (Relation::requiresMorphMap()) {
-            throw new ClassMorphViolationException((string) $class);
+            throw new ClassMorphViolationException($class);
         }
 
-        /** @var class-string<Model> $resolved */
-        $resolved = (string) $class;
-
-        return $resolved;
+        /** @var class-string<Model> $class */
+        return $class;
     }
 
     /**
@@ -551,19 +545,16 @@ trait HasRelationships
     /**
      * Define a polymorphic one-to-many relationship.
      *
+     * Unlike Laravel, the type and id columns are named, not a prefix they are built from.
+     *
      * @template TRelatedModel of Model
      *
      * @param class-string<TRelatedModel> $related
      * @return MorphMany<TRelatedModel, $this>
      */
-    public function morphMany(string $related, string $name, ?string $type = null, ?string $id = null, ?string $localKey = null): MorphMany
+    public function morphMany(string $related, string $type, string $id, ?string $localKey = null): MorphMany
     {
         $instance = $this->newRelatedInstance($related);
-
-        // Here we will gather up the morph type and ID for the relationship so that we
-        // can properly query the intermediate table of a relation. Finally, we will
-        // get the table and create the relationship instances for the developers.
-        [$type, $id] = $this->getMorphs($name, $type, $id);
 
         if ($localKey === null || $localKey === '') {
             $localKey = $this->getKeyName();
@@ -673,6 +664,9 @@ trait HasRelationships
     /**
      * Define a polymorphic many-to-many relationship.
      *
+     * Unlike Laravel, the pivot's type column, the pivot table and both pivot keys are named. Nothing is
+     * built from a prefix or a model's name.
+     *
      * @template TRelatedModel of Model
      *
      * @param class-string<TRelatedModel> $related
@@ -680,10 +674,10 @@ trait HasRelationships
      */
     public function morphToMany(
         string $related,
-        string $name,
-        ?string $table = null,
-        ?string $foreignPivotKey = null,
-        ?string $relatedPivotKey = null,
+        string $type,
+        string $table,
+        string $foreignPivotKey,
+        string $relatedPivotKey,
         ?string $parentKey = null,
         ?string $relatedKey = null,
         ?string $relation = null,
@@ -691,33 +685,12 @@ trait HasRelationships
     ): MorphToMany {
         $relation = $relation ?: $this->guessBelongsToManyRelation();
 
-        // First, we will need to determine the foreign key and "other key" for the
-        // relationship. Once we have determined the keys we will make the query
-        // instances, as well as the relationship instances we need for these.
         $instance = $this->newRelatedInstance($related);
-
-        if ($foreignPivotKey === null || $foreignPivotKey === '') {
-            $foreignPivotKey = $name . '_id';
-        }
-
-        if ($relatedPivotKey === null || $relatedPivotKey === '') {
-            $relatedPivotKey = $instance->getForeignKey();
-        }
-
-        // Now we're ready to create a new query builder for the related model and
-        // the relationship instances for this relation. This relation will set
-        // appropriate query constraints then entirely manage the hydrations.
-        if ($table === null || $table === '') {
-            $words = explode('_', $name);
-            $words[] = StrCache::plural(array_pop($words));
-
-            $table = implode('_', $words);
-        }
 
         return $this->newMorphToMany(
             $instance->newQuery(),
             $this,
-            $name,
+            $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,
@@ -741,7 +714,7 @@ trait HasRelationships
     protected function newMorphToMany(
         Builder $query,
         Model $parent,
-        string $name,
+        string $type,
         string $table,
         string $foreignPivotKey,
         string $relatedPivotKey,
@@ -753,7 +726,7 @@ trait HasRelationships
         return new MorphToMany(
             $query,
             $parent,
-            $name,
+            $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,
@@ -767,6 +740,9 @@ trait HasRelationships
     /**
      * Define a polymorphic, inverse many-to-many relationship.
      *
+     * Unlike Laravel, the pivot's type column, the pivot table and both pivot keys are named. Nothing is
+     * built from a prefix or a model's name.
+     *
      * @template TRelatedModel of Model
      *
      * @param class-string<TRelatedModel> $related
@@ -774,28 +750,17 @@ trait HasRelationships
      */
     public function morphedByMany(
         string $related,
-        string $name,
-        ?string $table = null,
-        ?string $foreignPivotKey = null,
-        ?string $relatedPivotKey = null,
+        string $type,
+        string $table,
+        string $foreignPivotKey,
+        string $relatedPivotKey,
         ?string $parentKey = null,
         ?string $relatedKey = null,
         ?string $relation = null,
     ): MorphToMany {
-        if ($foreignPivotKey === null || $foreignPivotKey === '') {
-            $foreignPivotKey = $this->getForeignKey();
-        }
-
-        // For the inverse of the polymorphic many-to-many relations, we will change
-        // the way we determine the foreign and other keys, as it is the opposite
-        // of the morph-to-many method since we're figuring out these inverses.
-        if ($relatedPivotKey === null || $relatedPivotKey === '') {
-            $relatedPivotKey = $name . '_id';
-        }
-
         return $this->morphToMany(
             $related,
-            $name,
+            $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,
@@ -914,36 +879,24 @@ trait HasRelationships
     }
 
     /**
-     * Get the polymorphic relationship columns.
-     *
-     * @return array{0: string, 1: string}
-     */
-    protected function getMorphs(string $name, ?string $type, ?string $id): array
-    {
-        return [
-            $type === null || $type === '' ? $name . '_type' : $type,
-            $id === null || $id === '' ? $name . '_id' : $id,
-        ];
-    }
-
-    /**
      * Get the class name for polymorphic relations.
      *
      * @throws ClassMorphViolationException
      */
     public function getMorphClass(): string
     {
-        $alias = array_search(static::class, Relation::$morphMap, true);
+        $alias = Relation::getMorphAlias(static::class);
 
-        if ($alias !== false) {
-            return (string) $alias;
+        if ($alias !== static::class) {
+            return $alias;
         }
 
         if (static::class === Pivot::class) {
             return static::class;
         }
 
-        if (Relation::requiresMorphMap()) {
+        // A class may be mapped under its own name.
+        if (Relation::requiresMorphMap() && Relation::getMorphedModel($alias) !== static::class) {
             throw new ClassMorphViolationException($this);
         }
 

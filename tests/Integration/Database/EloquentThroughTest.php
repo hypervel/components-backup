@@ -146,7 +146,7 @@ class Comment extends Model
      */
     public function replies(): MorphMany
     {
-        return $this->morphMany(self::class, 'commentable');
+        return $this->morphMany(self::class, 'commentable_type', 'commentable_id');
     }
 
     public function likes(): HasMany
@@ -173,7 +173,7 @@ class Post extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 
     public function commentLikes(): HasManyThrough
@@ -201,7 +201,7 @@ class OtherCommentable extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 }
 
@@ -221,7 +221,7 @@ class Text extends Model
      */
     public function images(): MorphMany
     {
-        return $this->morphMany(Image::class, 'imageable');
+        return $this->morphMany(Image::class, 'imageable_type', 'imageable_id');
     }
 
     /**

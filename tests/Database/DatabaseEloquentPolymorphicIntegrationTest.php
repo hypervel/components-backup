@@ -309,7 +309,7 @@ class Post extends Eloquent
 
     public function comments()
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 
     public function owner()
@@ -319,7 +319,7 @@ class Post extends Eloquent
 
     public function likes()
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return $this->morphMany(Like::class, 'likeable_type', 'likeable_id');
     }
 }
 
@@ -343,7 +343,7 @@ class Comment extends Eloquent
 
     public function likes()
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return $this->morphMany(Like::class, 'likeable_type', 'likeable_id');
     }
 }
 

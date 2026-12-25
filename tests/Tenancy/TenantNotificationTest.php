@@ -676,7 +676,7 @@ class CustomGlobalInboxUser extends Model
      */
     public function globalNotifications(): MorphMany
     {
-        return $this->morphMany(CustomGlobalDatabaseNotification::class, 'notifiable')->latest();
+        return $this->morphMany(CustomGlobalDatabaseNotification::class, 'notifiable_type', 'notifiable_id')->latest();
     }
 
     /**

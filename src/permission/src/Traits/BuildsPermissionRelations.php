@@ -103,7 +103,7 @@ trait BuildsPermissionRelations
         $relation = new PartitionedMorphToMany(
             $query,
             $this,
-            Config::MORPH_NAME,
+            Config::MORPH_TYPE,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,

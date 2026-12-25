@@ -110,6 +110,6 @@ class Post extends Model
      */
     public function attachment(): MorphOne
     {
-        return $this->morphOne(Attachment::class, 'attachable');
+        return $this->morphOne(Attachment::class, 'attachable_type', 'attachable_id');
     }
 }

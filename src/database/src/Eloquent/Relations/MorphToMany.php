@@ -22,7 +22,7 @@ use function array_replace;
 class MorphToMany extends BelongsToMany
 {
     /**
-     * The type of the polymorphic relation.
+     * The pivot column that holds the morph class.
      */
     protected string $morphType;
 
@@ -49,7 +49,7 @@ class MorphToMany extends BelongsToMany
     public function __construct(
         Builder $query,
         Model $parent,
-        string $name,
+        string $type,
         string $table,
         string $foreignPivotKey,
         string $relatedPivotKey,
@@ -59,7 +59,7 @@ class MorphToMany extends BelongsToMany
         bool $inverse = false,
     ) {
         $this->inverse = $inverse;
-        $this->morphType = $name . '_type';
+        $this->morphType = $type;
         $this->morphClass = $inverse ? $query->getModel()->getMorphClass() : $parent->getMorphClass();
 
         parent::__construct(

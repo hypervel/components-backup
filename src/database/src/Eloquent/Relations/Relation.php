@@ -22,14 +22,11 @@ use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Support\Traits\ForwardsCalls;
 use Hypervel\Support\Traits\Macroable;
+use InvalidArgumentException;
 use Stringable;
 
 use function array_chunk;
-use function array_combine;
 use function array_first;
-use function array_is_list;
-use function array_map;
-use function array_search;
 use function asort;
 use function count;
 use function in_array;
@@ -39,6 +36,7 @@ use function is_null;
 use function is_object;
 use function is_string;
 use function spl_object_id;
+use function sprintf;
 use function strrpos;
 use function substr;
 
@@ -113,9 +111,16 @@ abstract class Relation implements BuilderContract
     /**
      * An array to map morph names to their class names in the database.
      *
-     * @var array<int|string, class-string<Model>>
+     * @var array<string, class-string<Model>>
      */
-    public static array $morphMap = [];
+    protected static array $morphMap = [];
+
+    /**
+     * The morph name of each mapped class.
+     *
+     * @var array<class-string<Model>, string>
+     */
+    protected static array $morphAliases = [];
 
     /**
      * Prevents morph relationships without a morph map.
@@ -716,8 +721,8 @@ abstract class Relation implements BuilderContract
      * Sets both worker-wide morph state (requireMorphMap + morphMap) shared by
      * every coroutine.
      *
-     * @param array<int|string, class-string<Model>> $map
-     * @return array<int|string, class-string<Model>>
+     * @param array<string, class-string<Model>> $map
+     * @return array<string, class-string<Model>>
      */
     #[BootOnly]
     public static function enforceMorphMap(array $map, bool $merge = true): array
@@ -733,38 +738,49 @@ abstract class Relation implements BuilderContract
      * A given map persists in a static property for the worker lifetime and
      * applies to every polymorphic resolution across all coroutines.
      *
-     * @param null|array<int|string, class-string<Model>> $map
-     * @return array<int|string, class-string<Model>>
+     * Unlike Laravel, an alias is a non-empty string, a class has one alias, and an alias is
+     * never guessed from a list of classes. Two aliases for one class would leave the rows
+     * stored under one of them out of every query made from that class.
+     *
+     * @param null|array<string, class-string<Model>> $map
+     * @return array<string, class-string<Model>>
+     *
+     * @throws InvalidArgumentException
      */
     #[BootOnly(whenNotDefault: 'map')]
     public static function morphMap(?array $map = null, bool $merge = true): array
     {
-        $map = static::buildMorphMapFromModels($map);
-
-        if (is_array($map)) {
-            static::$morphMap = $merge && static::$morphMap
-                ? $map + static::$morphMap
-                : $map;
+        if ($map === null) {
+            return static::$morphMap;
         }
 
-        return static::$morphMap;
-    }
+        $classes = $merge ? static::$morphMap : [];
+        $aliases = $merge ? static::$morphAliases : [];
 
-    /**
-     * Build a table-keyed array from model class names.
-     *
-     * @param null|array<int|string, class-string<Model>> $models
-     * @return null|array<int|string, class-string<Model>>
-     */
-    protected static function buildMorphMapFromModels(?array $models = null): ?array
-    {
-        if (is_null($models) || ! array_is_list($models)) {
-            return $models;
+        foreach ($map as $alias => $class) {
+            // PHP turns a key such as '1' into an integer, so no alias is written as one.
+            if (! is_string($alias) || $alias === '') {
+                throw new InvalidArgumentException(sprintf(
+                    'The morph alias of [%s] must be a non-empty string that is not an integer, as in [\'post\' => Post::class].',
+                    $class,
+                ));
+            }
+
+            if (isset($classes[$alias]) && $classes[$alias] !== $class) {
+                throw new InvalidArgumentException("The morph alias [{$alias}] is already mapped to [{$classes[$alias]}].");
+            }
+
+            if (isset($aliases[$class]) && $aliases[$class] !== $alias) {
+                throw new InvalidArgumentException("The class [{$class}] already has the morph alias [{$aliases[$class]}].");
+            }
+
+            $classes[$alias] = $class;
+            $aliases[$class] = $alias;
         }
 
-        return array_combine(array_map(function ($model) {
-            return (new $model)->getTable();
-        }, $models), $models);
+        static::$morphAliases = $aliases;
+
+        return static::$morphMap = $classes;
     }
 
     /**
@@ -772,7 +788,7 @@ abstract class Relation implements BuilderContract
      *
      * @return null|class-string<Model>
      */
-    public static function getMorphedModel(int|string|null $alias): ?string
+    public static function getMorphedModel(?string $alias): ?string
     {
         if (is_null($alias)) {
             return null;
@@ -784,11 +800,9 @@ abstract class Relation implements BuilderContract
     /**
      * Get the morph alias for a class or return the supplied name unchanged.
      */
-    public static function getMorphAlias(string $className): int|string
+    public static function getMorphAlias(string $className): string
     {
-        $alias = array_search($className, static::$morphMap, strict: true);
-
-        return $alias !== false ? $alias : $className;
+        return static::$morphAliases[$className] ?? $className;
     }
 
     /**
@@ -821,6 +835,7 @@ abstract class Relation implements BuilderContract
     public static function flushState(): void
     {
         static::$morphMap = [];
+        static::$morphAliases = [];
         static::$requireMorphMap = false;
         static::$selfJoinCount = 0;
         static::flushMacros();

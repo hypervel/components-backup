@@ -33,19 +33,19 @@ class Post extends Model
     /** @return MorphToMany<Tag, $this> */
     public function tags(): MorphToMany
     {
-        return $this->morphedByMany(Tag::class, 'taggable');
+        return $this->morphedByMany(Tag::class, 'taggable_type', 'taggables', 'post_id', 'taggable_id');
     }
 
     /** @return MorphOne<Image, $this> */
     public function image(): MorphOne
     {
-        return $this->morphOne(Image::class, 'imageable');
+        return $this->morphOne(Image::class, 'imageable_type', 'imageable_id');
     }
 
     /** @return MorphMany<Comment, $this> */
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 
     /** @return MorphOne<Comment, $this> */

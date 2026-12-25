@@ -15,8 +15,10 @@ use Hypervel\Database\SQLiteConnection;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection as BaseCollection;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 use function array_map;
 use function count;
@@ -283,40 +285,52 @@ class DatabaseEloquentRelationTest extends TestCase
         $this->assertFalse($relatedChild::isIgnoringTouch());
     }
 
-    public function testSettingMorphMapWithNumericArrayUsesTheTableNames(): void
-    {
-        Relation::morphMap([ResetModelStub::class]);
+    // REMOVED: testSettingMorphMapWithNumericArrayUsesTheTableNames and testSettingMorphMapWithNumericKeys -
+    // Hypervel does not guess an alias from a list of classes, and an alias is a non-empty string.
 
-        $this->assertEquals([
-            'reset' => ResetModelStub::class,
-        ], Relation::morphMap());
+    #[TestWith([[ResetModelStub::class]])]
+    #[TestWith([[1 => 'App\User']])]
+    #[TestWith([['' => 'App\User']])]
+    public function testAMorphAliasMustBeANonEmptyString(array $map): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must be a non-empty string');
+
+        Relation::morphMap($map);
     }
 
-    public function testSettingMorphMapWithNumericKeys(): void
+    public function testAMorphMapGivesEachClassOneAliasAndEachAliasOneClass(): void
     {
-        Relation::morphMap([1 => 'App\User']);
+        Relation::morphMap(['user' => 'App\User']);
+        Relation::morphMap(['user' => 'App\User', 'team' => 'App\Team']);
 
-        $this->assertEquals([
-            1 => 'App\User',
-        ], Relation::morphMap());
+        foreach ([['user' => 'App\Admin'], ['member' => 'App\User']] as $map) {
+            try {
+                Relation::morphMap(['post' => 'App\Post'] + $map);
+                $this->fail('A second class for an alias, or a second alias for a class, was accepted.');
+            } catch (InvalidArgumentException) {
+                // A rejected map registers none of its entries.
+                $this->assertSame(['user' => 'App\User', 'team' => 'App\Team'], Relation::morphMap());
+            }
+        }
     }
 
     public function testGetMorphedModel(): void
     {
-        Relation::morphMap(['user' => 'App\User', 1 => 'App\Team']);
+        Relation::morphMap(['user' => 'App\User', 'team' => 'App\Team']);
 
         $this->assertSame('App\User', Relation::getMorphedModel('user'));
-        $this->assertSame('App\Team', Relation::getMorphedModel(1));
+        $this->assertSame('App\Team', Relation::getMorphedModel('team'));
         $this->assertNull(Relation::getMorphedModel('does_not_exist'));
         $this->assertNull(Relation::getMorphedModel(null));
     }
 
     public function testGetMorphAlias(): void
     {
-        Relation::morphMap(['user' => 'App\User', 0 => 'App\Team']);
+        Relation::morphMap(['user' => 'App\User', 'team' => 'App\Team']);
 
         $this->assertSame('user', Relation::getMorphAlias('App\User'));
-        $this->assertSame(0, Relation::getMorphAlias('App\Team'));
+        $this->assertSame('team', Relation::getMorphAlias('App\Team'));
         $this->assertSame('Does\Not\Exist', Relation::getMorphAlias('Does\Not\Exist'));
     }
 

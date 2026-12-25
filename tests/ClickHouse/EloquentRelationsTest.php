@@ -37,12 +37,12 @@ class EloquentRelationsTest extends TestCase
         $query = match ($relation) {
             'hasOne' => $parent->hasOne($related, 'parent_id'),
             'hasMany' => $parent->hasMany($related, 'parent_id'),
-            'morphOne' => $parent->morphOne($related, 'parent'),
-            'morphMany' => $parent->morphMany($related, 'parent'),
+            'morphOne' => $parent->morphOne($related, 'parent_type', 'parent_id'),
+            'morphMany' => $parent->morphMany($related, 'parent_type', 'parent_id'),
             'hasOneThrough' => $parent->hasOneThrough($related, RelationalClickHouseParent::class, 'parent_id', 'through_id'),
             'hasManyThrough' => $parent->hasManyThrough($related, RelationalClickHouseParent::class, 'parent_id', 'through_id'),
             'belongsToMany' => $parent->belongsToMany($related, 'parent_events', 'parent_id', 'event_id', relation: 'events'),
-            'morphToMany' => $parent->morphToMany($related, 'parent', 'parent_events', 'parent_id', 'event_id', relation: 'events'),
+            'morphToMany' => $parent->morphToMany($related, 'parent_type', 'parent_events', 'parent_id', 'event_id', relation: 'events'),
         };
         $values = $method === 'updateOrCreate' ? [] : function (): never {
             $this->fail('Unsupported persistence must not evaluate application values.');

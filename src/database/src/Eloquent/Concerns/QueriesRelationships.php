@@ -28,13 +28,11 @@ use InvalidArgumentException;
 use RuntimeException;
 
 use function array_any;
-use function array_key_exists;
 use function array_map;
 use function count;
 use function explode;
 use function func_num_args;
 use function Hypervel\Support\enum_value;
-use function in_array;
 use function is_a;
 use function is_array;
 use function is_null;
@@ -515,19 +513,17 @@ trait QueriesRelationships
      */
     protected function getMorphTypeForQuery(string $model): string
     {
-        if (Relation::requiresMorphMap()) {
-            $morphMap = Relation::morphMap();
+        $alias = Relation::getMorphAlias($model);
 
-            if (
-                ! in_array($model, $morphMap, true)
-                && ! array_key_exists($model, $morphMap)
-                && is_a($model, Model::class, true)
-            ) {
-                throw new ClassMorphViolationException($model);
-            }
+        // A name with no alias is either an alias already or a class that is not mapped.
+        if ($alias === $model
+            && Relation::requiresMorphMap()
+            && Relation::getMorphedModel($model) === null
+            && is_a($model, Model::class, true)) {
+            throw new ClassMorphViolationException($model);
         }
 
-        return (string) Relation::getMorphAlias($model);
+        return $alias;
     }
 
     /**

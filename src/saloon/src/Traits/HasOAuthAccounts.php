@@ -21,6 +21,6 @@ trait HasOAuthAccounts
      */
     public function oauthAccounts(): MorphMany
     {
-        return $this->morphMany(OAuthAccounts::accountModel(), 'owner');
+        return $this->morphMany(OAuthAccounts::accountModel(), 'owner_type', 'owner_id');
     }
 }

@@ -139,7 +139,7 @@ trait LogsActivity
             ->make(ActivityLogConfiguration::class)
             ->activityModel();
 
-        return $this->morphMany($activityModel, 'subject');
+        return $this->morphMany($activityModel, 'subject_type', 'subject_id');
     }
 
     /**

@@ -40,12 +40,12 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
             'direct' => (new $related)->newQuery(),
             'hasOne' => $parent->hasOne($related, 'parent_id'),
             'hasMany' => $parent->hasMany($related, 'parent_id'),
-            'morphOne' => $parent->morphOne($related, 'parent'),
-            'morphMany' => $parent->morphMany($related, 'parent'),
+            'morphOne' => $parent->morphOne($related, 'parent_type', 'parent_id'),
+            'morphMany' => $parent->morphMany($related, 'parent_type', 'parent_id'),
             'hasOneThrough' => $parent->hasOneThrough($related, CreationValidationParent::class, 'parent_id', 'through_id'),
             'hasManyThrough' => $parent->hasManyThrough($related, CreationValidationParent::class, 'parent_id', 'through_id'),
             'belongsToMany' => $parent->belongsToMany($related, 'parent_related', 'parent_id', 'related_id', relation: 'related'),
-            'morphToMany' => $parent->morphToMany($related, 'parent', 'parent_related', 'parent_id', 'related_id', relation: 'related'),
+            'morphToMany' => $parent->morphToMany($related, 'parent_type', 'parent_related', 'parent_id', 'related_id', relation: 'related'),
         };
         $values = function (): never {
             $this->fail('The value callback must not run before validation.');

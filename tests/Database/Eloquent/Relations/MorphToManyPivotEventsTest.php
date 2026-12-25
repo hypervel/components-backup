@@ -326,7 +326,7 @@ class MorphPivotEventsTestPost extends Model
     {
         return $this->morphToMany(
             MorphPivotEventsTestTag::class,
-            'taggable',
+            'taggable_type',
             'pivot_events_taggables',
             'taggable_id',
             'tag_id'
@@ -342,7 +342,7 @@ class MorphPivotEventsTestPost extends Model
     {
         return $this->morphToMany(
             MorphPivotEventsTestTag::class,
-            'taggable',
+            'taggable_type',
             'pivot_events_taggables',
             'taggable_id',
             'tag_id'
@@ -363,7 +363,7 @@ class MorphPivotEventsTestVideo extends Model
     {
         return $this->morphToMany(
             MorphPivotEventsTestTag::class,
-            'taggable',
+            'taggable_type',
             'pivot_events_taggables',
             'taggable_id',
             'tag_id'

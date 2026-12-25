@@ -86,15 +86,15 @@ class EloquentMorphToEagerLoadTest extends DatabaseTestCase
         $this->assertSame('550e8400-e29b-41d4-a716-446655440000', (string) $comments[0]->commentable->id);
     }
 
-    public function testEagerLoadingResolvesIntegerMorphAliasWithZeroStringPrimaryKey(): void
+    public function testEagerLoadingResolvesMorphAliasWithZeroStringPrimaryKey(): void
     {
-        Relation::morphMap([0 => ZeroStringModel::class, 2 => Post::class], false);
+        Relation::morphMap(['zero' => ZeroStringModel::class, 'post' => Post::class], false);
 
         $model = ZeroStringModel::create(['id' => '0']);
         $comment = new Comment;
         $comment->commentable()->associate($model);
 
-        $this->assertSame('0', $comment->commentable_type);
+        $this->assertSame('zero', $comment->commentable_type);
 
         $comment->save();
 

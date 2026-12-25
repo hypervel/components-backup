@@ -184,7 +184,7 @@ class User extends Authenticatable
      */
     public function address(): MorphMany
     {
-        return $this->morphMany(Address::class, 'addressable');
+        return $this->morphMany(Address::class, 'addressable_type', 'addressable_id');
     }
 
     /** @return HasOne<Address, $this> */

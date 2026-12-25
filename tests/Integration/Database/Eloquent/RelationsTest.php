@@ -388,7 +388,7 @@ class RelPost extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(RelComment::class, 'commentable');
+        return $this->morphMany(RelComment::class, 'commentable_type', 'commentable_id');
     }
 }
 

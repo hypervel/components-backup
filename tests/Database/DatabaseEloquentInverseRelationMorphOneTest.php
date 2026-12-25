@@ -186,7 +186,7 @@ class MorphOneInversePostModel extends Model
 
     public function image(): MorphOne
     {
-        return $this->morphOne(MorphOneInverseImageModel::class, 'imageable')->inverse('imageable');
+        return $this->morphOne(MorphOneInverseImageModel::class, 'imageable_type', 'imageable_id')->inverse('imageable');
     }
 }
 

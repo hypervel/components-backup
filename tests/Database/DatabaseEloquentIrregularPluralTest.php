@@ -132,7 +132,7 @@ class IrregularPluralHuman extends Model
 
     public function mottoes()
     {
-        return $this->morphToMany(IrregularPluralMotto::class, 'cool_motto');
+        return $this->morphToMany(IrregularPluralMotto::class, 'cool_motto_type', 'cool_mottoes', 'cool_motto_id', 'irregular_plural_motto_id');
     }
 }
 
@@ -155,6 +155,6 @@ class IrregularPluralMotto extends Model
 
     public function irregularPluralHumans()
     {
-        return $this->morphedByMany(IrregularPluralHuman::class, 'cool_motto');
+        return $this->morphedByMany(IrregularPluralHuman::class, 'cool_motto_type', 'cool_mottoes', 'irregular_plural_motto_id', 'cool_motto_id');
     }
 }

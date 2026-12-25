@@ -348,7 +348,7 @@ class User extends Model
         );
         assertType(
             'Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Types\Relations\Part, Hypervel\Types\Relations\Mechanic, $this(Hypervel\Types\Relations\User)>',
-            $this->through($this->mechanic())->has(fn ($mechanic) => $mechanic->morphMany(Part::class, 'partable')),
+            $this->through($this->mechanic())->has(fn ($mechanic) => $mechanic->morphMany(Part::class, 'partable_type', 'partable_id')),
         );
 
         return $hasManyThrough;
@@ -378,7 +378,7 @@ class Post extends Model
     /** @return MorphOne<Image, $this> */
     public function image(): MorphOne
     {
-        $morphOne = $this->morphOne(Image::class, 'imageable');
+        $morphOne = $this->morphOne(Image::class, 'imageable_type', 'imageable_id');
         assertType('Hypervel\Database\Eloquent\Relations\MorphOne<Hypervel\Types\Relations\Image, $this(Hypervel\Types\Relations\Post)>', $morphOne);
 
         return $morphOne;
@@ -387,7 +387,7 @@ class Post extends Model
     /** @return MorphMany<Comment, $this> */
     public function comments(): MorphMany
     {
-        $morphMany = $this->morphMany(Comment::class, 'commentable');
+        $morphMany = $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
         assertType('Hypervel\Database\Eloquent\Relations\MorphMany<Hypervel\Types\Relations\Comment, $this(Hypervel\Types\Relations\Post)>', $morphMany);
 
         assertType(
@@ -415,7 +415,7 @@ class Post extends Model
     /** @return MorphToMany<Tag, $this> */
     public function tags(): MorphToMany
     {
-        $morphToMany = $this->morphedByMany(Tag::class, 'taggable');
+        $morphToMany = $this->morphedByMany(Tag::class, 'taggable_type', 'taggables', 'post_id', 'taggable_id');
         assertType('Hypervel\Database\Eloquent\Relations\MorphToMany<Hypervel\Types\Relations\Tag, $this(Hypervel\Types\Relations\Post), Hypervel\Database\Eloquent\Relations\MorphPivot, \'pivot\'>', $morphToMany);
 
         return $morphToMany;
@@ -439,7 +439,7 @@ class Tag extends Model
     /** @return MorphToMany<Post, $this> */
     public function posts(): MorphToMany
     {
-        $morphToMany = $this->morphToMany(Post::class, 'taggable');
+        $morphToMany = $this->morphToMany(Post::class, 'taggable_type', 'taggables', 'taggable_id', 'post_id');
         assertType('Hypervel\Database\Eloquent\Relations\MorphToMany<Hypervel\Types\Relations\Post, $this(Hypervel\Types\Relations\Tag), Hypervel\Database\Eloquent\Relations\MorphPivot, \'pivot\'>', $morphToMany);
 
         return $morphToMany;

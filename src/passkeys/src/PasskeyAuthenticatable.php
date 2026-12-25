@@ -41,15 +41,14 @@ trait PasskeyAuthenticatable
     {
         $passkeyModel = Passkeys::passkeyModel();
         $instance = new $passkeyModel;
-        [$type, $id] = $this->getMorphs('user', null, null);
 
         // Verification resolves through the configured model, so relation
         // writes must use that model's connection rather than inherit the owner's.
         return $this->newMorphMany(
             $instance->newQuery(),
             $this,
-            $instance->qualifyColumn($type),
-            $instance->qualifyColumn($id),
+            $instance->qualifyColumn('user_type'),
+            $instance->qualifyColumn('user_id'),
             $this->getKeyName(),
         );
     }

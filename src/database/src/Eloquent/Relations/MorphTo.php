@@ -80,21 +80,21 @@ class MorphTo extends BelongsTo
     /**
      * A map of relations to load for each individual morph type.
      *
-     * @var array<int|string, array<array-key, mixed>|string>
+     * @var array<string, array<array-key, mixed>|string>
      */
     protected array $morphableEagerLoads = [];
 
     /**
      * A map of relationship counts to load for each individual morph type.
      *
-     * @var array<int|string, array<array-key, mixed>|string>
+     * @var array<string, array<array-key, mixed>|string>
      */
     protected array $morphableEagerLoadCounts = [];
 
     /**
      * A map of constraints to apply for each individual morph type.
      *
-     * @var array<int|string, callable(Builder<*>): mixed>
+     * @var array<string, callable(Builder<*>): mixed>
      */
     protected array $morphableConstraints = [];
 
@@ -207,7 +207,8 @@ class MorphTo extends BelongsTo
      */
     protected function getResultsByType(int|string $type): EloquentCollection
     {
-        $instance = $this->createModelByType($type);
+        // PHP turns a numeric type into an integer array key, and no alias or class name is numeric.
+        $instance = $this->createModelByType((string) $type);
 
         $ownerKey = $this->getDeclaredOwnerKeyName() ?? $instance->getKeyName();
 
@@ -279,7 +280,7 @@ class MorphTo extends BelongsTo
      *
      * @return TRelatedModel
      */
-    public function createModelByType(int|string $type): Model
+    public function createModelByType(string $type): Model
     {
         $class = Model::getActualClassNameForMorph($type);
 
@@ -410,7 +411,7 @@ class MorphTo extends BelongsTo
     /**
      * Specify which relations to load for a given morph type.
      *
-     * @param array<int|string, array<array-key, mixed>|string> $with
+     * @param array<string, array<array-key, mixed>|string> $with
      * @return $this
      */
     public function morphWith(array $with): static
@@ -426,7 +427,7 @@ class MorphTo extends BelongsTo
     /**
      * Specify which relationship counts to load for a given morph type.
      *
-     * @param array<int|string, array<array-key, mixed>|string> $withCount
+     * @param array<string, array<array-key, mixed>|string> $withCount
      * @return $this
      */
     public function morphWithCount(array $withCount): static
@@ -442,7 +443,7 @@ class MorphTo extends BelongsTo
     /**
      * Specify constraints on the query for a given morph type.
      *
-     * @param array<int|string, callable(Builder<*>): mixed> $callbacks
+     * @param array<string, callable(Builder<*>): mixed> $callbacks
      * @return $this
      */
     public function constrain(array $callbacks): static
@@ -460,8 +461,8 @@ class MorphTo extends BelongsTo
      *
      * @template TValue
      *
-     * @param array<int|string, TValue> $values
-     * @return array<int|string, TValue>
+     * @param array<string, TValue> $values
+     * @return array<string, TValue>
      */
     protected function resolveMorphTypes(array $values): array
     {

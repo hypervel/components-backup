@@ -681,9 +681,10 @@ class PivotParent extends Model
     {
         return $this->tenantMorphToMany(
             PivotTag::class,
-            'taggable',
+            'taggable_type',
             'tenant_scoping_taggables',
-            relatedPivotKey: 'tag_id',
+            'taggable_id',
+            'tag_id',
         )->withPivot(['tenant_id', 'note']);
     }
 }
@@ -709,9 +710,10 @@ class PivotSecondParent extends Model
     {
         return $this->tenantMorphToMany(
             PivotTag::class,
-            'taggable',
+            'taggable_type',
             'tenant_scoping_taggables',
-            relatedPivotKey: 'tag_id',
+            'taggable_id',
+            'tag_id',
         )->withPivot(['tenant_id', 'note']);
     }
 }
@@ -737,9 +739,10 @@ class PivotTag extends Model
     {
         return $this->tenantMorphedByMany(
             PivotParent::class,
-            'taggable',
+            'taggable_type',
             'tenant_scoping_taggables',
-            foreignPivotKey: 'tag_id',
+            'tag_id',
+            'taggable_id',
         )->withPivot(['tenant_id', 'note']);
     }
 
@@ -752,9 +755,10 @@ class PivotTag extends Model
     {
         return $this->tenantMorphedByMany(
             PivotSecondParent::class,
-            'taggable',
+            'taggable_type',
             'tenant_scoping_taggables',
-            foreignPivotKey: 'tag_id',
+            'tag_id',
+            'taggable_id',
         )->withPivot(['tenant_id', 'note']);
     }
 
@@ -767,9 +771,10 @@ class PivotTag extends Model
     {
         return $this->tenantMorphedByMany(
             GlobalPivotUser::class,
-            'subject',
+            'subject_type',
             'tenant_scoping_global_taggables',
-            foreignPivotKey: 'tag_id',
+            'tag_id',
+            'subject_id',
         )->withPivot(['tenant_id', 'note']);
     }
 }
@@ -809,9 +814,10 @@ class GlobalPivotUser extends Model
     {
         return $this->tenantMorphToMany(
             PivotTag::class,
-            'subject',
+            'subject_type',
             'tenant_scoping_global_taggables',
-            relatedPivotKey: 'tag_id',
+            'subject_id',
+            'tag_id',
         )->withPivot(['tenant_id', 'note']);
     }
 }

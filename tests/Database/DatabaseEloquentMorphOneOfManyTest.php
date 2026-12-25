@@ -238,17 +238,17 @@ class Product extends Eloquent
 
     public function states()
     {
-        return $this->morphMany(State::class, 'stateful');
+        return $this->morphMany(State::class, 'stateful_type', 'stateful_id');
     }
 
     public function current_state()
     {
-        return $this->morphOne(State::class, 'stateful')->ofMany('id');
+        return $this->morphOne(State::class, 'stateful_type', 'stateful_id')->ofMany('id');
     }
 
     public function current_foo_state()
     {
-        return $this->morphOne(State::class, 'stateful')->ofMany(
+        return $this->morphOne(State::class, 'stateful_type', 'stateful_id')->ofMany(
             ['id' => 'max'],
             constraint: function ($q) {
                 $q->where('type', 'foo');
@@ -281,7 +281,7 @@ class Comment extends Eloquent
      */
     public function replies(): MorphMany
     {
-        return $this->morphMany(self::class, 'commentable');
+        return $this->morphMany(self::class, 'commentable_type', 'commentable_id');
     }
 
     /**
@@ -289,7 +289,7 @@ class Comment extends Eloquent
      */
     public function latestReply(): MorphOne
     {
-        return $this->morphOne(self::class, 'commentable')->latestOfMany('id');
+        return $this->morphOne(self::class, 'commentable_type', 'commentable_id')->latestOfMany('id');
     }
 
     /**
@@ -297,6 +297,6 @@ class Comment extends Eloquent
      */
     public function topReply(): MorphOne
     {
-        return $this->morphOne(self::class, 'commentable')->ofMany('score', 'max');
+        return $this->morphOne(self::class, 'commentable_type', 'commentable_id')->ofMany('score', 'max');
     }
 }

@@ -41,6 +41,7 @@ use function array_fill;
 use function array_merge;
 use function count;
 use function explode;
+use function is_int;
 use function is_string;
 
 /**
@@ -183,20 +184,25 @@ class EagerLoadMapType implements CompoundType, LateResolvableType
      */
     private function morphModel(int|string $key, ConstantArrayType $map): ?Type
     {
+        // A morph alias and a class name are both strings.
+        if (is_int($key)) {
+            return null;
+        }
+
         $morphedModel = Relation::getMorphedModel($key);
 
         if ($this->kind->resolvesAliasFirst()) {
-            return $this->modelType($morphedModel ?? (string) $key);
+            return $this->modelType($morphedModel ?? $key);
         }
 
         $models = [];
 
-        if (($modelType = $this->modelType((string) $key)) !== null) {
+        if (($modelType = $this->modelType($key)) !== null) {
             $models[] = $modelType;
         }
 
         if ($morphedModel !== null
-            && (string) Relation::getMorphAlias($morphedModel) === (string) $key
+            && Relation::getMorphAlias($morphedModel) === $key
             && ! $map->hasOffsetValueType(new ConstantStringType($morphedModel))->yes()
             && ($modelType = $this->modelType($morphedModel)) !== null) {
             $models[] = $modelType;

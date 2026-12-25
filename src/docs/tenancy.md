@@ -574,9 +574,14 @@ public function tags(): BelongsToMany
 
 public function labels(): MorphToMany
 {
-    return $this->tenantMorphToMany(Label::class, 'labelable');
+    return $this->tenantMorphToMany(
+        Label::class, 'labelable_type', 'labelables', 'labelable_id', 'label_id'
+    );
 }
 ```
+
+Like `morphToMany()` and `morphedByMany()`, the two polymorphic methods take
+the type column, the pivot table and both pivot keys.
 
 Global models, such as a shared `User` joining a tenant-owned pivot table, may
 use `HasTenantPivotRelations` directly without adding `TenantScoped`. Ordinary

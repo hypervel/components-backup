@@ -161,7 +161,7 @@ class Post extends Eloquent
 
     public function tags()
     {
-        return $this->morphToMany(Tag::class, 'taggable');
+        return $this->morphToMany(Tag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id');
     }
 }
 
@@ -173,7 +173,7 @@ class Image extends Eloquent
 
     public function tags()
     {
-        return $this->morphToMany(Tag::class, 'taggable');
+        return $this->morphToMany(Tag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id');
     }
 }
 
@@ -185,11 +185,11 @@ class Tag extends Eloquent
 
     public function posts()
     {
-        return $this->morphedByMany(Post::class, 'taggable');
+        return $this->morphedByMany(Post::class, 'taggable_type', 'taggables', 'tag_id', 'taggable_id');
     }
 
     public function images()
     {
-        return $this->morphedByMany(Image::class, 'taggable');
+        return $this->morphedByMany(Image::class, 'taggable_type', 'taggables', 'tag_id', 'taggable_id');
     }
 }

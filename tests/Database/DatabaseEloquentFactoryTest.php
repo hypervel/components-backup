@@ -2058,17 +2058,17 @@ class Post extends Eloquent
 
     public function comments()
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 
     public function commentsWithInverse()
     {
-        return $this->morphMany(Comment::class, 'commentable')->inverse('commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id')->inverse('commentable');
     }
 
     public function commentsWithFooBarBazAsBody()
     {
-        return $this->morphMany(Comment::class, 'commentable')->withAttributes(['body' => 'foo bar baz']);
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id')->withAttributes(['body' => 'foo bar baz']);
     }
 }
 

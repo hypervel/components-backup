@@ -1138,7 +1138,7 @@ class Post extends Model
      */
     public function image(): MorphOne
     {
-        return $this->morphOne(Image::class, 'imageable');
+        return $this->morphOne(Image::class, 'imageable_type', 'imageable_id');
     }
 }
 
@@ -1152,10 +1152,12 @@ class User extends Model
      */
     public function image(): MorphOne
     {
-        return $this->morphOne(Image::class, 'imageable');
+        return $this->morphOne(Image::class, 'imageable_type', 'imageable_id');
     }
 }
 ```
+
+The `morphOne` method accepts the related model and the names of its "type" and "id" columns.
 
 <a name="one-to-one-polymorphic-retrieving-the-relationship"></a>
 #### Retrieving the Relationship
@@ -1257,7 +1259,7 @@ class Post extends Model
      */
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 }
 
@@ -1271,7 +1273,7 @@ class Video extends Model
      */
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 }
 ```
@@ -1329,7 +1331,7 @@ class Post extends Model
      */
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable')->inverse('commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id')->inverse('commentable');
     }
 }
 ```
@@ -1355,7 +1357,7 @@ Sometimes a model may have many related models, yet you want to easily retrieve 
  */
 public function latestImage(): MorphOne
 {
-    return $this->morphOne(Image::class, 'imageable')->latestOfMany('id');
+    return $this->morphOne(Image::class, 'imageable_type', 'imageable_id')->latestOfMany('id');
 }
 ```
 
@@ -1367,7 +1369,7 @@ Likewise, you may define a method to retrieve the "oldest", or first, related mo
  */
 public function oldestImage(): MorphOne
 {
-    return $this->morphOne(Image::class, 'imageable')->oldestOfMany('id');
+    return $this->morphOne(Image::class, 'imageable_type', 'imageable_id')->oldestOfMany('id');
 }
 ```
 
@@ -1381,7 +1383,7 @@ For example, using the `ofMany` method, you may retrieve the user's most "liked"
  */
 public function bestImage(): MorphOne
 {
-    return $this->morphOne(Image::class, 'imageable')->ofMany('likes', 'max');
+    return $this->morphOne(Image::class, 'imageable_type', 'imageable_id')->ofMany('likes', 'max');
 }
 ```
 
@@ -1423,7 +1425,7 @@ taggables
 
 Next, we're ready to define the relationships on the models. The `Post` and `Video` models will both contain a `tags` method that calls the `morphToMany` method provided by the base Eloquent model class.
 
-The `morphToMany` method accepts the name of the related model as well as the "relationship name". Based on the name we assigned to our intermediate table name and the keys it contains, we will refer to the relationship as "taggable":
+The `morphToMany` method accepts the related model, the intermediate table's "type" column, the name of the intermediate table, the column that holds this model's ID, and the column that holds the related model's ID:
 
 ```php
 <?php
@@ -1440,7 +1442,7 @@ class Post extends Model
      */
     public function tags(): MorphToMany
     {
-        return $this->morphToMany(Tag::class, 'taggable');
+        return $this->morphToMany(Tag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id');
     }
 }
 ```
@@ -1450,7 +1452,7 @@ class Post extends Model
 
 Next, on the `Tag` model, you should define a method for each of its possible parent models. So, in this example, we will define a `posts` method and a `videos` method. Both of these methods should return the result of the `morphedByMany` method.
 
-The `morphedByMany` method accepts the name of the related model as well as the "relationship name". Based on the name we assigned to our intermediate table name and the keys it contains, we will refer to the relationship as "taggable":
+The `morphedByMany` method accepts the same arguments as `morphToMany`. The column that holds this model's ID still comes before the column that holds the related model's ID, so the two key columns swap places:
 
 ```php
 <?php
@@ -1467,7 +1469,7 @@ class Tag extends Model
      */
     public function posts(): MorphToMany
     {
-        return $this->morphedByMany(Post::class, 'taggable');
+        return $this->morphedByMany(Post::class, 'taggable_type', 'taggables', 'tag_id', 'taggable_id');
     }
 
     /**
@@ -1475,7 +1477,7 @@ class Tag extends Model
      */
     public function videos(): MorphToMany
     {
-        return $this->morphedByMany(Video::class, 'taggable');
+        return $this->morphedByMany(Video::class, 'taggable_type', 'taggables', 'tag_id', 'taggable_id');
     }
 }
 ```
@@ -1528,6 +1530,8 @@ Relation::enforceMorphMap([
 ```
 
 You may call the `enforceMorphMap` method in the `boot` method of your `App\Providers\AppServiceProvider` class or create a separate service provider if you wish.
+
+Each alias must be a non-empty string that is not an integer. A model may only have one alias and an alias may only name one model, so mapping a model that already has a different alias throws an `InvalidArgumentException`. If you rename an alias, you should also update the `*_type` values stored under the old name.
 
 Once the morph map is enforced, Hypervel throws a `Hypervel\Database\ClassMorphViolationException` when a model without an alias is used as a polymorphic type, or when a relationship is loaded from a stored type that is not in the map.
 

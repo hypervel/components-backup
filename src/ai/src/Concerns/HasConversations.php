@@ -16,6 +16,6 @@ trait HasConversations
      */
     public function conversations(): MorphMany
     {
-        return $this->morphMany(Conversation::class, 'participant');
+        return $this->morphMany(Conversation::class, 'participant_type', 'participant_id');
     }
 }

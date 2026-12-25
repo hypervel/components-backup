@@ -30,7 +30,7 @@ class PartitionedMorphToMany extends MorphToMany
     public function __construct(
         Builder $query,
         Model $parent,
-        string $name,
+        string $type,
         string $table,
         string $foreignPivotKey,
         string $relatedPivotKey,
@@ -46,7 +46,7 @@ class PartitionedMorphToMany extends MorphToMany
         parent::__construct(
             $query,
             $parent,
-            $name,
+            $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,

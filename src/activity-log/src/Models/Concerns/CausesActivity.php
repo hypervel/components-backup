@@ -26,9 +26,6 @@ trait CausesActivity
             ->make(ActivityLogConfiguration::class)
             ->activityModel();
 
-        return $this->morphMany(
-            $activityModel,
-            'causer',
-        );
+        return $this->morphMany($activityModel, 'causer_type', 'causer_id');
     }
 }

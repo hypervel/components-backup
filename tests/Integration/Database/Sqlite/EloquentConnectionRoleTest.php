@@ -273,7 +273,7 @@ class User extends Model
      */
     public function tags(): MorphToMany
     {
-        return $this->morphToMany(Role::class, 'taggable');
+        return $this->morphToMany(Role::class, 'taggable_type', 'taggables', 'taggable_id', 'role_id');
     }
 }
 

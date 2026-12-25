@@ -67,15 +67,14 @@ trait HasApiTokens
         // Token authentication resolves through the configured model, so relation
         // writes must use that model's connection rather than inherit the owner's.
         $instance = new $tokenModel;
-        [$type, $id] = $this->getMorphs('tokenable', null, null);
 
         // This relation owns Sanctum's cache-aware delete contract without
         // replacing the model-wide newMorphMany() extension point.
         return new PersonalAccessTokenRelation(
             $instance->newQuery(),
             $this,
-            $instance->qualifyColumn($type),
-            $instance->qualifyColumn($id),
+            $instance->qualifyColumn('tokenable_type'),
+            $instance->qualifyColumn('tokenable_id'),
             $this->getKeyName(),
         );
     }

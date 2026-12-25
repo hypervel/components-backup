@@ -240,9 +240,10 @@ class ManyToManyWithAttributesPost extends Model
         return $this
             ->morphToMany(
                 ManyToManyWithAttributesTag::class,
-                'taggable',
+                'taggable_type',
                 'with_attributes_taggables',
-                relatedPivotKey: 'tag_id'
+                'taggable_id',
+                'tag_id',
             )
             ->withAttributes(['visible' => true])
             ->withPivotValue(['type' => 'meta']);
@@ -260,9 +261,10 @@ class ManyToManyWithAttributesTag extends Model
         return $this
             ->morphedByMany(
                 ManyToManyWithAttributesPost::class,
-                'taggable',
+                'taggable_type',
                 'with_attributes_taggables',
                 'tag_id',
+                'taggable_id',
             )
             ->withAttributes(['title' => 'Title!'])
             ->withPivotValue(['type' => 'meta']);

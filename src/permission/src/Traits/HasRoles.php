@@ -319,7 +319,7 @@ trait HasRoles
             $relation = new DisabledTeamsMorphToMany(
                 $permission->newQuery(),
                 $this,
-                Config::MORPH_NAME,
+                Config::MORPH_TYPE,
                 Config::modelHasPermissionsTable(),
                 Config::morphKey(),
                 $this->permissionRegistrar()->pivotPermission,

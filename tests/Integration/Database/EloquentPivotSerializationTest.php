@@ -294,7 +294,7 @@ class PivotSerializationTestProject extends Model
 
     public function tags(): MorphToMany
     {
-        return $this->morphToMany(PivotSerializationTestTag::class, 'taggable', 'taggables', 'taggable_id', 'tag_id')
+        return $this->morphToMany(PivotSerializationTestTag::class, 'taggable_type', 'taggables', 'taggable_id', 'tag_id')
             ->using(PivotSerializationTestTagAttachment::class);
     }
 }
@@ -305,7 +305,7 @@ class PivotSerializationTestTag extends Model
 
     public function projects(): MorphToMany
     {
-        return $this->morphedByMany(PivotSerializationTestProject::class, 'taggable', 'taggables', 'tag_id', 'taggable_id')
+        return $this->morphedByMany(PivotSerializationTestProject::class, 'taggable_type', 'taggables', 'tag_id', 'taggable_id')
             ->using(PivotSerializationTestTagAttachment::class);
     }
 }

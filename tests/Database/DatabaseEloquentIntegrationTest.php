@@ -4084,7 +4084,7 @@ class User extends Eloquent
 
     public function photos()
     {
-        return $this->morphMany(Photo::class, 'imageable');
+        return $this->morphMany(Photo::class, 'imageable_type', 'imageable_id');
     }
 
     public function postWithPhotos()
@@ -4219,7 +4219,7 @@ class Post extends Eloquent
 
     public function photos()
     {
-        return $this->morphMany(Photo::class, 'imageable');
+        return $this->morphMany(Photo::class, 'imageable_type', 'imageable_id');
     }
 
     public function childPosts()
@@ -4234,7 +4234,7 @@ class Post extends Eloquent
 
     public function tags()
     {
-        return $this->morphToMany(Tag::class, 'taggable', Taggable::class, null, 'tag_id')->withPivot('taxonomy');
+        return $this->morphToMany(Tag::class, 'taggable_type', Taggable::class, 'taggable_id', 'tag_id')->withPivot('taxonomy');
     }
 }
 

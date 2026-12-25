@@ -109,6 +109,7 @@ class RemovedMethodRule implements Rule
         ],
         [[Model::class], ['setallglobalscopes'], 'Register scopes with addGlobalScope().'],
         [[Model::class], ['toprettyjson'], 'Use toJson(JSON_PRETTY_PRINT).'],
+        [[Model::class], ['getmorphs'], "Name the type and id columns where they are used, as in morphMany(Comment::class, 'commentable_type', 'commentable_id')."],
         [
             [Model::class],
             ['saveorfail', 'updateorfail', 'deleteorfail'],
@@ -184,6 +185,7 @@ class RemovedMethodRule implements Rule
         [[Relation::class], ['chaperone'], "Use inverse() with the name of the inverse relationship, as in inverse('post')."],
         [[Relation::class], ['withoutchaperone'], 'Use withoutInverse().'],
         [[Relation::class], ['rawupdate'], 'Use withoutGlobalScopes()->update().'],
+        [[Relation::class], ['buildmorphmapfrommodels'], "Give each model its alias in Relation::morphMap(), as in ['post' => Post::class]."],
         [[Factory::class], ['times'], 'Use count().'],
         [[Factory::class], ['lazy'], 'Write the closure, as in fn () => $factory->create().'],
         [[Factory::class], ['set'], 'Use state() with an array, as in state([\'name\' => $value]).'],

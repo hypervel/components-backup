@@ -18,10 +18,7 @@ use Hypervel\Permission\WildcardPermission;
 
 class Config
 {
-    // Eloquent derives the morph-type column from the relation name.
-    public const string MORPH_NAME = 'model';
-
-    public const string MORPH_TYPE = self::MORPH_NAME . '_type';
+    public const string MORPH_TYPE = 'model_type';
 
     /**
      * Get the config repository.

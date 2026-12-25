@@ -181,25 +181,27 @@ class EagerKeyReadsTest extends TestCase
         $this->assertSame(3, $first->orderBy('posts.id')->first()->getKey());
     }
 
-    public function testEmptyMorphKeysUseTheNamedTypeAndId(): void
+    // REMOVED: an empty type, id, pivot table or pivot key falling back to a guess - the morph relations
+    // require them. The keys that stay optional still fall back.
+    public function testEmptyMorphLocalKeyUsesThePrimaryKey(): void
     {
         $user = User::find(3);
 
-        $post = $user->morphMany(Post::class, 'owner', '', '', '')->make();
+        $post = $user->morphMany(Post::class, 'owner_type', 'owner_id', '')->make();
         $this->assertSame(3, $post->owner_id);
         $this->assertSame(User::class, $post->owner_type);
         $this->assertSame(3, $post->morphTo('owner', '', '')->getResults()->getKey());
-        $this->assertSame(3, $user->morphOne(Post::class, 'owner', '', '', '')->make()->owner_id);
+        $this->assertSame(3, $user->morphOne(Post::class, 'owner_type', 'owner_id', '')->make()->owner_id);
     }
 
-    public function testEmptyMorphPivotTableAndKeysWorkInBothDirections(): void
+    public function testEmptyMorphPivotParentAndRelatedKeysWorkInBothDirections(): void
     {
         $connection = Model::resolveConnection();
         $connection->statement('create table "owners" ("owner_type" text, "owner_id" integer, "role_id" integer)');
         $connection->table('owners')->insert(['owner_type' => User::class, 'owner_id' => 3, 'role_id' => 2]);
 
-        $roles = User::find(3)->morphToMany(Role::class, 'owner', '', '', '', '', '');
-        $users = Role::find(2)->morphedByMany(User::class, 'owner', '', '', '', '', '');
+        $roles = User::find(3)->morphToMany(Role::class, 'owner_type', 'owners', 'owner_id', 'role_id', '', '');
+        $users = Role::find(2)->morphedByMany(User::class, 'owner_type', 'owners', 'role_id', 'owner_id', '', '');
 
         $this->assertSame([2], $roles->get()->modelKeys());
         $this->assertSame([3], $users->get()->modelKeys());
@@ -224,7 +226,7 @@ class EagerKeyReadsTest extends TestCase
 
     public function testMorphToManyKeepsNumericPivotNamesDistinct(): void
     {
-        $relation = (new User)->morphToMany(Role::class, 'owner', '0', relation: 'roles')->withPivot('01');
+        $relation = (new User)->morphToMany(Role::class, 'owner_type', '0', 'owner_id', 'role_id', relation: 'roles')->withPivot('01');
 
         $this->assertSame('0', $relation->getTable());
         $this->assertTrue($relation->hasPivotColumn('01'));

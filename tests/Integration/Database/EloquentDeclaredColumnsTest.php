@@ -774,7 +774,7 @@ class Airline extends Model
     /** @return MorphMany<Note, $this> */
     public function notes(): MorphMany
     {
-        return $this->morphMany(Note::class, 'notable');
+        return $this->morphMany(Note::class, 'notable_type', 'notable_id');
     }
 
     /** @return HasOne<Sighting, $this> */

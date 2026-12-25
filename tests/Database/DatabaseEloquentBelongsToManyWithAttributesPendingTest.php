@@ -233,9 +233,10 @@ class ManyToManyPendingAttributesPost extends Model
         return $this
             ->morphToMany(
                 ManyToManyPendingAttributesTag::class,
-                'taggable',
+                'taggable_type',
                 'pending_attributes_taggables',
-                relatedPivotKey: 'tag_id'
+                'taggable_id',
+                'tag_id',
             )
             ->withAttributes(['visible' => true], asConditions: false)
             ->withPivotValue(['type' => 'meta']);
@@ -253,9 +254,10 @@ class ManyToManyPendingAttributesTag extends Model
         return $this
             ->morphedByMany(
                 ManyToManyPendingAttributesPost::class,
-                'taggable',
+                'taggable_type',
                 'pending_attributes_taggables',
                 'tag_id',
+                'taggable_id',
             )
             ->withAttributes(['title' => 'Title!'], asConditions: false)
             ->withPivotValue(['type' => 'meta']);

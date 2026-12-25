@@ -204,7 +204,7 @@ trait ResolvesJsonApiElements
         $morphMap = Relation::getMorphAlias($modelClassName);
 
         return StrCache::pluralStudly(StrCache::snake(
-            $morphMap !== $modelClassName ? (string) $morphMap : class_basename($modelClassName)
+            $morphMap !== $modelClassName ? $morphMap : class_basename($modelClassName)
         ));
     }
 

@@ -245,12 +245,12 @@ class MorphManyInversePostModel extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(MorphManyInverseCommentModel::class, 'commentable')->inverse('commentable');
+        return $this->morphMany(MorphManyInverseCommentModel::class, 'commentable_type', 'commentable_id')->inverse('commentable');
     }
 
     public function lastComment(): MorphOne
     {
-        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable')->latestOfMany('id')->inverse('commentable');
+        return $this->morphOne(MorphManyInverseCommentModel::class, 'commentable_type', 'commentable_id')->latestOfMany('id')->inverse('commentable');
     }
 
     public function firstComment(): MorphOne

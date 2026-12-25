@@ -87,7 +87,7 @@ class Post extends Model
 
     public function comments(): MorphMany
     {
-        return $this->morphMany(Comment::class, 'commentable');
+        return $this->morphMany(Comment::class, 'commentable_type', 'commentable_id');
     }
 
     public function latestComment(): MorphOne
@@ -116,6 +116,6 @@ class Comment extends Model
 
     public function replies(): MorphMany
     {
-        return $this->morphMany(self::class, 'commentable');
+        return $this->morphMany(self::class, 'commentable_type', 'commentable_id');
     }
 }

@@ -508,7 +508,7 @@ class DatabaseEloquentBelongsToManyCreateOrFirstTest extends TestCase
         $relation = new InspectableMorphToMany(
             $related->newQuery(),
             $source,
-            'source',
+            'source_type',
             'pivot_table',
             'source_id',
             'related_id',

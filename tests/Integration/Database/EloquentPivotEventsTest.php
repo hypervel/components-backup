@@ -241,14 +241,9 @@ class PivotEventsTestEquipment extends Model
 {
     public ?string $table = 'equipments';
 
-    public function getForeignKey(): string
-    {
-        return 'equipment_id';
-    }
-
     public function projects(): MorphToMany
     {
-        return $this->morphedByMany(PivotEventsTestProject::class, 'equipmentable')->using(PivotEventsTestModelEquipment::class);
+        return $this->morphedByMany(PivotEventsTestProject::class, 'equipmentable_type', 'equipmentables', 'equipment_id', 'equipmentable_id')->using(PivotEventsTestModelEquipment::class);
     }
 }
 
@@ -282,7 +277,7 @@ class PivotEventsTestProject extends Model
 
     public function equipments(): MorphToMany
     {
-        return $this->morphToMany(PivotEventsTestEquipment::class, 'equipmentable')->using(PivotEventsTestModelEquipment::class);
+        return $this->morphToMany(PivotEventsTestEquipment::class, 'equipmentable_type', 'equipmentables', 'equipmentable_id', 'equipment_id')->using(PivotEventsTestModelEquipment::class);
     }
 
     /**
@@ -290,7 +285,7 @@ class PivotEventsTestProject extends Model
      */
     public function touchingEquipments(): MorphToMany
     {
-        return $this->morphToMany(PivotEventsTestEquipment::class, 'equipmentable', 'equipmentables_no_id')
+        return $this->morphToMany(PivotEventsTestEquipment::class, 'equipmentable_type', 'equipmentables_no_id', 'equipmentable_id', 'equipment_id')
             ->using(PivotEventsTestTouchingModelEquipment::class);
     }
 }

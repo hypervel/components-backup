@@ -176,7 +176,7 @@ class Post extends Eloquent
     {
         return $this->morphToMany(
             Tag::class,
-            'taggable',
+            'taggable_type',
             'taggables',
             'taggable_id',
             'tag_id',

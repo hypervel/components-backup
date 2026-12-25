@@ -123,7 +123,7 @@ class DatabaseEloquentMorphToTest extends TestCase
     public function testMorphToWithZeroMorphType(): void
     {
         $parent = $this->getMockBuilder(ModelStub::class)->onlyMethods(['getAttributeFromArray', 'morphEagerTo', 'morphInstanceTo'])->getMock();
-        $parent->expects($this->once())->method('getAttributeFromArray')->with('relation_type')->willReturn(0);
+        $parent->expects($this->once())->method('getAttributeFromArray')->with('relation_type')->willReturn('0');
         $parent->expects($this->once())->method('morphInstanceTo');
         $parent->expects($this->never())->method('morphEagerTo');
 

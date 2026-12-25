@@ -72,7 +72,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphMany(RelatedPendingAttributesModel::class, 'relatable')
+            ->morphMany(RelatedPendingAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value], asConditions: false);
 
         $relatedModel = $relationship->make();
@@ -92,7 +92,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphOne(RelatedPendingAttributesModel::class, 'relatable')
+            ->morphOne(RelatedPendingAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value], asConditions: false);
 
         $relatedModel = $relationship->make();
@@ -261,7 +261,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesPendingTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphMany(RelatedPendingAttributesModel::class, 'relatable')
+            ->morphMany(RelatedPendingAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value], asConditions: false)
             ->one();
 

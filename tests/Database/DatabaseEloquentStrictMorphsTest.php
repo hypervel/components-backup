@@ -41,6 +41,13 @@ class DatabaseEloquentStrictMorphsTest extends TestCase
         $this->assertSame('test', $morphName);
     }
 
+    public function testStrictModeAcceptsAClassMappedUnderItsOwnName(): void
+    {
+        Relation::morphMap([ModelStub::class => ModelStub::class]);
+
+        $this->assertSame(ModelStub::class, (new ModelStub)->getMorphClass());
+    }
+
     public function testMapsCanBeEnforcedInOneMethod(): void
     {
         $model = new ModelStub;

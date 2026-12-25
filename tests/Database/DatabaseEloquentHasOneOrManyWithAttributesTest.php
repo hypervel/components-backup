@@ -74,7 +74,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphMany(RelatedWithAttributesModel::class, 'relatable')
+            ->morphMany(RelatedWithAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value]);
 
         $relatedModel = $relationship->make();
@@ -94,7 +94,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphOne(RelatedWithAttributesModel::class, 'relatable')
+            ->morphOne(RelatedWithAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value]);
 
         $relatedModel = $relationship->make();
@@ -252,7 +252,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $parent->id = $parentId;
 
         $relationship = $parent
-            ->morphMany(RelatedWithAttributesModel::class, 'relatable')
+            ->morphMany(RelatedWithAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes([$key => $value])
             ->one();
 
@@ -304,7 +304,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $parent->id = 123;
 
         $relatedModel = $parent
-            ->morphMany(RelatedWithAttributesModel::class, 'relatable')
+            ->morphMany(RelatedWithAttributesModel::class, 'relatable_type', 'relatable_id')
             ->withAttributes(['is_admin' => true])
             ->forceCreate();
 
@@ -321,7 +321,7 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $parent = new RelatedWithAttributesModel;
         $parent->id = 123;
         $relation = $polymorphic
-            ? $parent->morphMany(RelatedWithParentAttributesModel::class, 'relatable')
+            ? $parent->morphMany(RelatedWithParentAttributesModel::class, 'relatable_type', 'relatable_id')
             : $parent->hasMany(RelatedWithParentAttributesModel::class, 'parent_id');
         $foreignKey = $polymorphic ? 'relatable_id' : 'parent_id';
 

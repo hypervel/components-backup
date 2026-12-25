@@ -347,7 +347,7 @@ class Post extends Model
      */
     public function images(): MorphMany
     {
-        return $this->morphMany(Image::class, 'imageable');
+        return $this->morphMany(Image::class, 'imageable_type', 'imageable_id');
     }
 }
 
@@ -414,7 +414,7 @@ class Video extends Model
      */
     public function images(): MorphMany
     {
-        return $this->morphMany(Image::class, 'imageable');
+        return $this->morphMany(Image::class, 'imageable_type', 'imageable_id');
     }
 }
 

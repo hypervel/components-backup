@@ -190,12 +190,12 @@ class Post extends Model
 
     public function likes()
     {
-        return $this->morphMany(FakeRelationship::class, 'actionable');
+        return $this->morphMany(FakeRelationship::class, 'actionable_type', 'actionable_id');
     }
 
     public function owner()
     {
-        return $this->morphOne(FakeRelationship::class, 'property');
+        return $this->morphOne(FakeRelationship::class, 'property_type', 'property_id');
     }
 
     public function viewers()
@@ -215,7 +215,7 @@ class Post extends Model
 
     public function tags()
     {
-        return $this->morphToMany(FakeRelationship::class, 'taggable');
+        return $this->morphToMany(FakeRelationship::class, 'taggable_type', 'taggables', 'taggable_id', 'fake_relationship_id');
     }
 
     public function postable()
@@ -291,7 +291,7 @@ class CustomPost extends Post
     protected function newMorphToMany(
         Builder $query,
         Model $parent,
-        string $name,
+        string $type,
         string $table,
         string $foreignPivotKey,
         string $relatedPivotKey,
@@ -303,7 +303,7 @@ class CustomPost extends Post
         return new CustomMorphToMany(
             $query,
             $parent,
-            $name,
+            $type,
             $table,
             $foreignPivotKey,
             $relatedPivotKey,

@@ -8,7 +8,6 @@ use BadMethodCallException;
 use Hypervel\Database\Eloquent\Attributes\UseResource;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Http\Request;
 use Hypervel\Http\Resources\Json\JsonResource;
 use Hypervel\Http\Resources\JsonApi\Exceptions\ResourceIdentificationException;
@@ -95,14 +94,7 @@ class JsonApiResourceTest extends TestCase
         ];
     }
 
-    public function testIntegerMorphAliasNamesTheResourceType(): void
-    {
-        Relation::morphMap([7 => JsonApiResourceTestModel::class]);
-
-        $resource = new JsonApiResource((new JsonApiResourceTestModel)->forceFill(['id' => 1]));
-
-        $this->assertSame('7s', $resource->resolveResourceType(new JsonApiRequest));
-    }
+    // REMOVED: testIntegerMorphAliasNamesTheResourceType - a morph alias is a non-empty string in Hypervel.
 
     public function testCustomResourceIdentifierIsPreservedWithoutAFallbackKey(): void
     {

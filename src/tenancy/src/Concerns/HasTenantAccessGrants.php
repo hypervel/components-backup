@@ -40,7 +40,7 @@ trait HasTenantAccessGrants
             ->make(Repository::class)
             ->string('tenancy.access_grants.model');
 
-        return $this->morphMany($class, 'subject');
+        return $this->morphMany($class, 'subject_type', 'subject_id');
     }
 
     /**

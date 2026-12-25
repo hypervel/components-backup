@@ -2964,22 +2964,7 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model->whereNotMorphedTo('morph', ModelCloseRelatedStub::class);
     }
 
-    public function testWhereMorphedToClassUsesIntegerAliasForBothPolarities(): void
-    {
-        $model = new ModelParentStub;
-        $this->mockConnectionForModel($model, '');
-
-        Relation::morphMap([
-            0 => ModelCloseRelatedStub::class,
-            2 => ModelFarRelatedStub::class,
-        ]);
-
-        $builder = $model->whereMorphedTo('morph', ModelCloseRelatedStub::class);
-        $negativeBuilder = $model->whereNotMorphedTo('morph', ModelCloseRelatedStub::class);
-
-        $this->assertSame(['0'], $builder->getBindings());
-        $this->assertSame(['0'], $negativeBuilder->getBindings());
-    }
+    // REMOVED: testWhereMorphedToClassUsesIntegerAliasForBothPolarities - a morph alias is a non-empty string in Hypervel.
 
     public function testWhereKeyMethodWithInt(): void
     {

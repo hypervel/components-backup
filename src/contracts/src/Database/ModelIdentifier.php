@@ -21,9 +21,9 @@ class ModelIdentifier
     protected static bool $useMorphMap = false;
 
     /**
-     * The class name of the model, or its string or integer morph-map alias when enabled.
+     * The class name of the model, or its morph-map alias when enabled.
      */
-    public int|string|null $class;
+    public ?string $class;
 
     /**
      * The unique identifier of the model.
@@ -95,8 +95,7 @@ class ModelIdentifier
             $class = Relation::getMorphedModel($class) ?? $class;
         }
 
-        // Unmapped integer aliases still follow the nullable-string getter contract.
-        return $class === null ? null : (string) $class;
+        return $class;
     }
 
     /**

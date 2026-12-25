@@ -35,13 +35,12 @@ trait HasApiTokens
     {
         // Use the client's configured connection, as client authentication does.
         $client = Passport::client();
-        [$type, $id] = $this->getMorphs('owner', null, null);
 
         return new ClientRelation(
             $client->newQuery(),
             $this,
-            $client->qualifyColumn($type),
-            $client->qualifyColumn($id),
+            $client->qualifyColumn('owner_type'),
+            $client->qualifyColumn('owner_id'),
             $this->getKeyName()
         );
     }
