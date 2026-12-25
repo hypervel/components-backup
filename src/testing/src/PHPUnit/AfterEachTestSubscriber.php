@@ -325,7 +325,6 @@ class AfterEachTestSubscriber implements FinishedSubscriber
         $this->callIfLoaded(\Hypervel\Support\Arr::class);
         $this->callIfLoaded(\Hypervel\Support\Aws\SerializedCredentialProvider::class);
         $this->callIfLoaded(\Hypervel\Support\Benchmark::class);
-        $this->callIfLoaded(\Hypervel\Support\BinaryCodec::class);
         $this->callIfLoaded(\Hypervel\Support\ClassMetadataCache::class);
         $this->callIfLoaded(\Hypervel\Support\ClearStatCache::class);
         $this->callIfLoaded(\Hypervel\Support\Collection::class);

@@ -9,6 +9,7 @@
 - pnpm and Yarn execute installed package binaries with `pnpm exec` and `yarn run`, keeping development tools tied to the project's installed versions.
 - Hypervel's `Str` UUID methods, factories, sequences, freeze callbacks, and `uuid()` input helpers use `Symfony\Component\Uid\Uuid` values. Laravel uses `Ramsey\Uuid\UuidInterface`, so concrete UUID type declarations and package-specific UUID methods must be adapted when porting code.
 - UUID input helpers and validation accept only hyphenated text, in either letter case. Normalize compact, braced, or `urn:uuid:` input before use.
+- `BinaryCodec::register()` is not provided, so the codec has only its `uuid` and `ulid` formats. Registered formats would be state shared by every request in a worker. Keep a custom binary format in a column marked `#[Binary]` and convert it in an `Attribute` accessor with a name of its own.
 - Hypervel's `Str::orderedUuid()` returns a UUIDv7. Laravel returns a timestamp-first COMB UUIDv4, so code that checks UUID versions or relies on their ordering must account for the difference.
 - Hypervel's `plus()` and `minus()` methods accept Carbon's fractional units, overflow modes and optional anchor day. Subclasses overriding these methods need to match the wider signatures.
 - `Carbon::createFromId()` accepts ULIDs and v1, v6, and v7 UUIDs. Symfony UID does not provide timestamps for UUIDv2, so those values are rejected.
