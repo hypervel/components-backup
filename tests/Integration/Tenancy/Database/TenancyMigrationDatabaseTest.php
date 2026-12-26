@@ -764,6 +764,7 @@ class TenancyMigrationDatabaseTest extends TestCase
             'tenant_id' => Tenant::LANDLORD_KEY,
             'name' => 'Future expiry',
             'token' => hash('sha256', "personal-access-{$driver}"),
+            'abilities' => '[]',
             'expires_at' => $future,
         ]);
 

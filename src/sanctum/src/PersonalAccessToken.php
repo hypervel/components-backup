@@ -156,8 +156,7 @@ class PersonalAccessToken extends Model implements HasAbilities
     {
         $abilities = $this->abilities;
 
-        return $abilities !== null
-            && (in_array('*', $abilities, true) || in_array(enum_value($ability), $abilities, true));
+        return in_array('*', $abilities, true) || in_array(enum_value($ability), $abilities, true);
     }
 
     /**

@@ -115,7 +115,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
                 $table->index(['tokenable_type', 'tokenable_id']);
                 $table->text('name');
                 $table->string('token', 64)->unique();
-                $table->text('abilities')->nullable();
+                $table->text('abilities');
                 $table->timestamp('last_used_at')->nullable();
                 $table->dateTime('expires_at')->nullable()->index();
                 $table->timestamps();

@@ -150,6 +150,7 @@ class PruneExpiredTest extends TestCase
                 'tokenable_id' => 1,
                 'name' => 'expired',
                 'token' => hash('sha256', "expired-{$i}"),
+                'abilities' => '[]',
                 'expires_at' => CarbonImmutable::now()->subDay(),
             ];
         }

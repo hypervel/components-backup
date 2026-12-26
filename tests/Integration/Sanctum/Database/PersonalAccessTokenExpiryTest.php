@@ -52,7 +52,7 @@ class PersonalAccessTokenExpiryTest extends DatabaseTestCase
     {
         if ($this->driver === 'sqlite') {
             Schema::drop('personal_access_tokens');
-            DB::statement('create table personal_access_tokens (id integer primary key, tokenable_type text, tokenable_id integer, name text, token text, expires_at datetime) without rowid');
+            DB::statement('create table personal_access_tokens (id integer primary key, tokenable_type text, tokenable_id integer, name text, token text, abilities text not null, expires_at datetime) without rowid');
         }
 
         Schema::create('token_grants', static function (Blueprint $table): void {
@@ -64,6 +64,7 @@ class PersonalAccessTokenExpiryTest extends DatabaseTestCase
             DB::table('personal_access_tokens')->insert([
                 'id' => $id, 'tokenable_type' => 'user', 'tokenable_id' => 1,
                 'name' => 'test', 'token' => hash('sha256', (string) $id),
+                'abilities' => '[]',
                 'expires_at' => $id === 4 ? $now->addDay() : $now->subDays(2),
             ]);
         }

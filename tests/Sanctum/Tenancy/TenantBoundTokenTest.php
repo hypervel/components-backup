@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
-use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Schema\Blueprint;
@@ -47,7 +46,7 @@ class TenantBoundTokenTest extends TestCase
             $table->nullableMorphs('tokenable');
             $table->string('token')->nullable();
             $table->string('name')->default('Original');
-            $table->text('abilities')->nullable();
+            $table->text('abilities');
             $table->timestamp('last_used_at')->nullable();
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();
@@ -243,10 +242,9 @@ class TenantBoundTokenFixtureColumns extends Columns
 
     public ?string $token;
 
-    #[DatabaseDefault]
-    public string $name;
+    public string $name = 'Original';
 
-    public ?array $abilities;
+    public array $abilities = [];
 
     public ?CarbonImmutable $last_used_at;
 

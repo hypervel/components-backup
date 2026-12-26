@@ -30,7 +30,8 @@ return new class extends Migration {
 
             $table->text('name');
             $table->string('token', 64)->unique();
-            $table->text('abilities')->nullable();
+            // Unlike Laravel, a token with no abilities always stores an empty JSON array.
+            $table->text('abilities');
             $table->timestamp('last_used_at')->nullable();
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();

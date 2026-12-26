@@ -26,9 +26,9 @@ trait TokenColumns
     #[Hidden]
     public string $token;
 
-    /** @var null|array<int, int|string> */
+    /** @var array<int, int|string> */
     #[Fillable]
-    public ?array $abilities;
+    public array $abilities = [];
 
     public ?CarbonImmutable $last_used_at;
 

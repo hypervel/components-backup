@@ -248,7 +248,7 @@ $user->tokens()->where('name', 'Temporary')->delete();
 
 The relation deletes matching tokens in primary-key batches within a single transaction and invalidates each deleted token after commit. A matching token created while deletion is running may also be deleted. If your application already has a transaction open, invalidation waits for that outer transaction to commit. Rollbacks discard pending invalidations.
 
-Raw SQL, quiet or eventless model mutations, and arbitrary builder updates bypass automatic model events. Clear the affected entry explicitly after using one of these escape hatches:
+Raw SQL, model writes inside `Model::withoutEvents()`, and direct builder updates bypass model events. Clear the affected entry explicitly after these writes.
 
 ```php
 use Hypervel\Sanctum\Sanctum;
@@ -324,7 +324,7 @@ use Hypervel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens;
 }
 ```
 
@@ -343,7 +343,7 @@ Route::post('/tokens/create', function (Request $request) {
 You may access all of the user's tokens using the `tokens` Eloquent relationship provided by the `HasApiTokens` trait:
 
 ```php
-foreach ($user->tokens as $token) {
+foreach ($user->tokens()->get() as $token) {
     // ...
 }
 ```
@@ -355,6 +355,12 @@ Sanctum allows you to assign "abilities" to tokens. Abilities serve a similar pu
 
 ```php
 return $user->createToken('token-name', ['server:update'])->plainTextToken;
+```
+
+Omitting the second argument grants all abilities. To issue a token with no abilities, pass an empty array:
+
+```php
+return $user->createToken('token-name', [])->plainTextToken;
 ```
 
 Hypervel also supports PHP enum cases for token abilities:

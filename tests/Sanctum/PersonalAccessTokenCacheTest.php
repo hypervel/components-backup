@@ -1265,6 +1265,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             $rows[] = [
                 'name' => sprintf('%04d', $index + 1),
                 'token' => hash('sha256', 'batch-' . $index),
+                'abilities' => '[]',
                 'tokenable_type' => $first->tokenable_type,
                 'tokenable_id' => $first->tokenable_id,
             ];
@@ -1329,6 +1330,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             $rows[] = [
                 'name' => 'Batch Token',
                 'token' => hash('sha256', 'batch-' . $index),
+                'abilities' => '[]',
                 'tokenable_type' => $token->tokenable_type,
                 'tokenable_id' => $token->tokenable_id,
             ];
@@ -1624,7 +1626,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             $table->morphs('tokenable');
             $table->text('name');
             $table->string('token', 64)->unique();
-            $table->text('abilities')->nullable();
+            $table->text('abilities');
             $table->timestamp('last_used_at')->nullable();
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();
@@ -1641,7 +1643,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             $table->morphs('tokenable');
             $table->text('name');
             $table->string('token', 64)->unique();
-            $table->text('abilities')->nullable();
+            $table->text('abilities');
             $table->timestamp('last_used_at')->nullable();
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();
@@ -1660,7 +1662,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
                 $table->morphs('tokenable');
                 $table->text('name');
                 $table->string('token', 64)->unique();
-                $table->text('abilities')->nullable();
+                $table->text('abilities');
                 $table->timestamp('last_used_at')->nullable();
                 $table->dateTime('expires_at')->nullable()->index();
                 $table->timestamps();
@@ -1790,6 +1792,8 @@ class EagerTokenablePersonalAccessToken extends PersonalAccessToken
      */
     protected static function booted(): void
     {
+        parent::booted();
+
         static::addGlobalScope('tokenable', static fn (Builder $query) => $query->with('tokenable'));
     }
 }
