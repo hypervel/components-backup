@@ -860,11 +860,29 @@ trait HasRelationships
 
         try {
             foreach ($relations as $relation) {
-                $this->{$relation}()->touch();
+                $touched = $this->{$relation}();
+                $touched->touch();
 
-                // A relation that is not loaded is read for this pass only, so saving a model does not load it.
-                // The read uses its own relation instance because touch() removes the global scopes from its query.
-                $related = $this->relationLoaded($relation) ? $this->relations[$relation] : $this->{$relation}()->getResults();
+                if ($this->relationLoaded($relation)) {
+                    $related = $this->relations[$relation];
+                } else {
+                    // The owners are read only to touch their own owners, and a single owner to be sent
+                    // the saved event. Unlike Laravel, the query is skipped when neither can happen.
+                    $owner = $touched->getRelated();
+
+                    if ($owner->getTouchedRelations() === []
+                        && ($touched instanceof HasMany
+                            || $touched instanceof MorphMany
+                            || $touched instanceof HasManyThrough
+                            || $touched instanceof BelongsToMany
+                            || $owner->ignoresModelEvent('saved'))) {
+                        continue;
+                    }
+
+                    // The read is for this pass only, so saving a model does not load the relation. It uses
+                    // its own relation instance because touch() removes the global scopes from its query.
+                    $related = $this->{$relation}()->getResults();
+                }
 
                 if ($related instanceof self) {
                     $related->fireModelEvent('saved', false);

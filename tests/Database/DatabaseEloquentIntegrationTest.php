@@ -3507,6 +3507,67 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertTrue($future->isSameDay($user->fresh()->updated_at), 'It is not touching models related timestamps.');
     }
 
+    public function testTouchingAnOwnerThatNothingListensToRunsNoQueryToReadIt(): void
+    {
+        TouchingUser::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
+        $post = TouchingPost::create(['name' => 'Parent Post', 'user_id' => 1]);
+
+        $this->connection()->enableQueryLog();
+
+        $post->update(['name' => 'Updated']);
+        $post->update(['name' => 'Updated again']);
+
+        // The user touches nothing and has no saved listener, so each save only updates the two rows.
+        $this->assertSame([
+            'update "posts" set "name" = ?, "updated_at" = ? where "id" = ?',
+            'update "users" set "updated_at" = ? where "users"."id" = ?',
+            'update "posts" set "name" = ?, "updated_at" = ? where "id" = ?',
+            'update "users" set "updated_at" = ? where "users"."id" = ?',
+        ], array_column($this->connection()->getQueryLog(), 'query'));
+        $this->assertFalse($post->relationLoaded('user'));
+    }
+
+    public function testATouchedOwnerWithASavedListenerIsSentTheEvent(): void
+    {
+        TouchingUser::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
+        $post = TouchingPost::create(['name' => 'Parent Post', 'user_id' => 1]);
+
+        $saved = [];
+        TouchingUser::saved(function (TouchingUser $user) use (&$saved): void {
+            $saved[] = $user->email;
+        });
+
+        $post->update(['name' => 'Updated']);
+
+        $this->assertSame(['taylorotwell@gmail.com'], $saved);
+        $this->assertFalse($post->relationLoaded('user'));
+    }
+
+    public function testTouchingManyOwnersThatTouchNothingRunsNoQueryToReadThem(): void
+    {
+        $parent = new class(['name' => 'Parent Post', 'user_id' => 1]) extends Post {
+            protected array $touches = ['childPosts'];
+        };
+        $parent->save();
+        Post::create(['name' => 'Child Post', 'user_id' => 1, 'parent_id' => $parent->id]);
+
+        // Only a single owner is sent the saved event, so a listener gives no reason to read a list of them.
+        $saved = 0;
+        Post::saved(function () use (&$saved): void {
+            ++$saved;
+        });
+
+        $this->connection()->enableQueryLog();
+
+        $parent->update(['name' => 'Updated']);
+
+        $this->assertSame([
+            'update "posts" set "name" = ?, "updated_at" = ? where "id" = ?',
+            'update "posts" set "updated_at" = ? where "posts"."parent_id" = ? and "posts"."parent_id" is not null',
+        ], array_column($this->connection()->getQueryLog(), 'query'));
+        $this->assertSame(0, $saved);
+    }
+
     public function testTouchingIsSkippedWhenTheOwnerDoesNotExist(): void
     {
         $before = CarbonImmutable::now();
