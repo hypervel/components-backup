@@ -35,7 +35,7 @@ class ClientSessionRepository
         $session = (clone $query)->where($attributes)->first();
 
         // Insert before locking a missing key; recovery must see commits newer than this transaction's snapshot.
-        $session ??= (clone $query)->lockForUpdate()->createOrFirst($attributes, [
+        $session ??= (clone $query)->lockForUpdate()->forceCreateOrFirst($attributes, [
             'browser_id' => $browser['id'],
             'guard' => $guard,
             'provider' => $browser['provider'],

@@ -87,7 +87,7 @@ class HasApiTokensTest extends PassportTestCase
         $user = (new ExplicitProviderHasApiTokensStub)->forceFill(['id' => 1]);
         $client = ClientFactory::new()->asPersonalAccessTokenClient()->create(['provider' => 'admins']);
         $result = $user->createToken('Admin token');
-        $consent = $user->oauthConsents()->create(['client_id' => $client->id, 'scopes' => [], 'permissions' => []]);
+        $consent = $user->oauthConsents()->forceCreate(['client_id' => $client->id, 'scopes' => [], 'permissions' => []]);
         Consent::factory()->create(['client_id' => $client->id, 'user_id' => 1, 'provider' => 'users']);
 
         $this->assertSame('admins', $result->token->provider);

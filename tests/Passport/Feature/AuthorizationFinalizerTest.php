@@ -167,7 +167,7 @@ class AuthorizationFinalizerTest extends PassportTestCase
         [$authorization, $pending, $user] = $this->authorization();
         $failure = new RuntimeException('Approval rejected.');
         Event::listen(AuthorizationApproved::class, static function () use ($failure): never {
-            Consent::sole()->update(['scopes' => ['other']]);
+            Consent::sole()->forceFill(['scopes' => ['other']])->save();
             throw $failure;
         });
 
@@ -232,7 +232,7 @@ class AuthorizationFinalizerTest extends PassportTestCase
         $this->assertFalse($consent->isRemembered());
         $this->assertNull($consent->scopes);
 
-        $consent->update(['remembered_until' => null, 'scopes' => ['read']]);
+        $consent->forceFill(['remembered_until' => null, 'scopes' => ['read']])->save();
         $finalizer->approve(Request::create('/'), $authorization, $pending, $user, AuthorizationApproval::Policy, static fn (): bool => true);
         $this->assertTrue($consent->fresh()->isRemembered());
         $this->assertSame(['read'], $consent->fresh()->scopes);

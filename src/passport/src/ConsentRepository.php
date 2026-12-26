@@ -46,7 +46,7 @@ class ConsentRepository
         }
 
         $consent = $exists ? (clone $query)->where($identity)->first() : null;
-        $consent ??= $query->createOrFirst($identity, ['scopes' => null, 'permissions' => [], 'remembered_until' => Date::now()]);
+        $consent ??= $query->forceCreateOrFirst($identity, ['scopes' => null, 'permissions' => [], 'remembered_until' => Date::now()]);
 
         return $consent;
     }
