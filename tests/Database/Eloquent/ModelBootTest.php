@@ -6,7 +6,6 @@ namespace Hypervel\Tests\Database\Eloquent\ModelBootTest;
 
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Coroutine\Coroutine as FrameworkCoroutine;
-use Hypervel\Coroutine\Exceptions\ForeignCancellationException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Engine\Channel;
 use Hypervel\Engine\Coroutine;
@@ -17,6 +16,7 @@ use JMac\Testing\Matching\Argument;
 use LogicException;
 use ReflectionProperty;
 use RuntimeException;
+use Swoole\Coroutine\CanceledException;
 use Throwable;
 
 use function array_column;
@@ -139,7 +139,8 @@ class ModelBootTest extends TestCase
 
         $this->assertSame($failure, $results['first']);
         $this->assertInstanceOf(RuntimeException::class, $results['second']);
-        $this->assertSame($failure, $results['second']->getPrevious());
+        $this->assertSame('Model [' . ConcurrentBootModel::class . '] failed to boot with [RuntimeException].', $results['second']->getMessage());
+        $this->assertNull($results['second']->getPrevious());
         $this->assertSame(1, ConcurrentBootModel::$bootCalls);
     }
 
@@ -159,8 +160,8 @@ class ModelBootTest extends TestCase
             new ConcurrentBootModel;
             $this->fail('Expected the canceled model boot to fail later construction.');
         } catch (RuntimeException $exception) {
-            $this->assertSame('Model [' . ConcurrentBootModel::class . '] failed to boot.', $exception->getMessage());
-            $this->assertInstanceOf(ForeignCancellationException::class, $exception->getPrevious());
+            $this->assertSame('Model [' . ConcurrentBootModel::class . '] failed to boot with [' . CanceledException::class . '].', $exception->getMessage());
+            $this->assertNull($exception->getPrevious());
             $this->assertFalse(FrameworkCoroutine::causedByCancellation($exception));
         }
     }
@@ -249,8 +250,8 @@ class ModelBootTest extends TestCase
             new $model;
             $this->fail("Expected constructing [{$model}] to fail after its boot failed.");
         } catch (RuntimeException $exception) {
-            $this->assertSame("Model [{$model}] failed to boot.", $exception->getMessage());
-            $this->assertSame($failure, $exception->getPrevious());
+            $this->assertSame("Model [{$model}] failed to boot with [" . $failure::class . '].', $exception->getMessage());
+            $this->assertNull($exception->getPrevious());
         }
     }
 }

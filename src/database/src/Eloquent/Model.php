@@ -19,8 +19,6 @@ use Hypervel\Contracts\Queue\QueueableCollection;
 use Hypervel\Contracts\Queue\QueueableEntity;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Jsonable;
-use Hypervel\Coroutine\Coroutine;
-use Hypervel\Coroutine\Exceptions\ForeignCancellationException;
 use Hypervel\Coroutine\Mutex;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Connection;
@@ -40,6 +38,7 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
+use Hypervel\Engine\Coroutine;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
@@ -82,6 +81,7 @@ use function count;
 use function ctype_lower;
 use function func_num_args;
 use function get_class_vars;
+use function get_debug_type;
 use function get_object_vars;
 use function Hypervel\Support\enum_value;
 use function implode;
@@ -313,12 +313,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     protected static array $booted = [];
 
     /**
-     * The failure each model's boot ended with.
+     * The exception type for each model that failed to boot.
      *
      * A failed boot may have registered only some of the model's scopes and observers,
      * so the model cannot be used until the worker restarts or boot state is cleared.
      *
-     * @var array<class-string<self>, Throwable>
+     * @var array<class-string<self>, string>
      */
     protected static array $bootFailures = [];
 
@@ -686,10 +686,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                 // What the boot registered cannot be undone, so it can be neither kept nor run again.
                 unset(static::$booted[$class]);
 
-                // The owner's cancellation belongs to the owner. Later callers see an ordinary failure.
-                static::$bootFailures[$class] = Coroutine::causedByCancellation($exception)
-                    ? new ForeignCancellationException('The coroutine booting the model was canceled.', previous: $exception)
-                    : $exception;
+                // The exception can carry request data or cancellation that belongs only to this caller.
+                static::$bootFailures[$class] = get_debug_type($exception);
 
                 throw $exception;
             }
@@ -713,8 +711,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         if (isset(static::$bootFailures[static::class])) {
             throw new RuntimeException(
-                'Model [' . static::class . '] failed to boot.',
-                previous: static::$bootFailures[static::class],
+                'Model [' . static::class . '] failed to boot with [' . static::$bootFailures[static::class] . '].'
             );
         }
     }
