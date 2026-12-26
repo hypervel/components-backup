@@ -614,7 +614,7 @@ class DatabaseEloquentCollectionTest extends TestCase
         $collection = new Collection([$model]);
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('No primary key defined on model.');
+        $this->expectExceptionMessage('The [' . CollectionModel::class . '] model has no primary key.');
 
         $method === 'unique' ? $collection->unique() : $collection->{$method}([$model]);
     }
@@ -725,14 +725,14 @@ class DatabaseEloquentCollectionTest extends TestCase
         $two->someAttribute = '2';
         $three->id = 1;
         $three->someAttribute = '3';
+        $three->setTable('other_table');
         $four->id = 2;
         $four->someAttribute = '4';
 
-        $duplicates = Collection::make([$one, $two, $three, $four])->duplicates()->all();
-        $this->assertSame([1 => $two, 2 => $three], $duplicates);
+        $collection = Collection::make([$one, $two, $four, $three]);
 
-        $duplicates = Collection::make([$one, $two, $three, $four])->duplicatesStrict()->all();
-        $this->assertSame([1 => $two, 2 => $three], $duplicates);
+        $this->assertSame([1 => $two, 3 => $three], $collection->duplicates()->all());
+        $this->assertSame([1 => $two, 3 => $three], $collection->duplicatesStrict()->all());
     }
 
     public function testCollectionDuplicatesWithKey(): void

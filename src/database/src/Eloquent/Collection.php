@@ -1052,7 +1052,7 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         throw ! $model->hasPrimaryKey()
-            ? new LogicException('No primary key defined on model.')
+            ? new LogicException(sprintf('The [%s] model has no primary key.', $model::class))
             : new InvalidArgumentException(sprintf('A [%s] model without a key value cannot be compared by key.', $model::class));
     }
 
@@ -1183,7 +1183,21 @@ class Collection extends BaseCollection implements QueueableCollection
             return $this->toBase()->duplicates($callback, $strict);
         }
 
-        return parent::duplicates($callback, $strict);
+        // Unlike Laravel's Model::is() comparison, match unique() by primary key alone.
+        $seen = [];
+        $duplicates = [];
+
+        foreach ($this->items as $key => $model) {
+            $modelKey = $this->modelDictionaryKey($model);
+
+            if (isset($seen[$modelKey])) {
+                $duplicates[$key] = $model;
+            } else {
+                $seen[$modelKey] = true;
+            }
+        }
+
+        return $this->newInstance($duplicates);
     }
 
     /**
@@ -1200,17 +1214,6 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         return parent::duplicatesStrict($callback);
-    }
-
-    /**
-     * Get the comparison function to detect duplicates.
-     *
-     * @return callable(TModel, TModel): bool
-     */
-    #[Override]
-    protected function duplicateComparator(bool $strict): callable
-    {
-        return fn ($a, $b) => $a->is($b);
     }
 
     /**

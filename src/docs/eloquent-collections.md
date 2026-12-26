@@ -42,7 +42,7 @@ $points = $users->sum(fn (User $user) => $user->points);
 <a name="eloquent-collection-conversion"></a>
 #### Eloquent Collection Conversion
 
-While most Eloquent collection methods return a new instance of an Eloquent collection, the `collapse`, `countBy`, `flatten`, `flip`, `keys`, `pad`, `partition`, `pluck`, and `zip` methods return a [base collection](/docs/{{version}}/collections) instance. Likewise, if a `map` or `mapWithKeys` operation returns a collection that does not contain any Eloquent models, it will be converted to a base collection instance.
+While most Eloquent collection methods return a new instance of an Eloquent collection, the `collapse`, `countBy`, `flatten`, `flip`, `keys`, `pad`, `partition`, `pluck`, and `zip` methods return a [base collection](/docs/{{version}}/collections) instance. Likewise, `map` and `mapWithKeys` return a base collection if any result is not an Eloquent model.
 
 The `duplicates` and `duplicatesStrict` methods also return a base collection when given an attribute name or callback, containing the duplicate attribute or callback values. Without an argument, they return an Eloquent collection of duplicate models.
 
@@ -71,7 +71,7 @@ $users = $admins->concat($editors);
 $users = $admins->concat($editors)->unique();
 ```
 
-The `diff`, `intersect`, and `unique` methods compare models by their primary keys, so every model must have a key value. A model that has not been saved throws an `InvalidArgumentException`.
+The `diff` and `intersect` methods compare models by primary key alone, even across tables or connections. So do `unique`, `duplicates`, and `duplicatesStrict` when called without arguments. Each model must have a primary key and a value for it. A null key value throws an `InvalidArgumentException`.
 
 <style>
     .collection-method-list > p {
@@ -302,10 +302,11 @@ Every model in the collection must have its primary key loaded because the retur
 <a name="method-unique"></a>
 #### `unique($key = null, $strict = false)` {.collection-method}
 
-The `unique` method returns all of the unique models in the collection. Any models with the same primary key as another model in the collection are removed:
+The `unique` method keeps the last model for each primary key, in the order the keys first appeared. The `duplicates` and `duplicatesStrict` methods return every occurrence after the first, preserving the original collection keys.
 
 ```php
-$users = $users->unique();
+$unique = $users->unique();
+$duplicates = $users->duplicates();
 ```
 
 <a name="method-withoutAppends"></a>
