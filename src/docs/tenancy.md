@@ -2809,6 +2809,8 @@ class Token extends BaseToken implements HasTenantAccess
 }
 ```
 
+Each `TenantBoundPassport*` concern except `TenantBoundPassportGrant` names its model's tenant columns class, which adds the `tenant_id` column, so the model above needs nothing more. `SharedPassportClient` keeps Passport's `ClientColumns`, since a shared client has no `tenant_id` column. `TenantBoundPassportGrant` serves four models, so a custom grant model either extends the stock tenant model, such as `TenantAuthCode`, or names the matching columns class from `Hypervel\Passport\Integrations\Tenancy\Models` with `#[UseColumns(TenantAuthCodeColumns::class)]`. If you [add columns](/docs/{{version}}/passport#overriding-default-models) to a tenant-owned Passport table, extend the tenant columns class.
+
 Register only the custom models you override in your application's service provider:
 
 ```php

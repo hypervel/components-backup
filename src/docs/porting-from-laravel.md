@@ -723,7 +723,7 @@ Restart the server and other long-running processes after changing file or envir
 
 An access token does not forward unknown properties and methods to its stored token model. Replace `$token->oauth_scopes` and the other claim properties with `scopes()`, `audiences()`, `clientId()`, `userId()` and `id()`, and read stored columns and relations through `token()`, as in `$token->token()?->name`. Replace `$user->token()` with `$user->currentAccessToken()`.
 
-Custom guards, controllers, middleware and cookie-factory subclasses must match Hypervel's constructor and protected method signatures. In particular, guards read `RequestContext` instead of accepting `setRequest()`, `CreateFreshApiToken` passes its guard explicitly, and server-building methods live on `ServerFactory`. Consult the package's [API differences](https://github.com/hypervel/passport/blob/{{version}}/DIFFERENCES.md) and [Passport documentation](/docs/{{version}}/passport) when porting extensions.
+Custom guards, controllers, middleware and cookie-factory subclasses must match Hypervel's constructor and protected method signatures. In particular, guards read `RequestContext` instead of accepting `setRequest()`, `CreateFreshApiToken` passes its guard explicitly, and server-building methods live on `ServerFactory`. Consult the package's [API differences](https://github.com/hypervel/passport/blob/{{version}}/DIFFERENCES.md) and [Passport documentation](/docs/{{version}}/passport) when porting extensions. A custom Passport model that adds columns declares them on a columns class that extends Passport's, and a custom client model keeps the UUID `id` key; see [overriding default models](/docs/{{version}}/passport#overriding-default-models).
 
 <a name="pennant"></a>
 ### Pennant

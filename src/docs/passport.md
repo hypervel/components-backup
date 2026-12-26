@@ -320,6 +320,27 @@ public function boot(): void
 }
 ```
 
+Each Passport model declares its columns in a columns class beside it, such as `Hypervel\Passport\ClientColumns`. If you add a column to one of Passport's tables, extend that columns class, declare the column, and name your columns class on your model:
+
+```php
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Passport\Client as PassportClient;
+use Hypervel\Passport\ClientColumns as PassportClientColumns;
+
+class ClientColumns extends PassportClientColumns
+{
+    public ?string $logo_uri;
+}
+
+#[UseColumns(ClientColumns::class)]
+class Client extends PassportClient
+{
+    // ...
+}
+```
+
+A custom model keeps the primary key of the Passport model it extends. A client's key is always its UUID `id` column.
+
 Token, consent, authorization-code, device-code, refresh-token, refresh-token-family, pushed-authorization-request and database signing-key models must use the same database connection. Client models may use a different connection. If an application's user or client-owner model uses the default connection while Passport uses another, declare that default connection explicitly on the owner model so Eloquent does not inherit Passport's connection for the owner relationship. When [Tenancy](/docs/{{version}}/tenancy#passport) is enabled, Passport automatically selects its tenant-aware models according to `passport.tenancy.clients` and `passport.tenancy.servers` unless you register custom overrides.
 
 Do not wrap the OAuth token endpoint in application transaction middleware. Reuse detection and device polling must remain committed when an exchange fails. Personal access token creation and explicit token revocation may run inside an application transaction and follow its commit or rollback.
@@ -565,7 +586,7 @@ Passport does not register client-management endpoints. Manage existing clients 
 <a name="additional-client-metadata"></a>
 ### Additional Client Metadata
 
-Listen for `Hypervel\Passport\Events\ClientMetadataValidated` to validate additional fields or apply application policy. The synchronous event exposes `submitted` and core `validated` metadata, the existing `client` when validating an update, and the provisioning `token` when present. Place accepted fields in `$event->extensions`; registration persists and returns them. Add corresponding columns and casts to your configured client model. Extensions cannot replace core metadata, ownership or credentials.
+Listen for `Hypervel\Passport\Events\ClientMetadataValidated` to validate additional fields or apply application policy. The synchronous event exposes `submitted` and core `validated` metadata, the existing `client` when validating an update, and the provisioning `token` when present. Place accepted fields in `$event->extensions`; registration persists and returns them. Add the corresponding columns to the client table and to your [client model's columns class](#overriding-default-models). Extensions cannot replace core metadata, ownership or credentials.
 
 This event is dispatched by `ClientMetadataValidator`, including Passport's registration endpoint. MCP's specialized public-client registration does not use that validator or dispatch this event; choose the native endpoint when you need these extensions.
 
@@ -787,7 +808,7 @@ Passport::resolveClientsUsing(function (string $id, ?Client $stored): ?Client {
 });
 ```
 
-Returning an existing client uses its registered credentials and grants. An unsaved model registers a public, third-party authorization code client at first approval. Returning `null` keeps the previously stored client if one exists. Passport skips the resolver for its own stateless identifiers and keys matching the configured client model's unique ID format (UUIDs by default, or custom formats such as ULIDs).
+Returning an existing client uses its registered credentials and grants. An unsaved model registers a public, third-party authorization code client at first approval. Returning `null` keeps the previously stored client if one exists. Passport skips the resolver for its own stateless identifiers and for UUIDs, which are the keys of stored clients.
 
 Each client created at first approval receives a fresh database ID. Deleting it ends access under that registration. If the identifier is still valid, it can register again with fresh consent. To block a registration, call `$client->revoke()` and keep the revoked client.
 
@@ -1952,7 +1973,7 @@ The Passport guard's `token()` method returns the validated bearer token, includ
 
 `AuthorizationRequestValidated` runs before browser login and also when a client submits a pushed authorization request. Its `parameters` contain the authoritative authorization input, excluding PAR authentication secrets. PAR has no browser session or user; use `$event->request->routeIs('passport.par')` when a listener needs to distinguish it. Additional prompts are applied only during browser authorization. Validation runs again when an interaction resumes, so listeners should support repeated calls.
 
-Listen for `AuthorizationUserResolved` to capture data when a user authorizes a client. Its attributes survive the consent screen and are saved with the authorization code or approved device code. Values must be JSON-compatible. Add the corresponding columns to your configured models' tables:
+Listen for `AuthorizationUserResolved` to capture data when a user authorizes a client. Its attributes survive the consent screen and are saved with the authorization code or approved device code. Values must be JSON-compatible. Add the corresponding columns to your configured models' tables and [columns classes](#overriding-default-models):
 
 ```php
 use Hypervel\Passport\Events\AuthorizationUserResolved;
@@ -1966,7 +1987,7 @@ Event::listen(AuthorizationUserResolved::class, function (AuthorizationUserResol
 Passport::inheritGrantAttributes(['organization_id']);
 ```
 
-`inheritGrantAttributes` copies the named values from the redeemed code or refresh token into the new access and refresh tokens, and into newly created refresh-token families. Add these columns to all affected tables. This allows a shared token endpoint to preserve the ownership chosen at authorization. Passport always carries its own provider and consent information; listeners cannot replace these protected fields.
+`inheritGrantAttributes` copies the named values from the redeemed code or refresh token into the new access and refresh tokens, and into newly created refresh-token families. Add these columns to all affected tables and to the columns classes of their models. This allows a shared token endpoint to preserve the ownership chosen at authorization. Passport always carries its own provider and consent information; listeners cannot replace these protected fields.
 
 The event also exposes the approving user, provider, guard, client, scopes and authoritative protocol `parameters`. Use `parameters` when interpreting authorization input, since resumed requests contain only the interaction identifier. Add application permission sets through `$event->permissions['your.namespace']`, using lists of strings, or set `$event->rememberConsentFor` to a `DateInterval` or `null` for this approval. The `resources` permission namespace is reserved.
 

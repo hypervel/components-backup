@@ -2133,6 +2133,8 @@ MCP registration creates public clients by default and grants them `mcp:use` plu
 
 By default, `mcp.stateless_clients` is enabled so dynamically registered public clients receive an encrypted [stateless client](/docs/{{version}}/passport#stateless-clients) ID and are stored in your database only after a user approves them. Registration falls back to storing clients immediately when a client requests a confidential `token_endpoint_auth_method` (`client_secret_basic` or `client_secret_post`), or when you disable `mcp.stateless_clients`, customize `ClientRepository` or `OAuthRegisterController` persistence, define custom client scope defaults, or attach creation listeners to your client model.
 
+Registration stores a client's `logo_uri` and `client_uri` when your client model declares those columns. Add nullable text columns with those names to the `oauth_clients` table and declare each as `public ?string` on your [client model's columns class](/docs/{{version}}/passport#overriding-default-models). Without them, the two fields are ignored.
+
 The `redirect_domains` option in `config/mcp.php` controls permitted callbacks. Its default `*` allows HTTPS and HTTP loopback callbacks, and individual entries may use `*` wildcards in a host or path (such as `https://*.example.com/*`). A non-loopback HTTP callback requires an explicit administrator allowance; use this only when you accept sending authorization responses over an unencrypted connection. Configure desktop callback schemes such as `cursor` through `custom_schemes`.
 
 Next, publish Hypervel MCP's provided Passport authorization view:
