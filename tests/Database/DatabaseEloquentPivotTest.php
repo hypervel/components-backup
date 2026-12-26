@@ -126,6 +126,7 @@ class DatabaseEloquentPivotTest extends TestCase
         $pivot->foreign = 'foreign.value';
         $pivot->other = 'other.value';
         $pivot->exists = true;
+        $pivot->syncOriginal();
         $query = Double::for(Builder::class)->strict();
         $query->expects('where')->with(['foreign' => 'foreign.value', 'other' => 'other.value'])->returns($query);
         $query->expects('delete')->returns(1);

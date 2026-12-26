@@ -117,7 +117,14 @@ trait SoftDeletes
 
         $query->update($columns);
 
-        $this->syncOriginalAttributes(array_keys($columns));
+        if ($this->refreshes !== []) {
+            // Refreshing drops the cast cache, so keep in-place edits made by deleting listeners.
+            $this->mergeAttributesFromCachedCasts();
+
+            $this->refreshSavedAttributes($columns);
+        }
+
+        $this->syncOriginalAttributes([...array_keys($columns), ...$this->refreshes]);
 
         $this->fireModelEvent('trashed', false);
     }

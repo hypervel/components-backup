@@ -8,6 +8,7 @@ use DateTimeInterface;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\AsBinary;
+use Hypervel\Database\Eloquent\MissingAttributeException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphPivot;
@@ -193,6 +194,40 @@ class BelongsToManyPivotHydrationTest extends TestCase
 
         $this->assertSame('d', $relation->newPivotStatementForId($second)->value('note'));
         $this->assertSame('original', $relation->newPivotStatementForId('2026-01-03 03:04:05')->value('note'));
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['delete'])]
+    public function testAStoredPivotIsNotFoundByKeyColumnsAssignedAfterItWasFetched(string $method): void
+    {
+        $pivot = Pivot::fromRawAttributes(new Post, ['note' => 'a'], 'post_tag', true)->setPivotKeys('post_id', 'tag_id');
+        $pivot->post_id = 2;
+        $pivot->tag_id = 1;
+        $pivot->note = 'changed';
+
+        try {
+            $pivot->{$method}();
+            $this->fail('A pivot fetched without its key columns reached the row of the keys assigned to it.');
+        } catch (MissingAttributeException $exception) {
+            $this->assertTrue($exception->isFor($pivot, 'post_id'));
+        }
+
+        $this->assertSame('d', Model::resolveConnection()->table('post_tag')->where(['post_id' => 2, 'tag_id' => 1])->value('note'));
+    }
+
+    public function testAStoredPivotWithItsOwnKeyIsFoundByThatKeyAfterTheKeyIsCleared(): void
+    {
+        $connection = Model::resolveConnection();
+        $connection->statement('create table memberships (id integer primary key, post_id integer, tag_id integer)');
+        $connection->table('memberships')->insert([['id' => 1, 'post_id' => 1, 'tag_id' => 1], ['id' => 2, 'post_id' => 1, 'tag_id' => 1]]);
+
+        $pivot = Pivot::fromRawAttributes(new Post, ['id' => 1, 'post_id' => 1, 'tag_id' => 1], 'memberships', true)->setPivotKeys('post_id', 'tag_id');
+        $pivot->id = null;
+
+        // Found by its two key columns, the delete would take both rows.
+        $pivot->delete();
+
+        $this->assertSame([2], $connection->table('memberships')->pluck('id')->all());
     }
 
     public function testBinaryPivotKeysKeepTheirBindingWhenRestoredAndDeleted(): void

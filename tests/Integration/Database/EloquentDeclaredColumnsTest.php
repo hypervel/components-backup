@@ -268,6 +268,12 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $flight->increment('votes', 2);
         $this->assertSame(12, $flight->votes);
         $this->assertSame(24, $flight->doubled_votes);
+
+        // A soft delete leaves the votes alone, so they are changed behind the model to show the read.
+        Flight::query()->toBase()->where('id', $flight->id)->update(['votes' => 20]);
+        $flight->delete();
+        $this->assertSame(40, $flight->doubled_votes);
+        $this->assertFalse($flight->isDirty());
     }
 
     public function testSavingAndDirtyChecks(): void
@@ -447,9 +453,11 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $updated = Airline::query()->updateOrCreate(['name' => 'Unsaved'], ['name' => 'Saved']);
         $this->assertSame('Saved', $updated->name);
 
-        $copy = $updated->replicate();
+        // The copy holds the columns, not the count its source was fetched with.
+        $copy = Airline::query()->withCount('flights')->findOrFail($updated->id)->replicate();
         $copy->save();
         $this->assertSame(2, $copy->id);
+        $this->assertArrayNotHasKey('flights_count', $copy->getAttributes());
     }
 
     public function testRetrievedModelsThatDidNotSelectAKeyDoNotReadItAsNull(): void
@@ -468,6 +476,30 @@ class EloquentDeclaredColumnsTest extends DatabaseTestCase
         $this->expectException(MissingAttributeException::class);
 
         Flight::query()->select('number')->first()->getKey();
+    }
+
+    #[TestWith(['save'])]
+    #[TestWith(['delete'])]
+    #[TestWith(['refresh'])]
+    #[TestWith(['fresh'])]
+    public function testAModelFetchedWithoutItsKeyIsNotFoundByAKeyAssignedLater(string $method): void
+    {
+        $other = $this->flight(['number' => 'HV200']);
+        $this->flight();
+
+        $flight = Flight::query()->select('number')->where('number', 'HV100')->sole();
+        $flight->id = $other->id;
+        $flight->number = 'HV300';
+
+        try {
+            $flight->{$method}();
+            $this->fail('A model fetched without its key reached the row of the key assigned to it.');
+        } catch (MissingAttributeException $exception) {
+            $this->assertTrue($exception->isFor($flight, 'id'));
+        }
+
+        $this->assertSame('HV200', $other->fresh()->number);
+        $this->assertFalse($other->fresh()->trashed());
     }
 
     public function testIssetIsFalseForAColumnARetrievedModelDidNotSelect(): void

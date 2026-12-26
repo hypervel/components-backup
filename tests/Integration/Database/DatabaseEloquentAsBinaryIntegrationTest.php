@@ -542,16 +542,20 @@ class DatabaseEloquentAsBinaryIntegrationTest extends TestCase
         $model->save();
         $this->assertSame('updated', AsBinaryPrimaryKeyModel::query()->findOrFail($primaryKey)->name);
 
-        $unsynced = new AsBinaryPrimaryKeyModel;
-        $unsynced->setRawAttributes([
-            'id' => $otherBytes,
-            'name' => 'updated without an original',
-            'counter' => 0,
-        ]);
-        $unsynced->exists = true;
+        // The originals are recorded after the created listeners run, so a save made inside one
+        // finds the row by the bytes the insert stored.
+        $listenedId = '9f8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+        AsBinaryPrimaryKeyModel::created(function (AsBinaryPrimaryKeyModel $model): void {
+            $model->name = 'updated before the originals were recorded';
+            $model->save();
+        });
+        AsBinaryPrimaryKeyModel::create(['id' => $listenedId, 'name' => 'created with a listener']);
 
-        $unsynced->save();
-        $this->assertSame('updated without an original', AsBinaryPrimaryKeyModel::query()->findOrFail($otherKey)->name);
+        $this->assertSame('other', AsBinaryPrimaryKeyModel::query()->findOrFail($otherKey)->name);
+        $this->assertSame(
+            'updated before the originals were recorded',
+            AsBinaryPrimaryKeyModel::query()->findOrFail(new BinaryParameter(Uuid::fromString($listenedId)->toBinary()))->name
+        );
 
         $hydrated = AsBinaryPrimaryKeyModel::query()->findOrFail($primaryKey);
         $hydrated->name = 'first hydrated update';

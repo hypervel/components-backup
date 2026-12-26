@@ -137,7 +137,14 @@ trait AsPivot
         // A pivot that declares its columns has a key only when it marks one.
         $key = $this->getKeyName();
 
-        return $key !== null && isset($this->attributes[$key]);
+        if ($key === null) {
+            return false;
+        }
+
+        // A stored pivot is found by the values it was fetched with, as a stored model is.
+        return $this->exists && ! $this->wasRecentlyCreated
+            ? isset($this->original[$key])
+            : isset($this->attributes[$key]);
     }
 
     /**
@@ -275,8 +282,8 @@ trait AsPivot
     protected function getPivotKeyForQuery(string $column): mixed
     {
         // Casting a stored timestamp before binding it can drop the fraction that distinguishes two rows.
-        $value = array_key_exists($column, $this->original)
-            ? $this->original[$column]
+        $value = array_key_exists($column, $this->original) || ($this->exists && ! $this->wasRecentlyCreated)
+            ? $this->original[$column] ?? null
             : (array_key_exists($column, $this->attributes) ? $this->attributes[$column] : $this->getAttribute($column));
 
         if ($value === null) {

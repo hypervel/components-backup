@@ -1940,8 +1940,14 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // Keyless models can be inserted, but these queries need a row identity.
         $keyName = $this->getKeyName() ?? throw new LogicException('No primary key defined on model.');
 
-        return $this->original[$keyName]
-            ?? ($this->hasRawBinaryKey($keyName) ? $this->attributes[$keyName] : $this->getKey());
+        // Unlike Laravel, a stored model is found only by the key it was fetched with: a key assigned to a
+        // model fetched without one would write another row. The current key identifies a model only
+        // inside the listeners of the insert that created it, which run before the originals are recorded.
+        if (isset($this->original[$keyName]) || ($this->exists && ! $this->wasRecentlyCreated)) {
+            return $this->original[$keyName] ?? null;
+        }
+
+        return $this->hasRawBinaryKey($keyName) ? $this->attributes[$keyName] : $this->getKey();
     }
 
     /**
@@ -2807,6 +2813,11 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             $this->getAttributes(),
             $except ? array_unique(array_merge($except, $defaults)) : $defaults
         );
+
+        // A value a query computed, such as a relation count, is not a column the copy can store.
+        if (($columns = static::columnMap()) !== null) {
+            $attributes = array_intersect_key($attributes, $columns->kinds);
+        }
 
         return tap(new static, function ($instance) use ($attributes) {
             $instance->setRawAttributes($attributes);
