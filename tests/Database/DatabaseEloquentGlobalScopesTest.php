@@ -99,9 +99,11 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertEquals([1], $query->getBindings());
     }
 
-    public function testGlobalScopesCanBeRegisteredViaArray(): void
+    // REMOVED: testGlobalScopesCanBeRegisteredViaArray. The next test registers the same two scopes individually.
+
+    public function testNamedScopeAndClosureAreAppliedTogether(): void
     {
-        $model = new GlobalScopesArrayModel;
+        $model = new NamedGlobalScopesModel;
         $query = $model->newQuery();
         $this->assertSame('select * from "table" where ("active" = ?) order by "name" asc', $query->toSql());
         $this->assertEquals([1], $query->getBindings());
@@ -335,18 +337,14 @@ class ClassNameGlobalScopesModel extends Model
     }
 }
 
-class GlobalScopesArrayModel extends Model
+class NamedGlobalScopesModel extends Model
 {
     protected ?string $table = 'table';
 
-    public static function boot(): void
+    protected static function booted(): void
     {
-        static::addGlobalScopes([
-            'active_scope' => new ActiveScope,
-            'order_scope' => fn ($query) => $query->orderBy('name'),
-        ]);
-
-        parent::boot();
+        static::addGlobalScope('active_scope', new ActiveScope);
+        static::addGlobalScope('order_scope', fn (Builder $query) => $query->orderBy('name'));
     }
 }
 

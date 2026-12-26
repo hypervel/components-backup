@@ -30,7 +30,9 @@ trait HasGlobalScopes
      */
     public static function bootHasGlobalScopes(): void
     {
-        static::addGlobalScopes(static::resolveGlobalScopeAttributes());
+        foreach (static::resolveGlobalScopeAttributes() as $scope) {
+            static::addGlobalScope($scope);
+        }
     }
 
     /**
@@ -99,27 +101,7 @@ trait HasGlobalScopes
         throw new InvalidArgumentException('Global scope must be an instance of Scope, the name of a class implementing ' . Scope::class . ', or a name followed by a Closure or Scope.');
     }
 
-    /**
-     * Register multiple global scopes on the model.
-     *
-     * Named entries take a scope instance or closure. Supply class names
-     * without a key. Each scope persists for the worker lifetime.
-     *
-     * @param array<array-key, class-string<Scope<static>>|(Closure(Builder<static>): mixed)|Scope<static>> $scopes
-     */
-    #[BootOnly]
-    public static function addGlobalScopes(array $scopes): void
-    {
-        foreach ($scopes as $key => $scope) {
-            if (is_string($key)) {
-                // @phpstan-ignore argument.type (Named entries supply a scope instance or closure.)
-                static::addGlobalScope($key, $scope);
-            } else {
-                // @phpstan-ignore argument.type (Only named entries can supply a closure.)
-                static::addGlobalScope($scope);
-            }
-        }
-    }
+    // Unlike Laravel, there is no addGlobalScopes(). An array key should not decide which scope types are valid.
 
     /**
      * Determine if a model has a global scope.

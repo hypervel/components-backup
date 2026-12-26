@@ -122,15 +122,12 @@ class HasGlobalScopesTest extends TestCase
         $this->assertSame([ParentScope::class, ChildScope::class, TraitScope::class], $result);
     }
 
-    public function testAddGlobalScopesRegistersMultipleScopes(): void
+    public function testBootRegistersEveryScopeInScopedBy(): void
     {
-        ModelWithoutScopedBy::addGlobalScopes([
-            ActiveScope::class,
-            TenantScope::class,
-        ]);
+        new ModelWithMultipleScopesInArray;
 
-        $this->assertTrue(ModelWithoutScopedBy::hasGlobalScope(ActiveScope::class));
-        $this->assertTrue(ModelWithoutScopedBy::hasGlobalScope(TenantScope::class));
+        $this->assertTrue(ModelWithMultipleScopesInArray::hasGlobalScope(ActiveScope::class));
+        $this->assertTrue(ModelWithMultipleScopesInArray::hasGlobalScope(TenantScope::class));
     }
 
     public function testAddGlobalScopeSupportsClassString(): void
