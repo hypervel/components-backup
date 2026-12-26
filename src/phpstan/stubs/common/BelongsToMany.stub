@@ -49,15 +49,6 @@ class BelongsToMany extends Relation
     protected function prepareQueryBuilder(): Builder;
 
     /**
-     * Get the first related model record matching the attributes or instantiate it.
-     *
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
-     * @return TRelatedModel
-     */
-    public function firstOrNew(array $attributes = [], Closure|array $values = []): Model;
-
-    /**
      * Get the first record matching the attributes. If the record is not found, create it.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
@@ -122,6 +113,16 @@ class BelongsToMany extends Relation
     public function forceFirstOrCreate(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model;
 
     /**
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<mixed>  $joining
+     * @return TRelatedModel
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
@@ -154,16 +155,6 @@ class BelongsToMany extends Relation
      * @return TRelatedModel
      */
     public function forceUpdateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model;
-
-    /**
-     * Create a related record matching the attributes, or increment the existing record.
-     *
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  model-property<TRelatedModel>  $column
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $extra
-     * @return TRelatedModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
 
     /**
      * Find a related model by its primary key.

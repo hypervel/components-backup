@@ -12,6 +12,7 @@ rules:
     - Hypervel\PHPStan\Rules\RemovedMethodRule
     - Hypervel\PHPStan\Rules\RouteModelParameterRule
     - Hypervel\PHPStan\Rules\SoftDeleteMethodRule
+    - Hypervel\PHPStan\Rules\UnlinkedRelationWriteRule
     # PHP ignores an attribute whose class does not exist, so a test attribute without its use line does nothing.
     - PHPStan\Rules\Classes\ClassAttributesRule
     - PHPStan\Rules\Classes\ClassConstantAttributesRule
@@ -46,6 +47,7 @@ services:
                 - hypervel.removedMethod
                 - hypervel.routeModelParameter
                 - hypervel.softDeleteMethod
+                - hypervel.unlinkedRelationWrite
                 - hypervel.objectOffsetAccess
                 - hypervel.unsupportedCall
                 - attribute.notFound

@@ -339,16 +339,6 @@ class Builder
     public function updateOrCreate(array $attributes, Closure|array $values = []): Model;
 
     /**
-     * Create a record matching the attributes, or increment the existing record.
-     *
-     * @param  array<model-property-key<TModel>, mixed>  $attributes
-     * @param  model-property<TModel>  $column
-     * @param  array<model-property-key<TModel>, mixed>  $extra
-     * @return TModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
-
-    /**
      * Save a new model and return the instance. Allow mass-assignment.
      *
      * @param  array<model-property-key<TModel>, mixed>  $attributes
@@ -364,6 +354,15 @@ class Builder
      * @return TModel
      */
     public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Get the first record matching the attributes or create it, restoring it if it was soft deleted. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = []): Model;
 
     /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.

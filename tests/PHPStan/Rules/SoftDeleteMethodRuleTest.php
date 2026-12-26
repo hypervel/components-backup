@@ -26,14 +26,15 @@ class SoftDeleteMethodRuleTest extends RuleTestCase
             ['restoreOrCreate() needs a model that uses soft deletes, and [App\Post] does not.', 27],
             ['createOrRestore() needs a model that uses soft deletes, and [App\Post] does not.', 28],
             ['forceCreateOrRestore() needs a model that uses soft deletes, and [App\Post] does not.', 29],
-            ['withTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 30],
-            ['onlyTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 31],
-            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 32],
-            ['onlyTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 33],
-            ['restoreOrCreate() needs a model that uses soft deletes, and [App\Post] does not.', 34],
-            ['trashed() needs a model that uses soft deletes, and [App\Post] does not.', 35],
-            ['restore() needs a model that uses soft deletes, and [SoftDeleteMethods\Receipt] does not.', 90],
-            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 124],
+            ['forceRestoreOrCreate() needs a model that uses soft deletes, and [App\Post] does not.', 30],
+            ['withTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 31],
+            ['onlyTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 32],
+            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 33],
+            ['onlyTrashed() needs a model that uses soft deletes, and [App\Post] does not.', 34],
+            ['restoreOrCreate() needs a model that uses soft deletes, and [App\Post] does not.', 35],
+            ['trashed() needs a model that uses soft deletes, and [App\Post] does not.', 36],
+            ['restore() needs a model that uses soft deletes, and [SoftDeleteMethods\Receipt] does not.', 91],
+            ['restore() needs a model that uses soft deletes, and [App\Post] does not.', 125],
         ]);
     }
 

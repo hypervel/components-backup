@@ -107,6 +107,15 @@ abstract class HasOneOrMany extends Relation
     public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model;
 
     /**
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @return TRelatedModel
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
@@ -136,16 +145,6 @@ abstract class HasOneOrMany extends Relation
      * @return TRelatedModel
      */
     public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model;
-
-    /**
-     * Create a related record matching the attributes, or increment the existing record.
-     *
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  model-property<TRelatedModel>  $column
-     * @param  array<model-property-key<TRelatedModel>, mixed>  $extra
-     * @return TRelatedModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model;
 
     /**
      * Insert new records or update the existing ones.

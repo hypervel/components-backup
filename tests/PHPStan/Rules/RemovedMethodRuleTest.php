@@ -105,6 +105,8 @@ class RemovedMethodRuleTest extends RuleTestCase
             $error('Hypervel\Database\Eloquent\Casts\AsCollection::nullable', 'Null is always stored as SQL NULL. Name the cast without nullable().', 175),
             $error('Hypervel\Database\Eloquent\Casts\AsBinary::of', 'Name the format with uuid(), ulid() or bytes().', 176),
             $error('Hypervel\Support\BinaryCodec::register', 'Mark the column #[Binary] and convert its bytes in an Attribute accessor with a name of its own.', 177),
+            $error("{$builder}::incrementOrCreate", 'Use firstOrCreate() and increment(), or upsert() for a counter in one query.', 178),
+            $error("{$relations}\\HasMany::incrementOrCreate", 'Use firstOrCreate() and increment(), or upsert() for a counter in one query.', 179),
         ]);
     }
 

@@ -108,7 +108,7 @@ function test(
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $users->getQuery());
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $users->getRelationExistenceCountQuery(User::query(), Post::query()));
     assertType('App\PostBuilder<App\Post>', $appUser->posts()->getRelationExistenceCountQuery(Post::query(), User::query()));
-    assertType('App\User', $users->make());
+    // REMOVED: the make() case - a many-to-many relation does not forward a write it cannot link to the parent.
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\Account>|Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $union->group());
     assertType("Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Post, App\Account, Hypervel\Database\Eloquent\Relations\Pivot, 'pivot'>|Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Post, App\User, Hypervel\Database\Eloquent\Relations\Pivot, 'pivot'>", $union->posts());
 
@@ -150,7 +150,7 @@ function test(
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    assertType('App\Role', $user->roles()->firstOrNew());
+    // REMOVED: the firstOrNew() case - the model it makes would not be attached, so this relation does not have it.
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
     assertType('App\Role', $user->roles()->firstOrCreate());
     assertType('App\Role', $user->roles()->create());
@@ -198,8 +198,7 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\User, App\Post>', $post->user());
     assertType('App\User|null', $post->user()->getResults());
     assertType('App\User|null', $post->user);
-    assertType('App\User', $post->user()->make());
-    assertType('App\User', $post->user()->create());
+    // REMOVED: the make() and create() cases - a relation does not forward a write it cannot link to the parent.
     assertType('App\Post', $post->user()->associate(new User()));
     assertType('App\Post', $post->user()->dissociate());
     // REMOVED: disassociate() - Hypervel keeps only dissociate().

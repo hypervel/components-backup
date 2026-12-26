@@ -77,7 +77,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(new Role));
     assertType('(Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
     // REMOVED: the firstWhere() case - Hypervel has no firstWhere() on a query or relationship.
-    assertType('Hypervel\Types\Relations\Role', $user->roles()->firstOrNew());
+    // REMOVED: the firstOrNew() case - the model it makes would not be attached, so this relation does not have it.
     assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->firstOrCreate());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->create());
@@ -131,7 +131,6 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
 
     assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Types\Relations\Part, Hypervel\Types\Relations\Mechanic, Hypervel\Types\Relations\User>', $user->parts());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>', $user->parts()->getResults());
-    assertType('Hypervel\Types\Relations\Part', $user->parts()->forceUpdateOrCreate([]));
     assertType('Hypervel\Pagination\LengthAwarePaginator<int, Hypervel\Types\Relations\Part, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>>', $user->parts()->paginate());
     assertType('Hypervel\Contracts\Pagination\Paginator<int, Hypervel\Types\Relations\Part>', $user->parts()->simplePaginate());
     assertType('Hypervel\Contracts\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Part>', $user->parts()->cursorPaginate(cursor: new Cursor(['id' => 1])));
@@ -152,8 +151,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
 
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<Hypervel\Types\Relations\User, Hypervel\Types\Relations\Post>', $post->user());
     assertType('Hypervel\Types\Relations\User|null', $post->user()->getResults());
-    assertType('Hypervel\Types\Relations\User', $post->user()->make());
-    assertType('Hypervel\Types\Relations\User', $post->user()->create());
+    // REMOVED: the make() and create() cases - a relation does not forward a write it cannot link to the parent.
     assertType('Hypervel\Types\Relations\Post', $post->user()->associate(new User));
     assertType('Hypervel\Types\Relations\Post', $post->user()->dissociate());
     assertType('Hypervel\Types\Relations\Post', $post->user()->getChild());
@@ -190,7 +188,6 @@ function customPivotAccessors(User $user, Post $post, string $accessor, bool $co
     assertType('(Hypervel\Types\Relations\Role&object{tenant: Hypervel\Types\Relations\Tenant})|null', $roles->first());
     assertType('Hypervel\Types\Relations\Tenant', $roles->findOrFail(1)->tenant);
     // These methods do not guarantee a hydrated pivot on the returned model.
-    assertType('Hypervel\Types\Relations\Role', $roles->firstOrNew());
     assertType('Hypervel\Types\Relations\Role', $roles->firstOrCreate());
     assertType('Hypervel\Types\Relations\Role', $roles->create());
     assertType('Hypervel\Types\Relations\Role', $roles->save(new Role));

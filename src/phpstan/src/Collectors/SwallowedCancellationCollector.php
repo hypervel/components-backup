@@ -186,10 +186,10 @@ class SwallowedCancellationCollector implements Collector
         'findorfail' => true, 'findmany' => true, 'findmanyorfail' => true, 'valueorfail' => true,
         'getmodels' => true, 'fromquery' => true, 'fillandinsert' => true, 'fillandinsertorignore' => true,
         'fillandinsertgetid' => true, 'create' => true, 'forcecreate' => true, 'firstorcreate' => true,
-        'firstornew' => true, 'updateorcreate' => true, 'createorfirst' => true, 'incrementorcreate' => true,
+        'firstornew' => true, 'updateorcreate' => true, 'createorfirst' => true,
         'touch' => true, 'forcedelete' => true, 'restore' => true, 'restoreorcreate' => true,
         'createorrestore' => true, 'forcefirstorcreate' => true, 'forcecreateorfirst' => true,
-        'forcecreateorrestore' => true, 'forceupdateorcreate' => true,
+        'forcerestoreorcreate' => true, 'forcecreateorrestore' => true, 'forceupdateorcreate' => true,
     ];
 
     /**
@@ -219,9 +219,9 @@ class SwallowedCancellationCollector implements Collector
      */
     private const array RELATION_CREATE_METHODS = [
         'firstornew' => true, 'firstorcreate' => true, 'createorfirst' => true,
-        'restoreorcreate' => true, 'createorrestore' => true, 'updateorcreate' => true, 'incrementorcreate' => true,
-        'forcefirstorcreate' => true, 'forcecreateorfirst' => true, 'forcecreateorrestore' => true,
-        'forceupdateorcreate' => true,
+        'restoreorcreate' => true, 'createorrestore' => true, 'updateorcreate' => true,
+        'forcefirstorcreate' => true, 'forcecreateorfirst' => true, 'forcerestoreorcreate' => true,
+        'forcecreateorrestore' => true, 'forceupdateorcreate' => true,
     ];
 
     /**

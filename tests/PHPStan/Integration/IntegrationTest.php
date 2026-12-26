@@ -369,16 +369,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        yield 'increment-or-create' => [
-            __DIR__ . '/data/model-property-increment-or-create.php',
-            [
-                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::incrementOrCreate() expects array<model property of App\User, mixed>, array<string, string> given.'],
-                7 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Builder<App\User>::incrementOrCreate() expects model property of App\User, string given.'],
-                9 => ['Parameter #5 $extra of method Hypervel\Database\Eloquent\Builder<App\User>::incrementOrCreate() expects array<model property of App\User, mixed>, array<string, string> given.'],
-                12 => ['Parameter #1 $attributes of static method App\User::incrementOrCreate() expects array<model property of App\User, mixed>, array<string, string> given.'],
-            ],
-        ];
-
         // Hypervel: a single row may also bind resources.
         yield 'upsert' => [
             __DIR__ . '/data/model-property-upsert.php',
@@ -425,9 +415,8 @@ class IntegrationTest extends PHPStanTestCase
                 8 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillForInsert() expects array<array<model property of App\User, mixed>>, array<int, array<string, string>> given.'],
                 16 => ['Parameter #1 $values of static method App\User::fillAndInsert() expects array<array<model property of App\User, mixed>>, array<int, array<string, string>> given.'],
                 29 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillAndInsert() expects array<array<model property of App\User, mixed>>, array<int, array<string, string>> given.'],
-                34 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::fillAndInsert() expects array<array<model property of App\Account, mixed>>, array<int, array<string, string>> given.'],
-                39 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillAndInsert() expects array<model property of App\User, mixed>, array<int, int> given.'],
-                40 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillAndInsertOrIgnore() expects array<array<model property of App\User, mixed>>, array<int, array<int, int>> given.'],
+                34 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillAndInsert() expects array<model property of App\User, mixed>, array<int, int> given.'],
+                35 => ['Parameter #1 $values of method Hypervel\Database\Eloquent\Builder<App\User>::fillAndInsertOrIgnore() expects array<array<model property of App\User, mixed>>, array<int, array<int, int>> given.'],
             ],
         ];
 
@@ -442,32 +431,6 @@ class IntegrationTest extends PHPStanTestCase
                 17 => ['Parameter #1 $columns of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::decrementEach() expects array<model property of App\Account, float|int|numeric-string>, array{foo: 1} given.'],
                 19 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\User>::increment() expects model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
                 20 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\User>::decrement() expects model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
-            ],
-        ];
-
-        yield 'relation-increment-or-create' => [
-            __DIR__ . '/data/model-property-relation-increment-or-create.php',
-            [
-                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasOneOrMany<App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Account>>::incrementOrCreate() expects array<model property of App\Account, mixed>, array<string, string> given.'],
-                7 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrMany<App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Account>>::incrementOrCreate() expects model property of App\Account, string given.'],
-                9 => ['Parameter #5 $extra of method Hypervel\Database\Eloquent\Relations\HasOneOrMany<App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Account>>::incrementOrCreate() expects array<model property of App\Account, mixed>, array<string, string> given.'],
-                12 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasOneOrMany<App\Address,App\User,App\Address|null>::incrementOrCreate() expects array<model property of App\Address, mixed>, array<string, string> given.'],
-                13 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasOneOrMany<App\Address,App\User,Hypervel\Database\Eloquent\Collection<int, App\Address>>::incrementOrCreate() expects array<model property of App\Address, mixed>, array<string, string> given.'],
-                15 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::incrementOrCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
-                17 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::incrementOrCreate() expects model property of App\Role, string given.'],
-                18 => ['Parameter #5 $extra of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::incrementOrCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
-            ],
-        ];
-
-        yield 'relation-increment-or-create-through' => [
-            __DIR__ . '/data/model-property-relation-increment-or-create-through.php',
-            [
-                5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::incrementOrCreate() expects array<model property of App\Transaction, mixed>, array<string, string> given.'],
-                7 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Car,App\Mechanic,App\User,App\Car|null>::incrementOrCreate() expects model property of App\Car, string given.'],
-                8 => [
-                    'Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Car,App\Mechanic,App\User,App\Car|null>::incrementOrCreate() expects model property of App\Car, string given.',
-                    'Parameter #5 $extra of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Car,App\Mechanic,App\User,App\Car|null>::incrementOrCreate() expects array<model property of App\Car, mixed>, array<string, string> given.',
-                ],
             ],
         ];
 

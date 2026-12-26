@@ -134,6 +134,7 @@ class RemovedMethodRule implements Rule
         [[EloquentBuilder::class, Relation::class, Model::class], ['firstor'], 'first() returns null for a miss. Use first() ?? ...'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['firstwhere'], 'Use where(...)->first().'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['findornew'], 'Use find($id) ?? new Flight, with the model class.'],
+        [[EloquentBuilder::class, Relation::class, Model::class], ['incrementorcreate'], 'Use firstOrCreate() and increment(), or upsert() for a counter in one query.'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['findsole'], 'Use whereKey($id)->sole().'],
         [[EloquentBuilder::class, Relation::class, Model::class], ['scopes'], 'Call each scope method on the query.'],
         // A model has its own except(), for attributes.

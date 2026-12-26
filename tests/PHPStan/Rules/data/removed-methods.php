@@ -175,4 +175,6 @@ function testSecondSpellings(User $user, Builder $posts, HasMany $relation): voi
     \Hypervel\Database\Eloquent\Casts\AsCollection::nullable();
     \Hypervel\Database\Eloquent\Casts\AsBinary::of('hex');
     \Hypervel\Support\BinaryCodec::register('hex', bin2hex(...), hex2bin(...));
+    $posts->incrementOrCreate(['title' => 'First'], 'votes');
+    $relation->incrementOrCreate(['title' => 'First'], 'votes');
 }

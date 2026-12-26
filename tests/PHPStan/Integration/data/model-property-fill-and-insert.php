@@ -29,11 +29,6 @@ function fillAndInsertInvalidRowsWithIntKeys(array $rows): void
     User::query()->fillAndInsert($rows);
 }
 
-function fillAndInsertThroughRelation(User $user): void
-{
-    $user->accounts()->fillAndInsert([['name' => 'foo', 'foo' => 'bar']]);
-}
-
 User::query()->fillAndInsert(['email' => 'taylor@example.com']);
 User::query()->fillForInsert(['first' => ['email' => 'taylor@example.com']]);
 User::query()->fillAndInsert(['2024' => 1]);

@@ -51,6 +51,7 @@ class SoftDeleteMethodRule implements Rule
         'restore',
         'restoreorcreate',
         'createorrestore',
+        'forcerestoreorcreate',
         'forcecreateorrestore',
     ];
 

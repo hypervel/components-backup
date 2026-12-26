@@ -27,6 +27,7 @@ function testModelsWithoutSoftDeletes(Builder $posts, HasMany $relation, Post $p
     $posts->restoreOrCreate(['title' => 'First']);
     $posts->createOrRestore(['title' => 'First']);
     $posts->forceCreateOrRestore(['title' => 'First']);
+    $posts->forceRestoreOrCreate(['title' => 'First']);
     Post::query()->withTrashed();
     Post::onlyTrashed();
     $post->restore();
