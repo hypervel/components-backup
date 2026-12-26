@@ -30,10 +30,11 @@ class PersonalAccessToken extends Model implements HasAbilities
 {
     protected ?string $table = 'personal_access_tokens';
 
-    protected static function boot(): void
+    /**
+     * Keep the token cache in step with stored tokens.
+     */
+    protected static function booted(): void
     {
-        parent::boot();
-
         static::created(function (self $token): void {
             static::invalidateTokenAfterMutation($token);
         });
