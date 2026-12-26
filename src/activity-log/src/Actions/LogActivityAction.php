@@ -101,11 +101,9 @@ class LogActivityAction
      */
     protected function beforeActivityLogged(ActivityContract&Model $activity): void
     {
-        $subject = $activity->relationLoaded('subject')
-            ? $activity->getRelation('subject')
-            : $activity->subject()->getResults();
+        $subject = $this->relatedModel($activity, 'subject');
 
-        if (! $subject instanceof Model) {
+        if ($subject === null) {
             return;
         }
 
@@ -117,6 +115,18 @@ class LogActivityAction
             $activity,
             $activity->getAttribute('event') ?? '',
         );
+    }
+
+    /**
+     * Get the activity's subject or causer, reading it once when the relation is not loaded.
+     */
+    protected function relatedModel(ActivityContract&Model $activity, string $relation): ?Model
+    {
+        if (! $activity->relationLoaded($relation)) {
+            $activity->setRelation($relation, $activity->{$relation}()->getResults());
+        }
+
+        return $activity->getRelation($relation);
     }
 
     /**
@@ -169,11 +179,9 @@ class LogActivityAction
 
             $propertyName = substr($match, strpos($match, '.') + 1);
 
-            $attributeValue = match (true) {
-                $attribute === 'properties' => $activity->getAttribute('properties'),
-                $activity->relationLoaded($attribute) => $activity->getRelation($attribute),
-                default => $activity->{$attribute}()->getResults(),
-            };
+            $attributeValue = $attribute === 'properties'
+                ? $activity->getAttribute('properties')
+                : $this->relatedModel($activity, $attribute);
 
             if ($attributeValue === null) {
                 return $match;

@@ -66,6 +66,30 @@ class LogActivityActionTest extends TestCase
         ], $steps->getArrayCopy());
     }
 
+    public function testReadsASubjectThatIsNotLoadedOnce(): void
+    {
+        $article = Article::create(['name' => 'article name']);
+
+        // An activity built by hand names its subject by its columns, so the relation is not loaded.
+        $activity = new Activity;
+        $activity->setAttribute('attribute_changes', collect());
+        $activity->setAttribute('properties', collect());
+        $activity->forceFill(['subject_type' => $article->getMorphClass(), 'subject_id' => $article->getKey()]);
+
+        $action = new RecordingLogActivityAction(
+            $this->app->make(ActivityLogConfiguration::class),
+            $this->app,
+            new ArrayObject,
+        );
+
+        $article->getConnection()->enableQueryLog();
+
+        $action->execute($activity, ':subject.name and :subject.name');
+
+        $this->assertSame('article name and article name', $activity->description);
+        $this->assertCount(1, $article->getConnection()->getQueryLog());
+    }
+
     // REMOVED: testImmediateFalseSaveFailsClosed - save() returns nothing and throws when the write fails.
 
     public function testBuildsAFreshUnboundConfiguredAction(): void
