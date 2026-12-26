@@ -6,10 +6,11 @@ namespace Hypervel\Tests\Passport\Feature;
 
 use DateInterval;
 use Hypervel\Contracts\Auth\Authenticatable;
-use Hypervel\Database\Events\QueryExecuted;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Http\Request;
 use Hypervel\Passport\Client;
+use Hypervel\Passport\ClientColumns;
 use Hypervel\Passport\ClientRepository;
 use Hypervel\Passport\Passport;
 use Hypervel\Support\Facades\Crypt;
@@ -26,13 +27,11 @@ use function base64_decode;
 use function base64_encode;
 use function hash;
 use function http_build_query;
-use function in_array;
 use function json_decode;
 use function json_encode;
 use function parse_str;
 use function parse_url;
 use function rtrim;
-use function str_contains;
 use function strlen;
 use function strtr;
 use function substr;
@@ -392,8 +391,9 @@ class StatelessClientTest extends PassportTestCase
         $this->assertDatabaseCount('oauth_auth_codes', 0);
     }
 
-    public function testAttributesAreOnlyStoredForExistingColumns(): void
+    public function testAttributesAreOnlyStoredForDeclaredColumns(): void
     {
+        Passport::useClientModel(StatelessClientTestLogoClient::class);
         Schema::table('oauth_clients', function (Blueprint $table) {
             $table->string('logo_uri')->nullable();
         });
@@ -407,16 +407,6 @@ class StatelessClientTest extends PassportTestCase
             'grant_types' => ['client_credentials'],
         ]);
 
-        $columnReads = 0;
-        DB::listen(static function (QueryExecuted $query) use (&$columnReads): void {
-            if (str_contains($query->sql, 'pragma_table_xinfo')) {
-                ++$columnReads;
-            }
-        });
-        $this->clients()->find($clientId);
-        $this->clients()->find($clientId);
-        $this->assertSame(1, $columnReads);
-
         $this->authorize($clientId, UserFactory::new()->create());
 
         $client = Passport::client()->newQuery()->sole();
@@ -429,22 +419,7 @@ class StatelessClientTest extends PassportTestCase
 
     // REMOVED: Integer client IDs and schemas without grant_types are not supported.
 
-    public function testRepositoryOverridesReceiveTheClientTableColumns(): void
-    {
-        $repository = new class extends ClientRepository {
-            protected function redirectAndGrantAttributes(array $columns, array $grantTypes, array $redirectUris): array
-            {
-                return [
-                    ...parent::redirectAndGrantAttributes($columns, $grantTypes, $redirectUris),
-                    'require_pushed_authorization_requests' => in_array('require_pushed_authorization_requests', $columns, true),
-                ];
-            }
-        };
-        $client = $repository->createAuthorizationCodeGrantClient('Regular', [self::REDIRECT]);
-        $this->assertTrue($client->require_pushed_authorization_requests);
-        $id = $repository->createStatelessAuthorizationCodeGrantClient('Example', [self::REDIRECT]);
-        $this->assertTrue($repository->find($id)->require_pushed_authorization_requests);
-    }
+    // REMOVED: testRepositoryOverridesReceiveTheClientTableColumns covered an override of ClientRepository::redirectAndGrantAttributes(). A client model sets its own defaults on its columns class or in a creating hook.
 
     public function testStatelessClientsAreNeverFirstParty(): void
     {
@@ -532,4 +507,14 @@ class StatelessClientTestFirstPartyClient extends Client
     {
         return $this->firstParty();
     }
+}
+
+class StatelessClientTestLogoClientColumns extends ClientColumns
+{
+    public ?string $logo_uri;
+}
+
+#[UseColumns(StatelessClientTestLogoClientColumns::class)]
+class StatelessClientTestLogoClient extends Client
+{
 }

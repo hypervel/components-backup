@@ -12,7 +12,7 @@ class TokenTest extends TestCase
 {
     public function testTokenCanDetermineIfItHasScopes(): void
     {
-        $token = new Token(['scopes' => ['user']]);
+        $token = (new Token)->forceFill(['scopes' => ['user']]);
 
         $this->assertTrue($token->can('user'));
         $this->assertFalse($token->can('something'));
@@ -20,7 +20,7 @@ class TokenTest extends TestCase
         $this->assertFalse($token->cant('user'));
         $this->assertTrue($token->cant('user:read'));
 
-        $token = new Token(['scopes' => ['*']]);
+        $token = (new Token)->forceFill(['scopes' => ['*']]);
 
         $this->assertTrue($token->can('user'));
         $this->assertTrue($token->can('something'));
@@ -30,7 +30,7 @@ class TokenTest extends TestCase
     {
         Passport::$withInheritedScopes = true;
 
-        $token = new Token([
+        $token = (new Token)->forceFill([
             'scopes' => [
                 'user',
                 'group',
@@ -46,7 +46,7 @@ class TokenTest extends TestCase
         $this->assertTrue($token->cant('admin:webhooks'));
         $this->assertFalse($token->can('something'));
 
-        $token = new Token(['scopes' => ['*']]);
+        $token = (new Token)->forceFill(['scopes' => ['*']]);
 
         $this->assertTrue($token->can('user'));
         $this->assertTrue($token->can('something'));

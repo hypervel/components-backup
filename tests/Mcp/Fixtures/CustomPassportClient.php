@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Mcp\Fixtures;
 
+use Hypervel\Database\Eloquent\Casts\Attribute;
 use UnitEnum;
 
 use function strtolower;
@@ -14,13 +15,13 @@ class CustomPassportClient extends PassportClient
 
     protected ?string $table = 'registered_clients';
 
-    protected array $guarded = ['*'];
-
     /**
      * Normalize the logo URI before storage.
+     *
+     * @return Attribute<never, null|string>
      */
-    public function setLogoUriAttribute(?string $value): void
+    protected function logoUri(): Attribute
     {
-        $this->attributes['logo_uri'] = $value === null ? null : strtolower($value);
+        return Attribute::set(fn (?string $value): ?string => $value === null ? null : strtolower($value));
     }
 }

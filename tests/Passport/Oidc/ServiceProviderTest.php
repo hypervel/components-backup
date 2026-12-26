@@ -102,10 +102,10 @@ class ServiceProviderTest extends TestCase
         $this->assertTrue(Passport::hasScope('123'));
         $this->assertInstanceOf(ApplicationIdTokenResponse::class, Passport::$authorizationServerResponseType);
         $refresh = Passport::$issueRefreshTokensCallback;
-        $this->assertFalse($refresh(new Token(['client_id' => 'blocked', 'oidc' => ['offline_access' => true]])));
-        $this->assertFalse($refresh(new Token(['client_id' => 'allowed', 'oidc' => ['offline_access' => false]])));
-        $this->assertTrue($refresh(new Token(['client_id' => 'allowed', 'oidc' => ['offline_access' => true]])));
-        $this->assertTrue($refresh(new Token(['client_id' => 'allowed'])));
+        $this->assertFalse($refresh((new Token)->forceFill(['client_id' => 'blocked', 'oidc' => ['offline_access' => true]])));
+        $this->assertFalse($refresh((new Token)->forceFill(['client_id' => 'allowed', 'oidc' => ['offline_access' => false]])));
+        $this->assertTrue($refresh((new Token)->forceFill(['client_id' => 'allowed', 'oidc' => ['offline_access' => true]])));
+        $this->assertTrue($refresh((new Token)->forceFill(['client_id' => 'allowed'])));
     }
 
     #[TestWith(['session', 'same database connection'])]

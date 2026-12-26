@@ -524,7 +524,7 @@ class DeviceAuthorizationGrantTest extends PassportTestCase
             'client_secret' => $client->plainSecret,
             'scope' => 'read',
         ])->assertOk()->json('user_code');
-        $client->update([$attribute => []]);
+        $client->forceFill([$attribute => []])->save();
         $this->actingAs(UserFactory::new()->create(), 'web');
 
         $this->get('/oauth/device/authorize?user_code=' . $userCode)
@@ -550,7 +550,7 @@ class DeviceAuthorizationGrantTest extends PassportTestCase
             'grant' => $client->forceFill(['grant_types' => []])->save(),
             'provider' => $client->forceFill(['provider' => 'staff'])->save(),
             'scope' => Passport::tokensCan([]),
-            'client-scopes' => $client->update(['scopes' => []]),
+            'client-scopes' => $client->forceFill(['scopes' => []])->save(),
         };
 
         $this->{$method}('/oauth/device/authorize', ['auth_token' => $authToken])

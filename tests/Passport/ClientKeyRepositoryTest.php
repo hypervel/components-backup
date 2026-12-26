@@ -213,7 +213,7 @@ class ClientKeyRepositoryTest extends TestCase
      */
     protected function client(): Client
     {
-        return new Client(['id' => 'client', 'jwks' => null, 'jwks_uri' => 'https://keys.example/jwks']);
+        return (new Client)->forceFill(['id' => 'client', 'jwks' => null, 'jwks_uri' => 'https://keys.example/jwks']);
     }
 
     /**

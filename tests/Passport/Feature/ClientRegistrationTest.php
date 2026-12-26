@@ -6,10 +6,12 @@ namespace Hypervel\Tests\Passport\Feature;
 
 use Firebase\JWT\JWT;
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Passport\ApiTokenCookieFactory;
 use Hypervel\Passport\Bridge\ParsedKey;
 use Hypervel\Passport\Client;
+use Hypervel\Passport\ClientColumns;
 use Hypervel\Passport\ClientMetadataValidator;
 use Hypervel\Passport\Database\Factories\ClientFactory;
 use Hypervel\Passport\Database\Factories\SigningKeyFactory;
@@ -415,7 +417,6 @@ class ClientRegistrationTest extends PassportTestCase
 
     public function testUserProvisioningUsesTheTokensOwnerAndRejectsADeletedOwner(): void
     {
-        Passport::useClientModel(GuardedRegistrationClient::class);
         ClientFactory::new()->asPersonalAccessTokenClient()->create();
         $owner = UserFactory::new()->create();
         $token = $owner->createToken('registration', ['passport:register'])->accessToken;
@@ -436,8 +437,9 @@ class ClientRegistrationTest extends PassportTestCase
 
     public function testExtensionsArePersistedAndReturnedAndMayRejectMetadata(): void
     {
+        Passport::useClientModel(DisplayColorClient::class);
         Schema::table('oauth_clients', static fn (Blueprint $table) => $table->string('display_color')->nullable());
-        Client::creating(static function (Client $client): void {
+        DisplayColorClient::creating(static function (DisplayColorClient $client): void {
             $client->name = 'Normalized client';
             $client->display_color = 'BLUE';
         });
@@ -477,7 +479,12 @@ class ClientRegistrationTest extends PassportTestCase
     }
 }
 
-class GuardedRegistrationClient extends Client
+class DisplayColorClientColumns extends ClientColumns
 {
-    protected array $guarded = ['*'];
+    public ?string $display_color;
+}
+
+#[UseColumns(DisplayColorClientColumns::class)]
+class DisplayColorClient extends Client
+{
 }

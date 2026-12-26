@@ -38,7 +38,7 @@ class SubjectGeneratorTest extends TestCase
     {
         $generator = $this->generator();
         $user = new User(['id' => 42]);
-        $client = new Client(['subject_type' => 'pairwise', 'redirect_uris' => ['https://app.example/callback']]);
+        $client = (new Client)->forceFill(['subject_type' => 'pairwise', 'redirect_uris' => ['https://app.example/callback']]);
         $subject = $generator->generate($user, 'users', $client, 'https://issuer.example');
         $this->assertSame('l-XHFuD8ZeIzFCDz5h1n-hqEzaX2S1Vc5XHhzlrdWe4', $subject);
         $client->redirect_uris = ['https://APP.example/other'];
@@ -65,7 +65,7 @@ class SubjectGeneratorTest extends TestCase
     #[TestWith(['short'])]
     public function testPairwiseSubjectsRequireADurableSecret(?string $secret): void
     {
-        $client = new Client(['subject_type' => 'pairwise', 'redirect_uris' => ['https://app.example/callback']]);
+        $client = (new Client)->forceFill(['subject_type' => 'pairwise', 'redirect_uris' => ['https://app.example/callback']]);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('secret of at least 32 bytes');
         $this->generator($secret)->generate(new User(['id' => 42]), 'users', $client, 'https://issuer.example');

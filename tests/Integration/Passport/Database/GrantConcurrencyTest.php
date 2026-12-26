@@ -166,7 +166,7 @@ class GrantConcurrencyTest extends TestCase
     {
         $client = ClientFactory::new()->create();
         $uri = 'urn:ietf:params:oauth:request_uri:test-reference';
-        PushedAuthorizationRequest::create([
+        PushedAuthorizationRequest::query()->forceCreate([
             'id' => hash('sha256', $uri), 'client_id' => $client->id,
             'parameters' => ['client_id' => $client->id, 'response_type' => 'code'],
             'scopes' => [], 'redirect_uri' => $client->redirect_uris[0], 'expires_at' => now()->addMinute(),

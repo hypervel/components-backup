@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Passport\Oidc;
 
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Passport\AuthCode;
 use Hypervel\Passport\Client;
+use Hypervel\Passport\ClientColumns;
 use Hypervel\Passport\DeviceCode;
 use Hypervel\Passport\RefreshToken;
 use Hypervel\Passport\RefreshTokenFamily;
@@ -28,12 +30,10 @@ class ModelTest extends TestCase
         $model->setConnection('testing');
         $context = ['sub' => 'subject', 'claims' => ['userinfo' => ['email' => ['essential' => true]]]];
         $model->setAttribute('oidc', $context);
-        $model->setAttribute('revoked', false);
 
         $restored = $model->newFromBuilder($model->getAttributes());
 
         $this->assertSame($context, $restored->getAttribute('oidc'));
-        $this->assertFalse($restored->getAttribute('revoked'));
         $restored->setAttribute('oidc', null);
         $this->assertNull($restored->getAttribute('oidc'));
     }
@@ -58,7 +58,12 @@ class ModelTest extends TestCase
     }
 }
 
+class PairwiseOidcClientColumns extends ClientColumns
+{
+    public string $subject_type = 'pairwise';
+}
+
+#[UseColumns(PairwiseOidcClientColumns::class)]
 class PairwiseOidcClient extends Client
 {
-    protected array $attributes = ['subject_type' => 'pairwise'];
 }

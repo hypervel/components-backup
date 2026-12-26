@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Integration\Passport\Database;
 
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\UniqueConstraintViolationException;
@@ -177,6 +180,19 @@ class TokenPersistenceTest extends TestCase
     }
 }
 
+class PersistenceTokenColumns extends Columns
+{
+    #[PrimaryKey]
+    public string $id;
+
+    public string $partition_id;
+
+    public string $user_code;
+
+    public string $external_id;
+}
+
+#[UseColumns(PersistenceTokenColumns::class)]
 class PersistenceToken extends DeviceCode
 {
     protected ?string $table = 'persistence_tokens';

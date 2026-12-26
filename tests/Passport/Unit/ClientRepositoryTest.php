@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Passport\Unit;
 use Closure;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Eloquent\Builder;
-use Hypervel\Database\Eloquent\Concerns\HasUlids;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\QueryException;
 use Hypervel\Passport\Client;
@@ -78,32 +77,13 @@ class ClientRepositoryTest extends TestCase
 
     // REMOVED: Disabling client UUIDs was a pre-13 schema compatibility option.
 
-    public function testCustomUniqueIdClientIdsAreValidatedByTheModel(): void
+    // REMOVED: testCustomUniqueIdClientIdsAreValidatedByTheModel covered a client model with a ULID key. A client's key is the UUID column ClientColumns declares.
+
+    public function testStoredClientIdsAreNotPassedToTheResolver(): void
     {
-        Passport::useClientModel(ClientRepositoryTestUlidClient::class);
-
-        $id = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
-        $client = new Client;
-        $baseQuery = Double::for(QueryBuilder::class)->strict();
-        $baseQuery->expects('useWritePdo');
-        $query = Double::for(new Builder($baseQuery))->passthru();
-        $query->expects('find')->with($id)->returns($client);
-        ClientRepositoryTestClient::$query = fn () => $query;
-
-        $repository = new ClientRepository;
-
-        $this->assertNull($repository->find('x'));
-        $this->assertNull($repository->find(1));
-        $this->assertNull($repository->find('550e8400-e29b-41d4-a716-446655440000'));
-        $this->assertSame($client, $repository->find($id));
-    }
-
-    public function testCustomUniqueIdClientIdsAreNotPassedToTheResolver(): void
-    {
-        Passport::useClientModel(ClientRepositoryTestUlidClient::class);
         Passport::resolveClientsUsing(fn () => throw new RuntimeException('Unexpected resolver call.'));
 
-        $id = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+        $id = '550e8400-e29b-41d4-a716-446655440000';
         $client = new Client;
         $baseQuery = Double::for(QueryBuilder::class)->strict();
         $baseQuery->expects('useWritePdo');
@@ -114,7 +94,6 @@ class ClientRepositoryTest extends TestCase
         $repository = new ClientRepository;
 
         $this->assertFalse($repository->isResolvableIdentifier($id));
-        $this->assertTrue($repository->isResolvableIdentifier('550e8400-e29b-41d4-a716-446655440000'));
         $this->assertTrue($repository->isResolvableIdentifier('https://client.example.com/oauth/metadata.json'));
         $this->assertSame($client, $repository->find($id));
     }
@@ -140,9 +119,4 @@ class ClientRepositoryTestClient extends Client
     {
         return (static::$query)();
     }
-}
-
-class ClientRepositoryTestUlidClient extends ClientRepositoryTestClient
-{
-    use HasUlids;
 }

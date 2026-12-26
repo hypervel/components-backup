@@ -179,12 +179,12 @@ class PassportRegistrationTest extends PassportTestCase
             $this->assertInstanceOf(ApplicationPassportSettings::class, $this->app->make(ServerSettingsResolver::class));
         }
         $this->assertSame(['tenant_id', 'custom_attribute'], Passport::inheritedGrantAttributes());
-        $this->assertFalse(Passport::tenancyIntegration()->allowsAccessToken(new TenantToken(['tenant_id' => $tenant->id]), false));
+        $this->assertFalse(Passport::tenancyIntegration()->allowsAccessToken((new TenantToken)->forceFill(['tenant_id' => $tenant->id]), false));
         $other = $this->tenant('other');
         $otherToken = $this->app->make(TenancyManager::class)->forTenant($other, function (): TenantToken {
             $otherClient = $this->app->make(ClientRepository::class)->createClientCredentialsGrantClient('Other');
 
-            return TenantToken::create([
+            return TenantToken::query()->forceCreate([
                 'id' => 'token-revoked-check',
                 'client_id' => $otherClient->id,
                 'scopes' => [],
@@ -250,7 +250,7 @@ class PassportRegistrationTest extends PassportTestCase
 
         $ownerClient = $tenancy->forTenant($owner, fn () => $clients->createClientCredentialsGrantClient('Owner'));
         $otherClient = $tenancy->forTenant($other, fn () => $clients->createClientCredentialsGrantClient('Other'));
-        $otherToken = $tenancy->forTenant($other, static fn () => TenantToken::create([
+        $otherToken = $tenancy->forTenant($other, static fn () => TenantToken::query()->forceCreate([
             'id' => 'late-callback-token',
             'client_id' => $otherClient->id,
             'scopes' => [],

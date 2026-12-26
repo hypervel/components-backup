@@ -52,7 +52,7 @@ class AuthorizationRequestResolverTest extends PassportTestCase
             (new ServerRequest('GET', '/oauth/authorize'))->withQueryParams($parameters),
         );
         $pending = ['parameters' => $parameters, 'scopes' => [], 'redirect_uri' => $destination, 'pushed' => false];
-        $client->update(['redirect_uris' => ['https://client.example/new-default', $destination]]);
+        $client->forceFill(['redirect_uris' => ['https://client.example/new-default', $destination]])->save();
         $restored = $this->app->make(AuthorizationRequestResolver::class)->resolve(
             $pending,
             (new ServerRequest('POST', '/oauth/authorize/consent'))->withQueryParams(['state' => 'override']),

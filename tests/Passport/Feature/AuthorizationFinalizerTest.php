@@ -69,7 +69,7 @@ class AuthorizationFinalizerTest extends PassportTestCase
     public function testDeviceApprovalPersistsSelectedScopesAndPermissionChoices(bool|string|null $remember): void
     {
         [$authorization, $pending, $user] = $this->authorization();
-        $code = DeviceCode::create([
+        $code = DeviceCode::query()->forceCreate([
             'id' => 'device', 'client_id' => $authorization->getClient()->getIdentifier(),
             'user_code' => 'ABCDEFGH', 'scopes' => ['read', 'write'], 'revoked' => false,
             'expires_at' => Date::now()->addMinutes(10),

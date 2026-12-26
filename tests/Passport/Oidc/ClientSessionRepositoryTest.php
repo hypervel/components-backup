@@ -65,7 +65,7 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         $this->assertSame($browser['expires_at'], $updated->expires_at->unix());
         $this->assertSame(1, ClientSession::query()->count());
 
-        $token = new Token(['client_id' => $client->id, 'oidc' => $identity + ['client_session_id' => $updated->getKey()]]);
+        $token = (new Token)->forceFill(['client_id' => $client->id, 'oidc' => $identity + ['client_session_id' => $updated->getKey()]]);
         $repository->ensureActive($token);
         $updated->delete();
         $this->assertNotSame($updated->getKey(), $repository->record($browser, 'web', $client, $identity)->getKey());
@@ -77,7 +77,7 @@ class ClientSessionRepositoryTest extends FeatureTestCase
     {
         $session = ClientSession::factory()->create(['expires_at' => Date::now()->subSecond()]);
         $this->expectException(IdentityUnavailableException::class);
-        $this->app->make(ClientSessionRepository::class)->ensureActive(new Token(['client_id' => $session->client_id, 'oidc' => ['client_session_id' => $session->id]]));
+        $this->app->make(ClientSessionRepository::class)->ensureActive((new Token)->forceFill(['client_id' => $session->client_id, 'oidc' => ['client_session_id' => $session->id]]));
     }
 
     // REMOVED: testCanceledCreationCannotBeMistakenForRecordedParticipation - a listener stops a save by throwing, so there is no canceled save to mistake for a recorded one.

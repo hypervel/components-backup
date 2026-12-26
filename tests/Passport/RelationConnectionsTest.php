@@ -130,26 +130,7 @@ class RelationConnectionsTest extends TestCase
         $this->assertSame($personal->id, $clients->findActive($personal->id)->id);
     }
 
-    public function testTokenClientRelationKeepsItsForeignKeyWithACustomClientPrimaryKey(): void
-    {
-        Passport::useClientModel(PassportCustomKeyClient::class);
-        DB::connection()->getSchemaBuilder()->create('oauth_clients', static function (Blueprint $table): void {
-            $table->uuid('client_uuid')->primary();
-            $table->string('subject_type')->default('public');
-            $table->string('id_token_signed_response_alg')->default('RS256');
-            $table->boolean('backchannel_logout_session_required')->default(false);
-            $table->boolean('require_auth_time')->default(false);
-            $table->timestamps();
-        });
-        (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000002_create_oauth_access_tokens_table.php')->up();
-
-        $client = PassportCustomKeyClient::create();
-        $token = $client->tokens()->create(['id' => 'token', 'revoked' => false]);
-
-        $this->assertSame($client->getKey(), $token->client_id);
-        $this->assertSame($client->getKey(), $token->client()->getResults()->getKey());
-        $this->assertSame($client->getKey(), $token->fresh()->load('client')->client->getKey());
-    }
+    // REMOVED: testTokenClientRelationKeepsItsForeignKeyWithACustomClientPrimaryKey covered a client model with a renamed primary key. A client's key is the id column ClientColumns declares.
 }
 
 class PassportConnectionUser extends User
@@ -162,9 +143,4 @@ class PassportConnectionUser extends User
 class PassportConnectionClient extends Client
 {
     protected UnitEnum|string|null $connection = 'passport_clients';
-}
-
-class PassportCustomKeyClient extends Client
-{
-    protected ?string $primaryKey = 'client_uuid';
 }

@@ -50,7 +50,7 @@ class IdTokenFactoryTest extends TestCase
         $servers->expects('signingKey')->with(Argument::satisfies(fn (DateInterval $lifetime): bool => $lifetime->s === 300))->returns(new SigningCryptKey($key));
         $settings = Double::for(OidcSettingsResolver::class)->strict();
         $settings->allows('resolve')->returns(new OidcSettings(300, ['profile' => ['name']], null));
-        $token = new Token([
+        $token = (new Token)->forceFill([
             'scopes' => ['openid', 'profile'],
             'audience' => ['https://api.example'],
             'oidc' => [
@@ -64,7 +64,7 @@ class IdTokenFactoryTest extends TestCase
         $encoded = (new IdTokenFactory($servers, $settings, new ClaimResolver($settings)))->make(
             $token,
             new User(['id' => 42, 'name' => 'Taylor']),
-            new Client(['id' => 'client']),
+            (new Client)->forceFill(['id' => 'client']),
             'exact.access.token',
             $refresh,
         );
@@ -95,9 +95,9 @@ class IdTokenFactoryTest extends TestCase
         $servers->expects('settings')->returns(new ServerSettings([], issuer: $issuer));
         $servers->expects('signingKey')->never();
         $settings = Double::for(OidcSettingsResolver::class)->strict();
-        $token = new Token(['oidc' => ['iss' => 'https://issuer.example', 'aud' => 'client']]);
+        $token = (new Token)->forceFill(['oidc' => ['iss' => 'https://issuer.example', 'aud' => 'client']]);
         $this->expectException(IdentityUnavailableException::class);
 
-        (new IdTokenFactory($servers, $settings, new ClaimResolver($settings)))->make($token, new User, new Client(['id' => $clientId]), 'access');
+        (new IdTokenFactory($servers, $settings, new ClaimResolver($settings)))->make($token, new User, (new Client)->forceFill(['id' => $clientId]), 'access');
     }
 }

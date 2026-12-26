@@ -99,7 +99,7 @@ class AuthorizationApprovalTest extends TestCase
             $user,
             'users',
             'web',
-            new Client(['id' => 'client', 'grant_types' => ['authorization_code', 'refresh_token']]),
+            (new Client)->forceFill(['id' => 'client', 'grant_types' => ['authorization_code', 'refresh_token']]),
             $grantType,
             $approval,
             $scopes,

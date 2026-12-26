@@ -110,7 +110,7 @@ class AuthorizationIdentityTest extends TestCase
         $user = Double::for(User::class)->passthru();
         $user->id = 42;
         $user->expects('getOidcClaims')->never();
-        $client = new Client(['id' => 'client']);
+        $client = (new Client)->forceFill(['id' => 'client']);
         $request = Request::create('/oauth/authorize');
 
         if (! $device) {

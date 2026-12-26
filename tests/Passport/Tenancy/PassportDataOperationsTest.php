@@ -101,6 +101,22 @@ class PassportDataOperationsTest extends PassportTestCase
     }
 
     #[DataProvider('clientLayouts')]
+    public function testTheSelectedModelsDeclareTheColumnsOfTheirTables(bool $shared): void
+    {
+        $this->artisan('model:verify-schema', ['model' => [
+            Passport::authCodeModel(),
+            Passport::clientModel(),
+            Passport::consentModel(),
+            Passport::deviceCodeModel(),
+            Passport::pushedAuthorizationRequestModel(),
+            Passport::refreshTokenModel(),
+            Passport::refreshTokenFamilyModel(),
+            Passport::signingKeyModel(),
+            Passport::tokenModel(),
+        ]])->assertSuccessful();
+    }
+
+    #[DataProvider('clientLayouts')]
     public function testArchivesExcludeCredentialsAndPurgeInvalidatesOnlyTheirOwner(bool $shared): void
     {
         Queue::fake();
@@ -126,14 +142,14 @@ class PassportDataOperationsTest extends PassportTestCase
                 } else {
                     $this->app->make(SigningKeyRepository::class)->create(2048);
                 }
-                $token = TenantToken::create([
+                $token = TenantToken::query()->forceCreate([
                     'id' => Str::random(80), 'client_id' => $client->id, 'revoked' => false, 'scopes' => [],
                 ]);
-                $consent = TenantConsent::create([
+                $consent = TenantConsent::query()->forceCreate([
                     'client_id' => $client->id, 'provider' => 'users', 'user_id' => (string) Str::uuid7(),
                     'scopes' => [], 'permissions' => [],
                 ]);
-                $pushed = Passport::pushedAuthorizationRequest()->newQuery()->create([
+                $pushed = Passport::pushedAuthorizationRequest()->newQuery()->forceCreate([
                     'id' => hash('sha256', Str::random(64)), 'client_id' => $client->id,
                     'parameters' => ['client_id' => $client->id, 'response_type' => 'code'], 'scopes' => [],
                     'redirect_uri' => 'https://app.example/callback', 'expires_at' => now()->addMinute(),

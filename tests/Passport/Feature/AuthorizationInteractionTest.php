@@ -300,7 +300,7 @@ class AuthorizationInteractionTest extends PassportTestCase
         ]))->assertOk()->json();
         $this->assertSame(['read'], array_column($presentation['scopes'], 'id'));
         $token = $presentation['authToken'];
-        $client->update(['scopes' => []]);
+        $client->forceFill(['scopes' => []])->save();
 
         $response = $this->get('/oauth/authorize/resume/' . $token)->assertRedirect()
             ->assertSessionMissing('passport.authorizations.' . $token);
@@ -337,9 +337,9 @@ class AuthorizationInteractionTest extends PassportTestCase
         $action = $resolverError ? 'continue' : 'deny';
 
         if ($resolverError) {
-            $client->update(['revoked' => true]);
+            $client->forceFill(['revoked' => true])->save();
             $this->get($resume)->assertUnauthorized()->assertJsonPath('error', 'invalid_client');
-            $client->update(['revoked' => false]);
+            $client->forceFill(['revoked' => false])->save();
         } else {
             $response = $this->get($resume)->assertRedirect();
             parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $parameters);

@@ -26,7 +26,7 @@ class UserResolverTest extends TestCase
         $provider->expects('retrieveById')->with(42)->returns($user);
         $auth = Double::for(AuthManager::class)->strict();
         $auth->expects('createUserProvider')->with('staff')->returns($provider);
-        $token = new Token(['provider' => 'staff', 'user_id' => 42]);
+        $token = (new Token)->forceFill(['provider' => 'staff', 'user_id' => 42]);
 
         $this->assertSame('result', (new UserResolver($auth))->withUser($token, function (User $resolved) use ($user): string {
             $this->assertSame($user, $resolved);
@@ -43,7 +43,7 @@ class UserResolverTest extends TestCase
         $auth->expects('createUserProvider')->never();
         $this->expectException(IdentityUnavailableException::class);
 
-        (new UserResolver($auth))->withUser(new Token(['provider' => $provider, 'user_id' => $userId]), fn () => $this->fail('Unavailable identity reached the callback.'));
+        (new UserResolver($auth))->withUser((new Token)->forceFill(['provider' => $provider, 'user_id' => $userId]), fn () => $this->fail('Unavailable identity reached the callback.'));
     }
 
     public function testDeletedUserCannotReachTheIdentityCallback(): void
@@ -54,6 +54,6 @@ class UserResolverTest extends TestCase
         $auth->expects('createUserProvider')->with('users')->returns($provider);
         $this->expectException(IdentityUnavailableException::class);
 
-        (new UserResolver($auth))->withUser(new Token(['provider' => 'users', 'user_id' => 42]), fn () => $this->fail('Unavailable identity reached the callback.'));
+        (new UserResolver($auth))->withUser((new Token)->forceFill(['provider' => 'users', 'user_id' => 42]), fn () => $this->fail('Unavailable identity reached the callback.'));
     }
 }

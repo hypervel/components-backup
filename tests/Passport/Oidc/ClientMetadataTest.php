@@ -70,7 +70,7 @@ class ClientMetadataTest extends TestCase
             'frontchannel_logout_session_required' => true,
             'request_uris' => ['https://app.example/request.jwt'],
         ]);
-        $client = new Client($metadata);
+        $client = (new Client)->forceFill(Arr::except($metadata, ['client_name', 'scope', 'response_types']));
         $client->setConnection('testing');
         $restored = $client->newFromBuilder($client->getAttributes());
 
@@ -90,7 +90,7 @@ class ClientMetadataTest extends TestCase
 
     public function testCompleteMetadataUpdatesClearRemovedIdentitySettings(): void
     {
-        $client = new Client([
+        $client = (new Client)->forceFill([
             'name' => 'App', 'revoked' => false,
             'redirect_uris' => ['https://app.example/callback'], 'grant_types' => ['authorization_code'],
             'sector_identifier_uri' => 'https://sector.example/uris.json',

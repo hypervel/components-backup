@@ -209,7 +209,7 @@ class TokenIssuanceTest extends TestCase
 
     public function testReplayingARevokedFamilyDoesNotRewriteItOrDispatchEvents(): void
     {
-        $family = RefreshTokenFamily::create();
+        $family = RefreshTokenFamily::query()->forceCreate([]);
         Token::forceCreate(['id' => 'access', 'client_id' => 'client', 'revoked' => false]);
         $refresh = RefreshToken::forceCreate([
             'id' => 'refresh', 'access_token_id' => 'access', 'family_id' => $family->id, 'revoked' => true,
@@ -281,7 +281,7 @@ class TokenIssuanceTest extends TestCase
     public function testLostCodeClaimReadsTheWinnersLinksAfterRollingBackItsIssuance(): void
     {
         $code = $this->code();
-        $family = RefreshTokenFamily::create();
+        $family = RefreshTokenFamily::query()->forceCreate([]);
         $token = Token::forceCreate(['id' => 'winning-access', 'client_id' => 'client', 'revoked' => false]);
         $refresh = RefreshToken::forceCreate([
             'id' => 'winning-refresh', 'access_token_id' => $token->id,
@@ -311,7 +311,7 @@ class TokenIssuanceTest extends TestCase
 
     public function testLostRefreshClaimRevokesTheFamilyAfterRollingBackItsIssuance(): void
     {
-        $family = RefreshTokenFamily::create();
+        $family = RefreshTokenFamily::query()->forceCreate([]);
         $token = Token::forceCreate(['id' => 'old-access', 'client_id' => 'client', 'revoked' => false]);
         $refresh = RefreshToken::forceCreate(['id' => 'old-refresh', 'access_token_id' => $token->id, 'family_id' => $family->id, 'revoked' => false]);
         $events = [];

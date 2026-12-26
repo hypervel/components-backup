@@ -142,7 +142,7 @@ class PurgeCommandTest extends PassportTestCase
         Passport::token()->newQuery()->insert($tokens);
 
         foreach (['active', 'refresh-future', 'refresh-indefinite', 'used-refresh', 'expired-refresh'] as $id) {
-            Passport::token()->newQuery()->create([
+            Passport::token()->newQuery()->forceCreate([
                 'id' => $id,
                 'client_id' => $client->getKey(),
                 'revoked' => $id !== 'active',
@@ -161,7 +161,7 @@ class PurgeCommandTest extends PassportTestCase
             ['used-refresh', true, $future, $liveFamily->getKey()],
             ['expired-refresh', true, $expired, $expiredFamily->getKey()],
         ] as [$id, $revoked, $expiration, $familyId]) {
-            Passport::refreshToken()->newQuery()->create([
+            Passport::refreshToken()->newQuery()->forceCreate([
                 'id' => $id,
                 'access_token_id' => $id,
                 'family_id' => $familyId,
@@ -171,14 +171,14 @@ class PurgeCommandTest extends PassportTestCase
         }
 
         foreach (['active' => false, 'revoked' => true] as $id => $revoked) {
-            Passport::authCode()->newQuery()->create([
+            Passport::authCode()->newQuery()->forceCreate([
                 'id' => $id,
                 'user_id' => 1,
                 'client_id' => $client->getKey(),
                 'revoked' => $revoked,
                 'expires_at' => $future,
             ]);
-            Passport::deviceCode()->newQuery()->create([
+            Passport::deviceCode()->newQuery()->forceCreate([
                 'id' => $id,
                 'user_code' => $id,
                 'client_id' => $client->getKey(),
@@ -215,7 +215,7 @@ class PurgeCommandTest extends PassportTestCase
         $client = ClientFactory::new()->create();
 
         foreach (['expired' => now()->subSecond(), 'current' => now()->addMinute()] as $id => $expiry) {
-            Passport::pushedAuthorizationRequest()->newQuery()->create([
+            Passport::pushedAuthorizationRequest()->newQuery()->forceCreate([
                 'id' => hash('sha256', $id), 'client_id' => $client->id,
                 'parameters' => [], 'scopes' => [], 'redirect_uri' => $client->redirect_uris[0], 'expires_at' => $expiry,
             ]);

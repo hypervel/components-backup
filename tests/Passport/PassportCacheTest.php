@@ -10,7 +10,6 @@ use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Cache\LockTimeoutException;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Events\QueryExecuted;
-use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Http\Request;
 use Hypervel\Passport\AccessToken;
 use Hypervel\Passport\Bridge\AccessTokenRepository;
@@ -70,30 +69,8 @@ class PassportCacheTest extends TestCase
      */
     protected function setUpInCoroutine(): void
     {
-        $schema = DB::connection()->getSchemaBuilder();
-        $schema->create('oauth_clients', static function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->string('name');
-            $table->string('secret')->nullable();
-            $table->string('provider')->nullable();
-            $table->nullableMorphs('owner');
-            $table->jsonb('grant_types');
-            $table->jsonb('redirect_uris');
-            $table->string('subject_type')->default('public');
-            $table->string('id_token_signed_response_alg')->default('RS256');
-            $table->boolean('backchannel_logout_session_required')->default(false);
-            $table->boolean('require_auth_time')->default(false);
-            $table->boolean('revoked')->default(false);
-            $table->timestamps();
-        });
-        $schema->create('oauth_access_tokens', static function (Blueprint $table): void {
-            $table->string('id', 80)->primary();
-            $table->uuid('client_id');
-            $table->string('name')->nullable();
-            $table->jsonb('scopes')->nullable();
-            $table->boolean('revoked')->default(false);
-            $table->timestamps();
-        });
+        (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000002_create_oauth_access_tokens_table.php')->up();
+        (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000004_create_oauth_clients_table.php')->up();
     }
 
     /**
@@ -365,7 +342,7 @@ class PassportCacheTest extends TestCase
         $rows = [];
 
         for ($index = 0; $index < 1002; ++$index) {
-            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id, 'name' => sprintf('%04d', $index)];
+            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id, 'name' => sprintf('%04d', $index), 'revoked' => false];
         }
 
         Token::query()->insert($rows);
@@ -400,7 +377,7 @@ class PassportCacheTest extends TestCase
         $names = ['one' => 'C', 'two' => 'A', 'three' => 'D', 'four' => 'B'];
 
         foreach ($names as $id => $name) {
-            Token::query()->create(['id' => $id, 'name' => $name, 'client_id' => $client->id]);
+            Token::query()->forceCreate(['id' => $id, 'name' => $name, 'client_id' => $client->id]);
             $this->assertFalse(Token::findToken($id)->revoked);
         }
 
@@ -425,7 +402,7 @@ class PassportCacheTest extends TestCase
         $rows = [];
 
         for ($index = 0; $index < 1002; ++$index) {
-            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id, 'name' => 'original'];
+            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id, 'name' => 'original', 'revoked' => false];
         }
 
         Token::query()->insert($rows);
@@ -521,7 +498,7 @@ class PassportCacheTest extends TestCase
             $rows[] = [
                 'id' => sprintf('00000000-0000-4000-8000-%012d', $index),
                 'owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->id,
-                'name' => 'Client', 'grant_types' => '[]', 'redirect_uris' => '[]',
+                'name' => 'Client', 'grant_types' => '[]', 'redirect_uris' => '[]', 'revoked' => false,
             ];
         }
 
@@ -588,7 +565,7 @@ class PassportCacheTest extends TestCase
         $rows = [];
 
         for ($index = 0; $index < 1002; ++$index) {
-            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id];
+            $rows[] = ['id' => sprintf('token-%04d', $index), 'client_id' => $client->id, 'revoked' => false];
         }
 
         Token::query()->insert($rows);
@@ -640,7 +617,7 @@ class PassportCacheTest extends TestCase
     {
         (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000003_create_oauth_refresh_tokens_table.php')->up();
         (require __DIR__ . '/../../src/passport/database/migrations/2016_06_01_000006_create_oauth_refresh_token_families_table.php')->up();
-        $family = RefreshTokenFamily::create();
+        $family = RefreshTokenFamily::query()->forceCreate([]);
         $first = $this->createToken();
         $second = $first->replicate()->forceFill(['id' => 'second']);
         $second->save();

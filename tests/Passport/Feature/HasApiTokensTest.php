@@ -102,7 +102,7 @@ class HasApiTokensTest extends PassportTestCase
         $client = ClientFactory::new()->create(['name' => 'My OAuth App', 'provider' => 'users']);
 
         foreach (['users', 'admins'] as $provider) {
-            $user->tokens()->create([
+            $user->tokens()->forceCreate([
                 'id' => $provider,
                 'client_id' => $client->id,
                 'provider' => $provider,
@@ -123,7 +123,7 @@ class HasApiTokensTest extends PassportTestCase
     {
         $user = UserFactory::new()->create();
         $client = ClientFactory::new()->create();
-        $token = $user->tokens()->create(['id' => 'users-token', 'client_id' => $client->id, 'revoked' => false]);
+        $token = $user->tokens()->forceCreate(['id' => 'users-token', 'client_id' => $client->id, 'revoked' => false]);
 
         $this->assertSame('users', $token->fresh()->provider);
         $this->assertSame(['users-token'], $user->tokens()->pluck('id')->all());

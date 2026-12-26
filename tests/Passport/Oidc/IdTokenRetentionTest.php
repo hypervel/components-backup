@@ -35,7 +35,7 @@ class IdTokenRetentionTest extends FeatureTestCase
         Date::setTestNow('2026-01-02 12:00:00');
         config(['passport.oidc.session_lifetime' => 86400]);
         $material = FixtureSigningKey::get();
-        $key = SigningKey::query()->create([
+        $key = SigningKey::query()->forceCreate([
             'public_key' => $material->getPublicKey(), 'private_key' => $material->contents(),
             'activates_at' => Date::now(), 'max_token_lifetime' => 0,
         ]);
@@ -52,9 +52,9 @@ class IdTokenRetentionTest extends FeatureTestCase
         }
 
         $encoded = $this->app->make(IdTokenFactory::class)->make(
-            new Token(['scopes' => ['openid'], 'oidc' => $context]),
+            (new Token)->forceFill(['scopes' => ['openid'], 'oidc' => $context]),
             new User(['id' => 42]),
-            new Client(['id' => 'client']),
+            (new Client)->forceFill(['id' => 'client']),
             'access-token',
             refresh: true,
         );

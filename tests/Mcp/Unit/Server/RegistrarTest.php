@@ -29,9 +29,12 @@ use Hypervel\Support\Str;
 use Hypervel\Testbench\Attributes\DefineEnvironment;
 use Hypervel\Tests\Mcp\Fixtures\CustomPassportClient;
 use Hypervel\Tests\Mcp\Fixtures\ExampleServer;
+use Hypervel\Tests\Mcp\Fixtures\LogoPassportClient;
 use Hypervel\Tests\Mcp\Fixtures\PassportClient;
 use Hypervel\Tests\Mcp\Fixtures\PassportClientRepository;
+use Hypervel\Tests\Mcp\Fixtures\PassportClientWithDatabaseDefaultScopes;
 use Hypervel\Tests\Mcp\Fixtures\PassportClientWithDefaultScopes;
+use Hypervel\Tests\Mcp\Fixtures\WebsitePassportClient;
 use Hypervel\Tests\Mcp\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
@@ -44,6 +47,7 @@ use Symfony\Component\HttpFoundation\Response;
 use function array_keys;
 use function array_map;
 use function count;
+use function in_array;
 use function range;
 use function str_repeat;
 
@@ -83,12 +87,11 @@ class RegistrarTest extends TestCase
     }
 
     /**
-     * Use the test client model and repository.
+     * Use the test client repository.
      */
     protected function setUp(): void
     {
         parent::setUp();
-        Passport::useClientModel(PassportClient::class);
         $this->app->instance(ClientRepository::class, new PassportClientRepository);
     }
 
@@ -101,53 +104,35 @@ class RegistrarTest extends TestCase
     }
 
     /**
-     * Create the client columns used by the current registration case.
+     * Create Passport's client table with the columns the given client model adds.
+     *
+     * @param class-string<Client> $clientModel
      */
-    private function createOauthClientsTable(
-        ?string $scopesDefault = null,
-        array $metadataColumns = [],
-        bool $withGrantTypesColumn = true,
-        bool $withRegistrationIdColumn = true,
-    ): void {
+    private function createOauthClientsTable(string $clientModel = Client::class): void
+    {
+        Passport::useClientModel($clientModel);
         $model = Passport::client();
         $schema = $model->getConnection()->getSchemaBuilder();
+        $columns = $clientModel::columnMap();
 
+        $schema->dropIfExists('oauth_clients');
         $schema->dropIfExists($model->getTable());
-        $schema->create($model->getTable(), function (Blueprint $table) use ($scopesDefault, $metadataColumns, $withGrantTypesColumn, $withRegistrationIdColumn): void {
-            $table->string('id')->primary();
-
-            if ($withRegistrationIdColumn) {
-                $table->uuid('registration_id')->nullable()->unique();
+        (require __DIR__ . '/../../../../src/passport/database/migrations/2016_06_01_000004_create_oauth_clients_table.php')->up();
+        $schema->table('oauth_clients', static function (Blueprint $table) use ($columns): void {
+            foreach (['logo_uri', 'client_uri'] as $column) {
+                if (isset($columns->kinds[$column])) {
+                    $table->text($column)->nullable();
+                }
             }
 
-            $table->string('name');
-            $table->string('secret')->nullable();
-            $table->string('provider')->nullable();
-            $table->nullableMorphs('owner');
-            $table->boolean('third_party')->default(false);
-            $table->string('token_endpoint_auth_method')->nullable();
-            $table->string('subject_type')->default('public');
-            $table->string('id_token_signed_response_alg')->default('RS256');
-            $table->boolean('backchannel_logout_session_required')->default(false);
-            $table->boolean('require_auth_time')->default(false);
-            $table->boolean('revoked')->default(false);
-
-            if ($withGrantTypesColumn) {
-                $table->jsonb('grant_types');
-            }
-
-            $table->jsonb('redirect_uris');
-
-            foreach ($metadataColumns as $column) {
-                $table->text($column)->nullable();
-            }
-
-            if ($scopesDefault !== null) {
-                $table->jsonb('scopes')->default($scopesDefault);
-            } else {
-                $table->jsonb('scopes')->nullable();
+            if (in_array('scopes', $columns->databaseDefaults, true)) {
+                $table->jsonb('scopes')->default('[]')->change();
             }
         });
+
+        if ($model->getTable() !== 'oauth_clients') {
+            $schema->rename('oauth_clients', $model->getTable());
+        }
     }
 
     /**
@@ -175,20 +160,13 @@ class RegistrarTest extends TestCase
     }
 
     /**
-     * Prepare stateless registration with the requested schema and model options.
+     * Prepare stateless registration for the given client model.
      *
-     * @param list<string> $metadataColumns
      * @param class-string<Client> $clientModel
      */
-    private function prepareStatelessRegistration(
-        array $metadataColumns = ['logo_uri', 'client_uri'],
-        string $clientModel = PassportClient::class,
-        ?string $scopesDefault = null,
-        bool $withGrantTypesColumn = true,
-        bool $withRegistrationIdColumn = true,
-    ): ClientRepository {
-        Passport::useClientModel($clientModel);
-        $this->createOauthClientsTable($scopesDefault, $metadataColumns, $withGrantTypesColumn, $withRegistrationIdColumn);
+    private function prepareStatelessRegistration(string $clientModel = PassportClient::class): ClientRepository
+    {
+        $this->createOauthClientsTable($clientModel);
 
         $repository = $this->statelessClientRepository();
         app()->instance(ClientRepository::class, $repository);
@@ -233,12 +211,13 @@ class RegistrarTest extends TestCase
     }
 
     /**
-     * Prepare registration with the requested metadata columns.
+     * Prepare registration for the given client model.
+     *
+     * @param class-string<Client> $clientModel
      */
-    private function prepareOauthRegistration(array $metadataColumns = ['logo_uri', 'client_uri'], string $clientModel = PassportClient::class): object
+    private function prepareOauthRegistration(string $clientModel = PassportClient::class): object
     {
-        Passport::useClientModel($clientModel);
-        $this->createOauthClientsTable(metadataColumns: $metadataColumns);
+        $this->createOauthClientsTable($clientModel);
 
         $repository = $this->databaseClientRepository();
         app()->instance(ClientRepository::class, $repository);
@@ -478,8 +457,8 @@ class RegistrarTest extends TestCase
     #[TestWith(['logo_uri'])]
     public function testRollsBackRegistrationWhenAnObserverStopsSaving(string $attribute): void
     {
-        $this->createOauthClientsTable(scopesDefault: '[]', metadataColumns: ['logo_uri']);
-        PassportClient::updating(function (PassportClient $client) use ($attribute): void {
+        $this->createOauthClientsTable(PassportClientWithDatabaseDefaultScopes::class);
+        PassportClientWithDatabaseDefaultScopes::updating(function (PassportClientWithDatabaseDefaultScopes $client) use ($attribute): void {
             if ($client->isDirty($attribute)) {
                 throw new RuntimeException('The client update was stopped.');
             }
@@ -534,10 +513,10 @@ class RegistrarTest extends TestCase
     }
 
     #[DataProvider('registrationMetadata')]
-    public function testPersistsAndReturnsSupportedRegistrationMetadata(array $expected): void
+    public function testPersistsAndReturnsSupportedRegistrationMetadata(string $clientModel, array $expected): void
     {
         config()->set('passport.connection', 'clients');
-        $repository = $this->prepareOauthRegistration(metadataColumns: array_keys($expected));
+        $repository = $this->prepareOauthRegistration($clientModel);
 
         $response = $this->postJson('/oauth/register', [
             'redirect_uris' => ['https://example.com/callback'],
@@ -555,10 +534,10 @@ class RegistrarTest extends TestCase
     public static function registrationMetadata(): array
     {
         return [
-            'both columns' => [['logo_uri' => 'https://example.com/logo.png', 'client_uri' => 'http://example.com']],
-            'logo only' => [['logo_uri' => 'https://example.com/logo.png']],
-            'website only' => [['client_uri' => 'http://example.com']],
-            'neither column' => [[]],
+            'both columns' => [PassportClient::class, ['logo_uri' => 'https://example.com/logo.png', 'client_uri' => 'http://example.com']],
+            'logo only' => [LogoPassportClient::class, ['logo_uri' => 'https://example.com/logo.png']],
+            'website only' => [WebsitePassportClient::class, ['client_uri' => 'http://example.com']],
+            'neither column' => [Client::class, []],
         ];
     }
 
@@ -688,10 +667,10 @@ class RegistrarTest extends TestCase
     }
 
     #[DataProvider('authorizeMetadata')]
-    public function testRendersClientMetadataOnTheAuthorizeView(array $metadataColumns, array $attributes, array $expected, array $missing, string $redirectUri = 'https://callback.example/return', string $display = 'callback.example'): void
+    public function testRendersClientMetadataOnTheAuthorizeView(string $clientModel, array $attributes, array $expected, array $missing, string $redirectUri = 'https://callback.example/return', string $display = 'callback.example'): void
     {
         $this->withoutVite();
-        $this->prepareOauthRegistration(metadataColumns: $metadataColumns);
+        $this->prepareOauthRegistration($clientModel);
         Route::post('oauth/authorize', fn (): null => null)->name('passport.authorizations.approve');
         Route::delete('oauth/authorize', fn (): null => null)->name('passport.authorizations.deny');
 
@@ -730,26 +709,26 @@ class RegistrarTest extends TestCase
     {
         return [
             'with metadata' => [
-                ['logo_uri', 'client_uri'],
+                PassportClient::class,
                 ['logo_uri' => 'https://example.com/logo.png', 'client_uri' => 'https://example.com'],
                 ['<img src="https://example.com/logo.png"', '<a href="https://example.com"'],
                 ['h-12 w-12 text-primary'],
             ],
             'without columns' => [
-                [],
+                Client::class,
                 [],
                 ['h-12 w-12 text-primary'],
                 ['<img', '<a href='],
             ],
             'native callback' => [
-                [], [], [], [], 'cursor://client.example/callback?label=<x>', 'cursor://client.example/callback?label=&lt;x&gt;',
+                Client::class, [], [], [], 'cursor://client.example/callback?label=<x>', 'cursor://client.example/callback?label=&lt;x&gt;',
             ],
         ];
     }
 
     public function testReturnsMetadataTransformedByACustomClientModel(): void
     {
-        $repository = $this->prepareOauthRegistration(clientModel: CustomPassportClient::class);
+        $repository = $this->prepareOauthRegistration(CustomPassportClient::class);
 
         $this->postJson('/oauth/register', [
             'redirect_uris' => ['https://example.com/callback'],
@@ -761,7 +740,7 @@ class RegistrarTest extends TestCase
 
     public function testPersistsTheAdvertisedMcpScopeWhenPassportClientsAreScopeRestrictedByDefault(): void
     {
-        $this->createOauthClientsTable(scopesDefault: '[]');
+        $this->createOauthClientsTable(PassportClientWithDatabaseDefaultScopes::class);
         $clientRepository = $this->databaseClientRepository();
         $registrar = new Registrar;
         $registrar->oauthRoutes();
@@ -1001,7 +980,7 @@ class RegistrarTest extends TestCase
     ], 'wildcard host in a different case')]
     public function testRegistersConcreteRedirectUrisMatchingWildcardPatterns(string $domain, string $redirect): void
     {
-        $repository = $this->prepareOauthRegistration(metadataColumns: []);
+        $repository = $this->prepareOauthRegistration(Client::class);
 
         config()->set('mcp.redirect_domains', [$domain]);
 
@@ -1034,7 +1013,7 @@ class RegistrarTest extends TestCase
     ], 'encoded dot segments escape the wildcard path')]
     public function testRejectsRedirectUrisOutsidePermittedWildcardPatterns(string $domain, string $redirect): void
     {
-        $this->prepareOauthRegistration(metadataColumns: []);
+        $this->prepareOauthRegistration(Client::class);
 
         config()->set('mcp.redirect_domains', [$domain]);
 
@@ -1042,7 +1021,7 @@ class RegistrarTest extends TestCase
             ->assertBadRequest()
             ->assertJsonPath('error', 'invalid_redirect_uri');
 
-        $this->assertSame(0, PassportClient::count());
+        $this->assertSame(0, Client::query()->count());
     }
 
     #[DataProvider('loopbackRedirects')]
@@ -1554,7 +1533,7 @@ class RegistrarTest extends TestCase
     public function testStatelessRegistrationEnforcesConfiguredAnonymousScopes(): void
     {
         config()->set('passport.registration.scopes', ['read']);
-        $this->createOauthClientsTable(metadataColumns: ['logo_uri']);
+        $this->createOauthClientsTable(LogoPassportClient::class);
         $repository = new ClientRepository;
         $this->app->instance(ClientRepository::class, $repository);
         (new Registrar)->oauthRoutes();
@@ -1584,7 +1563,7 @@ class RegistrarTest extends TestCase
 
     public function testStatelessRegistrationRespectsSupportedMetadataColumnsOverride(): void
     {
-        $repository = $this->prepareStatelessRegistration(metadataColumns: ['logo_uri', 'client_uri']);
+        $repository = $this->prepareStatelessRegistration();
         $this->app->instance(OAuthRegisterController::class, new class extends OAuthRegisterController {
             /**
              * Restrict registration metadata to the client URI column.
@@ -1611,7 +1590,7 @@ class RegistrarTest extends TestCase
 
     public function testOnlyPassesStatelessClientMetadataTheClientsTableCanStore(): void
     {
-        $repository = $this->prepareStatelessRegistration(metadataColumns: ['client_uri']);
+        $repository = $this->prepareStatelessRegistration(WebsitePassportClient::class);
 
         $this->postJson('/oauth/register', [
             'redirect_uris' => ['https://example.com/callback'],
@@ -1627,7 +1606,7 @@ class RegistrarTest extends TestCase
 
     public function testReturnsStatelessClientMetadataTransformedByACustomClientModel(): void
     {
-        $repository = $this->prepareStatelessRegistration(clientModel: CustomPassportClient::class);
+        $repository = $this->prepareStatelessRegistration(CustomPassportClient::class);
 
         $this->postJson('/oauth/register', [
             'redirect_uris' => ['https://example.com/callback'],
@@ -1655,9 +1634,9 @@ class RegistrarTest extends TestCase
     }
 
     #[DataProvider('defaultScopeConfigurations')]
-    public function testFallsBackToStoredClientsWhenStatelessClientsWouldLoseTheMcpScope(array $options): void
+    public function testFallsBackToStoredClientsWhenStatelessClientsWouldLoseTheMcpScope(string $clientModel): void
     {
-        $repository = $this->prepareStatelessRegistration(...$options);
+        $repository = $this->prepareStatelessRegistration($clientModel);
 
         $response = $this->postJson('/oauth/register', [
             'redirect_uris' => ['http://localhost:3000/callback'],
@@ -1674,34 +1653,14 @@ class RegistrarTest extends TestCase
     public static function defaultScopeConfigurations(): array
     {
         return [
-            'scopes column default' => [['scopesDefault' => '[]']],
-            'client model default' => [['clientModel' => PassportClientWithDefaultScopes::class]],
+            'scopes column default' => [PassportClientWithDatabaseDefaultScopes::class],
+            'client model default' => [PassportClientWithDefaultScopes::class],
         ];
     }
 
-    #[TestWith(['withGrantTypesColumn', false])]
-    #[TestWith(['withRegistrationIdColumn', false])]
-    public function testDoesNotIssueStatelessClientsWhenRequiredSchemaColumnsAreMissing(string $option, bool $value): void
-    {
-        $repository = $this->prepareStatelessRegistration(...[$option => $value]);
+    // REMOVED: testDoesNotIssueStatelessClientsWhenRequiredSchemaColumnsAreMissing covered client tables without grant_types or registration_id, which are Laravel Passport schemas older than 13.
 
-        $response = $this->postJson('/oauth/register', [
-            'redirect_uris' => ['http://localhost:3000/callback'],
-        ]);
-
-        $this->assertSame([], $repository->calls);
-
-        if ($option === 'withGrantTypesColumn') {
-            $response->assertStatus(500)->assertJsonPath('error', 'server_error');
-            $this->assertDatabaseCount('oauth_clients', 0);
-        } else {
-            $response->assertCreated();
-            $this->assertTrue(Str::isUuid($response->json('client_id')));
-            $this->assertDatabaseCount('oauth_clients', 1);
-        }
-    }
-
-    // REMOVED: Passport::$clientUuids = false fallback test; Hypervel Passport omits the legacy clientUuids switch (custom client models define their own keys).
+    // REMOVED: Passport::$clientUuids = false fallback test; Hypervel Passport omits the legacy clientUuids switch (a client's key is always its UUID id column).
 
     public function testFallsBackToStoredClientsWhenStatelessClientsAreDisabled(): void
     {
@@ -1804,29 +1763,7 @@ class RegistrarTest extends TestCase
         $this->assertFalse($repository->statelessCalled);
     }
 
-    public function testFallsBackToStoredClientsWhenTheClientRepositoryCustomizesRedirectAndGrantAttributes(): void
-    {
-        $this->prepareStatelessRegistration();
-        $this->app->instance(ClientRepository::class, new class extends ClientRepository {
-            /**
-             * Restrict grant types to authorization_code only.
-             */
-            protected function redirectAndGrantAttributes(array $columns, array $grantTypes, array $redirectUris): array
-            {
-                return [
-                    'redirect_uris' => $redirectUris,
-                    'grant_types' => ['authorization_code'],
-                ];
-            }
-        });
-
-        $response = $this->postJson('/oauth/register', [
-            'redirect_uris' => ['http://localhost:3000/callback'],
-        ])->assertCreated()->assertJsonPath('grant_types', ['authorization_code']);
-
-        $this->assertTrue(Str::isUuid($response->json('client_id')));
-        $this->assertSame(['authorization_code'], Passport::client()->newQuery()->sole()->grant_types);
-    }
+    // REMOVED: testFallsBackToStoredClientsWhenTheClientRepositoryCustomizesRedirectAndGrantAttributes covered an override of ClientRepository::redirectAndGrantAttributes(), which Passport no longer has.
 
     #[TestWith(['creating'])]
     #[TestWith(['created'])]
@@ -1848,7 +1785,7 @@ class RegistrarTest extends TestCase
 
     public function testFallsBackToStoredClientsWhenTheClientModelMapsCreationEvents(): void
     {
-        $repository = $this->prepareStatelessRegistration(clientModel: MappedCreatingPassportClient::class);
+        $repository = $this->prepareStatelessRegistration(MappedCreatingPassportClient::class);
         $this->app->make('events')->listen(MappedCreatingPassportClientEvent::class, function (MappedCreatingPassportClientEvent $event): void {
             $event->client->forceFill(['scopes' => ['read']]);
         });
@@ -1875,39 +1812,7 @@ class RegistrarTest extends TestCase
         $this->assertCount(1, $repository->calls);
     }
 
-    #[DataProvider('databaseScopeDefaults')]
-    public function testDetectsDatabaseScopeDefaultsAcrossDrivers(string $default, bool $expected): void
-    {
-        $controller = new class extends OAuthRegisterController {
-            /**
-             * Expose default scope detection for driver literal cases.
-             */
-            public function hasDefault(string $default): bool
-            {
-                return $this->hasDefaultClientScopes(new Client, $default);
-            }
-        };
-
-        $this->assertSame($expected, $controller->hasDefault($default));
-    }
-
-    /**
-     * Return database default expressions across supported drivers.
-     */
-    public static function databaseScopeDefaults(): array
-    {
-        return [
-            'empty' => ['', false],
-            'null' => ['NULL', false],
-            'sql server null' => ['(NULL)', false],
-            'postgres null' => ['NULL::json', false],
-            'quoted' => ["'[]'", true],
-            'sql server' => ["('[]')", true],
-            'postgres' => ["'[]'::json", true],
-            'mysql expression' => ['(json_array())', true],
-            'mysql charset literal' => ["_utf8mb4'[]'", true],
-        ];
-    }
+    // REMOVED: testDetectsDatabaseScopeDefaultsAcrossDrivers covered the parser of the scopes column's SQL default. A client model declares a scopes default on its columns class, with a value or #[DatabaseDefault].
 
     public function testReturnsAServerErrorWhenTheStatelessClientCannotBeCreated(): void
     {

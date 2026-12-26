@@ -155,7 +155,7 @@ class ClientMetadataValidatorTest extends TestCase
     #[TestWith([true])]
     public function testExtensionsReceiveSubmittedAndEffectiveMetadataOnCreateAndUpdate(bool $update): void
     {
-        $client = $update ? new Client(['id' => 'existing']) : null;
+        $client = $update ? (new Client)->forceFill(['id' => 'existing']) : null;
         $token = new AccessToken(['oauth_scopes' => ['passport:register']]);
         $calls = 0;
         Event::listen(ClientMetadataValidated::class, function (ClientMetadataValidated $event) use ($client, $token, &$calls): void {

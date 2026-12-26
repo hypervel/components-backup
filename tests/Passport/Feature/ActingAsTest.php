@@ -33,7 +33,7 @@ class ActingAsTest extends PassportTestCase
             return 'bar';
         })->middleware('auth:passport');
 
-        $client = new Client(['id' => 'client-1234']);
+        $client = (new Client)->forceFill(['id' => 'client-1234']);
         $user = (new User)->forceFill(['id' => 1234]);
 
         Passport::actingAs($user, ['admin'], client: $client);
@@ -48,7 +48,7 @@ class ActingAsTest extends PassportTestCase
     public function testActingAsUserCannotAuthorizeMachineRoutes(?string $identifier): void
     {
         $user = (new User)->setKeyType('string')->forceFill(['id' => $identifier]);
-        $client = $identifier === null ? null : new Client(['id' => $identifier]);
+        $client = $identifier === null ? null : (new Client)->forceFill(['id' => $identifier]);
         Passport::actingAs($user, ['admin'], client: $client);
 
         Route::get('/machine', static fn () => 'response')

@@ -13,6 +13,7 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Passport\AccessToken;
 use Hypervel\Passport\Guards\TokenGuard;
+use Hypervel\Passport\Integrations\Tenancy\Models\TenantTokenColumns;
 use Hypervel\Passport\Integrations\Tenancy\PassportTokenTenantSource;
 use Hypervel\Passport\Token;
 use Hypervel\Sanctum\HasApiTokens;
@@ -88,7 +89,7 @@ class TokenTenantSourcesTest extends TestCase
 
     public function testPassportSourceReturnsTokenTenantKeyForPassportGuard(): void
     {
-        $accessToken = new AccessToken([], (new Token)->forceFill([
+        $accessToken = new AccessToken([], (new PassportTokenSourceToken)->forceFill([
             'tenant_id' => '019bf7ad-4dbc-7a5c-b971-ea427aa542d9',
         ]));
 
@@ -114,10 +115,8 @@ class TokenTenantSourcesTest extends TestCase
         $request = Request::create('/');
         $this->assertNull($this->passportSource()->tenantKeyFromRequest($request));
 
-        foreach ([null, '', 123] as $tenantKey) {
-            $accessToken = new AccessToken([], (new Token)->forceFill(['tenant_id' => $tenantKey]));
-
-            $this->assertNull($this->passportSource($accessToken)->tenantKeyFromRequest($request));
+        foreach ([new PassportTokenSourceToken, (new PassportTokenSourceToken)->forceFill(['tenant_id' => ''])] as $token) {
+            $this->assertNull($this->passportSource(new AccessToken([], $token))->tenantKeyFromRequest($request));
         }
     }
 
@@ -150,6 +149,11 @@ class TokenTenantSourcesTest extends TestCase
 
 #[UseColumns(TenantPersonalAccessTokenColumns::class)]
 class SanctumTokenSourceToken extends PersonalAccessToken
+{
+}
+
+#[UseColumns(TenantTokenColumns::class)]
+class PassportTokenSourceToken extends Token
 {
 }
 

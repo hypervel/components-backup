@@ -23,7 +23,7 @@ class AuthorizationRequestValidatorTest extends TestCase
 
     public function testExplicitAuthenticationRequirementsReplaceClientDefaults(): void
     {
-        $client = new Client(['default_max_age' => 300, 'default_acr_values' => ['urn:example:password']]);
+        $client = (new Client)->forceFill(['default_max_age' => 300, 'default_acr_values' => ['urn:example:password']]);
         $validator = $this->validator();
         $defaults = $validator->validate(['redirect_uri' => 'https://app.example/callback'], $client);
         $this->assertSame(300, $defaults['max_age']);

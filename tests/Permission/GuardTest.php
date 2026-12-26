@@ -12,6 +12,7 @@ use Hypervel\Permission\Models\Permission;
 use Hypervel\Permission\Models\Role;
 use Hypervel\Support\Facades\Auth;
 use Hypervel\Tests\Permission\Fixtures\Models\Admin;
+use Hypervel\Tests\Permission\Fixtures\Models\Client;
 use Hypervel\Tests\Permission\Fixtures\Models\User;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
@@ -145,7 +146,9 @@ class GuardTest extends TestCase
         $this->assertSame($client, Guard::getPassportClient(null));
         $this->assertNull(Guard::getPassportClient('0'));
 
-        $client->setAttribute('guard_name', '00');
+        $client = new DoubleZeroGuardClient;
+        Passport::actingAsClient($client, guard: '0');
+
         $this->assertSame($client, Guard::getPassportClient('00'));
         $this->assertNull(Guard::getPassportClient('0'));
     }
@@ -162,4 +165,9 @@ class GuardTest extends TestCase
 
         $this->assertSame(Admin::class, Guard::getModelForGuard('web'));
     }
+}
+
+class DoubleZeroGuardClient extends Client
+{
+    protected string $guard_name = '00';
 }

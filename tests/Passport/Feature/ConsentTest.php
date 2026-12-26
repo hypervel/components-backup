@@ -75,7 +75,7 @@ class ConsentTest extends PassportTestCase
     public function testForgettingApprovalDoesNotRevokeCredentials(): void
     {
         $consent = Consent::factory()->create();
-        $token = Token::create(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
+        $token = Token::query()->forceCreate(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
 
         $this->assertTrue($consent->isRemembered());
         $consent->forget();
@@ -94,11 +94,11 @@ class ConsentTest extends PassportTestCase
 
         foreach ([$consent, $other] as $authorization) {
             $attributes = ['consent_id' => $authorization->id, 'revoked' => false];
-            $family = RefreshTokenFamily::create(['consent_id' => $authorization->id]);
-            Token::create([...$attributes, 'id' => $authorization->id, 'client_id' => $authorization->client_id]);
-            RefreshToken::create([...$attributes, 'id' => $authorization->id, 'access_token_id' => $authorization->id, 'family_id' => $family->id]);
-            AuthCode::create([...$attributes, 'id' => $authorization->id, 'client_id' => $authorization->client_id, 'user_id' => 1]);
-            DeviceCode::create([
+            $family = RefreshTokenFamily::query()->forceCreate(['consent_id' => $authorization->id]);
+            Token::query()->forceCreate([...$attributes, 'id' => $authorization->id, 'client_id' => $authorization->client_id]);
+            RefreshToken::query()->forceCreate([...$attributes, 'id' => $authorization->id, 'access_token_id' => $authorization->id, 'family_id' => $family->id]);
+            AuthCode::query()->forceCreate([...$attributes, 'id' => $authorization->id, 'client_id' => $authorization->client_id, 'user_id' => 1]);
+            DeviceCode::query()->forceCreate([
                 ...$attributes, 'id' => $authorization->id, 'client_id' => $authorization->client_id,
                 'user_code' => $authorization === $consent ? '11111111' : '22222222', 'scopes' => [],
             ]);
@@ -120,7 +120,7 @@ class ConsentTest extends PassportTestCase
     public function testDeletionStoppedByAListenerDoesNotRevokeCredentials(): void
     {
         $consent = Consent::factory()->create();
-        $token = Token::create(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
+        $token = Token::query()->forceCreate(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
         $failure = new RuntimeException('The consent stays.');
         Consent::deleting(static fn (): never => throw $failure);
 
@@ -138,7 +138,7 @@ class ConsentTest extends PassportTestCase
     public function testDeletionFailureRollsBackRevocation(): void
     {
         $consent = Consent::factory()->create();
-        $token = Token::create(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
+        $token = Token::query()->forceCreate(['id' => 'access', 'client_id' => $consent->client_id, 'consent_id' => $consent->id, 'revoked' => false]);
         $failure = new RuntimeException('Deletion failed.');
         Consent::deleted(static function () use ($failure): never {
             throw $failure;

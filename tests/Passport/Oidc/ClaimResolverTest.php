@@ -58,14 +58,14 @@ class ClaimResolverTest extends TestCase
             ...array_keys($requested['userinfo']), ...array_keys($requested['id_token']),
         ])));
 
-        $client = new Client(['scopes' => ['openid', 'email']]);
+        $client = (new Client)->forceFill(['scopes' => ['openid', 'email']]);
         $this->assertSame([], $resolver->requested(['email'], $explicit, $client)['id_token']);
     }
 
     public function testClientClaimLimitsFollowPassportsInheritedScopePolicy(): void
     {
         $resolver = $this->resolver(['openid' => [], 'profile:extended' => ['name']]);
-        $client = new Client(['scopes' => ['profile']]);
+        $client = (new Client)->forceFill(['scopes' => ['profile']]);
         $explicit = $resolver->parse(null);
 
         Passport::$withInheritedScopes = false;
@@ -78,7 +78,7 @@ class ClaimResolverTest extends TestCase
     public function testReleaseCannotRestoreDeniedClaimsOrOverwriteProtocolClaims(): void
     {
         $resolver = $this->resolver(['openid' => ['sub'], 'profile' => ['name', 'client_id', 'scopes'], 'email' => ['email']]);
-        $token = new Token([
+        $token = (new Token)->forceFill([
             'scopes' => ['openid', 'profile', 'email'],
             'oidc' => [
                 'claims' => ['id_token' => ['name' => [], 'sub' => [], 'client_id' => [], 'scopes' => []]],
@@ -96,7 +96,7 @@ class ClaimResolverTest extends TestCase
 
     public function testNarrowedScopesAndCurrentReleasePolicyRemoveProfileData(): void
     {
-        $token = new Token([
+        $token = (new Token)->forceFill([
             'scopes' => ['openid'],
             'oidc' => ['claims' => [], 'approved_claims' => ['email']],
         ]);
@@ -110,7 +110,7 @@ class ClaimResolverTest extends TestCase
 
     public function testUnmatchedEssentialProfileClaimIsOmittedWithoutFailing(): void
     {
-        $token = new Token([
+        $token = (new Token)->forceFill([
             'scopes' => ['openid', 'email'],
             'oidc' => [
                 'claims' => ['userinfo' => ['email' => ['essential' => true, 'value_json' => '"requested@example.com"']]],
@@ -143,7 +143,7 @@ class ClaimResolverTest extends TestCase
     {
         $resolver = $this->resolver();
         $claims = $resolver->parse('{"userinfo":{"custom":{"value":' . $requested . '}}}');
-        $token = new Token(['oidc' => ['claims' => $claims]]);
+        $token = (new Token)->forceFill(['oidc' => ['claims' => $claims]]);
         $restored = new Token;
         $restored->setRawAttributes($token->getAttributes());
 

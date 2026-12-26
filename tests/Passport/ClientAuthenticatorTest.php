@@ -49,7 +49,7 @@ class ClientAuthenticatorTest extends TestCase
     #[TestWith(['none', 'none'])]
     public function testAuthenticatesRegisteredAndLegacyClientsWithoutChangingSecrets(?string $registered, string $method): void
     {
-        $client = new Client([
+        $client = (new Client)->forceFill([
             'id' => 'client', 'secret' => $method === 'none' ? null : ' secret:+ ',
             'token_endpoint_auth_method' => $registered,
         ]);
@@ -71,7 +71,7 @@ class ClientAuthenticatorTest extends TestCase
     #[TestWith([null, ['client_id' => 'client', 'client_secret' => ''], null])]
     public function testRejectsIncorrectCredentialsOrARegisteredMethodMismatch(?string $method, array $parameters, ?string $header): void
     {
-        $client = new Client(['id' => 'client', 'secret' => 'secret', 'token_endpoint_auth_method' => $method]);
+        $client = (new Client)->forceFill(['id' => 'client', 'secret' => 'secret', 'token_endpoint_auth_method' => $method]);
         $request = (new ServerRequest('POST', '/token'))->withParsedBody($parameters);
 
         if ($header !== null) {
@@ -107,7 +107,7 @@ class ClientAuthenticatorTest extends TestCase
     #[TestWith([null, true])]
     public function testEmptyPasswordBasicIdentifiesPublicClientsButCannotAuthenticateConfidentialClients(?string $method, bool $confidential): void
     {
-        $client = new Client([
+        $client = (new Client)->forceFill([
             'id' => 'client', 'secret' => $confidential ? 'secret' : null, 'token_endpoint_auth_method' => $method,
         ]);
         $request = (new ServerRequest('POST', '/token'))->withHeader('Authorization', 'Basic ' . base64_encode('client:'));
@@ -126,7 +126,7 @@ class ClientAuthenticatorTest extends TestCase
     #[TestWith([true])]
     public function testPublicClientsWithoutARegisteredMethodIgnoreSuppliedSecrets(bool $basic): void
     {
-        $client = new Client(['id' => 'client', 'secret' => null]);
+        $client = (new Client)->forceFill(['id' => 'client', 'secret' => null]);
         $request = new ServerRequest('POST', '/token');
         $request = $basic
             ? $request->withHeader('Authorization', 'Basic ' . base64_encode('client:unused-secret'))
@@ -333,7 +333,7 @@ class ClientAuthenticatorTest extends TestCase
         $material = (new SigningKeyFactory)->definition();
         $key = ParsedKey::fromPublicKey($material['public_key'])->getJwk();
 
-        return [new Client([
+        return [(new Client)->forceFill([
             'id' => 'client', 'secret' => null, 'token_endpoint_auth_method' => 'private_key_jwt',
             'token_endpoint_auth_signing_alg' => 'RS256', 'jwks' => ['keys' => [$key]], 'jwks_uri' => null,
         ]), $material['private_key']];

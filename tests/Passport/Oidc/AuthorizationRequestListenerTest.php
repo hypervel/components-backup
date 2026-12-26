@@ -43,7 +43,7 @@ class AuthorizationRequestListenerTest extends TestCase
     {
         $event = $this->event(['max_age' => '0', 'login_hint' => 'name@example.com']);
         $event->request->setRouteResolver(fn () => (new Route('POST', 'oauth/par', fn () => null))->name('passport.par'));
-        $this->listener(new Client(['id' => 'client']), Double::for(AuthManager::class)->strict(), Double::for(AuthenticationContext::class)->strict())->handle($event);
+        $this->listener((new Client)->forceFill(['id' => 'client']), Double::for(AuthManager::class)->strict(), Double::for(AuthenticationContext::class)->strict())->handle($event);
         $this->assertSame([], $event->prompts);
         $this->assertFalse($event->request->attributes->has('oidc.authorization'));
     }
@@ -68,7 +68,7 @@ class AuthorizationRequestListenerTest extends TestCase
         }
 
         $event = $this->event(['login_hint' => 'name@example.com', ...$parameters]);
-        $this->listener(new Client(['id' => 'client', ...$metadata]), $auth, $context)->handle($event);
+        $this->listener((new Client)->forceFill(['id' => 'client', ...$metadata]), $auth, $context)->handle($event);
         $this->assertSame($prompts, $event->prompts);
         $this->assertSame('name@example.com', $context->loginHint());
     }
@@ -78,7 +78,7 @@ class AuthorizationRequestListenerTest extends TestCase
         $auth = $this->auth(null);
         $context = new AuthenticationContext($auth, new Store('oidc', new ArraySessionHandler(120)));
         $event = $this->event(['acr_values' => 'urn:example:mfa', 'login_hint' => 'name@example.com']);
-        $this->listener(new Client(['id' => 'client']), $auth, $context)->handle($event);
+        $this->listener((new Client)->forceFill(['id' => 'client']), $auth, $context)->handle($event);
         $this->assertSame(['urn:example:mfa'], $context->requestedAcrValues());
         $this->assertSame('name@example.com', $context->loginHint());
         $this->assertNull($context->authenticationTime('web'));

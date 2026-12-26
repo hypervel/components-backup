@@ -16,7 +16,7 @@ final class ClientTest extends TestCase
     public function testClientSecretsAreStoredAsSha256Digests(): void
     {
         $secret = 'a-high-entropy-generated-client-secret';
-        $client = new Client(['secret' => $secret]);
+        $client = (new Client)->forceFill(['secret' => $secret]);
 
         $this->assertSame(hash('sha256', $secret), $client->getAttributes()['secret']);
         $this->assertNotSame($secret, $client->getAttributes()['secret']);
@@ -32,7 +32,7 @@ final class ClientTest extends TestCase
 
     public function testScopesWhenClientDoesNotHaveScope(): void
     {
-        $client = new Client(['scopes' => ['bar']]);
+        $client = (new Client)->forceFill(['scopes' => ['bar']]);
         $client->exists = true;
 
         $this->assertFalse($client->hasScope('foo'));
@@ -45,7 +45,7 @@ final class ClientTest extends TestCase
     #[TestWith([['owner_id' => null, 'third_party' => true], false])]
     public function testFirstPartyClientsExcludeOwnedAndThirdPartyClients(array $attributes, bool $expected): void
     {
-        $client = new Client($attributes);
+        $client = (new Client)->forceFill($attributes);
         $client->exists = true;
 
         $this->assertSame($expected, $client->firstParty());
@@ -53,7 +53,7 @@ final class ClientTest extends TestCase
 
     public function testScopesWhenClientHasScope(): void
     {
-        $client = new Client(['scopes' => ['foo', 'bar']]);
+        $client = (new Client)->forceFill(['scopes' => ['foo', 'bar']]);
         $client->exists = true;
 
         $this->assertTrue($client->hasScope('foo'));
@@ -74,7 +74,7 @@ final class ClientTest extends TestCase
     #[TestWith(['confidential', ['token_endpoint_auth_method' => null], 'secret'])]
     public function testClientChecksRequireTheirColumns(string $method, array $attributes, string $missing): void
     {
-        $client = new Client($attributes);
+        $client = (new Client)->setRawAttributes($attributes);
         $client->exists = true;
 
         $this->expectExceptionObject(new MissingAttributeException($client, $missing));
@@ -83,7 +83,7 @@ final class ClientTest extends TestCase
 
     public function testAnExplicitAuthenticationMethodDoesNotRequireTheSecret(): void
     {
-        $client = new Client(['token_endpoint_auth_method' => 'private_key_jwt']);
+        $client = (new Client)->forceFill(['token_endpoint_auth_method' => 'private_key_jwt']);
         $client->exists = true;
 
         $this->assertTrue($client->confidential());
@@ -91,7 +91,7 @@ final class ClientTest extends TestCase
 
     public function testScopesWhenColumnIsNull(): void
     {
-        $client = new Client(['scopes' => null]);
+        $client = (new Client)->forceFill(['scopes' => null]);
         $client->exists = true;
 
         $this->assertTrue($client->hasScope('foo'));
@@ -99,7 +99,7 @@ final class ClientTest extends TestCase
 
     public function testGrantTypesWhenClientDoesNotHaveGrantType(): void
     {
-        $client = new Client(['grant_types' => ['bar']]);
+        $client = (new Client)->forceFill(['grant_types' => ['bar']]);
         $client->exists = true;
 
         $this->assertFalse($client->hasGrantType('foo'));
@@ -107,7 +107,7 @@ final class ClientTest extends TestCase
 
     public function testGrantTypesWhenClientHasGrantType(): void
     {
-        $client = new Client(['grant_types' => ['foo', 'bar']]);
+        $client = (new Client)->forceFill(['grant_types' => ['foo', 'bar']]);
         $client->exists = true;
 
         $this->assertTrue($client->hasGrantType('foo'));

@@ -417,7 +417,7 @@ class PassportOAuthFlowTest extends PassportTestCase
         }
 
         $tenancy->setTenant($first);
-        TenantConsent::create([
+        TenantConsent::query()->forceCreate([
             'client_id' => $client->id,
             'user_id' => $user->id,
             'provider' => 'users',
@@ -542,7 +542,7 @@ class PassportOAuthFlowTest extends PassportTestCase
         $code = TenantDeviceCode::sole();
 
         match ($reason) {
-            'expired' => $code->update(['expires_at' => now()->subSecond()]),
+            'expired' => $code->forceFill(['expires_at' => now()->subSecond()])->save(),
             'suspended' => $this->app->make(SuspendTenant::class)->handle($tenant),
         };
 

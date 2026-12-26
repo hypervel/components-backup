@@ -354,20 +354,7 @@ class ClientResolverTest extends PassportTestCase
         $this->assertSame([], $client->redirect_uris);
     }
 
-    public function testUnsavedClientOnlyStoresKnownColumns(): void
-    {
-        Passport::resolveClientsUsing(fn (string $id, ?Client $stored): ?Client => $stored ?? Passport::client()->forceFill([
-            'logo_uri' => 'https://client.example.com/logo.png',
-            'redirect_uris' => ['https://client.example.com/callback'],
-        ]));
-
-        $this->authorize(self::CLIENT_URL, 'https://client.example.com/callback', UserFactory::new()->create());
-
-        $client = Passport::client()->newQuery()->sole();
-
-        $this->assertSame(self::CLIENT_URL, $client->name);
-        $this->assertArrayNotHasKey('logo_uri', $client->getAttributes());
-    }
+    // REMOVED: testUnsavedClientOnlyStoresKnownColumns covered a resolved client's unknown attributes being dropped when it was stored. Filling a name that is not a column of the client model throws in the resolver.
 
     public function testResolverIsNotCachedAcrossResolvers(): void
     {

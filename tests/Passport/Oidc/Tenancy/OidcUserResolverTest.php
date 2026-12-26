@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Passport\Oidc\Tenancy;
 
 use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Passport\Integrations\Tenancy\Models\TenantToken;
 use Hypervel\Passport\Oidc\Exceptions\IdentityUnavailableException;
 use Hypervel\Passport\Oidc\Integrations\Tenancy\TenantUserResolver;
-use Hypervel\Passport\Token;
 use Hypervel\Tenancy\Actions\SuspendTenant;
 use Hypervel\Tenancy\TenancyManager;
 use Hypervel\Tenancy\TenantAccessGrantManager;
@@ -36,7 +36,7 @@ class OidcUserResolverTest extends PassportTestCase
         $this->app->make(TenantAccessGrantManager::class)->grant($user, $tenant);
         $tenancy = $this->app->make(TenancyManager::class);
         $resolver = $this->app->make(TenantUserResolver::class);
-        $token = new Token(['tenant_id' => $tenant->id, 'provider' => 'users', 'user_id' => $user->id]);
+        $token = (new TenantToken)->forceFill(['tenant_id' => $tenant->id, 'provider' => 'users', 'user_id' => $user->id]);
         $failure = new RuntimeException('Profile unavailable.');
 
         try {
@@ -82,7 +82,7 @@ class OidcUserResolverTest extends PassportTestCase
 
         $this->expectException(IdentityUnavailableException::class);
         $this->app->make(TenantUserResolver::class)->withUser(
-            new Token(['tenant_id' => $owner->id, 'provider' => 'users', 'user_id' => $user->id]),
+            (new TenantToken)->forceFill(['tenant_id' => $owner->id, 'provider' => 'users', 'user_id' => $user->id]),
             fn () => $this->fail('Unavailable ownership reached profile resolution.'),
         );
     }

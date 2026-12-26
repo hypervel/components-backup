@@ -45,7 +45,7 @@ class PassportCredentialTest extends PassportTestCase
         Passport::resolveClientsUsing(static function (string $id, ?TenantClient $stored) use ($tenancy, &$seen): TenantClient {
             $seen[] = [$tenancy->tenantKey(), $stored?->getKey()];
 
-            return $stored ?? new TenantClient(['tenant_id' => $tenancy->tenantKey(), 'redirect_uris' => ['https://reports.example.com/callback']]);
+            return $stored ?? (new TenantClient)->forceFill(['tenant_id' => $tenancy->tenantKey(), 'redirect_uris' => ['https://reports.example.com/callback']]);
         });
         $key = $tenancy->forTenant($first, fn () => $bridge->persistClientEntity($bridge->getClientEntity($identifier))->getIdentifier());
         $this->assertSame($key, $tenancy->forTenant($first, fn () => $clients->findActive($identifier)?->getKey()));
@@ -161,7 +161,7 @@ class PassportCredentialTest extends PassportTestCase
         $tenancy = $this->app->make(TenancyManager::class);
         $tenancy->setTenant($tenant);
         $client = $this->app->make(ClientRepository::class)->createDeviceAuthorizationGrantClient('Device');
-        $code = TenantDeviceCode::create([
+        $code = TenantDeviceCode::query()->forceCreate([
             'id' => Str::random(80),
             'client_id' => $client->id,
             'user_code' => 'ABCDEFGH',
@@ -189,8 +189,8 @@ class PassportCredentialTest extends PassportTestCase
         $tenancy->setTenant($tenant);
         $client = $this->app->make(ClientRepository::class)->createClientCredentialsGrantClient('App');
         $token = $this->token($client);
-        $family = TenantRefreshTokenFamily::create([]);
-        $refresh = TenantRefreshToken::create([
+        $family = TenantRefreshTokenFamily::query()->forceCreate([]);
+        $refresh = TenantRefreshToken::query()->forceCreate([
             'id' => Str::random(80),
             'access_token_id' => $token->id,
             'family_id' => $family->id,
@@ -220,13 +220,13 @@ class PassportCredentialTest extends PassportTestCase
         $tenancy->setTenant($tenant);
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('App', ['https://app.example/callback']);
         $attributes = ['client_id' => $client->id, 'provider' => 'users', 'user_id' => (string) Str::uuid7(), 'scopes' => [], 'permissions' => []];
-        $consent = TenantConsent::create($attributes);
+        $consent = TenantConsent::query()->forceCreate($attributes);
         $this->assertSame($tenant->id, $consent->tenant_id);
         $this->app->make(SuspendTenant::class)->handle($tenant);
         $tenancy->setTenant($tenant->fresh());
 
         $this->expectException(OAuthServerException::class);
-        TenantConsent::create([...$attributes, 'user_id' => (string) Str::uuid7()]);
+        TenantConsent::query()->forceCreate([...$attributes, 'user_id' => (string) Str::uuid7()]);
     }
 
     /**
@@ -234,7 +234,7 @@ class PassportCredentialTest extends PassportTestCase
      */
     protected function token(TenantClient $client, array $attributes = []): TenantToken
     {
-        return TenantToken::create([
+        return TenantToken::query()->forceCreate([
             'id' => Str::random(80),
             'client_id' => $client->id,
             'user_id' => null,

@@ -7,21 +7,31 @@ namespace Hypervel\Tests\Passport\Feature;
 use Closure;
 use DateInterval;
 use DateTimeImmutable;
+use Hypervel\Contracts\Foundation\Application;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Schema\Blueprint;
+use Hypervel\Passport\AuthCode;
+use Hypervel\Passport\AuthCodeColumns;
 use Hypervel\Passport\Bridge\AccessToken;
 use Hypervel\Passport\Bridge\BearerTokenResponse;
 use Hypervel\Passport\Bridge\RsaSigner;
 use Hypervel\Passport\Client;
 use Hypervel\Passport\Database\Factories\ClientFactory;
+use Hypervel\Passport\DeviceCode;
+use Hypervel\Passport\DeviceCodeColumns;
 use Hypervel\Passport\Events\AccessTokenCreated;
 use Hypervel\Passport\Events\AccessTokenRevoked;
 use Hypervel\Passport\Events\AuthorizationUserResolved;
 use Hypervel\Passport\Events\RefreshTokenCreated;
 use Hypervel\Passport\Passport;
 use Hypervel\Passport\RefreshToken;
+use Hypervel\Passport\RefreshTokenColumns;
+use Hypervel\Passport\RefreshTokenFamily;
+use Hypervel\Passport\RefreshTokenFamilyColumns;
 use Hypervel\Passport\ServerFactory;
 use Hypervel\Passport\Token;
+use Hypervel\Passport\TokenColumns;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Event;
 use Hypervel\Support\Facades\Schema;
@@ -61,6 +71,20 @@ class TokenExtensionsTest extends PassportTestCase
     use WithHypervelMigrations;
 
     protected User $user;
+
+    /**
+     * Select the credential models that declare the application's columns.
+     */
+    protected function defineEnvironment(Application $app): void
+    {
+        parent::defineEnvironment($app);
+
+        Passport::useAuthCodeModel(ExtensionAuthCode::class);
+        Passport::useTokenModel(ExtensionToken::class);
+        Passport::useRefreshTokenModel(ExtensionRefreshToken::class);
+        Passport::useDeviceCodeModel(ExtensionDeviceCode::class);
+        Passport::useRefreshTokenFamilyModel(ExtensionRefreshTokenFamily::class);
+    }
 
     /**
      * Add application-owned authorization attributes to the credential tables.
@@ -185,7 +209,7 @@ class TokenExtensionsTest extends PassportTestCase
         ClientFactory::new()->asPersonalAccessTokenClient()->create();
         $request = $this->approveGrant($client, false);
         $created = [];
-        Token::created(static function (Token $token) use (&$created): void {
+        ExtensionToken::created(static function (Token $token) use (&$created): void {
             $created[] = [
                 $token->name,
                 $token->organization_id,
@@ -421,7 +445,7 @@ class TokenExtensionsTest extends PassportTestCase
         $exception = new RuntimeException('The custom claims failed.');
 
         if ($failSave) {
-            Token::creating(static function () use (&$failSave): void {
+            ExtensionToken::creating(static function () use (&$failSave): void {
                 if ($failSave) {
                     throw new RuntimeException('Credential persistence failed.');
                 }
@@ -669,4 +693,63 @@ class FailingSigningAccessToken extends AccessToken
     {
         throw new RuntimeException('Signing failed.');
     }
+}
+
+trait ExtensionAttributeColumns
+{
+    public ?string $organization_id;
+
+    public ?string $nonce;
+
+    public ?int $auth_time;
+}
+
+class ExtensionAuthCodeColumns extends AuthCodeColumns
+{
+    use ExtensionAttributeColumns;
+}
+
+#[UseColumns(ExtensionAuthCodeColumns::class)]
+class ExtensionAuthCode extends AuthCode
+{
+}
+
+class ExtensionTokenColumns extends TokenColumns
+{
+    use ExtensionAttributeColumns;
+}
+
+#[UseColumns(ExtensionTokenColumns::class)]
+class ExtensionToken extends Token
+{
+}
+
+class ExtensionRefreshTokenColumns extends RefreshTokenColumns
+{
+    use ExtensionAttributeColumns;
+}
+
+#[UseColumns(ExtensionRefreshTokenColumns::class)]
+class ExtensionRefreshToken extends RefreshToken
+{
+}
+
+class ExtensionDeviceCodeColumns extends DeviceCodeColumns
+{
+    use ExtensionAttributeColumns;
+}
+
+#[UseColumns(ExtensionDeviceCodeColumns::class)]
+class ExtensionDeviceCode extends DeviceCode
+{
+}
+
+class ExtensionRefreshTokenFamilyColumns extends RefreshTokenFamilyColumns
+{
+    use ExtensionAttributeColumns;
+}
+
+#[UseColumns(ExtensionRefreshTokenFamilyColumns::class)]
+class ExtensionRefreshTokenFamily extends RefreshTokenFamily
+{
 }

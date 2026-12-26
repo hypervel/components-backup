@@ -785,7 +785,7 @@ class AuthorizationCodeGrantTest extends PassportTestCase
             'grant' => $client->forceFill(['grant_types' => []])->save(),
             'provider' => $client->forceFill(['provider' => 'staff'])->save(),
             'scope' => Passport::tokensCan([]),
-            'client-scopes' => $client->update(['scopes' => []]),
+            'client-scopes' => $client->forceFill(['scopes' => []])->save(),
         };
 
         $response = $this->{$method}('/oauth/authorize/consent', ['auth_token' => $authToken]);

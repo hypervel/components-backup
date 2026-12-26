@@ -15,6 +15,7 @@ use Hypervel\Passport\Passport;
 use Hypervel\Passport\PassportServiceProvider;
 use Hypervel\Passport\SigningKey;
 use Hypervel\Passport\Token;
+use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Testbench\Attributes\DefineEnvironment;
@@ -108,17 +109,17 @@ class PassportSchemaTest extends TestCase
             'name' => 'Personal client', 'secret' => null, 'revoked' => false,
             'provider' => $provider === 'users' ? null : $provider,
             'grant_types' => ['personal_access'], 'redirect_uris' => [],
-            'created_at' => '2026-01-01 00:00:00',
+            'created_at' => CarbonImmutable::parse('2026-01-01 00:00:00'),
         ];
         $allowed = Client::forceCreate($attributes);
-        $denied = Client::forceCreate([...$attributes, 'created_at' => '2026-01-02 00:00:00']);
+        $denied = Client::forceCreate([...$attributes, 'created_at' => CarbonImmutable::parse('2026-01-02 00:00:00')]);
 
         foreach ([
             ['provider' => 'other'],
             ['grant_types' => ['authorization_code']],
             ['revoked' => true],
         ] as $ineligible) {
-            Client::forceCreate([...$attributes, 'created_at' => '2026-01-03 00:00:00', ...$ineligible]);
+            Client::forceCreate([...$attributes, 'created_at' => CarbonImmutable::parse('2026-01-03 00:00:00'), ...$ineligible]);
         }
 
         $checked = [];

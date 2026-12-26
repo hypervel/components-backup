@@ -254,7 +254,7 @@ class ResourceIndicatorsTest extends PassportTestCase
             'comma' => 'https://api.example/reports?fields=id,name',
             'escaped' => 'https://api.example/reports?fields=id%2Cname',
         ];
-        $client = new Client(['id' => 'test-client']);
+        $client = (new Client)->forceFill(['id' => 'test-client']);
 
         foreach ($audiences as $path => $audience) {
             Route::get('/' . $path, static fn (): string => 'allowed')->middleware(CheckTokenAudience::using($audience));
