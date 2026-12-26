@@ -44,6 +44,7 @@
     - [Pennant](#pennant)
     - [Permission](#permission)
     - [JWT Authentication](#jwt-authentication)
+    - [Sanctum](#sanctum)
     - [Scout](#scout)
     - [Sentry](#sentry)
     - [Socialite](#socialite)
@@ -750,6 +751,11 @@ Only the `Authorization` header is read by default. If clients send tokens in th
 
 Rotate `JWT_SECRET` or your key pair when you switch, so clients sign in again. Hypervel stores revocations under different cache keys, so tokens revoked by the old application would be accepted again if they still verified.
 
+<a name="sanctum"></a>
+### Sanctum
+
+Make `personal_access_tokens.abilities` non-nullable. Store an empty JSON array for tokens with no abilities, including in direct inserts. Pass `[]` explicitly to [`createToken()`](/docs/{{version}}/sanctum#token-abilities) for these tokens. Omitting the argument grants all abilities.
+
 <a name="scout"></a>
 ### Scout
 
@@ -827,7 +833,7 @@ Hypervel resolves [PSR-7 requests and responses](/docs/{{version}}/requests#psr7
 <a name="dynamic-methods"></a>
 ### Dynamic Methods
 
-Hypervel does not derive behavior from a method's name, so a misspelled method is an unknown method instead of a different operation. Replace dynamic where methods such as `whereEmail($email)` and `whereNameAndEmail($name, $email)` with `where('email', $email)`. Replace dynamic `with` methods on views, redirects and mailables with `with('name', $value)`. A view or mailable used the camel case name, while a redirect flashed the snake case name, so `withOrderStatus($status)` on a redirect becomes `with('order_status', $status)`. In a model's relationship methods, replace `throughCars()->hasOwner()` and `through('cars')->has('owner')` with `through($this->cars())->has(fn (Car $car) => $car->owner())`: `through` takes a relationship and `has` takes a closure.
+Hypervel does not derive behavior from a method's name, so a misspelled method is an unknown method instead of a different operation. Replace `whereEmail($email)` with `where('email', $email)` and `whereNameAndEmail($name, $email)` with `where('name', $name)->where('email', $email)`. Replace dynamic `with` methods on views, redirects and mailables with `with('name', $value)`. A view or mailable used the camel case name, while a redirect flashed the snake case name, so `withOrderStatus($status)` on a redirect becomes `with('order_status', $status)`. In a model's relationship methods, replace `throughCars()->hasOwner()` and `through('cars')->has('owner')` with `through($this->cars())->has(fn (Car $car) => $car->owner())`: `through` takes a relationship and `has` takes a closure.
 
 <a name="data-objects"></a>
 ### Data Objects
@@ -972,13 +978,13 @@ An `EventServiceProvider` has no `$observers` property: put [`ObservedBy`](/docs
 
 Replace `addGlobalScopes` with [`#[ScopedBy]`](/docs/{{version}}/eloquent#applying-global-scopes) for scope classes or one `addGlobalScope` call per named scope. Pass the class name or registered name to `withoutGlobalScope`, `hasGlobalScope` and `getGlobalScope`.
 
-An Eloquent collection has no `merge`: use [`concat`](/docs/{{version}}/eloquent-collections#available-methods), followed by `unique` to keep one model per key. Its `diff`, `intersect`, `unique` and `getDictionary` methods throw when a model has no key value, such as a model that was never saved. `createMany` on a `belongsToMany` relationship returns an Eloquent collection, not an array.
+An Eloquent collection has no `merge`: use [`concat`](/docs/{{version}}/eloquent-collections#available-methods), followed by `unique` to keep one model per key. Every model needs a key value for `diff`, `intersect` and `getDictionary`, and for `unique`, `duplicates` and `duplicatesStrict` without arguments. `createMany` on a `belongsToMany` relationship returns an Eloquent collection, not an array.
 
 Replace `chaperone` with [`inverse`](/docs/{{version}}/eloquent-relationships#automatically-hydrating-parent-models-on-children) and `withoutChaperone` with `withoutInverse`. `inverse` requires the name of the inverse relationship, as in `hasMany(Comment::class)->inverse('post')`. On a `belongsToMany` relationship it follows `using` and takes the names of the [pivot model's relationships](/docs/{{version}}/eloquent-relationships#automatically-hydrating-pivot-relationships).
 
 `withAttributes` and `withPivotValue` take one array of names and values. Replace `withPivotValue('approved', 1)` with `withPivotValue(['approved' => 1])`, and an expression or another table's column passed to `withPivotValue` with `wherePivot` or `where`. `detach` and `detachOrFail` require the IDs to detach: replace `detach()` with [`detachAll()`](/docs/{{version}}/eloquent-relationships#attaching-detaching), and check a variable that may be `null` before passing it.
 
-A model passed in place of its key must be saved first. `associate`, `attach`, `detach`, `sync`, `toggle`, `updateExistingPivot`, `whereBelongsTo`, `whereAttachedTo` and `whereMorphedTo` throw for a model that has no key, and the pivot methods throw for `null` or a boolean in a list of IDs. Replace `associate(null)` with `dissociate()`.
+`associate`, `attach`, `detach`, `sync`, `toggle`, `updateExistingPivot`, `whereBelongsTo`, `whereAttachedTo` and `whereMorphedTo` throw when a model lacks the required key value, and the pivot methods throw for `null` or a boolean in a list of IDs. Replace `associate(null)` with `dissociate()`.
 
 For a `morphTo` relationship, replace `whereBelongsTo($post, 'commentable')` with [`whereMorphedTo('commentable', $post)`](/docs/{{version}}/eloquent-relationships#querying-morph-to-relationships). Hypervel rejects direct aggregates such as `withCount('commentable')`. To count a parent's related models, [specify the relationships for each parent type](/docs/{{version}}/eloquent-relationships#counting-related-models-on-morph-to-relationships).
 
