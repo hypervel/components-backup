@@ -9,7 +9,6 @@ use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\Encrypted;
 use Hypervel\Database\Eloquent\Columns\Fillable;
-use Hypervel\Database\Eloquent\Columns\Hidden;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Columns\Uuid;
@@ -32,12 +31,10 @@ class OAuthAccountColumns extends Columns
 
     #[Fillable]
     #[Encrypted]
-    #[Hidden]
     public string $access_token;
 
     #[Fillable]
     #[Encrypted]
-    #[Hidden]
     public ?string $refresh_token;
 
     #[Fillable]

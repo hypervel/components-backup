@@ -528,12 +528,16 @@ class ColumnMap
                 $incrementing = $kinds[$name] === self::INT && $numbered !== false;
             }
 
-            // A hash must not reach a response, and JSON cannot carry bytes.
-            if ($hashed || $binary) {
+            // A hash or a decrypted secret must not reach a response, and JSON cannot carry bytes.
+            if ($hashed || $encrypted || $binary) {
                 if ($property->getAttributes(Hidden::class) !== []) {
                     throw new LogicException(sprintf(
                         'The #[%s] column [%s] on [%s] is always left out of the model\'s array and JSON forms, so it cannot also be #[Hidden].',
-                        $hashed ? 'Hashed' : 'Binary',
+                        match (true) {
+                            $hashed => 'Hashed',
+                            $encrypted => 'Encrypted',
+                            default => 'Binary',
+                        },
                         $name,
                         $columns,
                     ));

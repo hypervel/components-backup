@@ -214,6 +214,7 @@ class DeclaredColumnsTest extends TestCase
             'binary id default that is not an id' => [BinaryDefaultColumns::class, 'The default of the column [tenant_id] on [' . BinaryDefaultColumns::class . '] must be a UUID written as text.'],
             'cast naming the binary cast' => [BinaryCastColumns::class, 'The [' . AsBinary::class . '] cast on the column [id] of [' . BinaryCastColumns::class . '] is declared by #[Binary], #[BinaryUuid] or #[BinaryUlid], not by #[Cast].'],
             'hidden marker on a column that is always hidden' => [HiddenHashedColumns::class, 'The #[Hashed] column [password] on [' . HiddenHashedColumns::class . '] is always left out of the model\'s array and JSON forms, so it cannot also be #[Hidden].'],
+            'hidden marker on an encrypted column' => [HiddenEncryptedColumns::class, 'The #[Encrypted] column [token] on [' . HiddenEncryptedColumns::class . '] is always left out of the model\'s array and JSON forms, so it cannot also be #[Hidden].'],
             'fluent column' => [FluentColumns::class, 'The column [meta] on [' . FluentColumns::class . '] cannot be a [' . Fluent::class . '], which does not say what the column holds. Type the column as array or [' . ArrayObject::class . '].'],
             'fluent cast' => [FluentCastColumns::class, 'The column [meta] on [' . FluentCastColumns::class . '] cannot be a [' . Fluent::class . ']'],
             'cast argument that contains a comma' => [CommaCastColumns::class, 'An argument of the #[Cast] on the column [tags] of [' . CommaCastColumns::class . '] contains a comma, which separates one argument from the next: [a,b]. Pass each value as its own argument.'],
@@ -684,6 +685,7 @@ class DeclaredColumnsTest extends TestCase
             'names' => Collection::class,
             'settings' => ArrayObject::class,
         ], $map->types);
+        $this->assertSame(['token', 'payload', 'labels', 'sorted', 'names', 'settings'], $map->hidden);
     }
 
     public function testEncryptedColumnsAreStoredWithTheModelsEncrypter(): void
@@ -1425,6 +1427,13 @@ class HiddenHashedColumns extends Columns
     #[Hashed]
     #[Hidden]
     public string $password;
+}
+
+class HiddenEncryptedColumns extends Columns
+{
+    #[Encrypted]
+    #[Hidden]
+    public string $token;
 }
 
 class FluentColumns extends Columns
