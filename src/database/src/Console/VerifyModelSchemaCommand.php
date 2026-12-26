@@ -142,8 +142,9 @@ class VerifyModelSchemaCommand extends Command
         $tableKey = null;
         $hasNonUniquePrimary = $keyIsUnique = false;
 
-        // A key can be one column of the primary key, as on a partitioned table, or have a unique index
-        // of its own. A partial index leaves rows out, so it makes nothing unique.
+        // A key is the table's primary key by itself, or has a unique index of its own. One column of a
+        // composite primary key identifies no row alone: a save by it can write every row that shares
+        // its value. A partial index leaves rows out, so it makes nothing unique.
         foreach ($schema->getIndexes($table) as $index) {
             // ClickHouse reports where its key columns sit without promising they are unique, so such a table is not judged.
             if ($index['primary'] && ! $index['unique']) {
@@ -160,7 +161,7 @@ class VerifyModelSchemaCommand extends Command
                 $tableKey = $index['columns'][0];
             }
 
-            if ($index['primary'] ? in_array($map->primaryKey, $index['columns'], true) : $index['columns'] === [$map->primaryKey]) {
+            if ($index['columns'] === [$map->primaryKey]) {
                 $keyIsUnique = true;
             }
         }
@@ -169,7 +170,7 @@ class VerifyModelSchemaCommand extends Command
         if ($map->primaryKey === null && $tableKey !== null) {
             $differences[] = "The column [{$tableKey}] is the primary key of the table, so it needs #[PrimaryKey].";
         } elseif ($map->primaryKey !== null && ! $hasNonUniquePrimary && ! $keyIsUnique) {
-            $differences[] = "The column [{$map->primaryKey}] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own.";
+            $differences[] = "The column [{$map->primaryKey}] is marked #[PrimaryKey], but it is not the table's primary key by itself and has no unique index of its own.";
         }
 
         foreach ($columns as $column) {

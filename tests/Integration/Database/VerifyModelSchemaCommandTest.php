@@ -153,12 +153,17 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
     public function testKeyMarkerMustBeUniqueInTheTable(): void
     {
         $this->artisan('model:verify-schema', ['model' => [MisplacedKeyReading::class]])
-            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not the table's primary key by itself and has no unique index of its own")
+            ->assertFailed();
+
+        // One column of a composite primary key identifies no row by itself.
+        $this->artisan('model:verify-schema', ['model' => [Reading::class]])
+            ->expectsOutputToContain("The column [id] is marked #[PrimaryKey], but it is not the table's primary key by itself and has no unique index of its own")
             ->assertFailed();
 
         // A table that makes nothing unique is reported like one that makes another column unique.
         $this->artisan('model:verify-schema', ['model' => [IncrementingCode::class]])
-            ->expectsOutputToContain("The column [id] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->expectsOutputToContain("The column [id] is marked #[PrimaryKey], but it is not the table's primary key by itself and has no unique index of its own")
             ->assertFailed();
 
         // Leaving the marker off says the model has no key, so a table with one is reported too.
@@ -173,13 +178,13 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
         DB::statement("create unique index readings_station_north_unique on readings (station) where region = 'north'");
 
         $this->artisan('model:verify-schema', ['model' => [MisplacedKeyReading::class]])
-            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not in the table's primary key and has no unique index of its own")
+            ->expectsOutputToContain("The column [station] is marked #[PrimaryKey], but it is not the table's primary key by itself and has no unique index of its own")
             ->assertFailed();
     }
 
-    public function testKeyMarkerCanBePartOfThePrimaryKeyOrHaveItsOwnUniqueIndex(): void
+    public function testKeyMarkerCanHaveItsOwnUniqueIndex(): void
     {
-        $this->artisan('model:verify-schema', ['model' => [Reading::class, ReferencedReading::class]])
+        $this->artisan('model:verify-schema', ['model' => [ReferencedReading::class]])
             ->doesntExpectOutputToContain('FAIL')
             ->assertSuccessful();
     }
