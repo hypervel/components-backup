@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Console;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException as BrickMathException;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Columns\Binary;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
@@ -18,8 +21,11 @@ use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use function array_column;
 use function array_map;
 use function in_array;
+use function is_finite;
+use function is_numeric;
 use function preg_match;
 use function sprintf;
+use function var_export;
 
 /**
  * How a columns class declares one table column, as far as the table can say.
@@ -81,13 +87,13 @@ class ColumnDeclaration
     /**
      * Get the declaration of a table column.
      *
-     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
+     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
      */
     public static function for(array $column, bool $isKey): self
     {
         $fullType = $column['type'];
         $generated = $column['generation'] !== null;
-        $type = $marker = $arguments = $choices = null;
+        $type = $marker = $arguments = $choices = $scale = $default = null;
 
         switch (self::STORED_VALUES[$column['type_name']] ?? null) {
             case 'integer':
@@ -159,15 +165,71 @@ class ColumnDeclaration
         if ($generated) {
             $markers[] = [DatabaseGenerated::class, ''];
         } elseif (! $isKey && ($column['auto_increment'] || $column['default'] !== null)) {
-            $markers[] = [DatabaseDefault::class, ''];
+            // A constant is written as the property's default, which the model sends with the insert.
+            // #[DatabaseDefault] makes the model read the column back, so it is kept for a value only
+            // the database can work out.
+            if ($column['default_literal'] !== null && ($marker === null || $marker === Decimal::class)) {
+                $default = self::phpDefault($marker === null ? $type : 'decimal', $column['default_literal'], $scale ?? 0);
+            }
+
+            if ($default === null) {
+                $markers[] = [DatabaseDefault::class, ''];
+            }
         }
 
         return new self(
             array_map(static fn (array $marker): string => '#[' . class_basename($marker[0]) . $marker[1] . ']', $markers),
-            sprintf('public %s$%s;', $type === null ? '' : ($column['nullable'] ? '?' : '') . $type . ' ', $column['name']),
+            sprintf(
+                'public %s$%s%s;',
+                $type === null ? '' : ($column['nullable'] ? '?' : '') . $type . ' ',
+                $column['name'],
+                $default === null ? '' : " = {$default}",
+            ),
             $type === null ? sprintf('%s%s: %s', $fullType, $column['nullable'] ? ', nullable' : '', $choices) : null,
             [...array_column($markers, 0), ...($type === 'CarbonImmutable' ? [CarbonImmutable::class] : [])],
         );
+    }
+
+    /**
+     * Get the PHP literal a property default is written as for a constant table default.
+     *
+     * Null means a property of that type cannot hold the default: a date, an array, a column
+     * with a cast, text that is not a value of the type, or a string with a control character.
+     *
+     * @param null|string $type bool, decimal, float, int or string; any other type holds no default
+     * @param string $literal the default's text, as the schema builder reports it in default_literal
+     */
+    public static function phpDefault(?string $type, string $literal, int $scale = 0): ?string
+    {
+        switch ($type) {
+            case 'int':
+                if ((string) (int) $literal !== $literal) {
+                    return null;
+                }
+
+                // PHP reads the digits of the lowest int as a float before it applies the minus sign.
+                return (int) $literal === PHP_INT_MIN ? 'PHP_INT_MIN' : $literal;
+            case 'bool':
+                return match ($literal) {
+                    '1', 'true' => 'true',
+                    '0', 'false' => 'false',
+                    default => null,
+                };
+            case 'float':
+                return is_numeric($literal) && is_finite((float) $literal) ? var_export((float) $literal, true) : null;
+            case 'decimal':
+                // A #[Decimal] default is written with the column's scale, as it is stored.
+                try {
+                    return "'" . BigDecimal::of($literal)->toScale($scale, RoundingMode::Unnecessary) . "'";
+                } catch (BrickMathException) {
+                    return null;
+                }
+            case 'string':
+                // A control character would be written into the source as it is, where an editor can change it.
+                return preg_match('/[\x00-\x1f\x7f]/', $literal) === 1 ? null : var_export($literal, true);
+            default:
+                return null;
+        }
     }
 
     /**

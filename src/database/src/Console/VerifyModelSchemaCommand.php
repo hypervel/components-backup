@@ -225,11 +225,12 @@ class VerifyModelSchemaCommand extends Command
                 $differences[] = "The column [{$name}] is marked #[DatabaseGenerated], but the database does not generate it.";
             }
 
-            if ($column['generation'] === null
-                && in_array($name, $map->databaseDefaults, true)
-                && ! $column['auto_increment']
-                && $column['default'] === null) {
-                $differences[] = "The column [{$name}] is marked #[DatabaseDefault], but its table column has no default.";
+            if ($column['generation'] === null && in_array($name, $map->databaseDefaults, true) && ! $column['auto_increment']) {
+                if ($column['default'] === null) {
+                    $differences[] = "The column [{$name}] is marked #[DatabaseDefault], but its table column has no default.";
+                } elseif (($default = $this->constantDefault($model, $map, $name, $column['default_literal'])) !== null) {
+                    $differences[] = "The column [{$name}] is marked #[DatabaseDefault], but its table default is a constant. Write it as the property's default, [= {$default}], so the model does not read the column back after an insert.";
+                }
             }
 
             if ($name === $map->primaryKey && $map->incrementing !== $column['auto_increment']) {
@@ -247,9 +248,41 @@ class VerifyModelSchemaCommand extends Command
     }
 
     /**
+     * Get the property default that replaces #[DatabaseDefault] on a column whose table default is a constant.
+     *
+     * Null means the marker is right: the table default is an expression, or the column cannot have
+     * a property default because of its type or because the model has an accessor for it.
+     */
+    protected function constantDefault(Model $model, ColumnMap $map, string $name, ?string $literal): ?string
+    {
+        if ($literal === null || $model->hasAttributeMutator($name)) {
+            return null;
+        }
+
+        $kind = $map->kinds[$name];
+
+        if ($kind === ColumnMap::STRING_ENUM || $kind === ColumnMap::INT_ENUM) {
+            $case = $kind === ColumnMap::STRING_ENUM || (string) (int) $literal === $literal
+                ? $map->enums[$name]::tryFrom($kind === ColumnMap::STRING_ENUM ? $literal : (int) $literal)
+                : null;
+
+            return $case === null ? null : class_basename($case) . '::' . $case->name;
+        }
+
+        return ColumnDeclaration::phpDefault(match ($kind) {
+            ColumnMap::INT => 'int',
+            ColumnMap::FLOAT => 'float',
+            ColumnMap::BOOL => 'bool',
+            ColumnMap::STRING => 'string',
+            ColumnMap::DECIMAL => 'decimal',
+            default => null,
+        }, $literal, $map->scales[$name] ?? 0);
+    }
+
+    /**
      * Say how a columns class declares a table column it leaves out.
      *
-     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
+     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
      */
     protected function howToDeclare(array $column, bool $isKey): string
     {

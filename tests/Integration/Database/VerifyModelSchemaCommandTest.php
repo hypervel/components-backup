@@ -48,6 +48,7 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             $table->double('distance');
             $table->boolean('is_charter');
             $table->integer('votes')->default(0);
+            $table->dateTime('booked_at')->useCurrent();
             // The PostgreSQL grammar writes a generated column as not null unless it is marked nullable.
             $table->integer('doubled_capacity')->storedAs('capacity * 2')->nullable();
             $table->dateTime('departed_at')->nullable();
@@ -109,7 +110,8 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
             ->expectsOutputToContain('The column [tracking_id] is declared as a string, but its table column is')
             ->expectsOutputToContain('A column that holds bytes is marked')
             ->doesntExpectOutputToContain('[manifest_digest]')
-            ->doesntExpectOutputToContain('[votes]')
+            ->expectsOutputToContain('The column [votes] is marked #[DatabaseDefault], but its table default is a constant. Write it as the property\'s default, [= 0]')
+            ->doesntExpectOutputToContain('[booked_at]')
             ->expectsOutputToContain('The key [id] auto-increments in the table, but it is marked #[PrimaryKey(incrementing: false)]')
             ->expectsOutputToContain('The table column [status] is not declared')
             ->expectsOutputToContain('The declared column [gate] is not in the table')
@@ -129,7 +131,7 @@ class VerifyModelSchemaCommandTest extends DatabaseTestCase
     public function testATableColumnThatIsNotDeclaredIsReportedWithItsDeclaration(): void
     {
         $command = $this->artisan('model:verify-schema', ['model' => [Gate::class]])
-            ->expectsOutputToContain('The table column [lane] is not declared. Declare it as: #[DatabaseDefault] public int $lane;')
+            ->expectsOutputToContain('The table column [lane] is not declared. Declare it as: public int $lane = 1;')
             ->expectsOutputToContain('The table column [seal] is not declared. The table does not say what it holds')
             ->expectsOutputToContain('The table column [gate-number] is not declared. Its name cannot be the name of a property');
 
@@ -256,8 +258,10 @@ class FlightColumns extends Columns
 
     public bool $is_charter;
 
+    public int $votes = 0;
+
     #[DatabaseDefault]
-    public int $votes;
+    public CarbonImmutable $booked_at;
 
     #[DatabaseGenerated]
     public ?int $doubled_capacity;
@@ -397,7 +401,10 @@ class MismatchedFlightColumns extends Columns
     #[Hashed]
     public string $is_charter;
 
+    #[DatabaseDefault]
     public int $votes;
+
+    public CarbonImmutable $booked_at;
 
     public ?int $doubled_capacity;
 

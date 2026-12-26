@@ -7,6 +7,7 @@ namespace Hypervel\Tests\Integration\Database;
 use Hypervel\Database\Eloquent\Columns\BinaryUuid;
 use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Query\Expression;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Filesystem\Filesystem;
 use Hypervel\Support\Facades\Schema;
@@ -42,14 +43,18 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
         Schema::create('flights', function (Blueprint $table) {
             $table->id();
             $table->string('number');
+            $table->string('status')->default("it's new");
+            // A default the database works out, which only it can supply.
+            $table->string('code')->default(new Expression("(lower('ABC'))"));
             $table->text('notes')->nullable();
             $table->integer('seats')->default(0);
-            $table->boolean('is_charter');
-            $table->double('distance');
-            $table->decimal('price', 10, 2);
+            $table->boolean('is_charter')->default(false);
+            $table->double('distance')->default(1.5);
+            $table->decimal('price', 10, 2)->default('9.5');
             $table->jsonb('crew')->nullable();
             $table->date('inspected_on')->nullable();
             $table->dateTime('departed_at')->nullable();
+            $table->dateTime('booked_at')->useCurrent();
             // The PostgreSQL grammar writes a generated column as not null unless it is marked nullable.
             $table->integer('doubled_seats')->storedAs('seats * 2')->nullable();
             $table->binary('tracking_id', length: 16, fixed: true);
@@ -83,9 +88,11 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
 
         // SQLite reports no scale for a decimal, and stores JSON as text.
         $decimalImport = $this->driver === 'sqlite' ? '' : "use Hypervel\\Database\\Eloquent\\Columns\\Decimal;\n";
+        // A constant default is the property's default, written the way the column stores it. Where the
+        // type is not decided, the default stays with the database.
         $price = $this->driver === 'sqlite'
-            ? "    // numeric: mark it #[Decimal(n)] with its number of decimal places, and type it string.\n    public \$price;"
-            : "    #[Decimal(2)]\n    public string \$price;";
+            ? "    // numeric: mark it #[Decimal(n)] with its number of decimal places, and type it string.\n    #[DatabaseDefault]\n    public \$price;"
+            : "    #[Decimal(2)]\n    public string \$price = '9.50';";
         $json = $this->driver === 'sqlite' ? 'string' : 'array';
         $binary = match ($this->driver) {
             'pgsql' => 'bytea',
@@ -128,14 +135,18 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
 
             public string \$number;
 
-            public ?string \$notes;
+            public string \$status = 'it\\'s new';
 
             #[DatabaseDefault]
-            public int \$seats;
+            public string \$code;
 
-            public bool \$is_charter;
+            public ?string \$notes;
 
-            public float \$distance;
+            public int \$seats = 0;
+
+            public bool \$is_charter = false;
+
+            public float \$distance = 1.5;
 
         {$price}
 
@@ -145,6 +156,9 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
             public ?CarbonImmutable \$inspected_on;
 
             public ?CarbonImmutable \$departed_at;
+
+            #[DatabaseDefault]
+            public CarbonImmutable \$booked_at;
 
             #[DatabaseGenerated]
             public ?int \$doubled_seats;
@@ -169,7 +183,7 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
         file_put_contents($path, strtr(file_get_contents($path), [
             $trackingId => '    #[\\' . BinaryUuid::class . "]\n    public string \$tracking_id;",
             $position => '    public ?string $position;',
-            $price => '    #[\\' . Decimal::class . "(2)]\n    public string \$price;",
+            $price => '    #[\\' . Decimal::class . "(2)]\n    public string \$price = '9.50';",
         ]));
 
         require $path;

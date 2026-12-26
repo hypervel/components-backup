@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use Hypervel\Ai\Enums\MessageStatus;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
-use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Columns\Uuid;
@@ -47,8 +46,7 @@ class ConversationMessageColumns extends Columns
 
     public ?string $approval_claim;
 
-    #[DatabaseDefault]
-    public bool $has_replay_blocks;
+    public bool $has_replay_blocks = false;
 
     #[CreatedAt]
     public ?CarbonImmutable $created_at;
