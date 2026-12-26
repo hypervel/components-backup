@@ -109,7 +109,7 @@ class RemovedMethodRule implements Rule
             ['setobservableevents', 'addobservableevents', 'removeobservableevents'],
             'Dispatch an event class from a model hook or an observer.',
         ],
-        [[Model::class], ['setallglobalscopes'], 'Register scopes with addGlobalScope().'],
+        [[Model::class], ['addglobalscopes', 'setallglobalscopes'], 'List scope classes in #[ScopedBy] or register each named scope with addGlobalScope().'],
         [[Model::class], ['toprettyjson'], 'Use toJson(JSON_PRETTY_PRINT).'],
         [[Model::class], ['getmorphs'], "Name the type and id columns where they are used, as in morphMany(Comment::class, 'commentable_type', 'commentable_id')."],
         [

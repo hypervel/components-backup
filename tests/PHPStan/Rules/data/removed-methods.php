@@ -177,4 +177,5 @@ function testSecondSpellings(User $user, Builder $posts, HasMany $relation): voi
     \Hypervel\Support\BinaryCodec::register('hex', bin2hex(...), hex2bin(...));
     $posts->incrementOrCreate(['title' => 'First'], 'votes');
     $relation->incrementOrCreate(['title' => 'First'], 'votes');
+    User::addGlobalScopes(['active' => fn (Builder $query) => $query->where('active', true)]);
 }
