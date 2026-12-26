@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\ClickHouse;
 
+use BadMethodCallException;
 use Hypervel\ClickHouse\Connection;
 use Hypervel\ClickHouse\Eloquent\Model;
 use Hypervel\ClickHouse\Query\Builder;
@@ -19,6 +20,7 @@ use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use UnitEnum;
 
 class EloquentRelationsTest extends TestCase
@@ -93,6 +95,20 @@ class EloquentRelationsTest extends TestCase
         $this->assertSame('analytics', $event->getConnectionName());
         $this->assertSame('parent', $event->parent_id);
         $this->assertSame(['api'], $event->tags);
+    }
+
+    #[TestWith(['insertRows'])]
+    #[TestWith(['insertRowsWithoutWaiting'])]
+    #[TestWith(['insertFormat'])]
+    public function testARelationDoesNotForwardAnInsertThatWouldNotLinkItsRows(string $method): void
+    {
+        $this->connection();
+        $parent = new RelationalClickHouseParent(['id' => 'parent']);
+
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage("::{$method}() does not exist: it would build or write a row that is not linked to the parent model.");
+
+        $parent->hasMany(RelatedClickHouseEvent::class, 'parent_id')->{$method}([]);
     }
 
     protected function connection(): Connection

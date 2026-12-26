@@ -302,4 +302,13 @@ class BelongsToMany extends Relation
      */
     public function forceCreate(array $attributes = [], array $joining = [], bool $touch = true): Model;
 
+    /**
+     * Create a Collection of new instances of the related models, allowing mass-assignment.
+     *
+     * @param  iterable<array-key, array<model-property-key<TRelatedModel>, mixed>>  $records
+     * @param  array<array-key, array<array-key, mixed>>  $joinings
+     * @return collection-of<int, TRelatedModel>
+     */
+    public function forceCreateMany(iterable $records, array $joinings = []);
+
 }

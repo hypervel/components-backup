@@ -1678,6 +1678,28 @@ class BelongsToMany extends Relation
         return $instance;
     }
 
+    /**
+     * Create a Collection of new instances of the related models, allowing mass-assignment.
+     *
+     * @param iterable<array-key, array<array-key, mixed>> $records
+     * @param array<array-key, array<array-key, mixed>> $joinings
+     * @return EloquentCollection<int, TRelatedModel>
+     */
+    public function forceCreateMany(iterable $records, array $joinings = []): EloquentCollection
+    {
+        $this->ensureParentHasKey();
+
+        $instances = $this->related->newCollection();
+
+        foreach ($records as $key => $record) {
+            $instances->push($this->forceCreate($record, $joinings[$key] ?? [], false));
+        }
+
+        $this->touchIfTouching();
+
+        return $instances;
+    }
+
     public function getRelationExistenceQuery(Builder $query, Builder $parentQuery, mixed $columns = ['*']): Builder
     {
         if ($parentQuery->getSourceName() === $query->getSourceName()) {

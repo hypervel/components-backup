@@ -144,11 +144,13 @@ class QueryCountTest extends TestCase
         yield 'sync without a change' => [static fn (User $user, Post $post, Comment $comment, Role $role) => $user->roles()->sync([$role->id]), 1];
         yield 'sync with a change' => [static fn (User $user) => $user->roles()->sync([]), 2];
         yield 'create through a many-to-many relation' => [static fn (User $user) => $user->roles()->create(['name' => 'editor']), 2];
+        yield 'force create two through a many-to-many relation' => [static fn (User $user) => $user->roles()->forceCreateMany([['name' => 'editor'], ['name' => 'author']]), 4];
         yield 'find or create through a many-to-many relation, created' => [static fn (User $user) => $user->roles()->firstOrCreate(['name' => 'editor']), 4];
 
         yield 'eager load one relation' => [static fn () => User::query()->with('posts')->get(), 2];
         yield 'eager load a nested relation' => [static fn () => User::query()->with('posts.comments')->get(), 3];
         yield 'count a relation' => [static fn () => User::query()->withCount('posts')->get(), 1];
+        yield 'count a relation of a loaded model' => [static fn (User $user) => $user->loadCount('posts'), 1];
         yield 'filter by a relation' => [static fn () => User::query()->whereHas('posts')->get(), 1];
         yield 'load a relation, then ask for it again' => [static fn (User $user) => $user->load('posts')->loadMissing('posts'), 1];
         yield 'pluck' => [static fn () => User::query()->pluck('name', 'id'), 1];

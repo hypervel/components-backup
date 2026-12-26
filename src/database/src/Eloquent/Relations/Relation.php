@@ -141,6 +141,10 @@ abstract class Relation implements BuilderContract
         'insertorignoreusing' => true,
         'insertreturning' => true,
         'insertusing' => true,
+        // The ClickHouse builder's inserts.
+        'insertrows' => true,
+        'insertrowswithoutwaiting' => true,
+        'insertformat' => true,
         'upsert' => true,
         'updateorinsert' => true,
         'fillforinsert' => true,

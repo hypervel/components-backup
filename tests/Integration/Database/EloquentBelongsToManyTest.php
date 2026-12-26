@@ -675,6 +675,22 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame('taylor', $post->tags()->first()->pivot->flag);
     }
 
+    public function testForceCreateManyMethod(): void
+    {
+        $post = Post::create(['title' => Str::random()]);
+
+        $tags = $post->belongsToMany(GuardedTag::class, 'posts_tags', 'post_id', 'tag_id')->forceCreateMany(
+            [['name' => 'first', 'type' => 'featured'], ['name' => 'second', 'type' => 'plain']],
+            [['flag' => 'one'], ['flag' => 'two']],
+        );
+
+        $attached = $post->tags()->orderBy('tags.id')->get();
+
+        $this->assertInstanceOf(Collection::class, $tags);
+        $this->assertSame(['featured', 'plain'], $attached->pluck('type')->all());
+        $this->assertSame(['one', 'two'], $attached->pluck('pivot.flag')->all());
+    }
+
     public function testForceCreateMethodWithoutEvents(): void
     {
         $post = Post::create(['title' => Str::random()]);

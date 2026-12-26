@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Database\DatabaseEloquentRelationTest;
 
 use BadMethodCallException;
 use Exception;
+use Hypervel\ClickHouse\Eloquent\Builder as ClickHouseBuilder;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\Attribute;
 use Hypervel\Database\Eloquent\Collection;
@@ -455,7 +456,10 @@ class DatabaseEloquentRelationTest extends TestCase
     {
         // A misspelled name would block nothing, without a word.
         foreach (array_keys(Relation::UNLINKED_WRITES) as $method) {
-            $this->assertTrue(method_exists(Builder::class, $method) || method_exists(QueryBuilder::class, $method), $method);
+            $this->assertTrue(
+                method_exists(Builder::class, $method) || method_exists(QueryBuilder::class, $method) || method_exists(ClickHouseBuilder::class, $method),
+                $method,
+            );
         }
     }
 

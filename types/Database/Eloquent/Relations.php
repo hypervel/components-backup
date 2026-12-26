@@ -93,6 +93,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('array<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->all()));
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->lazy()));
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role>', $user->roles()->createMany([['name' => 'Admin']]));
+    assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role>', $user->roles()->forceCreateMany([['name' => 'Admin']]));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->sync($roles, detaching: false));
     assertType('array{attached: array<int, mixed>, detached: array<int, mixed>, updated: array<int, mixed>}', $user->roles()->syncWithPivotValues($roles, []));

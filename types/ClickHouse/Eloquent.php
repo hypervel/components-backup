@@ -45,8 +45,9 @@ function test(Event $event, Builder $query): void
     assertType('Hypervel\ClickHouse\Query\Result<int, Hypervel\Types\ClickHouse\Eloquent\Event>', $event->children()->prewhere('tenant_id', 'one')->result());
     assertType('Hypervel\ClickHouse\Query\ResultStream<int, Hypervel\Types\ClickHouse\Eloquent\Event>', $event->children()->settings(['max_threads' => 2])->stream());
     assertType('Hypervel\ClickHouse\Mutations\MutationResult', $event->children()->deleteMutation());
-    assertType('Hypervel\ClickHouse\Query\InsertResult', $event->children()->insertRows([['id' => 'one']]));
-    assertType('string', $event->children()->insertRowsWithoutWaiting([['id' => 'one']]));
+    // REMOVED: insertRows() and insertRowsWithoutWaiting() through a relation - they would insert rows that are not linked to the parent.
+    assertType('Hypervel\ClickHouse\Query\InsertResult', Event::query()->insertRows([['id' => 'one']]));
+    assertType('string', Event::query()->insertRowsWithoutWaiting([['id' => 'one']]));
 
     assertType('Hypervel\ClickHouse\Query\Result<int, stdClass>', $query->prewhere('tenant_id', 'one')->result());
     assertType('Hypervel\ClickHouse\Query\ResultStream<int, stdClass>', $query->stream());
