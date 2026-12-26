@@ -674,23 +674,8 @@ class BelongsToMany extends Relation
         return $this->orderBy($this->qualifyPivotColumn($column), SortDirection::Descending);
     }
 
-    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
-
-    /**
-     * Get the first related model record matching the attributes or instantiate it.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function firstOrNew(array $attributes = [], Closure|array $values = []): Model
-    {
-        if (is_null($instance = $this->related->where($attributes)->first())) {
-            $instance = $this->related->newInstance(array_replace($attributes, value($values)));
-        }
-
-        return $instance;
-    }
+    // Unlike Laravel, there is no findOrNew() or firstOrNew() here: the model they make is not attached to the
+    // parent. Write firstOrCreate(), or build the model and attach it with save().
 
     /**
      * Get the first record matching the attributes. If the record is not found, create it.
@@ -733,7 +718,15 @@ class BelongsToMany extends Relation
      */
     protected function firstOrAttach(array $attributes, array $joining, bool $touch): ?Model
     {
-        if (! is_null($instance = (clone $this)->where($attributes)->first())) {
+        // The attributes are columns of the related model. This query joins the pivot table,
+        // where a column of the same name, such as an id, would make them ambiguous.
+        $qualified = [];
+
+        foreach ($attributes as $key => $value) {
+            $qualified[$this->query->qualifyColumn((string) $key)] = $value;
+        }
+
+        if (! is_null($instance = (clone $this)->where($qualified)->first())) {
             return $instance;
         }
 
@@ -855,6 +848,25 @@ class BelongsToMany extends Relation
     }
 
     /**
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    {
+        $this->withTrashed();
+
+        return tap($this->forceFirstOrCreate($attributes, $values, $joining, $touch), function ($instance) {
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it.
      *
      * @param array<array-key, mixed> $attributes
@@ -935,21 +947,7 @@ class BelongsToMany extends Relation
         });
     }
 
-    /**
-     * Create a related record matching the attributes, or increment the existing record.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $extra
-     * @return TRelatedModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
-    {
-        return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->increment($column, $step, $extra);
-            }
-        });
-    }
+    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment().
 
     /**
      * Find a related model by its primary key.

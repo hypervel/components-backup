@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Eloquent\Relations;
 
+use BadMethodCallException;
 use Closure;
 use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
@@ -38,6 +39,7 @@ use function is_string;
 use function spl_object_id;
 use function sprintf;
 use function strrpos;
+use function strtolower;
 use function substr;
 
 /**
@@ -107,6 +109,46 @@ abstract class Relation implements BuilderContract
      * The context key for the model whose relation is being built without constraints.
      */
     protected const string UNCONSTRAINED_MODEL_CONTEXT_KEY = '__database.relation.unconstrained_model';
+
+    /**
+     * The builder methods that build or write a row, in lowercase, which a relation never forwards.
+     *
+     * The related model's builder knows nothing of the parent, so a row made through it is
+     * not linked. A relation that can link the row defines the method itself.
+     *
+     * @var array<string, true>
+     */
+    public const array UNLINKED_WRITES = [
+        'make' => true,
+        'newmodelinstance' => true,
+        'create' => true,
+        'forcecreate' => true,
+        'firstornew' => true,
+        'firstorcreate' => true,
+        'forcefirstorcreate' => true,
+        'createorfirst' => true,
+        'forcecreateorfirst' => true,
+        'updateorcreate' => true,
+        'forceupdateorcreate' => true,
+        'restoreorcreate' => true,
+        'forcerestoreorcreate' => true,
+        'createorrestore' => true,
+        'forcecreateorrestore' => true,
+        'insert' => true,
+        'insertgetid' => true,
+        'insertorignore' => true,
+        'insertorignorereturning' => true,
+        'insertorignoreusing' => true,
+        'insertreturning' => true,
+        'insertusing' => true,
+        'upsert' => true,
+        'updateorinsert' => true,
+        'fillforinsert' => true,
+        'fillandinsert' => true,
+        'fillandinsertgetid' => true,
+        'fillandinsertorignore' => true,
+        'truncate' => true,
+    ];
 
     /**
      * An array to map morph names to their class names in the database.
@@ -850,6 +892,17 @@ abstract class Relation implements BuilderContract
     {
         if (static::hasMacro($method)) {
             return $this->macroCall($method, $parameters);
+        }
+
+        if (isset(self::UNLINKED_WRITES[$name = strtolower($method)])) {
+            throw new BadMethodCallException(sprintf(
+                $name === 'truncate'
+                    ? 'Method %s::%s() does not exist: truncate ignores the relation\'s constraints and empties the whole table. Use %s::query()->truncate() to empty the table, or delete() to remove the related rows.'
+                    : 'Method %s::%s() does not exist: it would build or write a row that is not linked to the parent model. Use %s::query()->%2$s() for a row without the link.',
+                static::class,
+                $method,
+                $this->related::class,
+            ));
         }
 
         return $this->forwardDecoratedCallTo($this->query, $method, $parameters);

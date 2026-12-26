@@ -203,68 +203,9 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
         $this->assertSame(1, $this->rows('replicated'));
     }
 
-    public function testIncrementOrCreateMethodIncrementsExistingRecord(): void
-    {
-        $this->seedRecord(['attr' => 'foo', 'count' => 1]);
-
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count');
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertSame(1, $result->id);
-        $this->assertEquals(2, $result->count);
-        $this->assertEquals(2, $this->fresh()->count);
-    }
-
-    public function testIncrementOrCreateMethodCreatesNewRecord(): void
-    {
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count');
-
-        $this->assertTrue($result->wasRecentlyCreated);
-        $this->assertEquals([
-            'id' => 1,
-            'attr' => 'foo',
-            'count' => 1,
-            'created_at' => '2023-01-01T00:00:00.000000Z',
-            'updated_at' => '2023-01-01T00:00:00.000000Z',
-        ], $result->toArray());
-        $this->assertEquals(1, $this->fresh()->count);
-    }
-
-    public function testIncrementOrCreateMethodIncrementParametersArePassed(): void
-    {
-        $this->seedRecord(['attr' => 'foo', 'val' => 'bar', 'count' => 1]);
-
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count', step: 2, extra: ['val' => 'baz']);
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertEquals(3, $result->count);
-        $this->assertSame('baz', $result->val);
-        $this->assertEquals(3, $this->fresh()->count);
-        $this->assertSame('baz', $this->fresh()->val);
-    }
-
-    public function testIncrementOrCreateMethodExtraParametersArePassedWhenCreating(): void
-    {
-        $result = $this->modelQuery()->incrementOrCreate(['attr' => 'foo'], 'count', step: 2, extra: ['val' => 'baz']);
-
-        $this->assertTrue($result->wasRecentlyCreated);
-        $this->assertSame('baz', $result->val);
-        $this->assertSame(1, $result->count);
-        $this->assertEquals(1, $this->fresh()->count);
-        $this->assertSame('baz', $this->fresh()->val);
-    }
-
-    public function testIncrementOrCreateMethodRetrievesRecordCreatedJustNow(): void
-    {
-        $this->seedWriter(['attr' => 'foo', 'count' => 1]);
-
-        $result = $this->modelQuery('replicated')->incrementOrCreate(['attr' => 'foo'], 'count');
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertSame(1, $result->id);
-        $this->assertEquals(2, $result->count);
-        $this->assertEquals(2, $this->fresh('replicated', onWriter: true)->count);
-    }
+    // REMOVED: testIncrementOrCreateMethodIncrementsExistingRecord, testIncrementOrCreateMethodCreatesNewRecord,
+    // testIncrementOrCreateMethodIncrementParametersArePassed, testIncrementOrCreateMethodExtraParametersArePassedWhenCreating
+    // and testIncrementOrCreateMethodRetrievesRecordCreatedJustNow - Hypervel has no incrementOrCreate().
 
     #[DataProvider('createOrFirstValues')]
     public function testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(Closure|array $values): void

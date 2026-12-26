@@ -619,21 +619,8 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
     // REMOVED: testFindOrNewMethod, testFindOrMethod, testFindOrMethodWithMany and
     // testFindOrMethodWithManyUsingCollection - Hypervel has no findOrNew() or findOr(); write find($id) ?? ...
 
-    public function testFirstOrNewMethod(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-
-        $tag = Tag::create(['name' => Str::random()]);
-
-        $post->tags()->attach(Tag::all());
-
-        $this->assertEquals($tag->id, $post->tags()->firstOrNew(['id' => $tag->id])->id);
-
-        // Unlike Laravel, a lookup attribute that is not fillable is not dropped when no row matches.
-        $this->expectException(MassAssignmentException::class);
-
-        $post->tags()->firstOrNew(['id' => 666]);
-    }
+    // REMOVED: testFirstOrNewMethod - a model made through this relation would not be attached, so it has
+    // no firstOrNew(). testUpdateOrCreateMethod covers the lookup attribute that is not fillable.
 
     // public function testFirstOrNewUnrelatedExisting()
     // {
@@ -772,35 +759,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         });
     }
 
-    public function testFirstOrNewMethodWithValues(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-        $tag = Tag::create(['name' => Str::random()]);
-        $post->tags()->attach(Tag::all());
-
-        $existing = $post->tags()->firstOrNew(
-            ['name' => $tag->name],
-            ['type' => 'featured']
-        );
-
-        $this->assertEquals($tag->id, $existing->id);
-        $this->assertNotEquals('foo', $existing->name);
-
-        $new = $post->tags()->firstOrNew(
-            ['name' => 'foo'],
-            ['type' => 'featured']
-        );
-
-        $this->assertSame('foo', $new->name);
-        $this->assertSame('featured', $new->type);
-
-        $new = $post->tags()->firstOrNew(
-            ['name' => 'foo'],
-            ['name' => 'bar']
-        );
-
-        $this->assertSame('bar', $new->name);
-    }
+    // REMOVED: testFirstOrNewMethodWithValues - this relation has no firstOrNew().
 
     public function testFirstOrCreateMethodWithValues(): void
     {
@@ -845,8 +804,10 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tags()->updateOrCreate(['id' => $tag->id], ['name' => 'wavez']);
         $this->assertSame('wavez', $tag->fresh()->name);
 
-        // REMOVED: upstream also creates a tag from ['id' => 666] and relies on the id being dropped.
-        // testUpdateOrCreateMethodCreate covers creating, and testFirstOrNewMethod the rejected lookup.
+        // Unlike Laravel, a lookup attribute that is not fillable is not dropped when no row matches.
+        $this->expectException(MassAssignmentException::class);
+
+        $post->tags()->updateOrCreate(['id' => 666], ['name' => 'wavez']);
     }
 
     public function testUpdateOrCreateUnrelatedExisting(): void
@@ -863,35 +824,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertTrue($tag->is($post->tags()->first()));
     }
 
-    public function testIncrementOrCreateMethod(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-
-        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count');
-        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count');
-
-        $this->assertTrue($tag1->is($tag2));
-        $this->assertTrue($tag1->wasRecentlyCreated);
-        $this->assertFalse($tag2->wasRecentlyCreated);
-        $this->assertEquals(2, $tag2->fresh()->count);
-        $this->assertTrue($tag1->is($post->tags()->first()));
-        $this->assertCount(1, $post->tags()->get());
-    }
-
-    public function testIncrementOrCreateMethodWithExtra(): void
-    {
-        $post = Post::create(['title' => Str::random()]);
-
-        $tag1 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count', extra: ['type' => 'featured']);
-
-        $this->assertTrue($tag1->wasRecentlyCreated);
-        $this->assertSame('featured', $tag1->fresh()->type);
-
-        $tag2 = $post->tags()->incrementOrCreate(['name' => 'wavez'], 'count', extra: ['type' => 'pinned']);
-
-        $this->assertSame('pinned', $tag2->fresh()->type);
-        $this->assertEquals(2, $tag2->fresh()->count);
-    }
+    // REMOVED: testIncrementOrCreateMethod and testIncrementOrCreateMethodWithExtra - Hypervel has no incrementOrCreate().
 
     public function testUpdateOrCreateMethodCreate(): void
     {

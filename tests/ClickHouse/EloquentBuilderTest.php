@@ -360,7 +360,6 @@ class EloquentBuilderTest extends TestCase
         yield ['firstOrCreate', [['id' => 'event']]];
         yield ['createOrFirst', [['id' => 'event']]];
         yield ['updateOrCreate', [['id' => 'event'], ['name' => 'event']]];
-        yield ['incrementOrCreate', [['id' => 'event'], 'count']];
         yield ['updateOrInsert', [['id' => 'event'], ['name' => 'event']]];
         yield ['upsert', [[['id' => 'event']], ['id']]];
         yield ['fillAndInsertGetId', [['name' => 'event']]];

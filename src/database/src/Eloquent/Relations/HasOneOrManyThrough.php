@@ -15,7 +15,6 @@ use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\ModelNotFoundException;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Query\Grammars\MySqlGrammar;
-use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Pagination\Cursor;
 use Hypervel\Pagination\LengthAwarePaginator;
 use Hypervel\Support\Arr;
@@ -25,7 +24,6 @@ use Stringable;
 use UnitEnum;
 
 use function array_merge;
-use function array_replace;
 use function count;
 use function is_array;
 use function is_null;
@@ -271,220 +269,9 @@ abstract class HasOneOrManyThrough extends Relation
         return $dictionary;
     }
 
-    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
-
-    /**
-     * Get the first related model record matching the attributes or instantiate it.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function firstOrNew(array $attributes = [], Closure|array $values = []): Model
-    {
-        if (! is_null($instance = $this->where($this->qualifyRelatedAttributes($attributes))->first())) {
-            return $instance;
-        }
-
-        return $this->related->newInstance(array_replace($attributes, value($values)));
-    }
-
-    /**
-     * Get the first record matching the attributes. If the record is not found, create it.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function firstOrCreate(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->getQuery()->ensureCanCreateOrFirst();
-
-        if (! is_null($instance = (clone $this)->where($this->qualifyRelatedAttributes($attributes))->first())) {
-            return $instance;
-        }
-
-        return $this->createOrFirst($attributes, $values);
-    }
-
-    /**
-     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->getQuery()->ensureCanCreateOrFirst();
-
-        if (! is_null($instance = (clone $this)->where($this->qualifyRelatedAttributes($attributes))->first())) {
-            return $instance;
-        }
-
-        return $this->forceCreateOrFirst($attributes, $values);
-    }
-
-    /**
-     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     *
-     * @throws UniqueConstraintViolationException
-     */
-    public function createOrFirst(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->getQuery()->ensureCanCreateOrFirst();
-
-        try {
-            return $this->getQuery()->withSavepointIfNeeded(fn () => $this->query->create(array_replace($attributes, value($values))));
-        } catch (UniqueConstraintViolationException $exception) {
-            return $this->useWritePdo()->where($this->qualifyRelatedAttributes($attributes))->first() ?? throw $exception;
-        }
-    }
-
-    /**
-     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     *
-     * @throws UniqueConstraintViolationException
-     */
-    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->getQuery()->ensureCanCreateOrFirst();
-
-        try {
-            return $this->getQuery()->withSavepointIfNeeded(fn () => $this->query->forceCreate(array_replace($attributes, value($values))));
-        } catch (UniqueConstraintViolationException $exception) {
-            return $this->useWritePdo()->where($this->qualifyRelatedAttributes($attributes))->first() ?? throw $exception;
-        }
-    }
-
-    /**
-     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function restoreOrCreate(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->withTrashed();
-
-        return tap($this->firstOrCreate($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
-            if ($instance->trashed()) {
-                $instance->restore();
-            }
-        });
-    }
-
-    /**
-     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     *
-     * @throws UniqueConstraintViolationException
-     */
-    public function createOrRestore(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->withTrashed();
-
-        return tap($this->createOrFirst($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
-            if ($instance->trashed()) {
-                $instance->restore();
-            }
-        });
-    }
-
-    /**
-     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it. Allow mass-assignment.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     *
-     * @throws UniqueConstraintViolationException
-     */
-    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = []): Model
-    {
-        $this->withTrashed();
-
-        return tap($this->forceCreateOrFirst($attributes, $values), function ($instance) {
-            if ($instance->trashed()) {
-                $instance->restore();
-            }
-        });
-    }
-
-    /**
-     * Create or update a related record matching the attributes, and fill it with values.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function updateOrCreate(array $attributes, Closure|array $values = []): Model
-    {
-        return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->fill(value($values))->save();
-            }
-        });
-    }
-
-    /**
-     * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
-     * @return TRelatedModel
-     */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model
-    {
-        return tap($this->forceFirstOrCreate($attributes, $values), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->forceFill(value($values))->save();
-            }
-        });
-    }
-
-    /**
-     * Qualify the given attribute keys with the related model's table.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @return array<string, mixed>
-     */
-    protected function qualifyRelatedAttributes(array $attributes): array
-    {
-        return (new BaseCollection($attributes))
-            ->mapWithKeys(fn (mixed $value, int|string $key): array => [$this->related->qualifyColumn((string) $key) => $value])
-            ->all();
-    }
-
-    /**
-     * Create a related record matching the attributes, or increment the existing record.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $extra
-     * @return TRelatedModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
-    {
-        return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->increment($column, $step, $extra);
-            }
-        });
-    }
+    // Unlike Laravel, there is no findOrNew(), firstOrNew(), firstOrCreate(), createOrFirst(), restoreOrCreate(),
+    // createOrRestore(), updateOrCreate() or incrementOrCreate() here: the row they make is not linked through
+    // the intermediate model. Write through the relation that owns the foreign key.
 
     // Unlike Laravel, there is no firstWhere(): write where(...)->first().
 

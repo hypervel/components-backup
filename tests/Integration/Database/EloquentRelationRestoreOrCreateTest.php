@@ -12,11 +12,11 @@ use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
-use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
 {
@@ -25,13 +25,8 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
      */
     protected function afterRefreshingDatabase(): void
     {
-        Schema::create('countries', function (Blueprint $table) {
-            $table->increments('id');
-        });
-
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
-            $table->unsignedInteger('country_id')->nullable();
         });
 
         Schema::create('posts', function (Blueprint $table) {
@@ -98,41 +93,8 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
         $this->assertFalse($restored->trashed());
     }
 
-    public function testRestoreOrCreateOnHasManyThrough(): void
-    {
-        $country = Country::create();
-        $otherUser = User::create(['country_id' => Country::create()->id]);
-        $user = User::create(['country_id' => $country->id]);
-
-        $otherUser->posts()->create(['title' => 'Other'])->delete();
-        $otherUser->posts()->create(['title' => 'Other'])->delete();
-        $post = $user->posts()->create(['title' => 'Draft']);
-        $post->delete();
-
-        $restored = $country->posts()->restoreOrCreate(['title' => 'Draft']);
-
-        $this->assertTrue($restored->is($post));
-        $this->assertFalse($post->fresh()->trashed());
-        $this->assertSame(2, Post::onlyTrashed()->where('title', 'Other')->count());
-    }
-
-    public function testCreateOrRestoreOnHasManyThrough(): void
-    {
-        $country = Country::create();
-        $otherUser = User::create(['country_id' => Country::create()->id]);
-        $user = User::create(['country_id' => $country->id]);
-
-        $otherUser->comments()->create(['body' => 'First'])->delete();
-        $otherUser->comments()->create(['body' => 'Second'])->delete();
-        $comment = $user->comments()->create(['body' => 'Draft']);
-        $comment->delete();
-
-        $restored = $country->comments()->createOrRestore(['body' => 'Draft']);
-
-        $this->assertTrue($restored->is($comment));
-        $this->assertFalse($comment->fresh()->trashed());
-        $this->assertSame(2, Comment::onlyTrashed()->count());
-    }
+    // REMOVED: testRestoreOrCreateOnHasManyThrough and testCreateOrRestoreOnHasManyThrough - a through relation
+    // cannot link the row it makes, so it has no create form.
 
     public function testRestoreOrCreateOnBelongsToMany(): void
     {
@@ -204,16 +166,13 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
             $restored[] = $role->name;
         });
 
-        $country = Country::create();
-        $user = User::create(['country_id' => $country->id]);
+        $user = User::create();
 
         Post::query()->restoreOrCreate(['title' => 'Created by the builder']);
         Post::query()->createOrRestore(['title' => 'Created by the builder again']);
         $user->posts()->restoreOrCreate(['title' => 'Created through has many']);
         $user->posts()->createOrRestore(['title' => 'Created through has many again']);
         $user->posts()->restoreOrCreate(['title' => 'Created through has many']);
-        $country->posts()->restoreOrCreate(['title' => 'Created through a through relation']);
-        $country->posts()->createOrRestore(['title' => 'Created through a through relation again']);
         $user->roles()->restoreOrCreate(['name' => 'created through belongs to many']);
         $user->roles()->createOrRestore(['name' => 'created through belongs to many again']);
 
@@ -226,62 +185,37 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
         $this->assertSame(['Trashed'], $restored);
     }
 
-    public function testForceCreateOrRestoreRestoresATrashedRowWhoseColumnsAreNotFillable(): void
+    #[TestWith(['forceCreateOrRestore'])]
+    #[TestWith(['forceRestoreOrCreate'])]
+    public function testAForceFormRestoresATrashedRowWhoseColumnsAreNotFillable(string $method): void
     {
-        $country = Country::create();
-        $user = User::create(['country_id' => $country->id]);
+        $user = User::create();
 
-        $comment = GuardedComment::query()->forceCreateOrRestore(['body' => 'Draft'], ['user_id' => $user->id]);
+        $comment = GuardedComment::query()->{$method}(['body' => 'Draft'], ['user_id' => $user->id]);
         $this->assertTrue($comment->wasRecentlyCreated);
 
         foreach ([
             GuardedComment::query(),
             $user->hasMany(GuardedComment::class, 'user_id'),
-            $country->hasManyThrough(GuardedComment::class, User::class, 'country_id', 'user_id'),
         ] as $query) {
             $comment->delete();
 
-            $restored = $query->forceCreateOrRestore(['body' => 'Draft']);
+            $restored = $query->{$method}(['body' => 'Draft']);
 
             $this->assertTrue($restored->is($comment));
             $this->assertFalse($restored->trashed());
         }
 
         $roles = $user->belongsToMany(GuardedRole::class, 'role_user', 'user_id', 'role_id', relation: 'roles');
-        $role = $roles->forceCreateOrRestore(['name' => 'admin']);
+        $role = $roles->{$method}(['name' => 'admin']);
         $roles->detach($role);
         $role->delete();
 
-        $restored = (clone $roles)->forceCreateOrRestore(['id' => $role->id], ['name' => 'admin']);
+        $restored = (clone $roles)->{$method}(['id' => $role->id], ['name' => 'admin']);
 
         $this->assertTrue($restored->is($role));
         $this->assertFalse($restored->trashed());
         $this->assertSame(1, (clone $roles)->count());
-    }
-}
-
-class Country extends Model
-{
-    public bool $timestamps = false;
-
-    /**
-     * Get the country's posts.
-     *
-     * @return HasManyThrough<Post, User, $this>
-     */
-    public function posts(): HasManyThrough
-    {
-        return $this->hasManyThrough(Post::class, User::class);
-    }
-
-    /**
-     * Get the country's comments.
-     *
-     * @return HasManyThrough<Comment, User, $this>
-     */
-    public function comments(): HasManyThrough
-    {
-        return $this->hasManyThrough(Comment::class, User::class);
     }
 }
 

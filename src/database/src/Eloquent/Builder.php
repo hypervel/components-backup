@@ -982,21 +982,7 @@ class Builder implements BuilderContract
         });
     }
 
-    /**
-     * Create a record matching the attributes, or increment the existing record.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $extra
-     * @return TModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
-    {
-        return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function ($instance) use ($column, $step, $extra) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->increment($column, $step, $extra);
-            }
-        });
-    }
+    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment(), or upsert() for one query.
 
     /**
      * Execute the query and get the first result or throw an exception.
@@ -2133,6 +2119,26 @@ class Builder implements BuilderContract
 
         return tap($this->withTrashed()->firstOrCreate($attributes, $values), function ($instance) {
             // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
+     * Get the first record matching the attributes or create it, restoring it if it was soft deleted. Allow mass-assignment.
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed>|(Closure(): array<string, mixed>) $values
+     * @return TModel
+     *
+     * @throws LogicException
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        return tap($this->withTrashed()->forceFirstOrCreate($attributes, $values), function ($instance) {
             if ($instance->trashed()) {
                 $instance->restore();
             }

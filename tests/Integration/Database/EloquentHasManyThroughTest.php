@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Database\EloquentHasManyThroughTest;
 
+use BadMethodCallException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\HasMany;
@@ -15,6 +16,7 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Schema;
 use Hypervel\Support\Str;
 use Hypervel\Tests\Integration\Database\DatabaseTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class EloquentHasManyThroughTest extends DatabaseTestCase
 {
@@ -275,297 +277,27 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $this->assertSame([$root->id], Category::whereHas($latest)->pluck('id')->all());
     }
 
-    public function testFirstOrNewOnMissingRecord(): void
-    {
-        $taylor = User::create(['name' => 'Taylor', 'slug' => 'taylor']);
-        $team = Team::create(['owner_id' => $taylor->id]);
+    // REMOVED: testFirstOrNewOnMissingRecord, testFirstOrNewAcceptsClosureValuesOnMissingRecord, testFirstOrNewWhenRecordExists,
+    // testFirstOrNewDoesNotInvokeClosureValuesWhenRecordExists, testFirstOrCreateWhenModelDoesntExist, testFirstOrCreateWhenModelExists,
+    // testFirstOrCreateWithColumnThatAlsoExistsOnIntermediateTable, testFirstOrCreateRegressionIssue, testCreateOrFirstWhenRecordDoesntExist,
+    // testCreateOrFirstWhenRecordExists, testCreateOrFirstWhenRecordExistsInTransaction, testCreateOrFirstRegressionIssue,
+    // testUpdateOrCreateAffectingWrongModelsRegression and testIncrementOrCreateIncrementsTheRelatedModel - a through relation
+    // cannot link the row it makes, so it has no firstOrNew() and no create form.
 
-        $user1 = $taylor->teamMates()->firstOrNew(
-            ['slug' => 'tony'],
-            ['name' => 'Tony', 'team_id' => $team->id],
-        );
-
-        $this->assertFalse($user1->exists);
-        $this->assertEquals($team->id, $user1->team_id);
-        $this->assertSame('tony', $user1->slug);
-        $this->assertSame('Tony', $user1->name);
-    }
-
-    public function testFirstOrNewAcceptsClosureValuesOnMissingRecord(): void
-    {
-        $taylor = User::create(['name' => 'Taylor', 'slug' => 'taylor']);
-        $team = Team::create(['owner_id' => $taylor->id]);
-        $callCount = 0;
-
-        $user = $taylor->teamMates()->firstOrNew(['slug' => 'tony'], function () use (&$callCount, $team) {
-            ++$callCount;
-
-            return ['name' => 'Tony', 'team_id' => $team->id];
-        });
-
-        $this->assertSame(1, $callCount);
-        $this->assertFalse($user->exists);
-        $this->assertEquals($team->id, $user->team_id);
-        $this->assertSame('tony', $user->slug);
-        $this->assertSame('Tony', $user->name);
-    }
-
-    public function testFirstOrNewWhenRecordExists(): void
-    {
-        $taylor = User::create(['name' => 'Taylor', 'slug' => 'taylor']);
-        $team = Team::create(['owner_id' => $taylor->id]);
-        $existingTony = $team->members()->create(['name' => 'Tony Messias', 'slug' => 'tony']);
-
-        $newTony = $taylor->teamMates()->firstOrNew(
-            ['slug' => 'tony'],
-            ['name' => 'Tony', 'team_id' => $team->id],
-        );
-
-        $this->assertTrue($newTony->exists);
-        $this->assertEquals($team->id, $newTony->team_id);
-        $this->assertSame('tony', $newTony->slug);
-        $this->assertSame('Tony Messias', $newTony->name);
-
-        $this->assertTrue($existingTony->is($newTony));
-        $this->assertSame('tony', $existingTony->refresh()->slug);
-        $this->assertSame('Tony Messias', $existingTony->name);
-    }
-
-    public function testFirstOrNewDoesNotInvokeClosureValuesWhenRecordExists(): void
-    {
-        $taylor = User::create(['name' => 'Taylor', 'slug' => 'taylor']);
-        $team = Team::create(['owner_id' => $taylor->id]);
-        $existingTony = $team->members()->create(['name' => 'Tony Messias', 'slug' => 'tony']);
-        $callCount = 0;
-
-        $user = $taylor->teamMates()->firstOrNew(['slug' => 'tony'], function () use (&$callCount) {
-            ++$callCount;
-
-            return ['name' => 'Tony'];
-        });
-
-        $this->assertSame(0, $callCount);
-        $this->assertTrue($existingTony->is($user));
-        $this->assertSame('Tony Messias', $user->name);
-    }
-
-    public function testFirstOrCreateWhenModelDoesntExist(): void
-    {
-        $owner = User::create(['name' => 'Taylor']);
-        Team::create(['owner_id' => $owner->id]);
-
-        $mate = $owner->teamMates()->firstOrCreate(['slug' => 'adam'], ['name' => 'Adam']);
-
-        $this->assertTrue($mate->wasRecentlyCreated);
-        $this->assertNull($mate->team_id);
-        $this->assertSame('Adam', $mate->name);
-        $this->assertSame('adam', $mate->slug);
-    }
-
-    public function testFirstOrCreateWhenModelExists(): void
-    {
-        $owner = User::create(['name' => 'Taylor']);
-        $team = Team::create(['owner_id' => $owner->id]);
-
-        $team->members()->create(['slug' => 'adam', 'name' => 'Adam Wathan']);
-
-        $mate = $owner->teamMates()->firstOrCreate(['slug' => 'adam'], ['name' => 'Adam']);
-
-        $this->assertFalse($mate->wasRecentlyCreated);
-        $this->assertNotNull($mate->team_id);
-        $this->assertTrue($team->is($mate->team()->getResults()));
-        $this->assertSame('Adam Wathan', $mate->name);
-        $this->assertSame('adam', $mate->slug);
-    }
-
-    public function testFirstOrCreateWithColumnThatAlsoExistsOnIntermediateTable(): void
-    {
-        $team = Team::create();
-        $user = $team->members()->create(['name' => 'Taylor', 'slug' => 'taylor']);
-        $article = Article::create(['user_id' => $user->id, 'title' => 'Hypervel', 'slug' => 'hypervel']);
-
-        $this->assertTrue($article->is($team->articles()->firstOrNew(['slug' => 'hypervel'])));
-        $this->assertTrue($article->is($team->articles()->firstOrCreate(['slug' => 'hypervel'])));
-
-        $updated = $team->articles()->updateOrCreate(['slug' => 'hypervel'], ['views' => 5]);
-
-        $this->assertTrue($article->is($updated));
-        $this->assertEquals(5, $article->fresh()->views);
-
-        $created = $team->articles()->firstOrCreate(['slug' => 'eloquent'], ['user_id' => $user->id, 'title' => 'Eloquent']);
-
-        $this->assertTrue($created->wasRecentlyCreated);
-        $this->assertSame('eloquent', $created->fresh()->slug);
-    }
-
-    public function testFirstOrCreateRegressionIssue(): void
-    {
-        $team1 = Team::create();
-        $team2 = Team::create();
-
-        $jane = $team2->members()->create(['name' => 'Jane', 'slug' => 'jane']);
-        $john = $team1->members()->create(['name' => 'John', 'slug' => 'john']);
-
-        $taylor = User::create(['name' => 'Taylor']);
-        $team1->update(['owner_id' => $taylor->id]);
-
-        $newJohn = $taylor->teamMates()->firstOrCreate(
-            ['slug' => 'john'],
-            ['name' => 'John Doe'],
-        );
-
-        $this->assertFalse($newJohn->wasRecentlyCreated);
-        $this->assertTrue($john->is($newJohn));
-        $this->assertSame('john', $newJohn->refresh()->slug);
-        $this->assertSame('John', $newJohn->name);
-
-        $this->assertSame('john', $john->refresh()->slug);
-        $this->assertSame('John', $john->name);
-        $this->assertSame('jane', $jane->refresh()->slug);
-        $this->assertSame('Jane', $jane->name);
-    }
-
-    public function testCreateOrFirstWhenRecordDoesntExist(): void
-    {
-        $team = Team::create();
-        $tony = $team->members()->create(['name' => 'Tony']);
-
-        $article = $team->articles()->createOrFirst(
-            ['title' => 'Laravel Forever'],
-            ['user_id' => $tony->id],
-        );
-
-        $this->assertTrue($article->wasRecentlyCreated);
-        $this->assertSame('Laravel Forever', $article->title);
-        $this->assertTrue($tony->is($article->user()->getResults()));
-    }
-
-    public function testCreateOrFirstWhenRecordExists(): void
-    {
-        $team = Team::create();
-        $taylor = $team->members()->create(['name' => 'Taylor']);
-        $tony = $team->members()->create(['name' => 'Tony']);
-
-        $existingArticle = $taylor->articles()->create([
-            'title' => 'Laravel Forever',
-        ]);
-
-        $newArticle = $team->articles()->createOrFirst(
-            ['title' => 'Laravel Forever'],
-            ['user_id' => $tony->id],
-        );
-
-        $this->assertFalse($newArticle->wasRecentlyCreated);
-        $this->assertSame('Laravel Forever', $newArticle->title);
-        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
-        $this->assertTrue($existingArticle->is($newArticle));
-    }
-
-    public function testCreateOrFirstWhenRecordExistsInTransaction(): void
-    {
-        $team = Team::create();
-        $taylor = $team->members()->create(['name' => 'Taylor']);
-        $tony = $team->members()->create(['name' => 'Tony']);
-
-        $existingArticle = $taylor->articles()->create([
-            'title' => 'Laravel Forever',
-        ]);
-
-        $newArticle = DB::transaction(fn () => $team->articles()->createOrFirst(
-            ['title' => 'Laravel Forever'],
-            ['user_id' => $tony->id],
-        ));
-
-        $this->assertFalse($newArticle->wasRecentlyCreated);
-        $this->assertSame('Laravel Forever', $newArticle->title);
-        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
-        $this->assertTrue($existingArticle->is($newArticle));
-    }
-
-    public function testCreateOrFirstRegressionIssue(): void
-    {
-        $team1 = Team::create();
-
-        $taylor = $team1->members()->create(['name' => 'Taylor']);
-        $tony = $team1->members()->create(['name' => 'Tony']);
-
-        $existingTonyArticle = $tony->articles()->create(['title' => 'The New createOrFirst Method']);
-        $existingTaylorArticle = $taylor->articles()->create(['title' => 'Laravel Forever']);
-
-        $newArticle = $team1->articles()->createOrFirst(
-            ['title' => 'Laravel Forever'],
-            ['user_id' => $tony->id],
-        );
-
-        $this->assertFalse($newArticle->wasRecentlyCreated);
-        $this->assertTrue($existingTaylorArticle->is($newArticle));
-        $this->assertSame('Laravel Forever', $newArticle->refresh()->title);
-        $this->assertTrue($taylor->is($newArticle->user()->getResults()));
-
-        $this->assertSame('Laravel Forever', $existingTaylorArticle->refresh()->title);
-        $this->assertSame('The New createOrFirst Method', $existingTonyArticle->refresh()->title);
-        $this->assertTrue($tony->is($existingTonyArticle->user()->getResults()));
-    }
-
-    public function testUpdateOrCreateAffectingWrongModelsRegression(): void
-    {
-        // On Laravel 10.21.0, a bug was introduced that would update the wrong model when using `updateOrCreate()`,
-        // because the UPDATE statement would target a model based on the ID from the parent instead of the actual
-        // conditions that the `updateOrCreate()` targeted. This test replicates the case that causes this bug.
-
-        $team1 = Team::create();
-        $team2 = Team::create();
-
-        // Jane's ID should be the same as the $team1's ID for the bug to occur.
-        $jane = User::create(['name' => 'Jane', 'slug' => 'jane-slug', 'team_id' => $team2->id]);
-        $john = User::create(['name' => 'John', 'slug' => 'john-slug', 'team_id' => $team1->id]);
-
-        $taylor = User::create(['name' => 'Taylor']);
-        $team1->update(['owner_id' => $taylor->id]);
-
-        $this->assertSame(2, $john->id);
-        $this->assertSame(1, $jane->id);
-
-        $this->assertSame(2, $john->refresh()->id);
-        $this->assertSame(1, $jane->refresh()->id);
-
-        $this->assertSame('john-slug', $john->slug);
-        $this->assertSame('jane-slug', $jane->slug);
-
-        $this->assertSame('john-slug', $john->refresh()->slug);
-        $this->assertSame('jane-slug', $jane->refresh()->slug);
-
-        // The `updateOrCreate` method would first try to find a matching attached record with a query like:
-        // `->where($attributes)->first()`, which should return `John` of ID 2 in our case. However, it'd
-        // return the incorrect ID of 1, which caused it to update Jane's record instead of John's.
-
-        $taylor->teamMates()->updateOrCreate([
-            'name' => 'John',
-        ], [
-            'slug' => 'john-doe',
-        ]);
-
-        // Expect $john's slug to be updated to john-doe instead of john-slug.
-        $this->assertSame('john-doe', $john->fresh()->slug);
-        // $jane should not be updated, because it belongs to a different user altogether.
-        $this->assertSame('jane-slug', $jane->fresh()->slug);
-    }
-
-    public function testIncrementOrCreateIncrementsTheRelatedModel(): void
+    #[TestWith(['firstOrNew'])]
+    #[TestWith(['firstOrCreate'])]
+    #[TestWith(['createOrFirst'])]
+    #[TestWith(['updateOrCreate'])]
+    #[TestWith(['forceFirstOrCreate'])]
+    #[TestWith(['restoreOrCreate'])]
+    public function testAThroughRelationHasNoCreateForms(string $method): void
     {
         $team = Team::create();
 
-        $jane = User::create(['name' => 'Jane']);
-        $john = User::create(['name' => 'John', 'team_id' => $team->id]);
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage("HasManyThrough::{$method}() does not exist: it would build or write a row that is not linked to the parent model.");
 
-        $johnsArticle = Article::create(['user_id' => $john->id, 'title' => 'foo']);
-        $janesArticle = Article::create(['user_id' => $jane->id, 'title' => 'bar']);
-
-        $article = $team->articles()->incrementOrCreate(['title' => 'foo'], 'views');
-
-        $this->assertTrue($article->is($johnsArticle));
-        $this->assertEquals(1, $johnsArticle->fresh()->views);
-        $this->assertEquals(0, $janesArticle->fresh()->views);
+        $team->articles()->{$method}(['title' => 'foo']);
     }
 
     public function testCanReplicateModelLoadedThroughHasManyThrough(): void

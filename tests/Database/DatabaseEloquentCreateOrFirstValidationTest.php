@@ -42,8 +42,6 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
             'hasMany' => $parent->hasMany($related, 'parent_id'),
             'morphOne' => $parent->morphOne($related, 'parent_type', 'parent_id'),
             'morphMany' => $parent->morphMany($related, 'parent_type', 'parent_id'),
-            'hasOneThrough' => $parent->hasOneThrough($related, CreationValidationParent::class, 'parent_id', 'through_id'),
-            'hasManyThrough' => $parent->hasManyThrough($related, CreationValidationParent::class, 'parent_id', 'through_id'),
             'belongsToMany' => $parent->belongsToMany($related, 'parent_related', 'parent_id', 'related_id', relation: 'related'),
             'morphToMany' => $parent->morphToMany($related, 'parent_type', 'parent_related', 'parent_id', 'related_id', relation: 'related'),
         };
@@ -61,7 +59,8 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
      */
     public static function creationHelpers(): iterable
     {
-        foreach (['direct', 'hasOne', 'hasMany', 'morphOne', 'morphMany', 'hasOneThrough', 'hasManyThrough', 'belongsToMany', 'morphToMany'] as $relation) {
+        // REMOVED: the hasOneThrough and hasManyThrough cases - a through relation has no create form.
+        foreach (['direct', 'hasOne', 'hasMany', 'morphOne', 'morphMany', 'belongsToMany', 'morphToMany'] as $relation) {
             foreach (['firstOrCreate', 'createOrFirst', 'updateOrCreate', 'forceFirstOrCreate', 'forceCreateOrFirst', 'forceUpdateOrCreate'] as $method) {
                 yield $relation . ' ' . $method => [$relation, $method];
             }

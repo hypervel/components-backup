@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database\DatabaseEloquentRelationTest;
 
+use BadMethodCallException;
 use Exception;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Casts\Attribute;
@@ -11,6 +12,7 @@ use Hypervel\Database\Eloquent\Collection;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasOne;
 use Hypervel\Database\Eloquent\Relations\Relation;
+use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Database\SQLiteConnection;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection as BaseCollection;
@@ -20,8 +22,10 @@ use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 
+use function array_keys;
 use function array_map;
 use function count;
+use function method_exists;
 use function range;
 
 class DatabaseEloquentRelationTest extends TestCase
@@ -402,6 +406,57 @@ class DatabaseEloquentRelationTest extends TestCase
 
         $result = $relation->foo();
         $this->assertSame('foo', $result);
+    }
+
+    #[TestWith(['create'])]
+    #[TestWith(['make'])]
+    #[TestWith(['newModelInstance'])]
+    #[TestWith(['firstOrNew'])]
+    #[TestWith(['forceRestoreOrCreate'])]
+    #[TestWith(['upsert'])]
+    #[TestWith(['INSERT'])]
+    public function testAWriteTheRelationDoesNotDefineIsNotForwardedToTheBuilder(string $method): void
+    {
+        $model = new ResetModelStub;
+        $relation = new RelationStub((new Builder($this->newConnection()->query()))->setModel($model), $model);
+
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage(
+            RelationStub::class . "::{$method}() does not exist: it would build or write a row that is not linked to the parent model. "
+            . 'Use ' . ResetModelStub::class . "::query()->{$method}() for a row without the link."
+        );
+
+        $relation->{$method}([]);
+    }
+
+    public function testTruncateIsNotForwardedToTheBuilder(): void
+    {
+        $model = new ResetModelStub;
+        $relation = new RelationStub((new Builder($this->newConnection()->query()))->setModel($model), $model);
+
+        $this->expectException(BadMethodCallException::class);
+        $this->expectExceptionMessage("truncate ignores the relation's constraints and empties the whole table.");
+
+        $relation->truncate(); // @phpstan-ignore hypervel.unlinkedRelationWrite (the rejection is what the test checks)
+    }
+
+    public function testAMacroNamedLikeAnUnlinkedWriteStillRuns(): void
+    {
+        Relation::macro('create', fn () => 'linked');
+
+        $model = new ResetModelStub;
+        $relation = new RelationStub((new Builder($this->newConnection()->query()))->setModel($model), $model);
+
+        // @phpstan-ignore hypervel.unlinkedRelationWrite (a macro of that name is registered, which the rule cannot see)
+        $this->assertSame('linked', $relation->create());
+    }
+
+    public function testEveryUnlinkedWriteNamesAMethodABuilderHas(): void
+    {
+        // A misspelled name would block nothing, without a word.
+        foreach (array_keys(Relation::UNLINKED_WRITES) as $method) {
+            $this->assertTrue(method_exists(Builder::class, $method) || method_exists(QueryBuilder::class, $method), $method);
+        }
     }
 
     public function testIsRelationIgnoresAttribute(): void

@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Integration\Database\Sqlite\EloquentCreateOrFirstReadWr
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
-use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Filesystem\Filesystem;
 use Hypervel\Support\Facades\DB;
@@ -79,27 +78,8 @@ class EloquentCreateOrFirstReadWriteTest extends SqliteTestCase
         $this->refreshSchema('collision_write');
     }
 
-    public function testHasManyThroughCollisionFallbackReadsTheWriter(): void
-    {
-        DB::connection('collision_write')->table('read_write_through')->insert([
-            'id' => 10,
-            'source_id' => 1,
-        ]);
-        DB::connection('collision_write')->table('read_write_children')->insert([
-            'id' => 100,
-            'through_id' => 10,
-            'name' => 'winner',
-        ]);
-
-        $source = new ReadWriteSource;
-        $source->id = 1;
-        $source->exists = true;
-
-        $result = $source->children()->createOrFirst(['name' => 'winner']);
-
-        $this->assertSame(100, $result->id);
-        $this->assertFalse($result->wasRecentlyCreated);
-    }
+    // REMOVED: testHasManyThroughCollisionFallbackReadsTheWriter - a through relation has no createOrFirst().
+    // DatabaseEloquentHasManyCreateOrFirstTest covers the fallback on a relation that links its rows.
 
     public function testBelongsToManyCollisionFallbackReadsTheWriter(): void
     {
@@ -131,19 +111,6 @@ class EloquentCreateOrFirstReadWriteTest extends SqliteTestCase
 
         $schema->dropIfExists('read_write_pivot');
         $schema->dropIfExists('read_write_related');
-        $schema->dropIfExists('read_write_children');
-        $schema->dropIfExists('read_write_through');
-
-        $schema->create('read_write_through', function (Blueprint $table): void {
-            $table->integer('id')->primary();
-            $table->integer('source_id');
-        });
-
-        $schema->create('read_write_children', function (Blueprint $table): void {
-            $table->integer('id')->primary();
-            $table->integer('through_id')->nullable();
-            $table->string('name')->unique();
-        });
 
         $schema->create('read_write_related', function (Blueprint $table): void {
             $table->integer('id')->primary();
@@ -167,19 +134,6 @@ class ReadWriteSource extends Model
     public bool $timestamps = false;
 
     /**
-     * Get the children through the intermediate table.
-     */
-    public function children(): HasManyThrough
-    {
-        return $this->hasManyThrough(
-            ReadWriteChild::class,
-            ReadWriteThrough::class,
-            'source_id',
-            'through_id',
-        );
-    }
-
-    /**
      * Get the related models.
      */
     public function related(): BelongsToMany
@@ -191,26 +145,6 @@ class ReadWriteSource extends Model
             'related_id',
         );
     }
-}
-
-class ReadWriteThrough extends Model
-{
-    protected UnitEnum|string|null $connection = 'collision_split';
-
-    protected ?string $table = 'read_write_through';
-
-    public bool $timestamps = false;
-}
-
-class ReadWriteChild extends Model
-{
-    protected UnitEnum|string|null $connection = 'collision_split';
-
-    protected ?string $table = 'read_write_children';
-
-    protected array $guarded = [];
-
-    public bool $timestamps = false;
 }
 
 class ReadWriteRelated extends Model
