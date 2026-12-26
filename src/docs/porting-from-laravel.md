@@ -978,6 +978,8 @@ Replace `chaperone` with [`inverse`](/docs/{{version}}/eloquent-relationships#au
 
 A model passed in place of its key must be saved first. `associate`, `attach`, `detach`, `sync`, `toggle`, `updateExistingPivot`, `whereBelongsTo`, `whereAttachedTo` and `whereMorphedTo` throw for a model that has no key, and the pivot methods throw for `null` or a boolean in a list of IDs. Replace `associate(null)` with `dissociate()`.
 
+For a `morphTo` relationship, replace `whereBelongsTo($post, 'commentable')` with [`whereMorphedTo('commentable', $post)`](/docs/{{version}}/eloquent-relationships#querying-morph-to-relationships). Hypervel rejects direct aggregates such as `withCount('commentable')`. To count a parent's related models, [specify the relationships for each parent type](/docs/{{version}}/eloquent-relationships#counting-related-models-on-morph-to-relationships).
+
 The query builder's `delete` takes no ID, since a `null` ID would delete every row: replace `DB::table('users')->delete($id)` with `where('id', $id)->delete()`. Replace a factory's `set('name', $value)` with `state(['name' => $value])`.
 
 A model that uses `BroadcastsEvents` sets its [broadcast queue options](/docs/{{version}}/broadcasting#customizing-the-model-broadcasting-queue) with methods. Replace the `$broadcastConnection`, `$broadcastQueue` and `$broadcastAfterCommit` properties, which throw when the model boots, and the `BroadcastsEventsAfterCommit` trait with the `broadcastConnection`, `broadcastQueue` and `broadcastAfterCommit` methods.

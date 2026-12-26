@@ -375,6 +375,8 @@ By default, Hypervel will determine the relationship associated with the given m
 $posts = Post::whereBelongsTo($user, 'author')->get();
 ```
 
+For a `morphTo` relationship, use [`whereMorphedTo`](#querying-morph-to-relationships) to match both the parent's type and its key, since a post and a video may have the same ID.
+
 <a name="date-relationship-keys"></a>
 #### Date Relationship Keys
 
@@ -1979,7 +1981,9 @@ $posts = Post::select(['title', 'body'])
 <a name="counting-related-models-on-morph-to-relationships"></a>
 ### Counting Related Models on Morph To Relationships
 
-If you would like to eager load a "morph to" relationship, as well as related model counts for the various entities that may be returned by that relationship, you may utilize the `with` method in combination with the `morphTo` relationship's `morphWithCount` method.
+The parent of a `morphTo` relationship may come from a different table for each type. Passing the name of the `morphTo` relationship to `withCount`, `loadCount`, or another aggregate method throws an `InvalidArgumentException`.
+
+To count a parent's related models, use `morphWithCount` when eager loading the parent. You may specify which relationships to count for each parent type.
 
 In this example, let's assume that `Photo` and `Post` models may create `ActivityFeed` models. We will assume the `ActivityFeed` model defines a "morph to" relationship named `parentable` that allows us to retrieve the parent `Photo` or `Post` model for a given `ActivityFeed` instance. Additionally, let's assume that `Photo` models "have many" `Tag` models and `Post` models "have many" `Comment` models.
 
