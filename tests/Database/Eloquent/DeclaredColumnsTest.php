@@ -551,7 +551,7 @@ class DeclaredColumnsTest extends TestCase
         $this->assertFalse((new KeylessPivot)->hasPrimaryKey());
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('No primary key defined on model.');
+        $this->expectExceptionMessage('The [' . KeylessModel::class . '] model has no primary key.');
 
         $model->getQualifiedKeyName();
     }

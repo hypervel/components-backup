@@ -33,6 +33,7 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Scope;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Tests\TestCase;
+use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -206,9 +207,17 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model->name = 'Taylor';
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('No primary key defined on model.');
+        $this->expectExceptionMessage('The [' . ModelWithoutPrimaryKey::class . '] model has no primary key.');
 
         $model->{$operation}();
+    }
+
+    public function testAKeylessModelCannotSupplyALookupKey(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The [' . ModelWithoutPrimaryKey::class . '] model has no primary key.');
+
+        ModelWithTableAndTimestampsDisabled::query()->whereKey(new ModelWithoutPrimaryKey);
     }
 
     public function testKeylessModelsCanSupplyTheirOwnSaveKeys(): void

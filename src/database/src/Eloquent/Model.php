@@ -2251,7 +2251,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $this->mergeAttributesFromCachedCasts();
 
         if ($this->primaryKey === null) {
-            throw new LogicException('No primary key defined on model.');
+            throw new LogicException(sprintf('The [%s] model has no primary key.', static::class));
         }
 
         $this->ensureStored(__FUNCTION__);
@@ -3199,7 +3199,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function getKeyName(): string
     {
-        return $this->primaryKey ?? throw new LogicException('No primary key defined on model.');
+        return $this->primaryKey ?? throw new LogicException(sprintf('The [%s] model has no primary key.', static::class));
     }
 
     /**
@@ -3334,7 +3334,12 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public function getKeyForLookup(): mixed
     {
         return $this->getKeyForDatabase()
-            ?? throw new InvalidArgumentException(sprintf('The [%s] model has no key, so it cannot be used to look up a model. Save it first.', static::class));
+            ?? throw new InvalidArgumentException(sprintf(
+                $this->primaryKey === null
+                    ? 'The [%s] model has no primary key.'
+                    : 'The [%s] model has no key, so it cannot be used to look up a model. Save it first.',
+                static::class,
+            ));
     }
 
     /**
