@@ -11,6 +11,7 @@ use Hypervel\Database\Eloquent\Factories\Factory;
  */
 class {{ factory }}Factory extends Factory
 {
+{{ modelProperty }}
     /**
      * Define the model's default state.
      *

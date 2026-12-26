@@ -20,7 +20,6 @@ use function preg_last_error_msg;
 use function preg_quote;
 use function preg_replace;
 use function str_replace;
-use function str_starts_with;
 use function trim;
 use function vsprintf;
 
@@ -97,15 +96,8 @@ class PolicyMakeCommand extends GeneratorCommand
      */
     protected function replaceModel(string $stub, string $model): string
     {
-        $model = str_replace('/', '\\', $model);
-
-        if (str_starts_with($model, '\\')) {
-            $namespacedModel = trim($model, '\\');
-        } else {
-            $namespacedModel = $this->qualifyModel($model);
-        }
-
-        $model = class_basename(trim($model, '\\'));
+        $namespacedModel = $this->qualifyModel($model);
+        $model = class_basename($namespacedModel);
 
         $dummyUser = class_basename($this->userProviderModel());
 

@@ -292,9 +292,11 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
      */
     protected function qualifyModel(string $model): string
     {
-        $model = ltrim($model, '\/');
-
         $model = str_replace('/', '\\', $model);
+
+        if (str_starts_with($model, '\\')) {
+            return trim($model, '\\');
+        }
 
         $rootNamespace = $this->rootNamespace();
 

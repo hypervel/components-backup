@@ -6,7 +6,6 @@ namespace Hypervel\Database\Console\Factories;
 
 use Hypervel\Console\GeneratorCommand;
 use Hypervel\Support\Str;
-use Hypervel\Support\Stringable;
 
 use function array_keys;
 use function array_values;
@@ -15,7 +14,6 @@ use function file_exists;
 use function is_dir;
 use function str_ends_with;
 use function str_replace;
-use function substr;
 use function trim;
 
 class FactoryMakeCommand extends GeneratorCommand
@@ -42,7 +40,7 @@ class FactoryMakeCommand extends GeneratorCommand
      */
     protected function getStub(): string
     {
-        // The shipped stub names the model by its fully-qualified name in the PHPDoc. Importing it
+        // The shipped stub names the model by its fully-qualified name. Importing it
         // would collide with the base Factory class or the generated factory for some model names.
         return $this->resolveStubPath('/stubs/factory.stub');
     }
@@ -58,28 +56,34 @@ class FactoryMakeCommand extends GeneratorCommand
     }
 
     /**
+     * Qualify the factory class, keeping a bare Factory as the model name.
+     */
+    protected function qualifyClass(string $name): string
+    {
+        if (! str_ends_with($name, 'Factory') || class_basename($name) === 'Factory') {
+            $name .= 'Factory';
+        }
+
+        return parent::qualifyClass($name);
+    }
+
+    /**
      * Build the class with the given name.
      */
     protected function buildClass(string $name): string
     {
-        $factory = class_basename(Str::ucfirst(str_replace('Factory', '', $name)));
-
-        $namespaceModel = $this->option('model')
-            ? $this->qualifyModel($this->option('model'))
-            : $this->qualifyModel($this->guessModelName($name));
+        $factory = Str::chopEnd(class_basename($name), 'Factory');
+        $modelOption = $this->option('model');
+        $namespaceModel = $modelOption ? $this->qualifyModel($modelOption) : $this->guessModelName($name);
 
         $model = class_basename($namespaceModel);
 
-        $factoryNamespace = ($module = $this->localModule())
-            ? $module->namespace() . 'Database\Factories\\'
-            : 'Database\Factories\\';
-
-        $namespace = $this->getNamespace(
-            Str::replaceFirst($this->rootNamespace(), $factoryNamespace, $this->qualifyClass($this->getNameInput()))
-        );
+        $factoryNamespace = $this->localModule()?->namespace() . 'Database\Factories\\';
+        $namespace = $this->getNamespace($factoryNamespace . Str::chopStart($name, $this->rootNamespace()));
 
         $replace = [
             '{{ factoryNamespace }}' => $namespace,
+            "{{ modelProperty }}\n" => $modelOption ? "    protected ?string \$model = \\{$namespaceModel}::class;\n\n" : '',
             'NamespacedDummyModel' => $namespaceModel,
             '{{ namespacedModel }}' => $namespaceModel,
             '{{namespacedModel}}' => $namespaceModel,
@@ -102,7 +106,7 @@ class FactoryMakeCommand extends GeneratorCommand
      */
     protected function getPath(string $name): string
     {
-        $name = (new Stringable($name))->replaceFirst($this->rootNamespace(), '')->finish('Factory')->value();
+        $name = Str::chopStart($name, $this->rootNamespace());
 
         return $this->databasePath('factories/' . str_replace('\\', '/', $name) . '.php');
     }
@@ -112,11 +116,7 @@ class FactoryMakeCommand extends GeneratorCommand
      */
     protected function guessModelName(string $name): string
     {
-        if (str_ends_with($name, 'Factory')) {
-            $name = substr($name, 0, -7);
-        }
-
-        $modelName = $this->qualifyModel(Str::after($name, $this->rootNamespace()));
+        $modelName = $this->qualifyModel(Str::chopEnd(Str::chopStart($name, $this->rootNamespace()), 'Factory'));
 
         if (class_exists($modelName)) {
             return $modelName;
