@@ -1139,7 +1139,7 @@ class Builder implements BuilderContract
             return $this->getAfterScopes($builder, $columns);
         }
 
-        $rows = $builder->query->getForModels($columns);
+        $rows = $builder->query->getForModels($builder->columnsForModels($columns));
         $batch = $rows === [] ? null : $builder->model->newArrayBatch($rows, $builder->query->getConnection()->getWritableName());
 
         if ($batch === null) {
@@ -1216,6 +1216,8 @@ class Builder implements BuilderContract
      */
     public function getModels(array|string $columns = ['*']): array
     {
+        $columns = $this->columnsForModels($columns);
+
         if ($this->query::class === QueryBuilder::class && $this->canHydrateArrayRows()) {
             return $this->hydrate($this->query->getForModels($columns))->all();
         }
@@ -1231,6 +1233,24 @@ class Builder implements BuilderContract
             || ($this->pendingAttributes !== [] && ! self::usesDefaultModelCreation())
             ? $this->model->hydrate($items)
             : $this->hydrate($items))->all();
+    }
+
+    /**
+     * Get the columns to select for rows that become models.
+     *
+     * @template TColumns of array<array-key, Expression|string>|Expression|string
+     *
+     * @param TColumns $columns
+     * @return list<string>|TColumns
+     */
+    protected function columnsForModels(Expression|array|string $columns): Expression|array|string
+    {
+        // Unlike Laravel, a joined query that names no columns selects the model's table. With every
+        // table selected, a joined column replaces the model's column of the same name, its key
+        // included, and a save then writes another row.
+        return $this->query->joins && $this->query->columns === null && ($columns === ['*'] || $columns === '*')
+            ? [$this->query->getDefaultSelectColumn()]
+            : $columns;
     }
 
     /**
@@ -1487,8 +1507,14 @@ class Builder implements BuilderContract
         // Scopes can replace the model when adding query-time casts.
         $instance = $builder->newModelInstance();
         $direct = null;
+        $query = $builder->query;
 
-        return $builder->query->cursor()->map(function ($record) use ($instance, &$direct) {
+        // The base cursor() selects every table, and takes no columns. A copy keeps this builder as it was.
+        if (($columns = $builder->columnsForModels(['*'])) !== ['*']) {
+            $query = (clone $query)->select($columns);
+        }
+
+        return $query->cursor()->map(function ($record) use ($instance, &$direct) {
             $model = $instance->newFromBuilder($record);
 
             // Callbacks can change between rows.

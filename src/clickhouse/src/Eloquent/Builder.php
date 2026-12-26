@@ -50,7 +50,7 @@ class Builder extends BaseBuilder
     public function result(Expression|array|string $columns = ['*']): Result
     {
         $builder = $this->applyScopes();
-        $result = $builder->getQuery()->result($columns);
+        $result = $builder->getQuery()->result($builder->columnsForModels($columns));
         $models = $builder->hydrate($result->rows()->all())->all();
 
         if ($models !== []) {
@@ -73,7 +73,7 @@ class Builder extends BaseBuilder
     public function stream(Expression|array|string $columns = ['*']): ResultStream
     {
         $builder = $this->applyScopes();
-        $source = $builder->getQuery()->stream($columns);
+        $source = $builder->getQuery()->stream($builder->columnsForModels($columns));
         $instance = $builder->newModelInstance();
         $stream = $source->mapRows(static fn (stdClass $row) => $instance->newFromBuilder($row));
 
