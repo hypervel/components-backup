@@ -13,7 +13,7 @@ use Hypervel\Tenancy\Models\Tenant;
 use InvalidArgumentException;
 
 use function func_num_args;
-use function in_array;
+use function strtolower;
 
 /**
  * Restrict tenant-root writes to lifecycle-owned model persistence.
@@ -24,20 +24,20 @@ use function in_array;
 class TenantRootBuilder extends Builder
 {
     /**
-     * Query-builder mutations reached through Eloquent's forwarding boundary.
+     * Query-builder mutations reached through Eloquent's forwarding boundary, in lowercase.
      *
-     * @var list<string>
+     * @var array<string, true>
      */
     private const array FORWARDED_QUERY_MUTATIONS = [
-        'insert',
-        'insertOrIgnore',
-        'insertOrIgnoreReturning',
-        'insertReturning',
-        'insertGetId',
-        'insertUsing',
-        'insertOrIgnoreUsing',
-        'updateOrInsert',
-        'truncate',
+        'insert' => true,
+        'insertorignore' => true,
+        'insertorignorereturning' => true,
+        'insertreturning' => true,
+        'insertgetid' => true,
+        'insertusing' => true,
+        'insertorignoreusing' => true,
+        'updateorinsert' => true,
+        'truncate' => true,
     ];
 
     /**
@@ -99,21 +99,6 @@ class TenantRootBuilder extends Builder
         $this->tenantForWrite('upsert');
 
         return parent::upsert($values, $uniqueBy, $update);
-    }
-
-    /**
-     * Increment or create a tenant root.
-     */
-    public function incrementOrCreate(
-        array $attributes,
-        string $column,
-        float|int $default = 1,
-        float|int $step = 1,
-        array $extra = [],
-    ): Model {
-        $this->tenantForWrite('incrementOrCreate');
-
-        return parent::incrementOrCreate($attributes, $column, $default, $step, $extra);
     }
 
     /**
@@ -208,7 +193,7 @@ class TenantRootBuilder extends Builder
      */
     public function __call(string $method, array $parameters): mixed
     {
-        if (in_array($method, self::FORWARDED_QUERY_MUTATIONS, true)) {
+        if (isset(self::FORWARDED_QUERY_MUTATIONS[strtolower($method)])) {
             $this->tenantForWrite($method);
         }
 

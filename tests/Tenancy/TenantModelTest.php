@@ -487,6 +487,19 @@ class TenantModelTest extends TestCase
             ->touch();
     }
 
+    #[TestWith(['truncate'])]
+    #[TestWith(['TRUNCATE'])]
+    public function testTenantRootRejectsAForwardedBulkWriteInAnyLetterCase(string $method): void
+    {
+        $this->tenant('acme');
+
+        // PHP matches a method name in any letter case, so the forwarded call would still reach the query.
+        $this->expectException(TenantLifecycleException::class);
+        $this->expectExceptionMessage("bulk operation [{$method}]");
+
+        Tenant::query()->{$method}();
+    }
+
     /**
      * Assert the instance-persistence allowance is exact to one builder.
      */

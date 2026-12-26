@@ -18,6 +18,7 @@ use ReflectionMethod;
 use function array_diff;
 use function array_filter;
 use function array_intersect;
+use function array_keys;
 use function array_map;
 use function array_unique;
 use function array_values;
@@ -72,10 +73,10 @@ cursor cursorPaginate decrement decrementEach delete
 each eachById ensureOneRelationArgument eagerLoadRelations ensureCanCreateOrFirst fillAndInsert fillAndInsertGetId fillAndInsertOrIgnore fillForInsert
 find findMany findManyOrFail findOrFail first
 firstOrCreate firstOrFail firstOrNew flushState forceCreate forceCreateOrFirst forceCreateOrRestore forceDelete
-forceFirstOrCreate forceUpdateOrCreate
+forceFirstOrCreate forceRestoreOrCreate forceUpdateOrCreate
 fromQuery get getEagerLoads getForArrayReader getGlobalMacro getLimit getModel getModels
 getOffset getQuery getRelation getSourceName hasGlobalMacro hasNamedScope
-hydrate increment incrementEach incrementOrCreate latest lazy lazyById lazyByIdDesc
+hydrate increment incrementEach latest lazy lazyById lazyByIdDesc
 make mergeConstraintsFrom modelKeys newModelInstance newQuery normalizeFindIds oldest onlyTrashed onClone
 orWhere orWhereAttachedTo orWhereBelongsTo orWhereDoesntHave orWhereDoesntHaveMorph
 orWhereHas orWhereHasMorph orWhereKey orWhereKeyNot orWhereMorphedTo orWhereNot orWhereNotMorphedTo
@@ -171,8 +172,8 @@ METHODS;
         'forceCreateOrFirst',
         'forceCreateOrRestore',
         'forceFirstOrCreate',
+        'forceRestoreOrCreate',
         'forceUpdateOrCreate',
-        'incrementOrCreate',
         'restore',
         'restoreOrCreate',
         'updateOrCreate',
@@ -242,8 +243,10 @@ METHODS;
 
         $this->assertNotFalse($constant);
 
-        $forwardedMutations = $constant->getValue();
+        // The constant holds lowercase names, since a forwarded call matches in any letter case.
+        $forwardedMutations = array_keys($constant->getValue());
         sort($forwardedMutations);
+        $queryOnlyMutations = array_map(strtolower(...), $queryOnlyMutations);
         sort($queryOnlyMutations);
 
         $this->assertSame(
