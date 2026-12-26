@@ -209,10 +209,10 @@ class Permission extends Model implements PermissionContract
             $query = static::query();
 
             if (static::isSoftDeletable()) {
-                return $query->createOrRestore($attributes);
+                return $query->forceCreateOrRestore($attributes);
             }
 
-            return $query->createOrFirst($attributes);
+            return $query->forceCreateOrFirst($attributes);
         }
 
         return $permission;
