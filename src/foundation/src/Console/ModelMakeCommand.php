@@ -9,13 +9,13 @@ use Hypervel\Console\GeneratorCommand;
 use Hypervel\Contracts\Filesystem\FileNotFoundException;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
-use Hypervel\Support\Stringable;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_filter;
 use function array_keys;
 use function array_values;
+use function escapeshellarg;
 use function file_exists;
 use function Hypervel\Prompts\confirm;
 use function Hypervel\Prompts\multiselect;
@@ -61,6 +61,8 @@ class ModelMakeCommand extends GeneratorCommand
      */
     public function handle(): bool|int
     {
+        // Writing the file can create Models/ and change the default namespace.
+        $model = $this->qualifyClass($this->getNameInput());
         $created = parent::handle() !== false;
 
         if (! $created && ! $this->option('force')) {
@@ -80,7 +82,7 @@ class ModelMakeCommand extends GeneratorCommand
         }
 
         if ($this->option('factory')) {
-            $this->createFactory();
+            $this->createFactory($model);
         }
 
         if ($this->option('migration')) {
@@ -88,25 +90,25 @@ class ModelMakeCommand extends GeneratorCommand
         }
 
         if ($this->option('seed')) {
-            $this->createSeeder();
+            $this->createSeeder($model);
         }
 
         if ($this->option('controller') || $this->option('resource') || $this->option('api')) {
-            $this->createController();
+            $this->createController($model);
         } elseif ($this->option('requests')) {
-            $this->createFormRequests();
+            $this->createFormRequests($model);
         }
 
         if ($this->option('policy')) {
-            $this->createPolicy();
+            $this->createPolicy($model);
         }
 
         // A columns class written before the table exists could only guess, so the model names one and waits for it.
         if ($created) {
             $this->components->info(sprintf(
-                'Next: migrate the [%s] table, then run [make:columns %s] to write the model\'s columns class from it.',
+                'Migrate the [%s] table, then run [php artisan make:columns %s] to generate the columns class.',
                 $this->tableName(),
-                $this->qualifyClass($this->getNameInput()),
+                escapeshellarg($model),
             ));
         }
 
@@ -116,14 +118,22 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Create a model factory for the model.
      */
-    protected function createFactory(): void
+    protected function createFactory(string $model): void
     {
-        $factory = Str::studly($this->argument('name'));
-
         $this->call('make:factory', [
-            'name' => "{$factory}Factory",
-            '--model' => $this->qualifyClass($this->getNameInput()),
+            'name' => $this->rootNamespace() . $this->factoryName($model),
+            '--model' => '\\' . $model,
         ]);
+    }
+
+    /**
+     * Get the factory name relative to the application's or module's factory namespace.
+     */
+    protected function factoryName(string $model): string
+    {
+        $root = $this->rootNamespace();
+
+        return Str::chopStart($model, [$root . 'Models\\', $root]) . 'Factory';
     }
 
     /**
@@ -142,9 +152,9 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Create a seeder file for the model.
      */
-    protected function createSeeder(): void
+    protected function createSeeder(string $model): void
     {
-        $seeder = Str::studly(class_basename($this->argument('name')));
+        $seeder = Str::studly(class_basename($model));
 
         $this->call('make:seeder', [
             'name' => "{$seeder}Seeder",
@@ -154,15 +164,13 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Create a controller for the model.
      */
-    protected function createController(): void
+    protected function createController(string $model): void
     {
-        $controller = Str::studly(class_basename($this->argument('name')));
-
-        $modelName = $this->qualifyClass($this->getNameInput());
+        $controller = Str::studly(class_basename($model));
 
         $this->call('make:controller', array_filter([
             'name' => "{$controller}Controller",
-            '--model' => $this->option('resource') || $this->option('api') ? $modelName : null,
+            '--model' => $this->option('resource') || $this->option('api') ? '\\' . $model : null,
             '--api' => $this->option('api'),
             '--requests' => $this->option('requests') || $this->option('all'),
             '--test' => $this->option('test') || $this->option('phpunit'),
@@ -172,9 +180,9 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Create the form requests for the model.
      */
-    protected function createFormRequests(): void
+    protected function createFormRequests(string $model): void
     {
-        $request = Str::studly(class_basename($this->argument('name')));
+        $request = Str::studly(class_basename($model));
 
         $this->call('make:request', [
             'name' => "Store{$request}Request",
@@ -188,13 +196,13 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Create a policy file for the model.
      */
-    protected function createPolicy(): void
+    protected function createPolicy(string $model): void
     {
-        $policy = Str::studly(class_basename($this->argument('name')));
+        $policy = Str::studly(class_basename($model));
 
         $this->call('make:policy', [
             'name' => "{$policy}Policy",
-            '--model' => $this->qualifyClass($this->getNameInput()),
+            '--model' => '\\' . $model,
         ]);
     }
 
@@ -239,7 +247,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function buildClass(string $name): string
     {
-        $replace = $this->buildFactoryReplacements() + ['{{ table }}' => $this->tableName()];
+        $replace = $this->buildFactoryReplacements($name) + ['{{ table }}' => $this->tableName()];
 
         return str_replace(
             array_keys($replace),
@@ -253,16 +261,12 @@ class ModelMakeCommand extends GeneratorCommand
      *
      * @return array<string, string>
      */
-    protected function buildFactoryReplacements(): array
+    protected function buildFactoryReplacements(string $model): array
     {
         $replacements = [];
 
         if ($this->option('factory') || $this->option('all')) {
-            $modelPath = (new Stringable($this->argument('name')))->studly()->replace('/', '\\')->toString();
-
-            $factoryClass = ($module = $this->localModule())
-                ? $module->namespace() . 'Database\Factories\\' . $modelPath . 'Factory'
-                : 'Database\Factories\\' . $modelPath . 'Factory';
+            $factoryClass = $this->localModule()?->namespace() . 'Database\Factories\\' . $this->factoryName($model);
 
             $replacements["{{ factory }}\n"] = '#[UseFactory(' . class_basename($factoryClass) . "::class)]\n";
             $replacements['{{ factoryImport }}'] = "use {$factoryClass};\nuse Hypervel\\Database\\Eloquent\\Attributes\\UseFactory;";

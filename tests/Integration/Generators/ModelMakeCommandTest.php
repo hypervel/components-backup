@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Generators;
 
-use Hypervel\Filesystem\Filesystem;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Tests\Foundation\Modules\Concerns\CreatesTemporaryModules;
 
@@ -37,7 +36,7 @@ class ModelMakeCommandTest extends TestCase
     public function testItCanGenerateModelFile(): void
     {
         $this->artisan('make:model', ['name' => 'Foo'])
-            ->expectsOutputToContain('make:columns App\Models\Foo')
+            ->expectsOutputToContain("php artisan make:columns 'App\\Models\\Foo'")
             ->assertExitCode(0);
 
         $this->assertFileContains([
@@ -206,6 +205,17 @@ class ModelMakeCommandTest extends TestCase
         $this->assertFilenameNotExists('database/seeders/Foo/BarSeeder.php');
     }
 
+    public function testQualifiedModelNameUsesTheSameFactoryAsItsShortName(): void
+    {
+        $this->artisan('make:model', ['name' => 'App\Models\Foo', '--factory' => true])
+            ->assertExitCode(0);
+
+        $this->assertFileContains(['use Database\Factories\FooFactory;'], 'app/Models/Foo.php');
+        $this->assertFileContains([
+            'protected ?string $model = \App\Models\Foo::class;',
+        ], 'database/factories/FooFactory.php');
+    }
+
     public function testItGeneratesModelWithUseFactoryAttributeWhenUsingAllOption(): void
     {
         $this->artisan('make:model', ['name' => 'Foo', '--all' => true])
@@ -353,7 +363,19 @@ class ModelMakeCommandTest extends TestCase
         $this->assertFileExists($categoryPath);
         $this->assertStringContainsString('namespace Modules\Shop;', file_get_contents($categoryPath));
 
-        (new Filesystem)->ensureDirectoryExists($module->sourcePath('Models'));
+        $this->artisan('make:model', [
+            'name' => 'Models/Factory.php',
+            '--module' => $module->name,
+            '--factory' => true,
+            '--policy' => true,
+        ])->expectsOutputToContain("php artisan make:columns 'Modules\\Shop\\Models\\Factory'")
+            ->assertExitCode(0);
+
+        $this->assertStringContainsString('use Modules\Shop\Database\Factories\FactoryFactory;', file_get_contents($module->sourcePath('Models/Factory.php')));
+        $this->assertStringContainsString('use Modules\Shop\Models\Factory;', file_get_contents($module->sourcePath('Policies/FactoryPolicy.php')));
+        $factory = file_get_contents($module->path('database/factories/FactoryFactory.php'));
+        $this->assertStringContainsString('class FactoryFactory extends Factory', $factory);
+        $this->assertStringContainsString('protected ?string $model = \Modules\Shop\Models\Factory::class;', $factory);
 
         $this->artisan('make:model', [
             'name' => 'Post',
