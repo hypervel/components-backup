@@ -52,9 +52,9 @@ class BelongsTo extends Relation
     protected string $foreignKey;
 
     /**
-     * The associated key on the parent model.
+     * The associated key on the parent model. A MorphTo may only know it once the target type is known.
      */
-    protected ?string $ownerKey;
+    protected string $ownerKey;
 
     /**
      * The name of the relationship.
@@ -69,7 +69,10 @@ class BelongsTo extends Relation
      */
     public function __construct(Builder $query, Model $child, string $foreignKey, ?string $ownerKey, string $relationName)
     {
-        $this->ownerKey = $ownerKey;
+        if ($ownerKey !== null) {
+            $this->ownerKey = $ownerKey;
+        }
+
         $this->relationName = $relationName;
         $this->foreignKey = $foreignKey;
 
@@ -100,7 +103,6 @@ class BelongsTo extends Relation
             // or has many relationships, we need to actually query on the primary key
             // of the related models matching on the foreign key that's on a parent.
             $key = $this->getQualifiedOwnerKeyName();
-            // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
             $foreignKey = $this->prepareOwnerKey($this->related, $this->ownerKey, $this->getForeignKeyFrom($this->child));
 
             $this->addKeyConstraint($this->query, $key, $foreignKey);
@@ -114,10 +116,8 @@ class BelongsTo extends Relation
         // our eagerly loading query so it returns the proper models from execution.
         $key = $this->getQualifiedOwnerKeyName();
 
-        // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
         $whereIn = $this->whereInMethod($this->related, $this->ownerKey);
 
-        // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
         $this->whereInEager($whereIn, $key, $this->related->prepareKeysForQuery($this->ownerKey, $this->getEagerModelKeys($models)));
     }
 
@@ -170,10 +170,8 @@ class BelongsTo extends Relation
 
         sort($keys);
         $this->whereInEager(
-            // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
             $this->whereInMethod($this->related, $this->ownerKey),
             $this->getQualifiedOwnerKeyName(),
-            // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
             $this->related->prepareKeysForQuery($this->ownerKey, $keys)
         );
 
@@ -330,7 +328,6 @@ class BelongsTo extends Relation
      */
     public function associate(Model $model): Model
     {
-        // @phpstan-ignore argument.type (MorphTo supplies its own associate() for an unknown target.)
         $ownerKey = $model->getRequiredIdentifier($this->ownerKey);
 
         if ($ownerKey instanceof DateTimeInterface) {
@@ -375,7 +372,6 @@ class BelongsTo extends Relation
         return $query->select($columns)->whereColumn(
             $parentQuery->qualifyColumn($this->getQualifiedForeignKeyName()),
             '=',
-            // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
             $query->qualifyColumn($this->ownerKey)
         );
     }
@@ -443,7 +439,7 @@ class BelongsTo extends Relation
      */
     public function getOwnerKeyName(): ?string
     {
-        return $this->ownerKey;
+        return $this->ownerKey ?? null;
     }
 
     /**
@@ -451,7 +447,6 @@ class BelongsTo extends Relation
      */
     public function getQualifiedOwnerKeyName(): string
     {
-        // @phpstan-ignore argument.type (only a morph-to relation loaded before its target type is known has no owner key, and it never reaches this)
         return $this->related->qualifyColumn($this->ownerKey);
     }
 
@@ -460,7 +455,6 @@ class BelongsTo extends Relation
      */
     protected function getRelatedKeyFrom(Model $model): mixed
     {
-        // @phpstan-ignore argument.type (MorphTo matches its results by type when the owner key is unknown.)
         return $model->getIdentifier($this->ownerKey);
     }
 

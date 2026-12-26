@@ -37,11 +37,6 @@ class MorphTo extends BelongsTo
     protected string $morphType;
 
     /**
-     * The associated key on the parent model.
-     */
-    protected ?string $ownerKey;
-
-    /**
      * Indicates if the owner key was taken from the loaded target's type instead of being declared.
      */
     protected bool $ownerKeyInferred = false;
@@ -406,7 +401,7 @@ class MorphTo extends BelongsTo
      */
     public function getDeclaredOwnerKeyName(): ?string
     {
-        return $this->ownerKeyInferred ? null : $this->ownerKey;
+        return $this->ownerKeyInferred ? null : $this->getOwnerKeyName();
     }
 
     /**
@@ -560,16 +555,6 @@ class MorphTo extends BelongsTo
         }
 
         return $query;
-    }
-
-    #[Override]
-    public function getQualifiedOwnerKeyName(): string
-    {
-        if (is_null($this->ownerKey)) {
-            return '';
-        }
-
-        return parent::getQualifiedOwnerKeyName();
     }
 
     /**

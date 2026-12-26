@@ -1759,6 +1759,17 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame('select * from "model_far_related_stubs" where exists (select * from "model_parent_stubs" inner join "user_role" on "model_parent_stubs"."id" = "user_role"."self_id" where ("model_far_related_stubs"."id" = "user_role"."related_id") and ("model_parent_stubs"."id" in (3, 4)))', $builder->toSql());
     }
 
+    public function testWhereBelongsToRejectsMorphTo(): void
+    {
+        $related = new ModelCloseRelatedStub;
+        $related->id = 1;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whereMorphedTo()');
+
+        ModelParentStub::query()->whereBelongsTo($related, 'morph');
+    }
+
     public function testRelationshipFiltersRejectAModelWithoutItsKey(): void
     {
         $model = new ModelParentStub;
@@ -1793,6 +1804,14 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder = $model->withCount('foo');
 
         $this->assertSame('select "model_parent_stubs".*, (select count(*) from "model_close_related_stubs" where "model_parent_stubs"."foo_id" = "model_close_related_stubs"."id") as "foo_count" from "model_parent_stubs"', $builder->toSql());
+    }
+
+    public function testWithCountRejectsMorphToEvenWithAnExplicitOwnerKey(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('morphWithOwnerKey');
+
+        ModelParentStub::query()->withCount('morphWithOwnerKey');
     }
 
     public function testWithCountAndSelect(): void

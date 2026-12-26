@@ -578,6 +578,10 @@ trait QueriesRelationships
             throw RelationNotFoundException::make($this->model, $relationshipName, BelongsTo::class);
         }
 
+        if ($relationship instanceof MorphTo) {
+            throw new InvalidArgumentException("Use whereMorphedTo() for [{$relationshipName}] to match both the type and the key.");
+        }
+
         $this->whereIn(
             $this->qualifyColumn($relationship->getQualifiedForeignKeyName()),
             $this->getOwnerKeys($relatedCollection, $relationship->getOwnerKeyName()),
@@ -677,6 +681,13 @@ trait QueriesRelationships
             }
 
             $relation = $this->getRelationWithoutConstraints($name);
+
+            if ($relation instanceof MorphTo) {
+                throw new InvalidArgumentException(
+                    "Cannot aggregate the MorphTo relationship [{$name}] directly because its target table depends on the type. "
+                    . "To aggregate each target's own relationships, use morphWithCount() on the relation or loadMorphAggregate() on the model."
+                );
+            }
 
             if ($function) {
                 if ($this->getQuery()->getGrammar()->isExpression($column)) {
