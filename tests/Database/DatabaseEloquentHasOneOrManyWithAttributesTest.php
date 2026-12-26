@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database;
 
+use Carbon\CarbonImmutable;
 use Hypervel\Database\Capsule\Manager as DB;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\Fillable;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Tests\TestCase;
@@ -313,6 +320,29 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $this->assertTrue($relatedModel->fresh()->is_admin);
     }
 
+    #[TestWith(['make', false])]
+    #[TestWith(['create', false])]
+    #[TestWith(['forceCreate', false])]
+    #[TestWith(['firstOrNew', false])]
+    #[TestWith(['make', true])]
+    #[TestWith(['create', true])]
+    #[TestWith(['forceCreate', true])]
+    #[TestWith(['firstOrNew', true])]
+    public function testAPendingAttributeReplacesAColumnDefaultAndGivesWayToTheCaller(string $method, bool $polymorphic): void
+    {
+        $this->createTable();
+        $parent = new RelatedWithAttributesModel;
+        $parent->id = 123;
+        $relation = $polymorphic
+            ? $parent->morphMany(RelatedWithDefaultModel::class, 'relatable_type', 'relatable_id')
+            : $parent->hasMany(RelatedWithDefaultModel::class, 'parent_id');
+        $relation->withAttributes(['is_admin' => true]);
+
+        // The model holds its column default from the moment it is built, which is not a value the caller passed.
+        $this->assertTrue((clone $relation)->{$method}()->is_admin);
+        $this->assertFalse((clone $relation)->{$method}(['is_admin' => false])->is_admin);
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testForceCreateSetsRelationKeysBeforePendingAttributeMutators(bool $polymorphic): void
@@ -360,6 +390,35 @@ class RelatedWithAttributesModel extends Model
     protected array $casts = [
         'is_admin' => 'boolean',
     ];
+}
+
+#[UseColumns(RelatedWithDefaultColumns::class)]
+class RelatedWithDefaultModel extends Model
+{
+    protected ?string $table = 'related_with_attributes_models';
+}
+
+class RelatedWithDefaultColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public ?int $parent_id;
+
+    public ?string $relatable_type;
+
+    public ?int $relatable_id;
+
+    #[Fillable]
+    public bool $is_admin = false;
+
+    public ?string $parent_reference;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
 }
 
 class RelatedWithParentAttributesModel extends RelatedWithAttributesModel

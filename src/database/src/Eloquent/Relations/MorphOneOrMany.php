@@ -6,10 +6,9 @@ namespace Hypervel\Database\Eloquent\Relations;
 
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
+use Override;
 
 use function array_first;
-use function array_key_exists;
-use function array_replace;
 use function is_array;
 
 /**
@@ -67,42 +66,10 @@ abstract class MorphOneOrMany extends HasOneOrMany
         $this->getRelationQuery()->where($this->morphType, $this->morphClass);
     }
 
-    /**
-     * Create a new instance of the related model. Allow mass-assignment.
-     *
-     * @return TRelatedModel
-     */
-    public function forceCreate(array $attributes = []): Model
+    #[Override]
+    protected function foreignAttributesForCreate(): array
     {
-        // Pending-attribute mutators may read the relationship keys.
-        $attributes = [
-            $this->getForeignKeyName() => $this->getRequiredParentKey(),
-            $this->getMorphType() => $this->morphClass,
-        ] + array_replace($this->getQuery()->pendingAttributes, $attributes);
-
-        return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
-    }
-
-    /**
-     * Set the foreign ID and type for creating a related model.
-     *
-     * @param TRelatedModel $model
-     */
-    protected function setForeignAttributesForCreate(Model $model): void
-    {
-        $model->{$this->getForeignKeyName()} = $this->getRequiredParentKey();
-
-        $model->{$this->getMorphType()} = $this->morphClass;
-
-        foreach ($this->getQuery()->pendingAttributes as $key => $value) {
-            $attributes ??= $model->getAttributes();
-
-            if (! array_key_exists($key, $attributes)) {
-                $model->setAttribute($key, $value);
-            }
-        }
-
-        $this->applyInverseRelationToModel($model);
+        return parent::foreignAttributesForCreate() + [$this->getMorphType() => $this->morphClass];
     }
 
     /**

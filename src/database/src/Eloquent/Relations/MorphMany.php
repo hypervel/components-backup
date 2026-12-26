@@ -60,11 +60,4 @@ class MorphMany extends MorphOneOrMany
     {
         return $this->matchMany($models, $results, $relation);
     }
-
-    public function forceCreate(array $attributes = []): Model
-    {
-        $attributes[$this->getMorphType()] = $this->morphClass;
-
-        return parent::forceCreate($attributes);
-    }
 }

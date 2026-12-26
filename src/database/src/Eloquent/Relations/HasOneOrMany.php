@@ -66,9 +66,8 @@ abstract class HasOneOrMany extends Relation
      */
     public function make(array $attributes = []): Model
     {
-        return tap($this->related->newInstance($attributes), function ($instance) {
-            $this->setForeignAttributesForCreate($instance);
-            $this->applyInverseRelationToModel($instance);
+        return tap($this->related->newInstance($attributes), function ($instance) use ($attributes) {
+            $this->setForeignAttributesForCreate($instance, $attributes);
         });
     }
 
@@ -247,9 +246,11 @@ abstract class HasOneOrMany extends Relation
     public function firstOrNew(array $attributes = [], Closure|array $values = []): Model
     {
         if (is_null($instance = $this->where($attributes)->first())) {
-            $instance = $this->related->newInstance(array_replace($attributes, value($values)));
+            $attributes = array_replace($attributes, value($values));
 
-            $this->setForeignAttributesForCreate($instance);
+            $instance = $this->related->newInstance($attributes);
+
+            $this->setForeignAttributesForCreate($instance, $attributes);
         }
 
         return $instance;
@@ -351,6 +352,24 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
+     * Get the first record matching the attributes, including trashed records, and restore it. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TRelatedModel
+     */
+    public function forceRestoreOrCreate(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->withTrashed();
+
+        return tap($this->forceFirstOrCreate($attributes, $values), function ($instance) {
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it.
      *
      * @param array<array-key, mixed> $attributes
@@ -423,21 +442,7 @@ abstract class HasOneOrMany extends Relation
         });
     }
 
-    /**
-     * Create a related record matching the attributes, or increment the existing record.
-     *
-     * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed> $extra
-     * @return TRelatedModel
-     */
-    public function incrementOrCreate(array $attributes, string $column, float|int $default = 1, float|int $step = 1, array $extra = []): Model
-    {
-        return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->increment($column, $step, $extra);
-            }
-        });
-    }
+    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment(), or upsert() for one query.
 
     /**
      * Insert new records or update the existing ones.
@@ -503,12 +508,10 @@ abstract class HasOneOrMany extends Relation
      */
     public function create(array $attributes = []): Model
     {
-        return tap($this->related->newInstance($attributes), function ($instance) {
-            $this->setForeignAttributesForCreate($instance);
+        return tap($this->related->newInstance($attributes), function ($instance) use ($attributes) {
+            $this->setForeignAttributesForCreate($instance, $attributes);
 
             $instance->save();
-
-            $this->applyInverseRelationToModel($instance);
         });
     }
 
@@ -520,11 +523,11 @@ abstract class HasOneOrMany extends Relation
      */
     public function forceCreate(array $attributes = []): Model
     {
-        // Pending-attribute mutators may read the relationship key.
-        $attributes = [$this->getForeignKeyName() => $this->getRequiredParentKey()]
-            + array_replace($this->getQuery()->pendingAttributes, $attributes);
+        return tap($this->related->newInstance()->forceFill($attributes), function ($instance) use ($attributes) {
+            $this->setForeignAttributesForCreate($instance, $attributes);
 
-        return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
+            $instance->save();
+        });
     }
 
     /**
@@ -566,19 +569,38 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
-     * Set the foreign ID for creating a related model.
+     * Get the attributes that link a new related model to the parent.
+     *
+     * @return array<string, mixed>
+     */
+    protected function foreignAttributesForCreate(): array
+    {
+        return [$this->getForeignKeyName() => $this->getRequiredParentKey()];
+    }
+
+    /**
+     * Set the linking attributes and the query's pending attributes on a related model.
      *
      * @param TRelatedModel $model
+     * @param null|array<array-key, mixed> $provided the attributes the caller passed, or null for a model the caller built
      */
-    protected function setForeignAttributesForCreate(Model $model): void
+    protected function setForeignAttributesForCreate(Model $model, ?array $provided = null): void
     {
-        $model->setAttribute($this->getForeignKeyName(), $this->getRequiredParentKey());
+        $foreign = $this->foreignAttributesForCreate();
 
-        foreach ($this->getQuery()->pendingAttributes as $key => $value) {
-            $attributes ??= $model->getAttributes();
+        foreach ($foreign as $key => $value) {
+            $model->setAttribute($key, $value);
+        }
 
-            if (! array_key_exists($key, $attributes)) {
-                $model->setAttribute($key, $value);
+        if (($pending = $this->getQuery()->pendingAttributes) !== []) {
+            // A pending attribute gives way to what the caller passed, never to a column default,
+            // which the model holds from the moment it is built.
+            $provided = $foreign + ($provided ?? $model->getAttributes());
+
+            foreach ($pending as $key => $value) {
+                if (! array_key_exists($key, $provided)) {
+                    $model->setAttribute($key, $value);
+                }
             }
         }
 
