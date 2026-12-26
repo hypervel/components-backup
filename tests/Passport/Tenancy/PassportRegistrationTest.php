@@ -93,7 +93,7 @@ class PassportRegistrationTest extends PassportTestCase
     protected function defineEnvironment(Application $app): void
     {
         parent::defineEnvironment($app);
-        Passport::inheritGrantAttributes(['custom_attribute']);
+        Passport::inheritGrantAttributes(['consent_id']);
         Passport::authenticateAccessTokensUsing(static fn (): bool => true);
         $app->make(Dispatcher::class)->listen(AuthorizationUserResolved::class, static function (AuthorizationUserResolved $event): void {
             $event->attributes['custom_attribute'] = 'saved';
@@ -137,7 +137,7 @@ class PassportRegistrationTest extends PassportTestCase
         }
 
         if (! $passportPresent) {
-            $this->assertSame(['custom_attribute'], Passport::inheritedGrantAttributes());
+            $this->assertSame(['consent_id'], Passport::inheritedGrantAttributes());
 
             return;
         }
@@ -178,7 +178,7 @@ class PassportRegistrationTest extends PassportTestCase
         if ($customSettings) {
             $this->assertInstanceOf(ApplicationPassportSettings::class, $this->app->make(ServerSettingsResolver::class));
         }
-        $this->assertSame(['tenant_id', 'custom_attribute'], Passport::inheritedGrantAttributes());
+        $this->assertSame(['tenant_id', 'consent_id'], Passport::inheritedGrantAttributes());
         $this->assertFalse(Passport::tenancyIntegration()->allowsAccessToken((new TenantToken)->forceFill(['tenant_id' => $tenant->id]), false));
         $other = $this->tenant('other');
         $otherToken = $this->app->make(TenancyManager::class)->forTenant($other, function (): TenantToken {

@@ -13,8 +13,10 @@ use Hypervel\Passport\Contracts\OAuthenticatable;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
+use function array_key_exists;
 use function array_keys;
 use function array_values;
 use function is_array;
@@ -24,6 +26,7 @@ use function is_string;
 use function json_decode;
 use function json_encode;
 use function rtrim;
+use function sprintf;
 use function str_starts_with;
 use function strlen;
 use function strtr;
@@ -273,14 +276,37 @@ class ClientRepository
      *
      * @param string[] $redirectUris
      * @param array<string, mixed> $attributes
+     *
+     * @throws InvalidArgumentException
      */
     public function createStatelessAuthorizationCodeGrantClient(string $name, array $redirectUris, array $attributes = []): string
     {
+        $redirectUris = array_values($redirectUris);
+
+        if ($attributes !== []) {
+            $client = Passport::client();
+            $columns = $client::columnMap()->kinds;
+            $fixed = $this->publicClientAttributes('', $name, $redirectUris, false);
+
+            foreach ($attributes as $attribute => $value) {
+                if (! isset($columns[$attribute])) {
+                    throw new InvalidArgumentException(sprintf('The stateless client attribute [%s] is not a column of [%s].', $attribute, $client::class));
+                }
+
+                if ($attribute === 'id' || array_key_exists($attribute, $fixed)) {
+                    throw new InvalidArgumentException(sprintf('The stateless client attribute [%s] is set by Passport.', $attribute));
+                }
+            }
+
+            // The identifier carries JSON, so the client is filled with what comes back: a value its column cannot take fails here.
+            $client->forceFill(json_decode(json_encode($attributes, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR));
+        }
+
         $payload = $this->encrypter()->encryptString(json_encode([
             'typ' => 'passport_client',
             'jti' => Str::random(40),
             'name' => $name,
-            'redirect_uris' => array_values($redirectUris),
+            'redirect_uris' => $redirectUris,
             'attributes' => $attributes,
             'iat' => Date::now()->getTimestamp(),
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -333,8 +359,18 @@ class ClientRepository
         // The registration is stored on first approval, which is when it gets its key.
         unset($client->id, $attributes['id']);
 
-        return $client->forceFill([
-            ...$attributes,
+        return $client->forceFill([...$attributes, ...$this->publicClientAttributes($key, $name, $redirectUris, $revoked)]);
+    }
+
+    /**
+     * Get the values every public registration has, whatever attributes it was given.
+     *
+     * @param string[] $redirectUris
+     * @return array<string, mixed>
+     */
+    private function publicClientAttributes(string $key, string $name, array $redirectUris, bool $revoked): array
+    {
+        return [
             'registration_id' => $key,
             'name' => $name,
             'redirect_uris' => $redirectUris,
@@ -346,7 +382,7 @@ class ClientRepository
             'provider' => null,
             'secret' => null,
             'revoked' => $revoked,
-        ]);
+        ];
     }
 
     /**

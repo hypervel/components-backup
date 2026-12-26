@@ -21,6 +21,8 @@ use Hypervel\Support\Once;
 use Hypervel\Support\Str;
 use Hypervel\Testbench\Concerns\WithHypervelMigrations;
 use Hypervel\Tests\Passport\Fixtures\UserFactory;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 
 use function base64_decode;
@@ -391,7 +393,7 @@ class StatelessClientTest extends PassportTestCase
         $this->assertDatabaseCount('oauth_auth_codes', 0);
     }
 
-    public function testAttributesAreOnlyStoredForDeclaredColumns(): void
+    public function testAttributesOfDeclaredColumnsAreStoredWithTheClient(): void
     {
         Passport::useClientModel(StatelessClientTestLogoClient::class);
         Schema::table('oauth_clients', function (Blueprint $table) {
@@ -399,12 +401,7 @@ class StatelessClientTest extends PassportTestCase
         });
 
         $clientId = $this->clients()->createStatelessAuthorizationCodeGrantClient('Example', [self::REDIRECT], [
-            'id' => 'not-the-key',
             'logo_uri' => 'https://client.example.com/logo.png',
-            'unknown' => 'value',
-            'secret' => 'secret',
-            'revoked' => true,
-            'grant_types' => ['client_credentials'],
         ]);
 
         $this->authorize($clientId, UserFactory::new()->create());
@@ -412,9 +409,43 @@ class StatelessClientTest extends PassportTestCase
         $client = Passport::client()->newQuery()->sole();
         $this->assertTrue(Str::isUuid($client->getKey()));
         $this->assertSame('https://client.example.com/logo.png', $client->logo_uri);
-        $this->assertNull($client->secret);
-        $this->assertFalse($client->revoked);
-        $this->assertSame(['authorization_code', 'refresh_token'], $client->grant_types);
+    }
+
+    #[DataProvider('unusableAttributes')]
+    public function testAttributesTheClientCannotTakeAreRejectedWhenTheIdentifierIsIssued(array $attributes, string $message): void
+    {
+        Passport::useClientModel(StatelessClientTestLogoClient::class);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->clients()->createStatelessAuthorizationCodeGrantClient('Example', [self::REDIRECT], $attributes);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function unusableAttributes(): array
+    {
+        return [
+            'a name that is not a column' => [['unknown' => 'value'], 'The stateless client attribute [unknown] is not a column of [' . StatelessClientTestLogoClient::class . '].'],
+            'the key' => [['id' => 'not-the-key'], 'The stateless client attribute [id] is set by Passport.'],
+            'a value Passport sets' => [['grant_types' => ['client_credentials']], 'The stateless client attribute [grant_types] is set by Passport.'],
+            'a value of another type' => [['logo_uri' => ['not', 'text']], 'The column [logo_uri] on [' . StatelessClientTestLogoClient::class . ']'],
+        ];
+    }
+
+    public function testAnIdentifierOutlivesAColumnTheClientModelNoLongerDeclares(): void
+    {
+        Passport::useClientModel(StatelessClientTestLogoClient::class);
+        $clientId = $this->clients()->createStatelessAuthorizationCodeGrantClient('Example', [self::REDIRECT], [
+            'logo_uri' => 'https://client.example.com/logo.png',
+        ]);
+        Passport::useClientModel(Client::class);
+
+        $this->authorize($clientId, UserFactory::new()->create());
+
+        $this->assertSame('Example', Passport::client()->newQuery()->sole()->name);
     }
 
     // REMOVED: Integer client IDs and schemas without grant_types are not supported.

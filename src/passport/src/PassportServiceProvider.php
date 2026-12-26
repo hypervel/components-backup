@@ -37,6 +37,7 @@ use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\ResourceServer;
 
 use function array_intersect;
+use function sprintf;
 
 class PassportServiceProvider extends ServiceProvider
 {
@@ -325,10 +326,25 @@ class PassportServiceProvider extends ServiceProvider
             throw new InvalidArgumentException('Passport anonymous registration scopes cannot include wildcard or provisioning scopes.');
         }
 
-        $models = [
-            Passport::token(), Passport::consent(), Passport::authCode(), Passport::deviceCode(),
-            Passport::refreshToken(), Passport::refreshTokenFamily(), Passport::pushedAuthorizationRequest(),
+        $credentials = [
+            Passport::token(), Passport::authCode(), Passport::deviceCode(),
+            Passport::refreshToken(), Passport::refreshTokenFamily(),
         ];
+
+        // A grant hands its inherited attributes to every credential issued from it.
+        foreach (Passport::inheritedGrantAttributes() as $attribute) {
+            foreach ($credentials as $model) {
+                if (! isset($model::columnMap()->kinds[$attribute])) {
+                    throw new InvalidArgumentException(sprintf(
+                        'The inherited grant attribute [%s] is not a column of [%s]. Every credential model must declare it.',
+                        $attribute,
+                        $model::class,
+                    ));
+                }
+            }
+        }
+
+        $models = [...$credentials, Passport::consent(), Passport::pushedAuthorizationRequest()];
 
         if ($config->enum('passport.key_store', KeyStore::class) === KeyStore::Database) {
             $models[] = Passport::signingKey();

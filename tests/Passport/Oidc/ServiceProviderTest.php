@@ -52,7 +52,7 @@ class ServiceProviderTest extends TestCase
 
         $app->make('config')->set(['passport.cache.enabled' => true, 'passport.cache.store' => 'file']);
         Passport::useClientModel(ApplicationClient::class);
-        Passport::inheritGrantAttributes(['organization_id']);
+        Passport::inheritGrantAttributes(['consent_id']);
         Passport::tokensCan(['profile' => 'Application profile description', '123' => 'Numeric application scope']);
         Passport::issueRefreshTokensUsing(static fn (Token $token): bool => $token->client_id !== 'blocked');
         Passport::useAuthorizationServerResponseType($app->make(ApplicationIdTokenResponse::class));
@@ -97,7 +97,7 @@ class ServiceProviderTest extends TestCase
 
     public function testDefaultsAreInstalledWithoutReplacingApplicationSettings(): void
     {
-        $this->assertSame(['organization_id', 'oidc'], Passport::$inheritedGrantAttributes);
+        $this->assertSame(['consent_id', 'oidc'], Passport::$inheritedGrantAttributes);
         $this->assertSame('Application profile description', Passport::$scopes['profile']);
         $this->assertTrue(Passport::hasScope('123'));
         $this->assertInstanceOf(ApplicationIdTokenResponse::class, Passport::$authorizationServerResponseType);

@@ -219,6 +219,17 @@ class PassportServiceProviderTest extends PassportTestCase
         $provider->validateConfiguration();
     }
 
+    public function testAnInheritedGrantAttributeMustBeAColumnOfEveryCredentialModel(): void
+    {
+        // Access tokens, authorization codes and device codes have a user, refresh tokens do not.
+        Passport::inheritGrantAttributes(['user_id']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The inherited grant attribute [user_id] is not a column of [' . RefreshToken::class . '].');
+
+        (new PassportConfigurationProvider($this->app))->validateConfiguration();
+    }
+
     public function testPretendMigrationsSkipTenancyOnlyFilesWhenTenancyIsDisabled(): void
     {
         $this->assertFalse($this->app->bound(TenancyManager::class));
