@@ -1618,7 +1618,7 @@ class AncientScope implements Scope
 <a name="applying-global-scopes"></a>
 #### Applying Global Scopes
 
-To assign a global scope to a model, you may simply place the `ScopedBy` attribute on the model:
+To assign one or more global scopes to a model, list their classes in the `ScopedBy` attribute:
 
 ```php
 <?php
@@ -1627,6 +1627,7 @@ namespace App\Models;
 
 use App\Models\Scopes\AncientScope;
 use Hypervel\Database\Eloquent\Attributes\ScopedBy;
+use Hypervel\Database\Eloquent\Model;
 
 #[ScopedBy([AncientScope::class])]
 class User extends Model
@@ -1637,7 +1638,7 @@ class User extends Model
 
 A scope named in the `ScopedBy` attribute is resolved by the [service container](/docs/{{version}}/container), so its constructor may type-hint any dependencies the scope needs. Every model that names the scope shares one instance of it, so a scope should not keep state for a single model or request.
 
-Or, you may manually register the global scope by overriding the model's `booted` method and invoke the model's `addGlobalScope` method. The `addGlobalScope` method accepts an instance of your scope as its only argument:
+You may also register scopes in the model's `booted` method. Call `addGlobalScope` once for each scope, passing its name and an instance of the scope:
 
 ```php
 <?php
@@ -1654,7 +1655,7 @@ class User extends Model
      */
     protected static function booted(): void
     {
-        static::addGlobalScope(new AncientScope);
+        static::addGlobalScope('ancient', new AncientScope);
     }
 }
 ```
@@ -1662,11 +1663,7 @@ class User extends Model
 > [!WARNING]
 > Global scopes are stored in worker-wide static state in Hypervel. Register global scopes while your model boots, not from request-specific code.
 
-After adding the scope in the example above to the `App\Models\User` model, a call to the `User::all()` method will execute the following SQL query:
-
-```sql
-select * from `users` where `created_at` < 0021-02-18 00:00:00
-```
+With this scope in place, `User::query()->get()` only retrieves users created more than 2,000 years ago.
 
 <a name="anonymous-global-scopes"></a>
 #### Anonymous Global Scopes
@@ -1698,31 +1695,31 @@ class User extends Model
 <a name="removing-global-scopes"></a>
 #### Removing Global Scopes
 
-If you would like to remove a global scope for a given query, you may use the `withoutGlobalScope` method. This method accepts the class name of the global scope as its only argument:
+To remove a global scope for a given query, use the `withoutGlobalScope` method. For a scope declared with `ScopedBy`, pass its class name:
 
 ```php
-User::withoutGlobalScope(AncientScope::class)->get();
+User::query()->withoutGlobalScope(AncientScope::class)->get();
 ```
 
-Or, if you defined the global scope using a closure, you should pass the string name that you assigned to the global scope:
+For a scope or closure registered under a name, pass the same name:
 
 ```php
-User::withoutGlobalScope('ancient')->get();
+User::query()->withoutGlobalScope('ancient')->get();
 ```
 
 If you would like to remove several or even all of the query's global scopes, you may use the `withoutGlobalScopes` and `withoutGlobalScopesExcept` methods:
 
 ```php
 // Remove all of the global scopes...
-User::withoutGlobalScopes()->get();
+User::query()->withoutGlobalScopes()->get();
 
 // Remove some of the global scopes...
-User::withoutGlobalScopes([
+User::query()->withoutGlobalScopes([
     FirstScope::class, SecondScope::class
 ])->get();
 
 // Remove all global scopes except the given ones...
-User::withoutGlobalScopesExcept([
+User::query()->withoutGlobalScopesExcept([
     SecondScope::class,
 ])->get();
 ```
