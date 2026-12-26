@@ -27,7 +27,7 @@ class ClientSession extends Model
     {
         $client = Passport::client();
 
-        return $this->newBelongsTo($client->newQuery(), $this, 'client_id', $client->getKeyName(), 'client');
+        return $this->newBelongsTo($client->newQuery(), $this, 'client_id', 'id', 'client');
     }
 
     /**

@@ -56,7 +56,7 @@ class AuthorizationRequestValidator
             throw new OAuthServerException('Requested UserInfo claims require authorization for the UserInfo resource.', 0, 'invalid_target', 400);
         }
 
-        $maxAge = $client->getAttribute('default_max_age');
+        $maxAge = $client->default_max_age;
 
         if (array_key_exists('max_age', $parameters)) {
             $maxAge = filter_var($this->parameter($parameters, 'max_age'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -66,7 +66,7 @@ class AuthorizationRequestValidator
             }
         }
 
-        $acrValues = $client->getAttribute('default_acr_values') ?? [];
+        $acrValues = $client->default_acr_values ?? [];
 
         $requestedAcr = $this->claims->requestedValues($claims['id_token']['acr'] ?? []);
 

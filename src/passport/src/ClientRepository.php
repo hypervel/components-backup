@@ -13,11 +13,10 @@ use Hypervel\Passport\Contracts\OAuthenticatable;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Support\Str;
-use ReflectionMethod;
 use RuntimeException;
 
+use function array_keys;
 use function array_values;
-use function in_array;
 use function is_array;
 use function is_int;
 use function is_null;
@@ -35,8 +34,6 @@ class ClientRepository
     public const string STATELESS_PREFIX = 'passport_sc_';
 
     protected const string STATELESS_CONTEXT_KEY_PREFIX = '__passport.stateless.';
-
-    protected const string COLUMNS_CONTEXT_KEY_PREFIX = '__passport.columns.';
 
     protected const string STATELESS_NAMESPACE = 'e62ba4a3-dafc-4450-8638-0e73b8a9aed1';
 
@@ -66,14 +63,13 @@ class ClientRepository
         $model = Passport::clientModel();
 
         return app(PassportCache::class)->findClient($model, $id, static function () use ($model, $id): ?Client {
-            $client = new $model;
-
-            if (in_array($client->getKeyName(), $client->uniqueIds(), true) && ! $client->isValidUniqueId($id)) {
+            // A client's key is always a UUID, so anything else is not a stored client.
+            if (! Str::isUuid((string) $id)) {
                 return null;
             }
 
             // Authentication must observe client revocation and secret changes without replica lag.
-            return $client->newQuery()->useWritePdo()->find($id)?->unsetRelations();
+            return (new $model)->newQuery()->useWritePdo()->find($id)?->unsetRelations();
         });
     }
 
@@ -82,18 +78,9 @@ class ClientRepository
      */
     public function isResolvableIdentifier(string|int $id): bool
     {
-        if (Passport::$clientResolver === null || $this->isStatelessIdentifier($id)) {
-            return false;
-        }
-
-        if (Passport::clientModel() === Client::class) {
-            return ! Str::isUuid((string) $id);
-        }
-
-        $client = Passport::client();
-
-        return ! in_array($client->getKeyName(), $client->uniqueIds(), true)
-            || ! $client->isValidUniqueId($id);
+        return Passport::$clientResolver !== null
+            && ! $this->isStatelessIdentifier($id)
+            && ! Str::isUuid((string) $id);
     }
 
     /**
@@ -132,11 +119,8 @@ class ClientRepository
     {
         $name = $client->name ?? $id;
         $redirects = $client->redirect_uris ?? [];
-        $revoked = (bool) $client->revoked;
-        $columns = $this->clientColumns($client, filterAttributes: true);
-        $client->setRawAttributes(Arr::only($client->getAttributes(), $columns));
 
-        return $this->preparePublicClient($client, $key, $name, $redirects, $revoked, $columns);
+        return $this->preparePublicClient($client, $key, $name, $redirects, $client->revoked);
     }
 
     /**
@@ -210,8 +194,8 @@ class ClientRepository
             'name' => $name,
             'secret' => $confidential ? Str::random(40) : null,
             'provider' => $provider,
-            'revoked' => false,
-            ...$this->redirectAndGrantAttributes($this->clientColumns($client), $grantTypes, $redirectUris),
+            'redirect_uris' => $redirectUris,
+            'grant_types' => $grantTypes,
         ];
 
         return match (true) {
@@ -220,40 +204,7 @@ class ClientRepository
         };
     }
 
-    /**
-     * Get the redirect URI and grant type attributes for the given columns.
-     *
-     * @param string[] $columns
-     * @param string[] $grantTypes
-     * @param string[] $redirectUris
-     * @return array<string, mixed>
-     */
-    protected function redirectAndGrantAttributes(array $columns, array $grantTypes, array $redirectUris): array
-    {
-        return ['redirect_uris' => $redirectUris, 'grant_types' => $grantTypes];
-    }
-
-    /**
-     * Read the schema only when filtering extra attributes or a repository override needs it.
-     *
-     * @return list<string>
-     */
-    private function clientColumns(Client $client, bool $filterAttributes = false): array
-    {
-        // The base repository always uses the modern schema. Overrides receive the actual table columns.
-        if (! $filterAttributes && (static::class === self::class
-            || (new ReflectionMethod($this, 'redirectAndGrantAttributes'))->class === self::class)) {
-            return [];
-        }
-
-        $connection = $client->getConnection();
-        $table = $client->getTable();
-
-        return RequestContext::getOrSetValue(
-            static::COLUMNS_CONTEXT_KEY_PREFIX . json_encode([$connection->getName(), $connection->getTablePrefix(), $table], JSON_THROW_ON_ERROR),
-            static fn (): array => $connection->getSchemaBuilder()->getColumnListing($table),
-        );
-    }
+    // redirectAndGrantAttributes() is omitted; it chose between the column layouts of client schemas older than Passport 13.
 
     /**
      * Store a new personal access token client.
@@ -365,27 +316,29 @@ class ClientRepository
             return null;
         }
 
-        $columns = $this->clientColumns($client, $payload['attributes'] !== []);
-        if ($payload['attributes'] !== []) {
-            $client->forceFill(Arr::only($payload['attributes'], $columns));
-        }
+        // An identifier may carry attributes for columns only some applications' client models declare.
+        $attributes = Arr::only($payload['attributes'], array_keys($client::columnMap()->kinds));
 
-        return $this->preparePublicClient($client, $key, $payload['name'], $payload['redirect_uris'], false, $columns);
+        return $this->preparePublicClient($client, $key, $payload['name'], $payload['redirect_uris'], false, $attributes);
     }
 
     /**
      * Prepare a public registration for persistence on first approval.
      *
      * @param string[] $redirectUris
-     * @param list<string> $columns
+     * @param array<string, mixed> $attributes
      */
-    private function preparePublicClient(Client $client, string $key, string $name, array $redirectUris, bool $revoked, array $columns): Client
+    private function preparePublicClient(Client $client, string $key, string $name, array $redirectUris, bool $revoked, array $attributes = []): Client
     {
+        // The registration is stored on first approval, which is when it gets its key.
+        unset($client->id, $attributes['id']);
+
         return $client->forceFill([
-            $client->getKeyName() => null,
+            ...$attributes,
             'registration_id' => $key,
             'name' => $name,
-            ...$this->redirectAndGrantAttributes($columns, ['authorization_code', 'refresh_token'], $redirectUris),
+            'redirect_uris' => $redirectUris,
+            'grant_types' => ['authorization_code', 'refresh_token'],
             'owner_type' => null,
             'owner_id' => null,
             'third_party' => true,

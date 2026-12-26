@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Passport;
 
-use Carbon\CarbonInterface;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
-use Hypervel\Database\Eloquent\Factories\Factory;
-use Hypervel\Database\Eloquent\Factories\HasFactory;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Passport\Database\Factories\ConsentFactory;
@@ -17,46 +15,15 @@ use function array_diff;
 
 /**
  * @phpstan-type ConsentPermissions array{resources?: array<string, list<string>>, ...<string, list<string>>}
- *
- * @property string $id
- * @property string $client_id
- * @property string $provider
- * @property int|string $user_id
- * @property null|array<string> $scopes
- * @property ConsentPermissions $permissions
- * @property null|CarbonInterface $remembered_until
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
  */
+#[UseColumns(ConsentColumns::class)]
+#[UseFactory(ConsentFactory::class)]
 class Consent extends Model
 {
-    /** @use HasFactory<ConsentFactory> */
-    use HasFactory;
-
-    use HasUuids;
-
     /**
      * The database table used by the model.
      */
     protected ?string $table = 'oauth_consents';
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'scopes' => 'array',
-        'permissions' => 'array',
-        'remembered_until' => 'datetime',
-    ];
 
     /**
      * Get the client that received the authorization.
@@ -68,7 +35,7 @@ class Consent extends Model
         // Client models may use a different connection from credentials.
         $client = Passport::client();
 
-        return $this->newBelongsTo($client->newQuery(), $this, 'client_id', $client->getKeyName(), 'client');
+        return $this->newBelongsTo($client->newQuery(), $this, 'client_id', 'id', 'client');
     }
 
     /**
@@ -161,15 +128,5 @@ class Consent extends Model
     public function getConnectionName(): ?string
     {
         return parent::getConnectionName() ?? config()->nullableString('passport.connection');
-    }
-
-    /**
-     * Create a new factory instance for the model.
-     *
-     * @return ConsentFactory
-     */
-    protected static function newFactory(): Factory
-    {
-        return ConsentFactory::new();
     }
 }

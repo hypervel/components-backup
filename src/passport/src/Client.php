@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Hypervel\Passport;
 
-use Carbon\CarbonInterface;
 use Hypervel\Contracts\Auth\Authenticatable;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Attributes\UseFactory;
 use Hypervel\Database\Eloquent\Casts\Attribute;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
-use Hypervel\Database\Eloquent\Factories\Factory;
-use Hypervel\Database\Eloquent\Factories\HasFactory;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
@@ -21,99 +19,16 @@ use function hash;
 use function hash_equals;
 use function in_array;
 
-/**
- * @property string $id
- * @property null|string $registration_id
- * @property null|int|string $owner_id
- * @property null|string $owner_type
- * @property bool $third_party
- * @property string $name
- * @property null|string $secret
- * @property null|string $provider
- * @property array<int, string> $redirect_uris
- * @property array<int, string> $grant_types
- * @property null|array<int, string> $scopes
- * @property null|string $token_endpoint_auth_method
- * @property null|string $token_endpoint_auth_signing_alg
- * @property null|array<string, mixed> $jwks
- * @property null|string $jwks_uri
- * @property bool $dpop_bound_access_tokens
- * @property bool $require_pushed_authorization_requests
- * @property string $application_type
- * @property string $subject_type
- * @property null|string $sector_identifier_uri
- * @property string $id_token_signed_response_alg
- * @property null|list<string> $post_logout_redirect_uris
- * @property null|string $backchannel_logout_uri
- * @property bool $backchannel_logout_session_required
- * @property bool $require_auth_time
- * @property null|int $default_max_age
- * @property null|list<string> $default_acr_values
- * @property bool $revoked
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
- */
+#[UseColumns(ClientColumns::class)]
+#[UseFactory(ClientFactory::class)]
 class Client extends Model
 {
-    /** @use HasFactory<ClientFactory> */
-    use HasFactory;
-
     use ResolvesInheritedScopes;
-    use HasUuids;
 
     /**
      * The database table used by the model.
      */
     protected ?string $table = 'oauth_clients';
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes excluded from the model's JSON form.
-     *
-     * @var array<int, string>
-     */
-    protected array $hidden = [
-        'secret',
-    ];
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'grant_types' => 'array',
-        'scopes' => 'array',
-        'redirect_uris' => 'array',
-        'jwks' => 'array',
-        'dpop_bound_access_tokens' => 'bool',
-        'require_pushed_authorization_requests' => 'bool',
-        'revoked' => 'bool',
-        'third_party' => 'bool',
-        'post_logout_redirect_uris' => 'array',
-        'backchannel_logout_session_required' => 'bool',
-        'require_auth_time' => 'bool',
-        'default_max_age' => 'int',
-        'default_acr_values' => 'array',
-    ];
-
-    /**
-     * The model's default values for attributes.
-     *
-     * @var array<string, mixed>
-     */
-    protected array $attributes = [
-        'subject_type' => 'public',
-        'id_token_signed_response_alg' => 'RS256',
-        'backchannel_logout_session_required' => false,
-        'require_auth_time' => false,
-    ];
 
     /**
      * The temporary plain-text client secret.
@@ -123,12 +38,10 @@ class Client extends Model
     public ?string $plainSecret = null;
 
     /**
-     * Boot the client model.
+     * Keep the client cache in step with stored clients.
      */
-    protected static function boot(): void
+    protected static function booted(): void
     {
-        parent::boot();
-
         static::created(static function (self $client): void {
             // Missing credentials are memoized locally, never in the shared cache.
             app(PassportCache::class)->forgetClientMemo((string) $client->getKey());
@@ -152,7 +65,7 @@ class Client extends Model
      */
     public function owner(): MorphTo
     {
-        return $this->morphTo('owner');
+        return $this->morphTo('owner', 'owner_type', 'owner_id');
     }
 
     // The deprecated authCodes() relation is omitted.
@@ -166,7 +79,7 @@ class Client extends Model
     {
         $consent = Passport::consent();
 
-        return new HasMany($consent->newQuery(), $this, $consent->qualifyColumn('client_id'), $this->getKeyName());
+        return new HasMany($consent->newQuery(), $this, $consent->qualifyColumn('client_id'), 'id');
     }
 
     /**
@@ -179,7 +92,7 @@ class Client extends Model
         // Match authentication lookups even when the client uses another connection.
         $token = Passport::token();
 
-        return new TokenRelation($token->newQuery(), $this, $token->qualifyColumn('client_id'), $this->getKeyName());
+        return new TokenRelation($token->newQuery(), $this, $token->qualifyColumn('client_id'), 'id');
     }
 
     /**
@@ -199,19 +112,7 @@ class Client extends Model
         );
     }
 
-    /**
-     * Interact with the client's plain secret.
-     *
-     * @return Attribute<null|string, never>
-     */
-    protected function plainSecret(): Attribute
-    {
-        return Attribute::make(
-            get: fn (): ?string => $this->plainSecret
-        );
-    }
-
-    // Pre-13 redirect and grant-type accessors are omitted; both columns use array casts.
+    // Pre-13 redirect and grant-type accessors are omitted; both columns are arrays.
 
     /**
      * Determine if the client is a "first party" client.
@@ -308,15 +209,5 @@ class Client extends Model
     public function getConnectionName(): ?string
     {
         return parent::getConnectionName() ?? config()->nullableString('passport.connection');
-    }
-
-    /**
-     * Create a new factory instance for the model.
-     *
-     * @return ClientFactory
-     */
-    protected static function newFactory(): Factory
-    {
-        return ClientFactory::new();
     }
 }

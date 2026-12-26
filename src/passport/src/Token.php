@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Passport;
 
-use Carbon\CarbonInterface;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\HasOne;
@@ -13,22 +13,7 @@ use Hypervel\Support\Facades\Event;
 
 use function in_array;
 
-/**
- * @property string $id
- * @property null|int|string $user_id
- * @property null|string $provider
- * @property string $client_id
- * @property null|string $consent_id
- * @property null|string $name
- * @property null|array<int, string> $scopes
- * @property null|list<string> $audience
- * @property null|string $dpop_jkt
- * @property null|array<string, mixed> $oidc
- * @property bool $revoked
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
- * @property null|CarbonInterface $expires_at
- */
+#[UseColumns(TokenColumns::class)]
 class Token extends Model
 {
     use ResolvesInheritedScopes;
@@ -39,42 +24,10 @@ class Token extends Model
     protected ?string $table = 'oauth_access_tokens';
 
     /**
-     * The "type" of the primary key ID.
+     * Keep the token cache in step with stored tokens and announce revocations.
      */
-    protected string $keyType = 'string';
-
-    /**
-     * Indicates if the IDs are auto-incrementing.
-     */
-    public bool $incrementing = false;
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'scopes' => 'array',
-        'audience' => 'array',
-        'oidc' => 'array',
-        'revoked' => 'bool',
-        'expires_at' => 'datetime',
-    ];
-
-    /**
-     * Boot the model.
-     */
-    protected static function boot(): void
+    protected static function booted(): void
     {
-        parent::boot();
-
         static::created(static function (self $token): void {
             // Missing credentials are memoized locally, never in the shared cache.
             app(PassportCache::class)->forgetTokenMemo((string) $token->getKey());
@@ -113,7 +66,7 @@ class Token extends Model
             $client->newQuery(),
             $this,
             'client_id',
-            $client->getKeyName(),
+            'id',
             'client'
         );
     }
@@ -125,7 +78,7 @@ class Token extends Model
      */
     public function refreshToken(): HasOne
     {
-        return $this->hasOne(Passport::refreshTokenModel(), 'access_token_id');
+        return $this->hasOne(Passport::refreshTokenModel(), 'access_token_id', 'id');
     }
 
     // The deprecated user() relation is omitted; the guard resolves the recorded provider.

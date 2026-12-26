@@ -40,7 +40,7 @@ class IdTokenResponse extends BearerTokenResponse
         $parameters = parent::getExtraParams($accessToken);
         $token = $this->getToken();
 
-        if ($token === null || $token->getAttribute('oidc') === null || ! in_array('openid', $token->scopes ?? [], true)) {
+        if ($token === null || $token->oidc === null || ! in_array('openid', $token->scopes ?? [], true)) {
             return $parameters;
         }
 

@@ -58,7 +58,7 @@ class UserInfoController
 
             $token = Passport::tokenModel()::findToken($access->id());
 
-            if ($token === null || ($identity = $token->getAttribute('oidc')) === null) {
+            if ($token === null || ($identity = $token->oidc) === null) {
                 throw new IdentityUnavailableException('The access token has no OpenID identity.');
             }
 

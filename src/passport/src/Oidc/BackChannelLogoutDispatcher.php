@@ -23,7 +23,7 @@ class BackChannelLogoutDispatcher
     public function dispatch(ClientSession $session): void
     {
         $client = $session->client;
-        $url = $client?->getAttribute('backchannel_logout_uri');
+        $url = $client?->backchannel_logout_uri;
 
         if ($url === null) {
             return;

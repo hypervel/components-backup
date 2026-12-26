@@ -39,7 +39,7 @@ class PassportCredentialObserver
     public function creating(Model $credential): void
     {
         $tenant = $this->tenancy->tenant();
-        $owner = $credential->getAttribute('tenant_id') ?? $tenant?->getTenantKey();
+        $owner = $credential->tenant_id ?? $tenant?->getTenantKey();
         $client = $credential instanceof Token || $credential instanceof DeviceCode
             ? $this->clients->findActive($credential->client_id)
             : null;
@@ -47,7 +47,7 @@ class PassportCredentialObserver
         if ($owner === null && ($credential instanceof DeviceCode
             || ($credential instanceof Token && $credential->user_id === null))) {
             $owner = $client !== null && $client::hasGlobalScope(TenantCredentialScope::class)
-                ? $client->getAttribute('tenant_id')
+                ? $client->tenant_id ?? null
                 : null;
         }
 

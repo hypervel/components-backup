@@ -6,7 +6,6 @@ namespace Hypervel\Mcp\Server\Http\Controllers;
 
 use Closure;
 use Hypervel\Container\Container;
-use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Container\BindingResolutionException;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Events\Dispatcher;
@@ -25,10 +24,10 @@ use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 
-use function array_column;
 use function array_diff;
 use function array_filter;
 use function array_intersect;
+use function array_key_exists;
 use function array_keys;
 use function array_unique;
 use function array_values;
@@ -36,18 +35,13 @@ use function implode;
 use function in_array;
 use function is_array;
 use function is_string;
-use function json_encode;
 use function parse_url;
 use function preg_match;
 use function rawurldecode;
 use function rtrim;
-use function strtolower;
-use function trim;
 
 class OAuthRegisterController
 {
-    protected const string COLUMNS_CONTEXT_KEY_PREFIX = '__mcp.oauth_client_columns.';
-
     /**
      * Register a new OAuth client for a third-party application.
      *
@@ -188,11 +182,8 @@ class OAuthRegisterController
         }
 
         $client = Passport::client();
-        $columns = $this->clientColumns($client);
 
-        if (! isset($columns['grant_types'], $columns['registration_id'], $columns['scopes'], $columns['third_party'])
-            || $this->hasDefaultClientScopes($client, $columns['scopes']['default'] ?? null)
-            || $this->hasClientCreationListeners($client)) {
+        if ($this->hasDefaultClientScopes($client) || $this->hasClientCreationListeners($client)) {
             return null;
         }
 
@@ -241,7 +232,7 @@ class OAuthRegisterController
             return false;
         }
 
-        foreach (['createAuthorizationCodeGrantClient', 'create', 'redirectAndGrantAttributes'] as $method) {
+        foreach (['createAuthorizationCodeGrantClient', 'create'] as $method) {
             if ((new ReflectionMethod($clients, $method))->class !== ClientRepository::class) {
                 return true;
             }
@@ -264,19 +255,13 @@ class OAuthRegisterController
     }
 
     /**
-     * Determine whether the client model or schema defines default scopes.
+     * Determine whether the client model declares default scopes, its own or the database's.
      */
-    protected function hasDefaultClientScopes(Client $client, mixed $default): bool
+    protected function hasDefaultClientScopes(Client $client): bool
     {
-        if (($client->getAttributes()['scopes'] ?? null) !== null) {
-            return true;
-        }
+        $columns = $client::columnMap();
 
-        if (! is_string($default)) {
-            return false;
-        }
-
-        return ! in_array(strtolower(Str::before(trim($default, " \t\n\r()"), '::')), ['', 'null'], true);
+        return array_key_exists('scopes', $columns->defaults) || in_array('scopes', $columns->databaseDefaults, true);
     }
 
     /**
@@ -299,7 +284,7 @@ class OAuthRegisterController
             }
 
             foreach ($listeners["eloquent.{$event}: " . $client::class] ?? [] as $listener) {
-                // Client::boot() registers a created listener only to clear request-local cache memos.
+                // Client::booted() registers a created listener only to clear request-local cache memos.
                 if ($event === 'created'
                     && $listener instanceof Closure
                     && (new ReflectionFunction($listener))->getClosureScopeClass()?->name === Client::class) {
@@ -356,29 +341,13 @@ class OAuthRegisterController
     }
 
     /**
-     * Get the metadata columns supported by the clients table.
+     * Get the optional metadata columns the client model declares.
      *
      * @return list<string>
      */
     protected function supportedMetadataColumns(Client $client): array
     {
-        return array_values(array_intersect(['logo_uri', 'client_uri'], array_keys($this->clientColumns($client))));
-    }
-
-    /**
-     * Get the client table columns indexed by column name for the current request.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    private function clientColumns(Client $client): array
-    {
-        $connection = $client->getConnection();
-        $table = $client->getTable();
-
-        return RequestContext::getOrSetValue(
-            static::COLUMNS_CONTEXT_KEY_PREFIX . json_encode([$connection->getName(), $connection->getTablePrefix(), $table], JSON_THROW_ON_ERROR),
-            static fn (): array => array_column($connection->getSchemaBuilder()->getColumns($table), null, 'name'),
-        );
+        return array_values(array_intersect(['logo_uri', 'client_uri'], array_keys($client::columnMap()->kinds)));
     }
 
     /**

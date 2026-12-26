@@ -608,7 +608,7 @@ class TenancyIntegration
         }
 
         // Only a tenant-specific issuer can claim an unowned registration at first approval.
-        return ! $client->exists && $client->stateless() && $client->getAttribute('tenant_id') === null
+        return ! $client->exists && $client->stateless() && ($client->tenant_id ?? null) === null
             && $client::hasGlobalScope(TenantCredentialScope::class) && $this->serverMode() === TenancyMode::Tenant;
     }
 

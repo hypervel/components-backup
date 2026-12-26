@@ -92,7 +92,7 @@ class AuthorizationController
             return $this->authorizations->error(OAuthServerException::invalidClient($psrRequest), $parameters);
         }
 
-        $owner = $client::hasGlobalScope(TenantCredentialScope::class) ? $client->getAttribute('tenant_id') : null;
+        $owner = $client::hasGlobalScope(TenantCredentialScope::class) ? $client->tenant_id ?? null : null;
         $tenant = $owner === null ? null : $this->tenants->findByKey($owner);
 
         if (($owner !== null && $tenant === null)

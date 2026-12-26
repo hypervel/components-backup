@@ -31,7 +31,10 @@ class PassportTokenTenantSource implements TokenTenantSource
             return null;
         }
 
-        $tenantKey = $guard->token()?->token()?->getAttribute('tenant_id');
+        $token = $guard->token()?->token();
+
+        // A token set with Passport::actingAs() is not stored, so it may have no owner.
+        $tenantKey = $token->tenant_id ?? null;
 
         return is_string($tenantKey) && $tenantKey !== ''
             ? $tenantKey

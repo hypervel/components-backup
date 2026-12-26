@@ -59,7 +59,7 @@ class ClientSessionRepository
     public function ensureActive(Token $token): void
     {
         $session = Oidc::clientSession()->newQuery()
-            ->whereKey($token->getAttribute('oidc')['client_session_id'])
+            ->whereKey($token->oidc['client_session_id'])
             ->where('client_id', $token->client_id)
             ->lockForUpdate()->first();
 

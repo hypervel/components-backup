@@ -46,7 +46,7 @@ class LogoutRequestValidator
 
         $redirect = $parameters['post_logout_redirect_uri'] ?? null;
 
-        if ($redirect !== null && ($client === null || ! in_array($redirect, $client->getAttribute('post_logout_redirect_uris') ?? [], true))) {
+        if ($redirect !== null && ($client === null || ! in_array($redirect, $client->post_logout_redirect_uris ?? [], true))) {
             throw OAuthServerException::invalidRequest('post_logout_redirect_uri');
         }
 

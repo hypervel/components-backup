@@ -48,7 +48,7 @@ class AuthorizationIdentity
         $evidence = $this->authentication->evidence($guard);
         $time = $evidence['auth_time'] ?? null;
         $timeOptions = $request['claims']['id_token']['auth_time'] ?? [];
-        $requiresTime = $request['max_age'] !== null || $client->getAttribute('require_auth_time') || ($timeOptions['essential'] ?? false);
+        $requiresTime = $request['max_age'] !== null || $client->require_auth_time || ($timeOptions['essential'] ?? false);
         $this->validateAssurance($evidence, $request['claims'], $requiresTime);
 
         // Required auth_time reports the actual timestamp; only optional inclusion follows the value filter.

@@ -42,7 +42,7 @@ class IdTokenFactory
      */
     public function make(Token $token, OidcAuthenticatable $user, Client $client, #[SensitiveParameter] string $accessToken, bool $refresh = false): string
     {
-        $context = $token->getAttribute('oidc');
+        $context = $token->oidc;
 
         if ($context['iss'] !== $this->servers->settings()->issuer || ($context['client_id'] ?? $context['aud']) !== (string) $client->getKey()) {
             throw new IdentityUnavailableException('The identity credential no longer belongs to this issuer and client.');

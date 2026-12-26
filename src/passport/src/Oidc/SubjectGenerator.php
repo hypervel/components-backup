@@ -43,11 +43,11 @@ class SubjectGenerator
             throw new InvalidArgumentException('OIDC subjects must contain between 1 and 255 ASCII characters.');
         }
 
-        if ($client->getAttribute('subject_type') === 'public') {
+        if ($client->subject_type === 'public') {
             return $subject;
         }
 
-        if ($client->getAttribute('subject_type') !== 'pairwise') {
+        if ($client->subject_type !== 'pairwise') {
             throw new InvalidArgumentException('The OIDC client subject type must be public or pairwise.');
         }
 
@@ -57,7 +57,7 @@ class SubjectGenerator
             throw new InvalidArgumentException('Pairwise subjects require a durable OIDC secret of at least 32 bytes.');
         }
 
-        $sector = $this->sector($client->redirect_uris, $client->getAttribute('sector_identifier_uri'));
+        $sector = $this->sector($client->redirect_uris, $client->sector_identifier_uri);
 
         // JSON preserves tuple boundaries even when an application supplies its own subject format.
         return rtrim(strtr(base64_encode(hash_hmac(

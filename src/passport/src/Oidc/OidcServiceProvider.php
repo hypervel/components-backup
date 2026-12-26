@@ -151,7 +151,7 @@ class OidcServiceProvider extends ServiceProvider
             Passport::deviceCodeModel()::creating(static function (DeviceCode $code): void {
                 $audience = TokenIssuance::current()?->publicClientId;
                 if ($audience !== null && in_array('openid', $code->scopes, true)) {
-                    $code->setAttribute('oidc', ['aud' => $audience]);
+                    $code->oidc = ['aud' => $audience];
                 }
             });
             Passport::inheritGrantAttributes(array_values(array_unique([...Passport::$inheritedGrantAttributes, 'oidc'])));
@@ -196,7 +196,7 @@ class OidcServiceProvider extends ServiceProvider
                 return false;
             }
 
-            $identity = $token->getAttribute('oidc');
+            $identity = $token->oidc;
 
             return $identity === null || ($identity['offline_access'] ?? false);
         });

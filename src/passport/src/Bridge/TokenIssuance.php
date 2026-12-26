@@ -27,6 +27,7 @@ use Hypervel\Passport\Token;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\Event;
+use Hypervel\Support\Str;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use LogicException;
@@ -254,7 +255,7 @@ class TokenIssuance implements NonCopyableContext, Transient
         if ($grant instanceof AuthCode) {
             // Reserve the family key in the same claim; a policy may omit refresh issuance entirely.
             $attributes['access_token_id'] = $accessTokenId;
-            $attributes['family_id'] = $this->refreshTokenFamilyId = Passport::refreshTokenFamily()->newUniqueId();
+            $attributes['family_id'] = $this->refreshTokenFamilyId = (string) Str::uuid7();
         }
 
         if ($grant->newQuery()->whereKey($grant->getKey())->where('revoked', false)->update($attributes) === 0) {

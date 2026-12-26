@@ -40,7 +40,7 @@ class CaptureAuthorizationIdentity
         if ($event->authorizationRequest instanceof DeviceCodeEntityInterface) {
             $request = ['nonce' => null, 'max_age' => null, 'acr_values' => [], 'login_hint' => null, 'hint_sub' => null, 'claims' => []];
             if ($event->authorizationRequest instanceof DeviceCode) {
-                $request['aud'] = $event->authorizationRequest->model?->getAttribute('oidc')['aud'] ?? null;
+                $request['aud'] = $event->authorizationRequest->model?->oidc['aud'] ?? null;
             }
         } else {
             $request = $event->request->attributes->get('oidc.authorization');

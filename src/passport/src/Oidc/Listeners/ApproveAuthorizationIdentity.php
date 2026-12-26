@@ -46,7 +46,7 @@ class ApproveAuthorizationIdentity
 
         $saved = $event->attributes['oidc'] ?? throw OAuthServerException::accessDenied('No OpenID identity was presented for approval.');
         $maxAge = $event->grantType === 'authorization_code'
-            ? ($event->parameters['max_age'] ?? $event->client->getAttribute('default_max_age'))
+            ? ($event->parameters['max_age'] ?? $event->client->default_max_age)
             : null;
         $identity = $this->identities->capture($event->user, $event->provider, $event->guard, $event->client, [
             'aud' => $saved['aud'],

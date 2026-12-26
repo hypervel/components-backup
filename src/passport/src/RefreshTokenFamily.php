@@ -4,44 +4,17 @@ declare(strict_types=1);
 
 namespace Hypervel\Passport;
 
-use Carbon\CarbonInterface;
-use Hypervel\Database\Eloquent\Concerns\HasUuids;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 
-/**
- * @property string $id
- * @property null|string $consent_id
- * @property null|array<string, mixed> $oidc
- * @property null|CarbonInterface $revoked_at
- * @property null|CarbonInterface $created_at
- * @property null|CarbonInterface $updated_at
- */
+#[UseColumns(RefreshTokenFamilyColumns::class)]
 class RefreshTokenFamily extends Model
 {
-    use HasUuids;
-
     /**
      * The database table used by the model.
      */
     protected ?string $table = 'oauth_refresh_token_families';
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'oidc' => 'array',
-        'revoked_at' => 'datetime',
-    ];
 
     /**
      * Get the refresh tokens that belong to the family.
@@ -50,7 +23,7 @@ class RefreshTokenFamily extends Model
      */
     public function refreshTokens(): HasMany
     {
-        return $this->hasMany(Passport::refreshTokenModel(), 'family_id');
+        return $this->hasMany(Passport::refreshTokenModel(), 'family_id', 'id');
     }
 
     /**

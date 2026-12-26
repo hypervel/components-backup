@@ -6,8 +6,11 @@ namespace Hypervel\Passport\Integrations\Tenancy\Concerns;
 
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Config\Repository;
+use Hypervel\Database\Eloquent\Attributes\Boot;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Passport\Client;
 use Hypervel\Passport\Enums\TenancyMode;
+use Hypervel\Passport\Integrations\Tenancy\Models\TenantClientColumns;
 use Hypervel\Tenancy\Concerns\TenantBoundCredential;
 use Hypervel\Tenancy\Contracts\HasTenantAccess;
 use Hypervel\Tenancy\TenancyManager;
@@ -16,6 +19,7 @@ use Hypervel\Tenancy\TenancyManager;
  * @phpstan-require-extends Client
  * @phpstan-require-implements HasTenantAccess
  */
+#[UseColumns(TenantClientColumns::class)]
 trait TenantBoundPassportClient
 {
     use TenantBoundCredential;
@@ -37,6 +41,7 @@ trait TenantBoundPassportClient
     /**
      * Boot tenant binding for the OAuth client.
      */
+    #[Boot]
     public static function bootTenantBoundPassportClient(): void
     {
         static::creating(static::bindCredentialToCurrentTenant(...));

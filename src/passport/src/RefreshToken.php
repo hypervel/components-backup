@@ -4,22 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Passport;
 
-use Carbon\CarbonInterface;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * @property string $id
- * @property string $access_token_id
- * @property null|string $provider
- * @property string $family_id
- * @property null|string $consent_id
- * @property null|array<string, list<string>> $resources
- * @property null|string $dpop_jkt
- * @property null|array<string, mixed> $oidc
- * @property bool $revoked
- * @property null|CarbonInterface $expires_at
- */
+#[UseColumns(RefreshTokenColumns::class)]
 class RefreshToken extends Model
 {
     /**
@@ -28,47 +17,13 @@ class RefreshToken extends Model
     protected ?string $table = 'oauth_refresh_tokens';
 
     /**
-     * The "type" of the primary key ID.
-     */
-    protected string $keyType = 'string';
-
-    /**
-     * Indicates if the IDs are auto-incrementing.
-     */
-    public bool $incrementing = false;
-
-    /**
-     * The guarded attributes on the model.
-     *
-     * @var array<string>
-     */
-    protected array $guarded = [];
-
-    /**
-     * The attributes that should be cast to native types.
-     *
-     * @var array<string, string>
-     */
-    protected array $casts = [
-        'resources' => 'array',
-        'oidc' => 'array',
-        'revoked' => 'bool',
-        'expires_at' => 'datetime',
-    ];
-
-    /**
-     * Indicates if the model should be timestamped.
-     */
-    public bool $timestamps = false;
-
-    /**
      * Get the access token that the refresh token belongs to.
      *
      * @return BelongsTo<Token, $this>
      */
     public function accessToken(): BelongsTo
     {
-        return $this->belongsTo(Passport::tokenModel());
+        return $this->belongsTo(Passport::tokenModel(), 'access_token_id', 'id');
     }
 
     /**

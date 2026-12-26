@@ -83,7 +83,7 @@ class ValidateAuthorizationRequest
         $evidence = $this->context->evidence($guard);
         $time = $evidence['auth_time'] ?? null;
         $maxAge = $request['max_age'];
-        $requiresTime = $client->getAttribute('require_auth_time') || ($request['claims']['id_token']['auth_time']['essential'] ?? false);
+        $requiresTime = $client->require_auth_time || ($request['claims']['id_token']['auth_time']['essential'] ?? false);
         $acr = $request['claims']['id_token']['acr'] ?? [];
 
         if ($maxAge === 0 || ($maxAge !== null && ($time === null || Date::now()->unix() - $time > $maxAge))

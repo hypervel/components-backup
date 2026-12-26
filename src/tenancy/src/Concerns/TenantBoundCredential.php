@@ -73,7 +73,8 @@ trait TenantBoundCredential
             ? $tenant->getTenantKey()
             : $tenant;
 
-        return $this->getAttribute('tenant_id') === $tenantKey;
+        // A credential that is not stored yet has no tenant.
+        return ($this->tenant_id ?? null) === $tenantKey;
     }
 
     /**

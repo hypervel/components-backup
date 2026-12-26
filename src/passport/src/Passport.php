@@ -700,8 +700,8 @@ class Passport
             'oauth_scopes' => $scopes,
         ], static::token()->forceFill([
             'user_id' => $user->getAuthIdentifier(),
-            'client_id' => $client?->getKey(),
             'scopes' => $scopes,
+            ...($client === null ? [] : ['client_id' => $client->getKey()]),
         ]));
 
         $user->withAccessToken($token);
