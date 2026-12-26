@@ -727,6 +727,24 @@ trait QueriesRelationships
                 )
             );
 
+            // Unlike Laravel, the value cannot take a name the model already has: it would be read in
+            // place of the column or the relation, or never be read because the accessor answers.
+            $taken = match (true) {
+                isset(($this->model::columnMap()->kinds ?? [])[$alias]) => 'a column',
+                $this->model->hasAttributeMutator($alias), $this->model->hasGetMutator($alias) => 'an accessor',
+                isset($this->model::modelMethods()->relations[$alias]), $this->model->relationResolver($this->model::class, $alias) !== null => 'a relation',
+                default => null,
+            };
+
+            if ($taken !== null) {
+                throw new InvalidArgumentException(sprintf(
+                    'The aggregate alias [%s] is %s of [%s]. Give the aggregate another name with "as".',
+                    $alias,
+                    $taken,
+                    $this->model::class,
+                ));
+            }
+
             $this->ensureNoTimeoutOnRelationshipConstraint($query);
 
             if ($function === 'exists') {

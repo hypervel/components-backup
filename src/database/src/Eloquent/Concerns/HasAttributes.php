@@ -4123,6 +4123,36 @@ trait HasAttributes
     }
 
     /**
+     * Add values a later query computed for the model, as the query that fetched it would have.
+     *
+     * The model's other attributes, their original values and what is dirty stay as they are.
+     *
+     * @internal
+     *
+     * @param array<string, mixed> $attributes the values as the database returned them, by the name each was selected under
+     * @param array<string, string> $casts the query's casts for those names
+     * @return $this
+     */
+    public function setQueryComputedAttributes(array $attributes, array $casts): static
+    {
+        foreach ($attributes as $key => $value) {
+            $this->attributes[$key] = $this->original[$key] = $value;
+
+            // Unsetting a key on an empty array allocates a table.
+            if ($this->attributeCastCache !== []) {
+                unset($this->attributeCastCache[$key], $this->attributeCastStoredValues[$key]);
+            }
+
+            if ($this->classCastCache !== []) {
+                unset($this->classCastCache[$key], $this->classCastStoredValues[$key]);
+            }
+        }
+
+        // Merging casts drops the model's cast caches, so a query without casts merges nothing.
+        return $casts === [] ? $this : $this->mergeCasts($casts);
+    }
+
+    /**
      * Get the model's original attribute values.
      *
      * @return ($key is null ? array<array-key, mixed> : mixed)

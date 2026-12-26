@@ -22,7 +22,9 @@ use ReflectionMethod;
 use Stringable;
 use UnitEnum;
 
+use function array_flip;
 use function array_intersect;
+use function array_intersect_key;
 use function array_keys;
 use function array_last;
 use function array_map;
@@ -401,8 +403,9 @@ class Collection extends BaseCollection implements QueueableCollection
         ));
 
         $modelsByKey = $models->getDictionary();
+        $casts = array_intersect_key($models->first()->getCasts(), array_flip($attributes));
 
-        $this->each(function ($item, $collectionKey) use ($modelsByKey, $attributes, $modelKeys) {
+        $this->each(function ($item, $collectionKey) use ($modelsByKey, $attributes, $casts, $modelKeys) {
             $key = $modelKeys[$collectionKey];
             $aggregateModel = $modelsByKey[$this->getDictionaryKey($key instanceof BinaryParameter ? $item->getKey() : $key)] ?? null;
 
@@ -410,11 +413,9 @@ class Collection extends BaseCollection implements QueueableCollection
                 return;
             }
 
-            $extraAttributes = Arr::only($aggregateModel->getAttributes(), $attributes);
-
-            $item->forceFill($extraAttributes)
-                ->syncOriginalAttributes($attributes)
-                ->mergeCasts($aggregateModel->getCasts());
+            // Unlike Laravel, the values are not filled: a model that declares its columns rejects a
+            // name that is not one, and these are the database's own values, as a query's are.
+            $item->setQueryComputedAttributes(Arr::only($aggregateModel->getAttributes(), $attributes), $casts);
         });
 
         return $this;

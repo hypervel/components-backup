@@ -47,6 +47,7 @@ class ModelMethods
      * @param list<string> $appended the accessors marked #[Appended]
      * @param array<string, class-string<Relation<*, *, *>>> $touches the declared return type of each relation marked #[Touches]
      * @param array<string, true> $scopes the methods marked #[Scope], by name in lower case
+     * @param array<string, class-string<Relation<*, *, *>>> $relations the declared return type of each relation method
      */
     public function __construct(
         public readonly array $boot,
@@ -56,6 +57,7 @@ class ModelMethods
         public readonly array $appended,
         public readonly array $touches,
         public readonly array $scopes,
+        public readonly array $relations,
     ) {
     }
 
@@ -73,7 +75,7 @@ class ModelMethods
         $conventionalBootMethods = array_flip(array_map(static fn ($trait) => 'boot' . class_basename($trait), $traits));
         $conventionalInitMethods = array_flip(array_map(static fn ($trait) => 'initialize' . class_basename($trait), $traits));
 
-        $boot = $initialize = $accessors = $fillable = $appended = $touches = $scopes = [];
+        $boot = $initialize = $accessors = $fillable = $appended = $touches = $scopes = $relations = [];
 
         foreach ($model->getMethods() as $method) {
             $name = $method->name;
@@ -119,7 +121,14 @@ class ModelMethods
             $returnType = $method->getReturnType();
 
             // A method is read by its return type only when that says what it gives: one class, never null.
-            $returns = $returnType instanceof ReflectionNamedType && ! $returnType->allowsNull() ? $returnType->getName() : null;
+            $returns = $returnType instanceof ReflectionNamedType && ! $returnType->allowsNull() && ! $returnType->isBuiltin()
+                ? $returnType->getName()
+                : null;
+
+            // The names a method gives its own class are not classes, and looking one up would run the autoloader.
+            if ($returns === 'static' || $returns === 'self' || $returns === 'parent') {
+                $returns = null;
+            }
 
             // Unlike Laravel, a method that builds an Attribute from arguments, or a static or private
             // one, is a helper: an accessor is called on the model with no arguments.
@@ -164,12 +173,19 @@ class ModelMethods
                 $scopes[strtolower($name)] = true;
             }
 
+            // A relation is told by its return type, so a helper or a scope of the same shape is not one.
+            $isRelation = $returns !== null
+                && $method->isPublic()
+                && ! $method->isStatic()
+                && $method->getNumberOfRequiredParameters() === 0
+                && is_a($returns, Relation::class, true);
+
+            if ($isRelation) {
+                $relations[$name] = $returns;
+            }
+
             if (isset($markers[Touches::class])) {
-                if ($returns === null
-                    || ! is_a($returns, Relation::class, true)
-                    || ! $method->isPublic()
-                    || $method->isStatic()
-                    || $method->getNumberOfRequiredParameters() > 0) {
+                if (! $isRelation) {
                     throw new LogicException(sprintf(
                         'The #[Touches] method [%s::%s()] must be a public instance method without required parameters whose return type is a relation class.',
                         $class,
@@ -181,6 +197,6 @@ class ModelMethods
             }
         }
 
-        return new self($boot, $initialize, $accessors, $fillable, $appended, $touches, $scopes);
+        return new self($boot, $initialize, $accessors, $fillable, $appended, $touches, $scopes, $relations);
     }
 }
