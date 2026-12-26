@@ -1301,6 +1301,8 @@ $foreignKeys = Schema::getForeignKeys('users');
 
 Each index includes `columns`, containing its complete list of plain column names, and `key_columns`, preserving every key position with null for an expression. For an index on `(tenant_id, lower(email))`, `columns` is empty and `key_columns` is `['tenant_id', null]`. PostgreSQL `INCLUDE` columns are payloads and appear in neither list. The `partial` flag identifies indexes that cover only rows matching a predicate. Check it before treating a unique index as a guarantee for every row.
 
+Each column includes `default`, the column's default as the database writes it, which differs from one database to the next. When the default is a plain number, boolean or string, `default_literal` contains its value without quotes. Otherwise it is `null`: for a column without a default, for an expression such as `CURRENT_TIMESTAMP`, and for a binary value the database writes in hexadecimal.
+
 To inspect a single column, use the `getColumn` method. An exact column name takes precedence over a case-insensitive match, and an empty array is returned if the column does not exist:
 
 ```php

@@ -390,7 +390,7 @@ class Builder
     /**
      * Get the column for a given table.
      *
-     * @return array{name: string, type: string, type_name: string, collation: null|string, nullable: bool, default: mixed, auto_increment: bool, comment: null|string, generation: null|array{type: null|string, expression: null|string}}|array{}
+     * @return array{name: string, type: string, type_name: string, collation: null|string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, comment: null|string, generation: null|array{type: null|string, expression: null|string}}|array{}
      */
     public function getColumn(string $table, string $column): array
     {
@@ -414,7 +414,7 @@ class Builder
     /**
      * Get the columns for a given table.
      *
-     * @return list<array{name: string, type: string, type_name: string, collation: null|string, nullable: bool, default: mixed, auto_increment: bool, comment: null|string, generation: null|array{type: null|string, expression: null|string}}>
+     * @return list<array{name: string, type: string, type_name: string, collation: null|string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, comment: null|string, generation: null|array{type: null|string, expression: null|string}}>
      */
     public function getColumns(string $table): array
     {
