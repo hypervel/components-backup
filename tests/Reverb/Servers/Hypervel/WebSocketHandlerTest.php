@@ -13,12 +13,17 @@ use Hypervel\Reverb\Exceptions\InvalidApplication;
 use Hypervel\Reverb\Protocols\Pusher\Server as PusherServer;
 use Hypervel\Reverb\Servers\Hypervel\Connection;
 use Hypervel\Reverb\Servers\Hypervel\ConnectionLifecycle;
+use Hypervel\Reverb\Servers\Hypervel\Contracts\SharedState;
 use Hypervel\Reverb\Servers\Hypervel\WebSocketHandler;
 use Hypervel\Routing\Route;
+use Hypervel\Support\Facades\Exceptions;
+use Hypervel\Testbench\Attributes\WithEnv;
 use Hypervel\Tests\Reverb\TestCase;
+use Hypervel\WebSocketServer\Exceptions\WebSocketMessageException;
 use JMac\Testing\Double;
 use JMac\Testing\Matching\Argument;
 use ReflectionClass;
+use RuntimeException;
 use Swoole\Coroutine\Channel;
 use Swoole\Http\Request as SwooleRequest;
 use Swoole\Server;
@@ -131,6 +136,38 @@ class WebSocketHandlerTest extends TestCase
         $this->assertEmpty(WebSocketHandler::connections());
     }
 
+    #[WithEnv('REVERB_APP_MAX_CONNECTIONS', '1')]
+    public function testRejectedHandshakeReleasesItsSlotOnceBeforeReporting(): void
+    {
+        $this->setupRequestContext('reverb-key');
+        Exceptions::fake();
+
+        $failure = new RuntimeException('Lost the release reply.');
+        $state = Double::for(SharedState::class)->strict();
+        $state->expects('acquireConnectionSlot')->with('123456', 1)->returns(true);
+        $state->expects('releaseConnectionSlot')->with('123456')->resolves(static function () use ($failure): never {
+            Exceptions::assertNothingReported();
+
+            throw $failure;
+        });
+        $this->app->instance(SharedState::class, $state);
+
+        $server = Double::for(WebSocketServer::class)->strict();
+        $server->expects('isEstablished')->with(1)->returns(false);
+        $server->expects('disconnect')->with(1)->returns(true);
+        $request = new SwooleRequest;
+        $request->fd = 1;
+
+        try {
+            $this->app->make(WebSocketHandler::class)->onOpen($server, $request);
+        } catch (WebSocketMessageException $caught) {
+        }
+
+        $this->assertInstanceOf(WebSocketMessageException::class, $caught ?? null);
+        Exceptions::assertReported(static fn (RuntimeException $exception): bool => $exception === $failure);
+        $this->assertEmpty(WebSocketHandler::connections());
+    }
+
     public function testOnCloseWaitsForYieldingOpenAndCleansUpTheAttachedConnection(): void
     {
         $this->setupRequestContext('reverb-key');
@@ -195,14 +232,17 @@ class WebSocketHandlerTest extends TestCase
 
     public function testOnMessageRejectsOversizedMessage(): void
     {
-        $connection = $this->createStoredConnection(1);
+        $transport = Double::for(WebSocketServer::class)->strict();
+        $transport->expects('isEstablished')->with(1)->returns(true);
+        $transport->expects('disconnect')
+            ->with(1, WEBSOCKET_CLOSE_MESSAGE_TOO_BIG, 'Maximum message size exceeded')
+            ->returns(true);
+        $this->createStoredConnection(1, $transport);
 
         // The message should NOT reach PusherServer
         $this->pusherServer->expects('message')->never();
 
         $swooleServer = Double::for(WebSocketServer::class)->strict();
-        $swooleServer->expects('push')
-            ->with(1, 'Maximum message size exceeded');
 
         $frame = new Frame;
         $frame->fd = 1;
@@ -317,12 +357,12 @@ class WebSocketHandlerTest extends TestCase
     /**
      * Create a Reverb Connection and store it in the handler's static map.
      */
-    private function createStoredConnection(int $fd): ReverbConnection
+    private function createStoredConnection(int $fd, ?WebSocketServer $server = null): ReverbConnection
     {
         $app = $this->app->make(ApplicationProvider::class)->all()->first();
 
         $wsConnection = new Connection(
-            Double::for(WebSocketServer::class)->strict(),
+            $server ?? Double::for(WebSocketServer::class)->strict(),
             $fd,
         );
 

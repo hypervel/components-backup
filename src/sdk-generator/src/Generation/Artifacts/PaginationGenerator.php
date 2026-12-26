@@ -29,6 +29,7 @@ use Hypervel\SdkGenerator\Rendering\ResponseRenderer;
 use Hypervel\SdkGenerator\Rendering\ValueRenderer;
 use LogicException;
 use Nette\PhpGenerator\ClassType;
+use Nette\PhpGenerator\Helpers;
 use Nette\PhpGenerator\Literal;
 use Nette\PhpGenerator\PhpNamespace;
 use Psr\Http\Message\UriInterface;
@@ -46,15 +47,11 @@ use function implode;
 use function in_array;
 use function rtrim;
 use function str_replace;
-use function strrpos;
 use function strtr;
-use function substr;
 use function ucfirst;
 
 class PaginationGenerator
 {
-    private readonly CompiledPagination $pagination;
-
     private readonly PhpType $itemType;
 
     /** @var array<string, true> */
@@ -63,10 +60,13 @@ class PaginationGenerator
     /**
      * Bind one provider protocol to its generated request and item conversion.
      */
-    public function __construct(private readonly GenerationContext $context, private readonly CompiledOperation $operation)
-    {
-        $this->pagination = $operation->pagination;
+    public function __construct(
+        private readonly GenerationContext $context,
+        private readonly CompiledOperation $operation,
+        private readonly CompiledPagination $pagination,
+    ) {
         $this->itemType = PhpType::union(...array_map(
+            // @phpstan-ignore argument.type (a path compiled from a root without a mapped type has a schema)
             fn (PaginationResponse $response): PhpType => $context->types->items($response->items->schema),
             $this->pagination->responses,
         ));
@@ -143,9 +143,8 @@ class PaginationGenerator
             PaginationStrategy::Links => LinkPaginator::class,
             PaginationStrategy::LinkHeader => LinkHeaderPaginator::class,
         };
-        $position = strrpos($className, '\\');
-        $scope = new PhpNamespace(substr($className, 0, $position));
-        $class = $scope->addClass(substr($className, $position + 1))->setExtends($parent);
+        $scope = new PhpNamespace(Helpers::extractNamespace($className));
+        $class = $scope->addClass(Helpers::extractShortName($className))->setExtends($parent);
         $class->addComment('@extends ' . Imports::add($scope, $parent) . '<' . $this->itemType->document($scope) . '>');
         if ($this->operation->source->deprecated) {
             $class->addComment('@deprecated');
@@ -203,6 +202,7 @@ class PaginationGenerator
         $handled = [];
 
         foreach ($this->pagination->responses as $index => $branch) {
+            // @phpstan-ignore property.nonObject (a paginated response has a status, so it was declared)
             $value = $values->hydratePath($branch->items, "\$page['value']", "''", $branch->response->source->rawSource->node->location, $configuration->emptyItemsWhenMissing ? 'return [];' : null);
             $mapping .= $this->selectedBranch($index, 'return ' . $value . ';');
             $options = $this->operation->responsePolicy?->bigIntegersAsStrings ? ', bigIntegersAsStrings: true' : '';
@@ -418,6 +418,7 @@ class PaginationGenerator
             if ($role === 'nextCursor' && isset($branch->fields['hasMore'])) {
                 $usesPage = true;
                 $read = "\$value = \$page['value'];\n\$pointer = '';\n\n"
+                    // @phpstan-ignore argument.type (only page counters can come from headers)
                     . $values->extractPath($branch->fields['hasMore'], $failure)
                     . 'if (! ' . $this->wire($scope, 'boolean') . "(\$value, \$pointer)) {\n    {$terminal}\n}\n\n";
             }
@@ -451,6 +452,7 @@ class PaginationGenerator
                     $read .= 'return ' . $this->wire($scope, 'string') . '($value, $pointer);';
                 }
             } elseif ($empty) {
+                // @phpstan-ignore argument.type (a path compiled from a root without a mapped type has a schema)
                 $map = $this->context->schema($branch->items->schema)->types === ['object'];
                 $collection = $this->wire($scope, $map ? 'object' : 'list') . '($value, $pointer)';
                 $read .= 'return ' . ($map ? 'get_object_vars(' . $collection . ')' : $collection) . ' === [];';
@@ -522,6 +524,7 @@ class PaginationGenerator
 
         foreach ($this->pagination->responses as $index => $branch) {
             $read = "\$value = \$page['value'];\n\$pointer = '';\n\n"
+                // @phpstan-ignore argument.type (only page counters can come from headers)
                 . $values->extractPath($branch->fields[$role], $presenceOnly ? 'return false;' : 'return [];')
                 . ($presenceOnly ? '' : "\$links = [];\n\n")
                 . <<<PHP
@@ -575,6 +578,7 @@ class PaginationGenerator
             $condition .= ' && ! in_array($status, ' . ValueRenderer::literal($branch->response->bodylessStatuses) . ', true)';
         }
 
+        // @phpstan-ignore argument.type (a paginated response decodes one JSON media type)
         $body = $responses->mediaCheck($branch->response->media) . "\n\n" . $body;
 
         return "if ({$condition}) {\n    " . str_replace("\n", "\n    ", $body) . "\n}\n\n";

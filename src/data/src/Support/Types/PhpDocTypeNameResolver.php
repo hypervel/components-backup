@@ -9,7 +9,6 @@ use ReflectionClass;
 use RuntimeException;
 
 use function array_find_key;
-use function array_pad;
 use function array_slice;
 use function count;
 use function explode;
@@ -22,7 +21,7 @@ use function strtolower;
 
 class PhpDocTypeNameResolver
 {
-    /** @var array<string, array{imports: array<string, array<string, class-string>>, namespaces: array<int, string>}> */
+    /** @var array<string, array{imports: array<string, array<string, string>>, namespaces: array<int, string>}> */
     protected array $sources = [];
 
     /**
@@ -43,11 +42,11 @@ class PhpDocTypeNameResolver
         $namespace = $this->namespaceFor($class);
         $sameNamespace = $namespace === '' ? $name : "{$namespace}\\{$name}";
 
-        [$alias, $suffix] = array_pad(explode('\\', $name, 2), 2, null);
-        $import = $this->importsFor($class, $namespace)[$alias] ?? null;
+        $parts = explode('\\', $name, 2);
+        $import = $this->importsFor($class, $namespace)[$parts[0]] ?? null;
 
         if ($import !== null) {
-            return $suffix === null ? $import : "{$import}\\{$suffix}";
+            return isset($parts[1]) ? "{$import}\\{$parts[1]}" : $import;
         }
 
         return $sameNamespace;
@@ -85,7 +84,7 @@ class PhpDocTypeNameResolver
      * Get the class imports declared for a namespace by the source file.
      *
      * @param ReflectionClass<object> $class
-     * @return array<string, class-string>
+     * @return array<string, string>
      */
     protected function importsFor(ReflectionClass $class, string $namespace): array
     {
@@ -101,7 +100,7 @@ class PhpDocTypeNameResolver
     /**
      * Get the parsed imports and namespace declarations of a source file.
      *
-     * @return array{imports: array<string, array<string, class-string>>, namespaces: array<int, string>}
+     * @return array{imports: array<string, array<string, string>>, namespaces: array<int, string>}
      */
     protected function source(string $file): array
     {
@@ -111,7 +110,7 @@ class PhpDocTypeNameResolver
     /**
      * Parse class imports and namespace declaration lines from a PHP source file.
      *
-     * @return array{imports: array<string, array<string, class-string>>, namespaces: array<int, string>}
+     * @return array{imports: array<string, array<string, string>>, namespaces: array<int, string>}
      */
     protected function parseSource(string $file): array
     {
@@ -121,6 +120,7 @@ class PhpDocTypeNameResolver
             throw new RuntimeException("Unable to read PHPDoc source file [{$file}].");
         }
 
+        /** @var list<PhpToken> $tokens */
         $tokens = PhpToken::tokenize($source);
         $imports = [];
         $namespaces = [];
@@ -225,7 +225,7 @@ class PhpDocTypeNameResolver
      * Parse one normal or grouped use statement.
      *
      * @param list<PhpToken> $tokens
-     * @return array<string, class-string>
+     * @return array<string, string>
      */
     protected function parseUseStatement(array $tokens): array
     {
@@ -245,7 +245,7 @@ class PhpDocTypeNameResolver
      * Parse comma-separated import entries.
      *
      * @param list<PhpToken> $tokens
-     * @return array<string, class-string>
+     * @return array<string, string>
      */
     protected function parseImportEntries(array $tokens, string $prefix = ''): array
     {

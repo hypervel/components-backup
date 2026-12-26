@@ -382,9 +382,9 @@ abstract class Relation implements BuilderContract
     public function sole(array|string $columns = ['*']): Model
     {
         // Relation::get() requires an array natively, unlike Laravel's untyped version.
-        $result = $this->limit(2)->get(is_array($columns) ? $columns : [$columns]);
+        $results = $this->limit(2)->get(is_array($columns) ? $columns : [$columns])->all();
 
-        $count = $result->count();
+        $count = count($results);
 
         if ($count === 0) {
             throw (new ModelNotFoundException)->setModel($this->related::class);
@@ -394,7 +394,7 @@ abstract class Relation implements BuilderContract
             throw new MultipleRecordsFoundException($count);
         }
 
-        return $result->first();
+        return array_first($results);
     }
 
     /**
@@ -467,6 +467,7 @@ abstract class Relation implements BuilderContract
             ? $connection->maxBindings() - count($values) - count($base->getBindings())
             : $keys->count();
 
+        // @phpstan-ignore argument.type (each chunk needs room for a key and PHP rejects an exhausted binding limit)
         foreach (array_chunk($keys->all(), $size) as $chunk) {
             (clone $query)->whereIn($column, $chunk)->update($values);
         }
@@ -725,7 +726,8 @@ abstract class Relation implements BuilderContract
      */
     protected function whereInMethod(Model $model, string $key): string
     {
-        return $model->getKeyName() === $this->unqualifyColumn($key)
+        return $model->hasPrimaryKey()
+            && $model->getKeyName() === $this->unqualifyColumn($key)
             && in_array($model->getKeyType(), ['int', 'integer'], true)
                 ? 'whereIntegerInRaw'
                 : 'whereIn';

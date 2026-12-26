@@ -203,20 +203,26 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
     protected function searchModels(Builder $builder, ?int $page = null, ?int $perPage = null): EloquentCollection
     {
         if ($builder->semanticSearch) {
-            return $this->buildSemanticSearchQuery($builder)
-                ->when($page !== null && $perPage !== null, function (EloquentBuilder $query) use ($page, $perPage): void {
-                    $query->forPage($page, $perPage);
-                })
-                ->get();
+            $query = $this->buildSemanticSearchQuery($builder);
+
+            if ($page !== null && $perPage !== null) {
+                $query->forPage($page, $perPage);
+            }
+
+            return $query->get();
         }
 
         return $this->searchWithTrigramFallback(
             $builder,
-            fn (Builder $builder, array $columns, ?Closure $onTrigramFallback): EloquentCollection => $this->orderSearchQuery($builder, $this->buildSearchQuery($builder, $columns, $onTrigramFallback))
-                ->when($page !== null && $perPage !== null, function (EloquentBuilder $query) use ($page, $perPage): void {
+            function (Builder $builder, array $columns, ?Closure $onTrigramFallback) use ($page, $perPage): EloquentCollection {
+                $query = $this->orderSearchQuery($builder, $this->buildSearchQuery($builder, $columns, $onTrigramFallback));
+
+                if ($page !== null && $perPage !== null) {
                     $query->forPage($page, $perPage);
-                })
-                ->get(),
+                }
+
+                return $query->get();
+            },
             fn (EloquentCollection $models): bool => $models->isEmpty(),
         );
     }
@@ -643,7 +649,7 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
             $this->orderByRelevance($builder, $query);
 
             $query->orderBy(
-                $query->qualifyColumn($builder->model->getKeyName() ?? $builder->model->getScoutKeyName()),
+                $query->qualifyColumn($builder->model->hasPrimaryKey() ? $builder->model->getKeyName() : $builder->model->getScoutKeyName()),
                 'desc'
             );
         });
@@ -715,16 +721,17 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
      */
     protected function addAdditionalConstraints(Builder $builder, EloquentBuilder $query): EloquentBuilder
     {
-        return $query
-            ->when($builder->callback !== null, function (EloquentBuilder $query) use ($builder): void {
-                call_user_func($builder->callback, $query, $builder, $builder->query);
-            })
-            ->when($builder->callback === null, function (EloquentBuilder $query) use ($builder): void {
-                $this->applySearchableFieldConstraints($query, $builder);
-            })
-            ->when($builder->queryCallback !== null, function (EloquentBuilder $query) use ($builder): void {
-                call_user_func($builder->queryCallback, $query);
-            });
+        if ($builder->callback !== null) {
+            call_user_func($builder->callback, $query, $builder, $builder->query);
+        } else {
+            $this->applySearchableFieldConstraints($query, $builder);
+        }
+
+        if ($builder->queryCallback !== null) {
+            call_user_func($builder->queryCallback, $query);
+        }
+
+        return $query;
     }
 
     /**
@@ -916,7 +923,6 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
             return array_map(fn ($attribute): object => $attribute->newInstance(), $attributes);
         }
 
-        /** @var null|TAttribute $attribute */
         $attribute = method_exists($model, 'resolveSearchAttribute')
             ? $model->resolveSearchAttribute($attributeClass)
             : ClassMetadataCache::getAttribute($model::class, $attributeClass)?->instance;
@@ -936,10 +942,9 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
         $model = $builder->model;
 
         $columns = [];
-        $primaryKey = $model->getKeyName();
 
-        if ($primaryKey !== null && in_array($model->getKeyType(), ['int', 'integer'], true)) {
-            $columns[] = $model->qualifyColumn($primaryKey);
+        if ($model->hasPrimaryKey() && in_array($model->getKeyType(), ['int', 'integer'], true)) {
+            $columns[] = $model->qualifyColumn($model->getKeyName());
         }
 
         // Related models queried through SearchUsing do not have to use the Searchable trait.
@@ -1064,10 +1069,16 @@ class DatabaseEngine extends Engine implements PaginatesEloquentModelsUsingDatab
 
     /**
      * Map the given results to instances of the given model via a lazy collection.
+     *
+     * @template TModel of Model
+     *
+     * @param Builder<TModel> $builder
+     * @param TModel $model
+     * @return LazyCollection<int, TModel>
      */
     public function lazyMap(Builder $builder, mixed $results, Model $model): LazyCollection
     {
-        /** @var EloquentCollection<int, Model&SearchableInterface> $collection */
+        /** @var EloquentCollection<int, TModel> $collection */
         $collection = $results['results'];
 
         return new LazyCollection($collection->all());

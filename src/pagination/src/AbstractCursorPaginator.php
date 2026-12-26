@@ -145,6 +145,7 @@ abstract class AbstractCursorPaginator implements Htmlable, Stringable
 
         $path = $this->path();
 
+        // @phpstan-ignore argument.type (a paginator's path is a string)
         return $path . (str_contains($path, '?') ? '&' : '?') . Arr::query($parameters) . $this->buildFragment();
     }
 
@@ -626,6 +627,8 @@ abstract class AbstractCursorPaginator implements Htmlable, Stringable
 
     /**
      * Get the number of items for the current page.
+     *
+     * @return int<0, max>
      */
     public function count(): int
     {
@@ -639,6 +642,7 @@ abstract class AbstractCursorPaginator implements Htmlable, Stringable
      */
     public function getCollection(): Collection
     {
+        // @phpstan-ignore return.type (the items are the collection type the paginator was given)
         return $this->items;
     }
 
@@ -656,6 +660,7 @@ abstract class AbstractCursorPaginator implements Htmlable, Stringable
      */
     public function setCollection(Collection $collection): static
     {
+        // @phpstan-ignore assign.propertyType (the items are the collection type the paginator was given)
         $this->items = $collection;
 
         return $this;

@@ -29,6 +29,7 @@ use function compact;
 use function count;
 use function in_array;
 use function is_array;
+use function is_string;
 use function ksort;
 use function serialize;
 use function sort;
@@ -119,7 +120,8 @@ class SchemaClassRegistry
             foreach ($candidates as [$node, $kind, $base, $directory]) {
                 foreach ($groups as $index => $group) {
                     if ($comparator->declarationsEquivalent($group['members'][0]->composition->use, $node->composition->use)) {
-                        $groups[$index]['members'][] = $node;
+                        $group['members'][] = $node;
+                        $groups[$index] = $group;
 
                         continue 2;
                     }
@@ -172,7 +174,8 @@ class SchemaClassRegistry
                 }
             }
 
-            $node = $nodes[($output ?? $input)->key()];
+            // Without an output use, every member is an input use.
+            $node = $nodes[($output ?? $members[0]->composition->use)->key()];
             $api = $model->sources[$node->composition->use->source->node->location->source];
             $primary = $schemas->primary($node, $api->registry);
             $path = $directory . '/' . $name . '.php';
@@ -193,7 +196,7 @@ class SchemaClassRegistry
                 $source = $memberPrimary->node;
                 $identity = $source->location->source . "\0" . $memberPrimary->address->key();
                 $metadata[$identity] ??= is_array($source->value)
-                    ? array_filter($source->value, static fn (int|string $name): bool => str_starts_with((string) $name, 'x-'), ARRAY_FILTER_USE_KEY)
+                    ? array_filter($source->value, static fn (int|string $name): bool => is_string($name) && str_starts_with($name, 'x-'), ARRAY_FILTER_USE_KEY)
                     : [];
                 $this->assignments[$member->composition->use->key()] = $classKey;
             }
@@ -253,14 +256,16 @@ class SchemaClassRegistry
                     if ($field->codec === ValueCodec::Raw || $field->schema?->inline) {
                         $description = $source->get('description');
                         $fieldDocumentation[$wireName] = new SchemaDocumentation(
-                            Description::normalize($description?->kind === SourceKind::String ? $description->value : null),
+                            Description::normalize($description?->kind === SourceKind::String ? $description->string() : null),
                             $source->get('deprecated')?->value === true,
                         );
                         $secret = $source->get('format')?->value === 'password';
                     } else {
-                        $node = $api->schemas[$field->schema->key()];
-                        $declaration = $this->get($field->schema);
-                        $fieldDocumentation[$wireName] = SchemaDocumentation::occurrence($node, $declaration->primary ?? $field->schema->source, $declaration !== null);
+                        /** @var SchemaUse $schema A declared form field has a schema. */
+                        $schema = $field->schema;
+                        $node = $api->schemas[$schema->key()];
+                        $declaration = $this->get($schema);
+                        $fieldDocumentation[$wireName] = SchemaDocumentation::occurrence($node, $declaration->primary ?? $schema->source, $declaration !== null);
                         $secret = array_any($node->composition->branches, static fn (Schema $branch): bool => $branch->format === 'password');
                     }
 
@@ -285,15 +290,16 @@ class SchemaClassRegistry
                 $family = $body->encoder->name;
 
                 foreach ($buckets[$bucket][$family] ?? [] as $index => $group) {
-                    if ($signature === $group['signature'] && $this->sameFormValues($form, $group['body']->form, $comparator)) {
-                        $buckets[$bucket][$family][$index]['owners'][] = $owner;
-                        $buckets[$bucket][$family][$index]['bodies'][] = $body;
+                    if ($signature === $group['signature'] && $this->sameFormValues($form, $group['form'], $comparator)) {
+                        $group['owners'][] = $owner;
+                        $group['bodies'][] = $body;
+                        $buckets[$bucket][$family][$index] = $group;
 
                         continue 2;
                     }
                 }
 
-                $buckets[$bucket][$family][] = compact('body', 'primary', 'base', 'directory', 'properties', 'documentation', 'fieldDocumentation', 'sensitive', 'signature')
+                $buckets[$bucket][$family][] = compact('body', 'form', 'primary', 'base', 'directory', 'properties', 'documentation', 'fieldDocumentation', 'sensitive', 'signature')
                     + ['owners' => [$owner], 'bodies' => [$body]];
             }
         }
@@ -351,6 +357,7 @@ class SchemaClassRegistry
         }
 
         foreach ($fields as $index => $field) {
+            // @phpstan-ignore property.nonObject (forms with the same signature have the same fields)
             if ($field->codec !== ValueCodec::Raw && ! $comparator->equivalent($field->schema, $others[$index]->schema)) {
                 return false;
             }

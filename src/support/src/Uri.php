@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use DateInterval;
 use DateTimeInterface;
+use Hypervel\Contracts\Routing\UrlGenerator;
 use Hypervel\Contracts\Support\Htmlable;
 use Hypervel\Contracts\Support\Responsable;
 use Hypervel\Database\Eloquent\Model;
@@ -21,16 +22,17 @@ use InvalidArgumentException;
 use JsonSerializable;
 use League\Uri\Contracts\UriInterface;
 use League\Uri\Uri as LeagueUri;
+use RuntimeException;
 use SensitiveParameter;
 use Stringable as BaseStringable;
 
 use function array_is_list;
 use function array_unique;
 use function array_values;
-use function call_user_func;
 use function explode;
 use function is_array;
 use function is_null;
+use function preg_last_error_msg;
 use function preg_replace_callback;
 use function sprintf;
 use function str_contains;
@@ -78,7 +80,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
                 . ($matches[4] === '' ? '' : '/'),
             $uri,
             1,
-        );
+        ) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -94,7 +96,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public static function to(string $path): static
     {
-        return new static(call_user_func(static::$urlGeneratorResolver)->to($path));
+        return new static(static::urlGenerator()->to($path));
     }
 
     /**
@@ -104,7 +106,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public static function route(BackedEnum|string $name, mixed $parameters = [], bool $absolute = true): static
     {
-        return new static(call_user_func(static::$urlGeneratorResolver)->route($name, $parameters, $absolute));
+        return new static(static::urlGenerator()->route($name, $parameters, $absolute));
     }
 
     /**
@@ -114,7 +116,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public static function signedRoute(BackedEnum|string $name, mixed $parameters = [], DateInterval|DateTimeInterface|int|null $expiration = null, bool $absolute = true): static
     {
-        return new static(call_user_func(static::$urlGeneratorResolver)->signedRoute($name, $parameters, $expiration, $absolute));
+        return new static(static::urlGenerator()->signedRoute($name, $parameters, $expiration, $absolute));
     }
 
     /**
@@ -134,7 +136,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public static function action(array|string $action, mixed $parameters = [], bool $absolute = true): static
     {
-        return new static(call_user_func(static::$urlGeneratorResolver)->action($action, $parameters, $absolute));
+        return new static(static::urlGenerator()->action($action, $parameters, $absolute));
     }
 
     /**
@@ -483,6 +485,16 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
         dump($this->value(), ...$args);
 
         return $this;
+    }
+
+    /**
+     * Get the URL generator from the resolver.
+     *
+     * @throws RuntimeException
+     */
+    protected static function urlGenerator(): UrlGenerator
+    {
+        return (static::$urlGeneratorResolver ?? throw new RuntimeException('The URL generator resolver has not been set.'))();
     }
 
     /**

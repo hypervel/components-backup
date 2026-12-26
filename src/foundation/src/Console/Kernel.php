@@ -457,6 +457,7 @@ class Kernel implements KernelContract
 
             $possibleCommands[$file] = $commandClassName;
 
+            // @phpstan-ignore argument.type (reflection checks the candidate name and missing classes are skipped)
             $command = rescue(fn () => new ReflectionClass($commandClassName), null, false);
 
             return $command instanceof ReflectionClass
@@ -618,13 +619,13 @@ class Kernel implements KernelContract
         $commandPaths = array_unique([...$moduleCommandPaths, ...$this->commandPaths]);
 
         if (static::$alwaysUseDiscoveredCommands !== null) {
-            $this->discoveredCommands = $this->app->call(static::$alwaysUseDiscoveredCommands);
+            $discoveredCommands = $this->discoveredCommands = $this->app->call(static::$alwaysUseDiscoveredCommands);
 
             $this->loadedPaths = array_values(
                 array_unique(array_merge($this->loadedPaths, array_filter($commandPaths, is_dir(...))))
             );
 
-            array_push($this->kernelCommands, ...$this->discoveredCommands);
+            array_push($this->kernelCommands, ...$discoveredCommands);
         } else {
             $count = count($this->kernelCommands);
 
@@ -632,6 +633,7 @@ class Kernel implements KernelContract
                 $this->load($path);
             }
 
+            // @phpstan-ignore assign.propertyType (load() appends command class names)
             $this->discoveredCommands = array_slice($this->kernelCommands, $count);
         }
 

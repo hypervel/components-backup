@@ -21,14 +21,17 @@ class VerifyEmailController extends Controller
     {
         $user = $request->user();
 
+        // @phpstan-ignore method.nonObject (Fortify's verification routes require authentication)
         if ($user->hasVerifiedEmail()) {
             return app(VerifyEmailResponse::class);
         }
 
+        // @phpstan-ignore method.nonObject (Fortify's verification routes require authentication)
         $user->markEmailAsVerified();
 
         $this->dispatchIfListening(
             Verified::class,
+            // @phpstan-ignore argument.type (Fortify's verification routes require authentication)
             fn (): Verified => new Verified($user),
         );
 

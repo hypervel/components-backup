@@ -6,6 +6,7 @@ namespace Hypervel\View\Compilers;
 
 use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
+use Hypervel\Contracts\Filesystem\FileNotFoundException;
 use Hypervel\Contracts\Support\Htmlable;
 use Hypervel\Contracts\View\Factory as ViewFactory;
 use Hypervel\Contracts\View\View as ViewContract;
@@ -22,6 +23,7 @@ use Hypervel\View\Factory;
 use Hypervel\View\View;
 use InvalidArgumentException;
 use ParseError;
+use RuntimeException;
 
 use function array_last;
 use function array_reverse;
@@ -37,6 +39,7 @@ use function is_null;
 use function is_numeric;
 use function ltrim;
 use function method_exists;
+use function preg_last_error_msg;
 use function preg_match;
 use function preg_match_all;
 use function preg_replace_callback;
@@ -226,7 +229,15 @@ class BladeCompiler extends Compiler
             $this->setPath($path);
         }
 
-        $contents = $this->compileString($this->files->get($this->getPath()));
+        try {
+            $source = $this->files->get($this->getPath());
+        } catch (FileNotFoundException $exception) {
+            // Unlike upstream, a worker outlives "view:clear", which deletes the generated
+            // sources of inline component templates the worker still holds view names for.
+            $source = Component::restoreInlineViewSource($this->getPath()) ?? throw $exception;
+        }
+
+        $contents = $this->compileString($source);
 
         if ($this->getPath() !== '') {
             $contents = $this->appendFilePath($contents);
@@ -451,6 +462,7 @@ class BladeCompiler extends Compiler
             }
         };
 
+        // @phpstan-ignore argument.type (the component's view was just created from its string)
         $view = $factory->make($component->resolveView(), $data);
 
         return tap($view->render(), function () use ($component, $string, $view, $deleteCachedView) {
@@ -507,7 +519,7 @@ class BladeCompiler extends Compiler
     {
         return preg_replace_callback('/(?<!@)@verbatim(\s*)(.*?)@endverbatim/s', function ($matches) {
             return $matches[1] . $this->storeRawBlock($matches[2]);
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -517,7 +529,7 @@ class BladeCompiler extends Compiler
     {
         return preg_replace_callback('/(?<!@)@php(.*?)@endphp/s', function ($matches) {
             return $this->storeRawBlock("<?php{$matches[1]}?>");
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -581,7 +593,7 @@ class BladeCompiler extends Compiler
 
         $result = preg_replace_callback('/' . $this->getRawPlaceholder('(\d+)') . '/', function ($matches) use ($rawBlocks) {
             return $rawBlocks[$matches[1]];
-        }, $result);
+        }, $result) ?? throw new RuntimeException(preg_last_error_msg());
 
         CoroutineContext::set(static::RAW_BLOCKS_CONTEXT_KEY, []);
 
@@ -816,8 +828,8 @@ class BladeCompiler extends Compiler
             return [$expression];
         }
 
-        $segments = [''];
-        $segment = 0;
+        $segments = [];
+        $segment = '';
         $depth = 0;
 
         foreach ($tokens as $token) {
@@ -830,7 +842,7 @@ class BladeCompiler extends Compiler
                     ++$depth;
                 }
 
-                $segments[$segment] .= $token[1];
+                $segment .= $token[1];
 
                 continue;
             }
@@ -839,14 +851,17 @@ class BladeCompiler extends Compiler
                 ++$depth;
             } elseif (in_array($token, [')', ']', '}'], true)) {
                 --$depth;
-            } elseif ($token === ',' && $depth === 0 && $segment < $limit - 1) {
-                $segments[++$segment] = '';
+            } elseif ($token === ',' && $depth === 0 && count($segments) < $limit - 1) {
+                $segments[] = $segment;
+                $segment = '';
 
                 continue;
             }
 
-            $segments[$segment] .= $token;
+            $segment .= $token;
         }
+
+        $segments[] = $segment;
 
         return $segments;
     }

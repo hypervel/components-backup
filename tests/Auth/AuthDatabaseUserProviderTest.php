@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Auth;
 
+use ArrayIterator;
 use Hypervel\Auth\DatabaseUserProvider;
 use Hypervel\Auth\GenericUser;
 use Hypervel\Contracts\Auth\Authenticatable;
@@ -155,6 +156,9 @@ class AuthDatabaseUserProviderTest extends TestCase
         $this->assertInstanceOf(GenericUser::class, $user);
         $this->assertSame(3, $user->getAuthIdentifier());
         $this->assertSame('taylor', $user->name);
+
+        $user = $provider->retrieveByCredentials(['username' => 'dayle', 'group' => new ArrayIterator(['two', 'three'])]);
+        $this->assertSame(1, $user->getAuthIdentifier());
     }
 
     public function testRetrieveByCredentialsAcceptsCallback(): void

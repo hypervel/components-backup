@@ -21,6 +21,7 @@ class HeaderBagGetter implements ExtendedPropagationGetterInterface
      */
     public function keys($carrier): array
     {
+        // @phpstan-ignore return.type (Symfony returns the header names through array_keys)
         return $this->headerBag($carrier)->keys();
     }
 
@@ -41,6 +42,7 @@ class HeaderBagGetter implements ExtendedPropagationGetterInterface
      */
     public function getAll($carrier, string $key): array
     {
+        // @phpstan-ignore return.type (a received header has a string value)
         return $this->headerBag($carrier)->all($key);
     }
 

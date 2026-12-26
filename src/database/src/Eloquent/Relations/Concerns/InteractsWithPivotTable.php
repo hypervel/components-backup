@@ -158,6 +158,7 @@ trait InteractsWithPivotTable
                     $key = $this->getDictionaryKey($value);
 
                     // The stored text of a date is its key, unless the given keys use the connection's format.
+                    // @phpstan-ignore offsetAccess.invalidOffset (a pivot row always has a related key)
                     return $value instanceof DateTimeInterface && ! isset($records[$key])
                         ? $pivot->getAttributes()[$this->relatedPivotKey]
                         : $key;
@@ -224,6 +225,7 @@ trait InteractsWithPivotTable
     public function syncWithPivotValues(iterable|Model|Stringable|UnitEnum|float|int|string $ids, array $values, bool $detaching = true): array
     {
         return $this->sync((new BaseCollection($this->parseIds($ids)))->mapWithKeys(function ($id) use ($values) {
+            // @phpstan-ignore array.invalidKey (a record to sync always has an ID)
             return [$this->getRecordKey($id) => $values];
         }), $detaching);
     }
@@ -258,6 +260,7 @@ trait InteractsWithPivotTable
                 [$id, $attributes] = [$attributes, []];
             }
 
+            // @phpstan-ignore offsetAccess.invalidOffset (a record to sync always has an ID)
             $list[is_int($id) || is_string($id) ? $id : $this->getRecordKey($id)] = $attributes;
         }
 
@@ -761,13 +764,16 @@ trait InteractsWithPivotTable
      */
     protected function getCurrentlyAttachedPivotsForIds(iterable|DateTimeInterface|Model|Stringable|UnitEnum|float|int|string|null $ids = null): BaseCollection
     {
-        return $this->newPivotQuery()
-            ->when(! is_null($ids), fn ($query) => $query->whereIn(
+        $query = $this->newPivotQuery();
+
+        if ($ids !== null) {
+            $query->whereIn(
                 $this->getQualifiedRelatedPivotKeyName(),
                 $this->related->prepareKeysForQuery($this->relatedKey, $this->parseIds($ids))
-            ))
-            ->get()
-            ->map(fn ($record) => $this->newExistingPivot((array) $record));
+            );
+        }
+
+        return $query->get()->map(fn ($record) => $this->newExistingPivot((array) $record));
     }
 
     /**

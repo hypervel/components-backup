@@ -59,7 +59,7 @@ class DataPropertyFactory
      *
      * @param ReflectionClass<object> $reflectionClass
      * @param list<DataIterableAnnotation> $classDefinedDataIterableAnnotations
-     * @param null|ReflectionAttribute<object> $classAutoLazy
+     * @param null|ReflectionAttribute<AutoLazy> $classAutoLazy
      */
     public function build(
         ReflectionProperty $reflectionProperty,
@@ -162,8 +162,9 @@ class DataPropertyFactory
             reflection: $reflectionProperty,
         );
 
-        foreach ($type->getIterableTypes() as $iterableType) {
-            if (is_a($iterableType->name, EloquentCollection::class, true)
+        foreach ($type->getNamedTypes() as $iterableType) {
+            if ($iterableType->iterableItemType !== null
+                && is_a($iterableType->name, EloquentCollection::class, true)
                 && ! $iterableType->iterableItemType->guaranteesType(Model::class)) {
                 throw InvalidDataDeclaration::invalidEloquentCollectionItemType(
                     $reflectionClass->getName(),
@@ -182,7 +183,7 @@ class DataPropertyFactory
      * Classification stops at the first conversion family present, matching the general
      * engine's priority. Copy delegates ambiguous or custom conversion to that engine.
      *
-     * @return array{DataPropertyOperation, null|string}
+     * @return array{DataPropertyOperation, null|'array'|'bool'|'float'|'int'|'string'|class-string}
      */
     protected function resolveConstructionOperation(
         DataPropertyType $type,
@@ -279,7 +280,10 @@ class DataPropertyFactory
     /**
      * Find the declared types accepted by a base class.
      *
-     * @return list<string>
+     * @template TBase of object
+     *
+     * @param class-string<TBase> $baseType
+     * @return list<class-string<TBase>>
      */
     protected function acceptedTypes(DataPropertyType $type, string $baseType): array
     {

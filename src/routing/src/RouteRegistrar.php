@@ -38,7 +38,7 @@ use function strncmp;
  * @method $this as(string $value)
  * @method $this can(UnitEnum|string $ability, array<int, string>|string $models = [])
  * @method $this controller(string $controller)
- * @method $this domain(BackedEnum|string $value)
+ * @method $this domain(null|BackedEnum|string $value)
  * @method $this metadata(array<array-key, mixed> $metadata)
  * @method $this middleware(null|array<int, string|Stringable>|string|Stringable $middleware)
  * @method $this name(BackedEnum|string $value)
@@ -273,6 +273,7 @@ class RouteRegistrar
         if (array_is_list($action)
             && Reflector::isCallable($action, true)) {
             if (is_object($action[0])) {
+                // @phpstan-ignore argument.type (an object and a method name form a callable and a missing method must fail here)
                 $action = ['uses' => Closure::fromCallable($action)];
             } else {
                 if (strncmp($action[0], '\\', 1)) {

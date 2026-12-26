@@ -12,6 +12,7 @@ use Hypervel\Sanctum\Integrations\Tenancy\TenantPersonalAccessTokenColumns;
 use Hypervel\Tenancy\Concerns\TenantBoundCredential;
 use Hypervel\Tenancy\Contracts\HasTenantAccess;
 use Hypervel\Tenancy\TenancyManager;
+use SensitiveParameter;
 
 /**
  * @phpstan-require-extends Model
@@ -34,7 +35,7 @@ trait TenantBoundToken
     /**
      * Find a credential before applying the request's tenant authentication policy.
      */
-    public static function findToken(string $token): ?static
+    public static function findToken(#[SensitiveParameter] string $token): ?static
     {
         return Container::getInstance()->make(TenancyManager::class)
             ->withoutTenantScope(static fn (): ?static => parent::findToken($token));

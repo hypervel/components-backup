@@ -14,6 +14,8 @@ use Hypervel\PHPStan\Support\RuntimeInputs;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 
+use function dirname;
+
 /** @extends RuleTestCase<NoUnnecessaryCollectionCallRule> */
 class NoUnnecessaryCollectionCallRuleTest extends RuleTestCase
 {
@@ -112,6 +114,6 @@ class NoUnnecessaryCollectionCallRuleTest extends RuleTestCase
     /** @return string[] */
     public static function getAdditionalConfigFiles(): array
     {
-        return [__DIR__ . '/../phpstan-tests.neon'];
+        return [dirname(__DIR__) . '/phpstan-tests.neon'];
     }
 }

@@ -438,6 +438,7 @@ class SQLiteGrammar extends Grammar
      */
     protected function compileUpdateWithJoinsOrLimit(Builder $query, array $values): string
     {
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         $columns = $this->compileUpdateColumns($query, $values);
@@ -493,6 +494,7 @@ class SQLiteGrammar extends Grammar
      */
     protected function compileDeleteWithJoinsOrLimit(Builder $query): string
     {
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         // Selecting row identifiers must not replace a reusable builder's columns or select bindings.
@@ -509,6 +511,7 @@ class SQLiteGrammar extends Grammar
      */
     public function compileTruncate(Builder $query): array
     {
+        // @phpstan-ignore argument.type (the parser requires a table name and rejects other sources)
         [$schema, $table] = $this->connection->getSchemaBuilder()->parseSchemaAndTable($query->from);
 
         $table = $this->connection->getTablePrefix() . $table;
@@ -531,6 +534,7 @@ class SQLiteGrammar extends Grammar
             $statements['delete from ' . $this->wrapValue($sequenceSchema) . '.sqlite_sequence where name = ? collate nocase'] = [$table];
         }
 
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $statements['delete from ' . $this->wrapTable($query->from)] = [];
 
         return $statements;

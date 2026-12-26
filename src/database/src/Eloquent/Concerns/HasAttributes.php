@@ -89,6 +89,7 @@ use function array_shift;
 use function array_slice;
 use function array_unique;
 use function array_values;
+use function assert;
 use function call_user_func;
 use function checkdate;
 use function class_exists;
@@ -703,7 +704,10 @@ trait HasAttributes
         $reflection = new ReflectionClass($class);
 
         // A parent's methods and the analyzer read the parent's columns, so the model must keep every one it inherits.
-        for ($level = $reflection; $level->getName() !== self::class; $level = $level->getParentClass()) {
+        $declarations = [];
+        for ($level = $reflection; ($parent = $level->getParentClass()) !== false; $level = $parent) {
+            $declarations[] = $level;
+
             foreach (Reflector::classAndTraits($level) as $source) {
                 $inherited = ($source->getAttributes(UseColumns::class)[0] ?? null)?->newInstance()->class;
 
@@ -732,7 +736,8 @@ trait HasAttributes
             }
         }
 
-        $base = new ReflectionClass(self::class);
+        // Model has no parent, so the loop stops on Model and collects only its subclasses.
+        $base = $level;
 
         // PHP reads a real property before __get(), so a column named like one could not be read where the property
         // is visible. A static property is never read through an instance, so it shadows nothing.
@@ -746,7 +751,7 @@ trait HasAttributes
                 $shadowed = false;
 
                 // A private property is only found on the class that declares it.
-                for ($level = $reflection; $level->getName() !== self::class; $level = $level->getParentClass()) {
+                foreach ($declarations as $level) {
                     if ($level->hasProperty($column) && ! $level->getProperty($column)->isStatic()) {
                         $shadowed = true;
 
@@ -1992,6 +1997,8 @@ trait HasAttributes
                 return null;
             }
 
+            assert(static::$columnMaps[static::class] !== false);
+
             switch ($kind) {
                 case ColumnMap::INT:
                     return (int) $value;
@@ -2800,6 +2807,7 @@ trait HasAttributes
         // A declared column takes a value of its declared type and stores the form that type names.
         if (($kind = (static::$columnWrites[static::class] ?? $this->columnWrites())[$key] ?? null) !== null) {
             $columns = static::$columnMaps[static::class];
+            assert($columns !== false);
 
             if ($value === null) {
                 if (! $columns->nullable[$key]) {
@@ -3030,7 +3038,11 @@ trait HasAttributes
         $writes = [];
         $columns = static::columnMap();
 
-        foreach ($columns->kinds ?? [] as $key => $kind) {
+        if ($columns === null) {
+            return static::$columnWrites[static::class] = [];
+        }
+
+        foreach ($columns->kinds as $key => $kind) {
             // A cast, a mutator and the check that rejects a column the database generates run in the general write.
             if ($kind !== ColumnMap::CAST
                 && ! in_array($key, $columns->databaseGenerated, true)
@@ -3464,6 +3476,8 @@ trait HasAttributes
 
     /**
      * Convert a DateTime to a storable string.
+     *
+     * @return ($value is null ? null : string)
      */
     public function fromDateTime(mixed $value): ?string
     {
@@ -4806,7 +4820,7 @@ trait HasAttributes
     /**
      * Extract and cache all the mutated attributes of a class.
      *
-     * @param class-string|object $classOrInstance
+     * @param class-string<Model>|Model $classOrInstance
      */
     public static function cacheMutatedAttributes(object|string $classOrInstance): void
     {
@@ -4842,6 +4856,7 @@ trait HasAttributes
     /**
      * Get all of the "Attribute" return typed attribute mutator methods.
      *
+     * @param class-string<Model>|Model $class
      * @return list<string>
      */
     protected static function getAttributeMarkedMutatorMethods(mixed $class): array

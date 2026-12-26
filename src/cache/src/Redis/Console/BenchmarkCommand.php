@@ -25,7 +25,7 @@ use Hypervel\Console\Command;
 use Hypervel\Console\Prohibitable;
 use Hypervel\Contracts\Cache\Factory as CacheContract;
 use Hypervel\Coroutine\Coroutine;
-use Hypervel\Redis\RedisConnection;
+use Hypervel\Redis\RedisRequirements;
 use Hypervel\Support\Sleep;
 use Hypervel\Support\SystemInfo;
 use Symfony\Component\Console\Input\InputOption;
@@ -532,10 +532,7 @@ class BenchmarkCommand extends Command
             $store = $cacheManager->store($this->storeName)->getStore();
 
             if ($store instanceof RedisStore) {
-                $context = $store->getContext();
-                $info = $context->withConnection(
-                    fn (RedisConnection $connection) => $connection->info('server')
-                );
+                $info = RedisRequirements::serverInfo($store->connection());
 
                 if (isset($info['valkey_version'])) {
                     $this->line("  Cache Service: <fg=cyan>Valkey {$info['valkey_version']}</>");
@@ -600,11 +597,11 @@ class BenchmarkCommand extends Command
     protected function getOptions(): array
     {
         return [
-            ['scale', null, InputOption::VALUE_OPTIONAL, 'Scale of the benchmark (small, medium, large, extreme)', 'medium'],
-            ['tag-mode', null, InputOption::VALUE_OPTIONAL, 'Tag mode to test (all, any). Defaults to current config.'],
+            ['scale', null, InputOption::VALUE_REQUIRED, 'Scale of the benchmark (small, medium, large, extreme)', 'medium'],
+            ['tag-mode', null, InputOption::VALUE_REQUIRED, 'Tag mode to test (all, any). Defaults to current config.'],
             ['compare-tag-modes', null, InputOption::VALUE_NONE, 'Run benchmark in both tag modes and compare results'],
-            ['store', null, InputOption::VALUE_OPTIONAL, 'The cache store to use (defaults to detecting redis driver)'],
-            ['runs', null, InputOption::VALUE_OPTIONAL, 'Number of runs to average (default: 3)', '3'],
+            ['store', null, InputOption::VALUE_REQUIRED, 'The cache store to use (defaults to detecting redis driver)'],
+            ['runs', null, InputOption::VALUE_REQUIRED, 'Number of runs to average (default: 3)', '3'],
             ['force', null, InputOption::VALUE_NONE, 'Skip confirmation prompt'],
         ];
     }

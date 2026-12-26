@@ -53,7 +53,7 @@ trait HasNode
     /**
      * Pending operations.
      *
-     * @var list<mixed>
+     * @var array<mixed>
      */
     protected array $pending = [];
 
@@ -906,6 +906,7 @@ trait HasNode
             $this->getKey(),
             $position,
             $targetDepth,
+            // @phpstan-ignore argument.type (the node's bounds and depth were just reloaded from columns that are not nullable)
             [
                 $this->getLftName() => $lft,
                 $this->getRgtName() => $rgt,
@@ -1342,7 +1343,7 @@ trait HasNode
 
         $instance->save();
 
-        $relation = new Collection;
+        $relation = $instance->newCollection();
 
         foreach ((array) $children as $child) {
             $relation->add(static::create($child, $instance));
@@ -1835,6 +1836,9 @@ trait HasNode
 
     /**
      * Assert that a node has positive tree bounds.
+     *
+     * @phpstan-assert !null $node->getLft()
+     * @phpstan-assert !null $node->getRgt()
      */
     protected function assertNodeExists(self $node): static
     {

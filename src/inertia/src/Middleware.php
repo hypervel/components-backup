@@ -21,6 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 use function array_any;
 use function array_filter;
 use function array_first;
+use function array_replace;
 use function array_unique;
 use function file_exists;
 use function hash;
@@ -288,6 +289,7 @@ class Middleware
      */
     protected function redirectHasFragment(Response $response): bool
     {
+        // @phpstan-ignore argument.type (`HeaderBag::get()` with a string default returns null only for a header set to null)
         return str_contains($response->headers->get('Location', ''), '#');
     }
 
@@ -340,7 +342,7 @@ class Middleware
             // The rendered page is discarded in favor of a full page reload, so we will
             // put back the flash data it pulled from the session for the next request.
             if ($pulled = $request->attributes->get(RequestAttribute::PULLED_FLASH_DATA)) {
-                $session->flash(SessionKey::FLASH_DATA, [...$pulled, ...Inertia::getFlashed($request)]);
+                $session->flash(SessionKey::FLASH_DATA, array_replace($pulled, Inertia::getFlashed($request)));
             }
         }
 

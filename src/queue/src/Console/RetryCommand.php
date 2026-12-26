@@ -140,6 +140,7 @@ class RetryCommand extends Command
         }
 
         if ($ranges = (array) $this->option('range')) {
+            // @phpstan-ignore argument.type (a range option without a value fails on `preg_match()`'s parameter type)
             $ids = array_merge($ids, $this->getJobIdsByRanges($ranges));
         }
 
@@ -178,7 +179,9 @@ class RetryCommand extends Command
 
         foreach ($ranges as $range) {
             if (preg_match('/^[0-9]+\-[0-9]+$/', $range)) {
-                $ids = array_merge($ids, range(...explode('-', $range)));
+                foreach (range(...explode('-', $range)) as $id) {
+                    $ids[] = $id;
+                }
             }
         }
 

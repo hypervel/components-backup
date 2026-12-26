@@ -8,6 +8,8 @@ use Hypervel\PHPStan\Rules\ModelPropertyColumnRule;
 use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 
+use function dirname;
+
 /** @extends RuleTestCase<ModelPropertyColumnRule> */
 class ModelPropertyColumnRuleTest extends RuleTestCase
 {
@@ -99,6 +101,6 @@ class ModelPropertyColumnRuleTest extends RuleTestCase
     /** @return string[] */
     public static function getAdditionalConfigFiles(): array
     {
-        return [__DIR__ . '/../phpstan-tests.neon'];
+        return [dirname(__DIR__) . '/phpstan-tests.neon'];
     }
 }

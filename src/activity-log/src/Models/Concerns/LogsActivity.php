@@ -170,8 +170,10 @@ trait LogsActivity
      */
     protected static function eventsToBeRecorded(): Collection
     {
+        // @phpstan-ignore staticProperty.notFound (models may define the documented event list), property.staticAccess (virtual DB columns or unknown schemas appear as instance properties)
         $reject = collect(static::$doNotRecordEvents ?? []);
 
+        // @phpstan-ignore staticProperty.notFound (models may define the documented event list), property.staticAccess (virtual DB columns or unknown schemas appear as instance properties)
         if (isset(static::$recordEvents)) {
             return collect(static::$recordEvents)
                 ->reject(fn (string $eventName): bool => $reject->contains($eventName));
@@ -273,7 +275,7 @@ trait LogsActivity
     /**
      * Get fillable attributes selected for logging.
      *
-     * @return list<string>
+     * @return array<string>
      */
     protected function fillableAttributes(): array
     {

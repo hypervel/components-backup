@@ -6,12 +6,16 @@ namespace Hypervel\Ai\Models;
 
 use Carbon\CarbonImmutable;
 use Hypervel\Ai\Enums\MessageStatus;
+use Hypervel\Ai\Storage\StoredMessage;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\CreatedAt;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Columns\Uuid;
 
+/**
+ * @phpstan-import-type RecordedStep from StoredMessage
+ */
 class ConversationMessageColumns extends Columns
 {
     #[PrimaryKey]
@@ -33,7 +37,7 @@ class ConversationMessageColumns extends Columns
     /** @var array<array-key, array<string, mixed>> */
     public array $attachments;
 
-    /** @var list<array<string, mixed>> */
+    /** @var list<RecordedStep> */
     public array $steps;
 
     /** @var array<string, mixed> */

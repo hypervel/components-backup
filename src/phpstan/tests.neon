@@ -1,7 +1,9 @@
-# The checks that apply to test code. Include this file, together with extension.neon, from the
-# configuration that analyzes a tests directory.
+# Include this file in the configuration that analyzes tests.
+# If the extension installer is disabled, include extension.neon first.
 parameters:
     customRulesetUsed: true
+    # Inline ignores in test files may belong to rules this configuration filters out.
+    reportUnmatchedIgnoredErrors: false
 
 rules:
     - Hypervel\PHPStan\Rules\Testing\RequireExplicitDoubleModeRule

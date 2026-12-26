@@ -131,10 +131,13 @@ class PermissionRegistrar
 
     protected static ?TenancyIntegration $tenancy = null;
 
+    /** @var class-string<Model&PermissionContract> */
     protected string $permissionClass;
 
+    /** @var class-string<Model&RoleContract> */
     protected string $roleClass;
 
+    /** @var null|class-string<Model> */
     protected ?string $teamClass;
 
     public string $pivotRole;
@@ -273,17 +276,20 @@ class PermissionRegistrar
      */
     public function resolvePartition(): ?PermissionPartition
     {
-        if (! static::$partitionResolver || ! static::$partitionColumn) {
+        $resolver = static::$partitionResolver;
+        $column = static::$partitionColumn;
+
+        if (! $resolver || ! $column) {
             return null;
         }
 
-        $value = (static::$partitionResolver)();
+        $value = $resolver();
 
         if ($value === null || $value === '') {
-            throw PermissionPartitionNotResolved::forColumn(static::$partitionColumn);
+            throw PermissionPartitionNotResolved::forColumn($column);
         }
 
-        return new PermissionPartition(static::$partitionColumn, $value);
+        return new PermissionPartition($column, $value);
     }
 
     /**
@@ -1681,6 +1687,7 @@ class PermissionRegistrar
         $catalog = new PermissionCatalog(
             $payload,
             new PermissionRelationContext($this->resolvePartition(), false, null),
+            // @phpstan-ignore method.nonObject (the database service provider sets the resolver)
             Model::getConnectionResolver()->getDefaultConnection(),
         );
 
@@ -1693,6 +1700,7 @@ class PermissionRegistrar
      * Get the permissions based on the passed params.
      *
      * @param array<string, mixed> $params
+     * @param null|class-string<Model> $permissionClass
      * @return Collection<int, Model>
      */
     public function getPermissions(array $params = [], bool $onlyOne = false, ?string $permissionClass = null): Collection
@@ -1736,6 +1744,7 @@ class PermissionRegistrar
      * @internal
      *
      * @param array<int, int|string|Stringable> $roleKeys
+     * @param null|class-string<Model> $permissionClass
      * @return Collection<int, Model>
      */
     public function getPermissionsForRoles(array $roleKeys, ?string $permissionClass = null): Collection
@@ -1779,6 +1788,7 @@ class PermissionRegistrar
      * Get the roles based on the passed params.
      *
      * @param array<string, mixed> $params
+     * @param null|class-string<Model> $roleClass
      * @return Collection<int, Model>
      */
     public function getRoles(array $params = [], bool $onlyOne = false, ?string $roleClass = null): Collection
@@ -1841,8 +1851,8 @@ class PermissionRegistrar
      * Normalize a requested base model's primary-key filter to the configured model.
      *
      * @param array<string, mixed> $params
-     * @param class-string $requestedClass
-     * @param class-string $configuredClass
+     * @param class-string<Model> $requestedClass
+     * @param class-string<Model> $configuredClass
      * @return array<string, mixed>
      */
     private function normalizeConfiguredModelKeyFilter(
@@ -2015,20 +2025,20 @@ class PermissionRegistrar
      */
     protected function filterModels(Collection $models, array $params, bool $onlyOne): Collection
     {
-        $method = $onlyOne ? 'first' : 'filter';
-
-        $result = $models->{$method}(static function (Model $model) use ($params): bool {
+        $matches = static function (Model $model) use ($params): bool {
             return array_all($params, fn ($value, $attribute) => self::attributeMatches(
                 $model->getAttribute($attribute),
                 $value,
             ));
-        });
+        };
 
-        if ($onlyOne) {
-            return new Collection($result ? [$result] : []);
+        if (! $onlyOne) {
+            return $models->filter($matches);
         }
 
-        return $result;
+        $model = $models->first($matches);
+
+        return new Collection($model === null ? [] : [$model]);
     }
 
     /**
@@ -2241,13 +2251,16 @@ class PermissionRegistrar
      */
     protected function resetCacheAfterBootConfigurationChange(): void
     {
-        if (! static::partitioningEnabled()) {
+        $resolver = static::$partitionResolver;
+        $column = static::$partitionColumn;
+
+        if ($resolver === null || $column === null) {
             $this->forgetCachedPermissions();
 
             return;
         }
 
-        $value = (static::$partitionResolver)();
+        $value = $resolver();
 
         if ($value === null || $value === '') {
             $this->clearAllPermissionRuntimeState();
@@ -2255,7 +2268,7 @@ class PermissionRegistrar
             return;
         }
 
-        $this->forgetCachedPermissionsFor(new PermissionPartition(static::$partitionColumn, $value));
+        $this->forgetCachedPermissionsFor(new PermissionPartition($column, $value));
     }
 
     /**
@@ -2289,7 +2302,7 @@ class PermissionRegistrar
     /**
      * Get roles for cache.
      *
-     * @return Collection<int, Model>
+     * @return Collection<int, Model&RoleContract>
      */
     protected function getRolesForCache(): Collection
     {
@@ -2385,7 +2398,7 @@ class PermissionRegistrar
      */
     private function serializeStockPermissionsForCache(array $except, bool &$hasDeniedRolePermissions): array
     {
-        $permissions = $this->permissionClass::select()->get();
+        $permissions = Permission::select()->get();
 
         if ($permissions->isEmpty()) {
             return [];
@@ -2513,6 +2526,7 @@ class PermissionRegistrar
             $connection = $defaultConnection;
         }
 
+        // @phpstan-ignore argument.type (a default connection is configured)
         $connectionName = ConnectionName::parse($connection);
 
         // Name the connection like Eloquent hydration (Connection::getWritableName()) so catalog models
@@ -2534,7 +2548,7 @@ class PermissionRegistrar
     {
         $index = $roles ? $catalog->roles : $catalog->permissions;
 
-        if ($index->prototype !== null) {
+        if (isset($index->prototype)) {
             return $index;
         }
 

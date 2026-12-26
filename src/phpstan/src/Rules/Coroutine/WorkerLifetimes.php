@@ -191,7 +191,7 @@ class WorkerLifetimes
     /** @var array<string, array<string, true>> lowercase "class::method" => the classes of the receivers it handles an operation for */
     private array $contextReceivers = [];
 
-    /** @var list<array{string, string, string, null|string, bool, null|string}> the receiver, declaring class, method, operation, whether the receiver is shared and the kind of copy it is, if any, of each context still to propagate */
+    /** @var list<array{string, string, string, null|string, bool, null|self::COPY_*}> the receiver, declaring class, method, operation, whether the receiver is shared and the kind of copy it is, if any, of each context still to propagate */
     private array $pendingContexts = [];
 
     /** @var array<string, array<string, true>> lowercase "class::method" => the queued listeners it handles an operation for on a copy */
@@ -211,6 +211,9 @@ class WorkerLifetimes
 
     /** @var array<string, bool> lowercase "class::parameter" => whether every shared instance gets its default or a fresh value */
     private array $freshParameters = [];
+
+    /** @var array<string, array<string, true>> lowercase class => the constructor parameters its shared instance receives a scoped value in */
+    private array $scopedDependencies = [];
 
     /** @var array<string, true> lowercase names of the queued classes the dispatcher resolves from the container as listeners */
     private array $queuedListeners = [];
@@ -427,6 +430,17 @@ class WorkerLifetimes
     public function isFreshParameter(string $class, string $parameter): bool
     {
         return $this->freshParameters[strtolower($class . '::' . $parameter)] ?? false;
+    }
+
+    /**
+     * Get the constructor parameters the container resolves to a scoped value when it builds the
+     * class's worker-shared instance, which Container::ensureNoExecutionScopedDependencies() rejects.
+     *
+     * @return list<string>
+     */
+    public function getScopedDependencies(string $class): array
+    {
+        return array_keys($this->scopedDependencies[strtolower($class)] ?? []);
     }
 
     /**
@@ -1181,7 +1195,8 @@ class WorkerLifetimes
         }
 
         $this->built[$key] = true;
-        $constructor = $this->getClass($class)?->getNativeReflection()->getConstructor();
+        $reflection = $this->getClass($class);
+        $constructor = $reflection?->getNativeReflection()->getConstructor();
 
         if ($constructor === null) {
             return;
@@ -1189,10 +1204,14 @@ class WorkerLifetimes
 
         $declaringClass = $constructor->getDeclaringClass()->getName();
 
-        foreach ($constructor->getParameters() as $parameter) {
+        foreach ($constructor->getParameters() as $position => $parameter) {
             [$outcome, $injected] = $knownArguments ? $this->resolveConstructorParameter($parameter, $class) : [self::UNKNOWN, null];
 
             $this->recordInjection($declaringClass, '__construct', $parameter->getName(), $injected);
+
+            if ($shared && $knownArguments && ($outcome === self::SCOPED || $this->isExecutionScopedParameter($reflection, $position, $parameter) === true)) {
+                $this->scopedDependencies[strtolower($class)][$parameter->getName()] = true;
+            }
 
             if ($shared) {
                 $parameterKey = strtolower($declaringClass . '::' . $parameter->getName());
@@ -1352,18 +1371,7 @@ class WorkerLifetimes
         $scoped = false;
 
         foreach ($class->getNativeReflection()->getConstructor()?->getParameters() ?? [] as $position => $parameter) {
-            $attribute = $this->getContextualAttribute($parameter);
-            $attributeClass = $attribute === null ? null : $this->getClass($attribute->getName());
-
-            if ($attributeClass === null || ! $attributeClass->is(ExecutionScopedAttribute::class)) {
-                continue;
-            }
-
-            $decision = match ($attributeClass->getNativeMethod('isExecutionScoped')->getDeclaringClass()->getName()) {
-                Authenticated::class, Context::class, Database::class, RequestAttribute::class, RouteParameter::class => true,
-                Cache::class => $this->usesMemoizedCache($class, $position, $attribute->getName()),
-                default => null,
-            };
+            $decision = $this->isExecutionScopedParameter($class, $position, $parameter);
 
             if ($decision === true) {
                 return true;
@@ -1373,6 +1381,26 @@ class WorkerLifetimes
         }
 
         return $scoped;
+    }
+
+    /**
+     * Determine whether a constructor parameter's attribute resolves a value scoped to the execution,
+     * or null when the attribute decides it at runtime in a way the analysis cannot read.
+     */
+    private function isExecutionScopedParameter(ClassReflection $class, int $position, ReflectionParameter $parameter): ?bool
+    {
+        $attribute = $this->getContextualAttribute($parameter);
+        $attributeClass = $attribute === null ? null : $this->getClass($attribute->getName());
+
+        if ($attributeClass === null || ! $attributeClass->is(ExecutionScopedAttribute::class)) {
+            return false;
+        }
+
+        return match ($attributeClass->getNativeMethod('isExecutionScoped')->getDeclaringClass()->getName()) {
+            Authenticated::class, Context::class, Database::class, RequestAttribute::class, RouteParameter::class => true,
+            Cache::class => $this->usesMemoizedCache($class, $position, $attribute->getName()),
+            default => null,
+        };
     }
 
     /**

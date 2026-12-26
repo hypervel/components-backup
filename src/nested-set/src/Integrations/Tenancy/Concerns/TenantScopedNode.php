@@ -49,7 +49,7 @@ trait TenantScopedNode
     /**
      * Resolve and validate the model's nested set builder class.
      *
-     * @return class-string<TenantNestedSetBuilder>
+     * @return class-string<TenantNestedSetBuilder<static>>
      */
     protected function resolveTenantNestedSetBuilderClass(): string
     {
@@ -96,6 +96,8 @@ trait TenantScopedNode
 
     /**
      * Get the attributes that partition nested set trees.
+     *
+     * @return list<string>
      */
     protected function getScopeAttributes(): array
     {
@@ -107,6 +109,7 @@ trait TenantScopedNode
      *
      * Outside a bypass, an omitted tenant key selects the current tenant's tree.
      *
+     * @param array<array-key, mixed> $attributes
      * @return TenantNestedSetBuilder<static>
      */
     public static function scoped(array $attributes): TenantNestedSetBuilder

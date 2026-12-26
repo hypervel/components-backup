@@ -377,8 +377,10 @@ class TenantFilesystemDriver
             );
         }
 
-        foreach ($this->resolutionValidators[$name] ?? [] as $validator) {
-            $validator($configuration, $tenant);
+        if ($name !== null) {
+            foreach ($this->resolutionValidators[$name] ?? [] as $validator) {
+                $validator($configuration, $tenant);
+            }
         }
 
         if ($proposed !== null && $name !== null && $configuration !== $resolver->resolve($proposed, $baseConfiguration)) {
@@ -439,6 +441,7 @@ class TenantFilesystemDriver
             );
         }
 
+        // @phpstan-ignore argument.type (the tenant's disk resolver runs later, for each tenant)
         return new ScopedCloudFilesystemProxy($disk, $prefix);
     }
 

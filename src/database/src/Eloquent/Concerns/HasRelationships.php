@@ -843,7 +843,7 @@ trait HasRelationships
         // Unlike Laravel, the pass remembers rows instead of objects. Every level reads its owners from the
         // database, so two models that touch each other would never meet the same object twice.
         $state = static::getRecursionState();
-        $keyName = $this->getKeyName();
+        $keyName = $this->primaryKey === null ? null : $this->getKeyName();
         $row = implode('|', [
             static::class,
             $this->getConnection()->getName(),

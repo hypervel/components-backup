@@ -89,7 +89,12 @@ trait ResolvesRouteDependencies
                 if (isset(RouteActionParameters::SCALAR_TYPES[$parameter])) {
                     $values ??= array_values($originalParameters);
                     $this->ensureScalarForm($parameter, $values[$key - $instanceCount] ?? null);
-                } elseif ($this->isBackedEnum($parameter)) {
+
+                    continue;
+                }
+
+                /** @var class-string $parameter */
+                if ($this->isBackedEnum($parameter)) {
                     $values ??= array_values($originalParameters);
                     $this->ensureEnum($parameter, $values[$key - $instanceCount] ?? null);
                 } elseif (! $this->alreadyInParameters($parameter, $parameters)) {
@@ -124,6 +129,7 @@ trait ResolvesRouteDependencies
             }
 
             if (($attributes = $parameter->getAttributes()) !== []) {
+                // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
                 $this->container->fireAfterResolvingAttributeCallbacks($attributes, $instance);
             }
         }
@@ -185,6 +191,7 @@ trait ResolvesRouteDependencies
     protected function transformDependency(ReflectionParameter $parameter, array $parameters, object $skippableValue): mixed
     {
         if ($attribute = Util::getContextualAttributeFromDependency($parameter)) {
+            // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
             return $this->container->resolveFromAttribute($attribute, $parameter);
         }
 
@@ -203,11 +210,14 @@ trait ResolvesRouteDependencies
 
     /**
      * Resolve a class dependency, or its default when it declares one.
+     *
+     * @param class-string $className
      */
     private function resolveClassParameter(string $className, ?ReflectionParameter $parameter = null): mixed
     {
         return $parameter?->isDefaultValueAvailable()
             ? $parameter->getDefaultValue()
+            // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
             : $this->container->make($className);
     }
 

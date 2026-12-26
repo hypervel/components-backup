@@ -202,6 +202,7 @@ class BelongsToMany extends Relation
         }
 
         if (isset(class_uses_recursive($model)[AsPivot::class])) {
+            // @phpstan-ignore argument.type (models using AsPivot provide the pivot API without extending Pivot)
             $this->using($table);
         }
 
@@ -374,6 +375,7 @@ class BelongsToMany extends Relation
      */
     public function using(string $class): static
     {
+        // @phpstan-ignore assign.propertyType (the new pivot type takes effect after the call)
         $this->using = $class;
 
         return $this;
@@ -391,6 +393,7 @@ class BelongsToMany extends Relation
      */
     public function as(string $accessor): static
     {
+        // @phpstan-ignore assign.propertyType (the new accessor type takes effect after the call)
         $this->accessor = $accessor;
 
         return $this;
@@ -1482,7 +1485,7 @@ class BelongsToMany extends Relation
             $this->getParent()->touch();
         }
 
-        if ($this->getParent()->touches($this->relationName)) {
+        if ($this->relationName !== null && $this->getParent()->touches($this->relationName)) {
             $this->touch();
         }
     }
@@ -1603,6 +1606,7 @@ class BelongsToMany extends Relation
 
         $this->touchIfTouching();
 
+        // @phpstan-ignore return.type (@TODO: Remove once PHPStan preserves iterable templates after foreach.)
         return $models;
     }
 

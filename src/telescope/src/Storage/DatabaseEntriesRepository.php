@@ -20,6 +20,7 @@ use Hypervel\Telescope\EntryResult;
 use Hypervel\Telescope\EntryType;
 use Hypervel\Telescope\EntryUpdate;
 use Hypervel\Telescope\IncomingEntry;
+use Hypervel\Telescope\IncomingExceptionEntry;
 use Hypervel\Telescope\Telescope;
 use JsonException;
 use Throwable;
@@ -55,11 +56,15 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
 
     /**
      * The number of entries that will be inserted at once into the database.
+     *
+     * @var positive-int
      */
     protected int $chunkSize = self::DEFAULT_CHUNK_SIZE;
 
     /**
      * Create a new database repository.
+     *
+     * @param null|positive-int $chunkSize
      */
     public function __construct(string $connection, ?int $chunkSize = null)
     {
@@ -191,16 +196,14 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
             $rows = [];
 
             foreach ($chunk as $entry) {
-                /** @var array<array-key, mixed> $content */
-                $content = $entry->content;
-                $entry->content = $this->encodeContent($content);
-                $rows[] = $entry->toArray();
+                $row = $entry->toArray();
+                $row['content'] = $this->encodeContent($entry->content);
+                $rows[] = $row;
 
                 if ($entry->tags !== []) {
                     $tags[$entry->uuid] = $entry->tags;
                 }
             }
-            unset($content);
             $table->insert($rows);
             unset($rows);
         }
@@ -244,7 +247,7 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
     /**
      * Store the given array of exception entries.
      *
-     * @param Collection<array-key, IncomingEntry> $exceptions
+     * @param Collection<array-key, IncomingExceptionEntry> $exceptions
      */
     protected function storeExceptions(Collection $exceptions): void
     {
@@ -257,7 +260,9 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
 
             $families
                 ->each(function ($family, $familyHash) use (&$occurrences, &$lastUuids): void {
+                    // @phpstan-ignore argument.type (a group has at least one entry)
                     $occurrences[$familyHash] = $this->countExceptionOccurrences($family->first());
+                    // @phpstan-ignore property.nonObject (a group has at least one entry)
                     $lastUuids[$familyHash] = $family->last()->uuid;
                 });
 
@@ -429,6 +434,7 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
             $this->loadMonitoredTags();
         }
 
+        // @phpstan-ignore argument.type (the tags were just loaded)
         return count(array_intersect($tags, $this->getMonitorTags())) > 0;
     }
 

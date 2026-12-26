@@ -102,7 +102,7 @@ class PendingProcess
     /**
      * The registered fake handler callbacks.
      *
-     * @var array<string, callable>
+     * @var array<string, Closure>
      */
     protected array $fakeHandlers = [];
 
@@ -358,6 +358,7 @@ class PendingProcess
         }
 
         if ($this->input !== null) {
+            // @phpstan-ignore argument.type (Symfony converts scalar input to a string)
             $process->setInput($this->input);
         }
 
@@ -401,7 +402,7 @@ class PendingProcess
     /**
      * Specify the fake process result handlers for the pending process.
      *
-     * @param array<string, callable> $fakeHandlers
+     * @param array<string, Closure> $fakeHandlers
      * @return $this
      */
     public function withFakeHandlers(array $fakeHandlers): static
@@ -414,7 +415,7 @@ class PendingProcess
     /**
      * Get the fake handler for the given command, if applicable.
      */
-    protected function fakeFor(string $command): ?callable
+    protected function fakeFor(string $command): ?Closure
     {
         return (new Collection($this->fakeHandlers))
             ->first(fn ($handler, $pattern) => $pattern === '*' || Str::is($pattern, $command));
@@ -473,6 +474,7 @@ class PendingProcess
                     ->replaceOutput($result->output())
                     ->replaceErrorOutput($result->errorOutput())
                     ->runsFor(iterations: 0)
+                    // @phpstan-ignore argument.type (a finished process result has an exit code)
                     ->exitCode($result->exitCode())
             ))->withOutputHandler($output);
         }

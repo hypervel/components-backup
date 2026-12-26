@@ -7,7 +7,11 @@ namespace Hypervel\Passport;
 use Carbon\CarbonImmutable;
 use Hypervel\Database\Eloquent\Columns;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Passport\Http\RequestParameters;
 
+/**
+ * @phpstan-import-type OAuthParameters from RequestParameters
+ */
 class PushedAuthorizationRequestColumns extends Columns
 {
     #[PrimaryKey]
@@ -17,7 +21,7 @@ class PushedAuthorizationRequestColumns extends Columns
 
     public ?string $registration_id;
 
-    /** @var array<array-key, mixed> */
+    /** @var OAuthParameters */
     public array $parameters;
 
     /** @var array<int, string> */

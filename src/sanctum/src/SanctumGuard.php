@@ -19,6 +19,7 @@ use Hypervel\Sanctum\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\Support\Traits\Macroable;
 use Hypervel\Tenancy\TenancyManager;
 use InvalidArgumentException;
+use SensitiveParameter;
 use stdClass;
 
 use function hash;
@@ -116,10 +117,6 @@ class SanctumGuard implements GuardContract
                 );
             }
 
-            if (! $sessionGuard->check()) {
-                continue;
-            }
-
             $user = $sessionGuard->user();
 
             if (! $user || ! $this->hasValidProvider($user)) {
@@ -202,6 +199,8 @@ class SanctumGuard implements GuardContract
 
     /**
      * Determine if the provided access token is valid.
+     *
+     * @phpstan-assert-if-true !=null $accessToken
      */
     protected function isValidAccessToken(?PersonalAccessToken $accessToken): bool
     {
@@ -308,7 +307,7 @@ class SanctumGuard implements GuardContract
     /**
      * Get the Context key for caching the authenticated user, keyed by token.
      */
-    protected function getContextKeyForToken(?string $token): string
+    protected function getContextKeyForToken(#[SensitiveParameter] ?string $token): string
     {
         if ($token === null || $token === '') {
             return $this->contextKey('user.default');

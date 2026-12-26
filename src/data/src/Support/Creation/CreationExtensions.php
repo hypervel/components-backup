@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Data\Support\Creation;
 
+use BackedEnum;
+use DateTimeInterface;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Container\Transient;
 use Hypervel\Data\Attributes\AutoLazy;
@@ -19,10 +21,10 @@ use Hypervel\Data\Normalizers\Normalizer;
 use Hypervel\Data\Support\DataClass;
 use Hypervel\Data\Support\DataConfig;
 use Hypervel\Data\Support\DataProperty;
-use Hypervel\Data\Support\Types\NamedType;
+use Hypervel\Data\Support\Types\Type;
+use ReflectionAttribute;
 
 use function array_push;
-use function array_values;
 use function spl_object_id;
 
 /**
@@ -110,17 +112,17 @@ class CreationExtensions implements Transient
      * @param CreationContext<BaseData> $context
      * @return list<Cast>
      */
-    public function itemCasts(DataProperty $property, NamedType $type, CreationContext $context): array
+    public function itemCasts(DataProperty $property, string $iterableName, Type $itemType, CreationContext $context): array
     {
         $casts = [];
 
         foreach ($context->casts as $baseType => $cast) {
-            if ($type->iterableItemType->findAcceptedTypeForBaseType($baseType) !== null) {
+            if ($itemType->findAcceptedTypeForBaseType($baseType) !== null) {
                 $casts[] = $this->cast($cast);
             }
         }
 
-        foreach ($property->configuredItemCasts[$type->name] ?? [] as $cast) {
+        foreach ($property->configuredItemCasts[$iterableName] ?? [] as $cast) {
             $casts[] = $this->cast($cast);
         }
 
@@ -157,25 +159,24 @@ class CreationExtensions implements Transient
 
         array_push($normalizers, ...$context->normalizers, ...$this->config->normalizers);
 
-        foreach ($normalizers as $index => $normalizer) {
-            if (! $normalizer instanceof Normalizer) {
-                /** @var Normalizer $resolved */
-                $resolved = $this->normalizers[$normalizer] ??= $this->container->make($normalizer);
-                $normalizers[$index] = $resolved;
-            }
+        $resolved = [];
+
+        foreach ($normalizers as $normalizer) {
+            $resolved[] = $normalizer instanceof Normalizer
+                ? $normalizer
+                : $this->normalizers[$normalizer] ??= $this->container->make($normalizer);
         }
 
-        return $this->classNormalizers[$dataClass->name] = array_values($normalizers);
+        return $this->classNormalizers[$dataClass->name] = $resolved;
     }
 
     /**
-     * Get the automatic lazy attribute instance for a property.
+     * Get the instance of an automatic lazy attribute.
+     *
+     * @param ReflectionAttribute<AutoLazy> $attribute
      */
-    public function autoLazy(DataProperty $property): AutoLazy
+    public function autoLazy(ReflectionAttribute $attribute): AutoLazy
     {
-        $attribute = $property->autoLazy;
-
-        /** @var AutoLazy */
         return $this->autoLazies[spl_object_id($attribute)] ??= $attribute->newInstance();
     }
 
@@ -191,6 +192,8 @@ class CreationExtensions implements Transient
 
     /**
      * Get the built-in cast for a date type.
+     *
+     * @param class-string<DateTimeInterface> $type
      */
     public function dateCast(string $type): DateTimeInterfaceCast
     {
@@ -199,6 +202,8 @@ class CreationExtensions implements Transient
 
     /**
      * Get the built-in cast for a backed enum type.
+     *
+     * @param class-string<BackedEnum> $type
      */
     public function enumCast(string $type): EnumCast
     {
@@ -207,6 +212,8 @@ class CreationExtensions implements Transient
 
     /**
      * Get the built-in cast for a scalar or array type.
+     *
+     * @param 'array'|'bool'|'float'|'int'|'string' $type
      */
     public function builtinCast(string $type): BuiltinTypeCast
     {

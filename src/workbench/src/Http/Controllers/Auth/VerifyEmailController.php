@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\Workbench\Http\Controllers\Auth;
 
-use Hypervel\Auth\Events\Verified;
 use Hypervel\Foundation\Auth\EmailVerificationRequest;
 use Hypervel\Http\RedirectResponse;
-use Hypervel\Support\Facades\Event;
 use Hypervel\Workbench\Http\Controllers\Controller;
 
 class VerifyEmailController extends Controller
@@ -17,15 +15,7 @@ class VerifyEmailController extends Controller
      */
     public function __invoke(EmailVerificationRequest $request): RedirectResponse
     {
-        if ($request->user()->hasVerifiedEmail()) {
-            return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');
-        }
-
-        $request->user()->markEmailAsVerified();
-
-        if (Event::hasListeners(Verified::class)) {
-            event(new Verified($request->user()));
-        }
+        $request->fulfill();
 
         return redirect()->intended(route('dashboard', absolute: false) . '?verified=1');
     }

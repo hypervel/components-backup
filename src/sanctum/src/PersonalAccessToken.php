@@ -12,6 +12,7 @@ use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Sanctum\Contracts\HasAbilities;
+use SensitiveParameter;
 use UnitEnum;
 
 use function ctype_digit;
@@ -61,7 +62,7 @@ class PersonalAccessToken extends Model implements HasAbilities
     /**
      * Find the token instance matching the given token.
      */
-    public static function findToken(string $token): ?static
+    public static function findToken(#[SensitiveParameter] string $token): ?static
     {
         if (! str_contains($token, '|')) {
             // Hypervel only supports the id|token format created by createToken().
@@ -153,10 +154,10 @@ class PersonalAccessToken extends Model implements HasAbilities
      */
     public function can(UnitEnum|string $ability): bool
     {
-        $ability = enum_value($ability);
+        $abilities = $this->abilities;
 
-        return in_array('*', $this->abilities, true)
-               || in_array($ability, $this->abilities, true);
+        return $abilities !== null
+            && (in_array('*', $abilities, true) || in_array(enum_value($ability), $abilities, true));
     }
 
     /**

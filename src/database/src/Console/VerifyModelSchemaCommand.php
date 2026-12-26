@@ -93,8 +93,8 @@ class VerifyModelSchemaCommand extends Command
 
         foreach ($named ?: $models->discover() as $class) {
             try {
-                if (is_subclass_of($class, Model::class) && (new ReflectionClass($class))->isInstantiable() && $class::declaresColumns()) {
-                    $differences = $this->differences(new $class);
+                if (is_subclass_of($class, Model::class) && (new ReflectionClass($class))->isInstantiable() && ($map = $class::columnMap()) !== null) {
+                    $differences = $this->differences(new $class, $map);
                 } elseif ($named) {
                     $differences = ['It is not a concrete model that declares its columns.'];
                 } else {
@@ -127,9 +127,8 @@ class VerifyModelSchemaCommand extends Command
      *
      * @return list<string>
      */
-    protected function differences(Model $model): array
+    protected function differences(Model $model, ColumnMap $map): array
     {
-        $map = $model::columnMap();
         $table = $model->getTable();
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($table);

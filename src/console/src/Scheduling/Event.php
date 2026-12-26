@@ -39,12 +39,12 @@ use Throwable;
 use function abs;
 use function array_merge;
 use function base64_encode;
+use function fwrite;
 use function hash;
 use function in_array;
 use function is_a;
 use function is_null;
 use function is_string;
-use function preg_replace;
 use function serialize;
 use function spl_object_id;
 use function str_replace;
@@ -62,11 +62,6 @@ class Event
      * Context key prefix for the current run's exit code.
      */
     protected const string EXIT_CODE_CONTEXT_KEY_PREFIX = '__console.scheduling_exit_code.';
-
-    /**
-     * Context key prefix for the current run's process.
-     */
-    protected const string PROCESS_CONTEXT_KEY_PREFIX = '__console.scheduling_process.';
 
     /**
      * Context key prefix for the current run's overlap skip state.
@@ -126,11 +121,6 @@ class Event
      * Determines if the event is system command.
      */
     public bool $isSystem = false;
-
-    /**
-     * Determines if output should be captured.
-     */
-    protected bool $ensureOutputIsBeingCaptured = false;
 
     /**
      * Indicates whether the execution was skipped due to the mutex already being reserved.
@@ -206,8 +196,6 @@ class Event
                     $exception = $throwable;
                 }
             }
-
-            CoroutineContext::forget($this->processContextKey());
         } else {
             try {
                 $this->finish($container, $exitCode);
@@ -243,6 +231,8 @@ class Event
 
     /**
      * Determine if the event has been configured to repeat multiple times per minute.
+     *
+     * @phpstan-assert-if-true int $this->repeatSeconds
      */
     public function isRepeatable(): bool
     {
@@ -281,6 +271,7 @@ class Event
         }
 
         return $container->make(KernelContract::class)
+            // @phpstan-ignore argument.type (only callback events have no command, and they override `execute()`)
             ->call($this->command);
     }
 
@@ -293,26 +284,35 @@ class Event
 
         /** @var ApplicationContract $container */
         $process = Process::fromShellCommandline(
+            // @phpstan-ignore argument.type (only callback events have no command, and they override `execute()`)
             $this->command,
             $container->basePath(),
-            ['__HYPERVEL_CONTEXT' => $context]
+            ['__HYPERVEL_CONTEXT' => $context],
+            timeout: null,
         );
 
-        CoroutineContext::set($this->processContextKey(), $process);
+        // Symfony otherwise keeps everything the command prints until the process object is released.
+        $process->disableOutput();
 
-        return $process->run();
-    }
-
-    /**
-     * Get the output of the system command process.
-     */
-    protected function getProcessOutput(): ?string
-    {
-        if (! $process = CoroutineContext::get($this->processContextKey())) {
-            return null;
+        if ($this->output === null) {
+            return $process->run();
         }
 
-        return $process->getOutput();
+        $destination = fopen($this->output, $this->shouldAppendOutput ? 'ab' : 'wb');
+
+        if ($destination === false) {
+            throw new RuntimeException("Unable to write the scheduled event output to [{$this->output}].");
+        }
+
+        try {
+            return $process->run(function (string $type, string $output) use ($destination): void {
+                if (fwrite($destination, $output) !== strlen($output)) {
+                    throw new RuntimeException("Unable to write the scheduled event output to [{$this->output}].");
+                }
+            });
+        } finally {
+            fclose($destination);
+        }
     }
 
     /**
@@ -339,8 +339,6 @@ class Event
         } catch (Throwable $throwable) {
             $exception = Coroutine::preferCancellation($exception, $throwable);
         }
-
-        CoroutineContext::forget($this->processContextKey());
 
         if ($exception !== null) {
             throw $exception;
@@ -485,13 +483,12 @@ class Event
      */
     public function writeOutput(Container $container): void
     {
-        $filesystem = $container->make(Filesystem::class);
-        if (! $this->ensureOutputIsBeingCaptured
-            && (! $this->output || (! $this->isSystem && ! $filesystem->isFile($this->output)))
-        ) {
+        // A system command writes its output to the destination while it runs.
+        if ($this->output === null || $this->isSystem) {
             return;
         }
 
+        $filesystem = $container->make(Filesystem::class);
         $output = (string) $this->getOutput($container);
 
         $written = $this->shouldAppendOutput
@@ -509,7 +506,10 @@ class Event
     public function getOutput(Container $container): ?string
     {
         if ($this->isSystem) {
-            return $this->getProcessOutput();
+            // An appended destination also holds the output of earlier runs.
+            return $this->output === null || $this->shouldAppendOutput
+                ? null
+                : $this->readOutput($container->make(Filesystem::class));
         }
 
         return $container->make(KernelContract::class)->output();
@@ -577,7 +577,6 @@ class Event
     protected function ensureOutputIsBeingCaptured(): void
     {
         if (is_null($this->output)) {
-            $this->ensureOutputIsBeingCaptured = true;
             $this->sendOutputTo(storage_path('logs/schedule-' . hash('xxh128', $this->mutexName()) . '.log'));
         }
     }
@@ -911,6 +910,7 @@ class Event
             return $this->description;
         }
 
+        // @phpstan-ignore return.type (only callback events have no command, and they override this method)
         return $this->command;
     }
 
@@ -921,8 +921,10 @@ class Event
      */
     public function nextRunDate(DateTimeInterface|string $currentTime = 'now', int $nth = 0, bool $allowCurrentDate = false): CarbonInterface
     {
+        $timezone = $this->timezone instanceof DateTimeZone ? $this->timezone->getName() : $this->timezone;
+
         return Date::instance((new CronExpression($this->getExpression()))
-            ->getNextRunDate($currentTime, $nth, $allowCurrentDate, $this->timezone));
+            ->getNextRunDate($currentTime, $nth, $allowCurrentDate, $timezone));
     }
 
     /**
@@ -1059,14 +1061,6 @@ class Event
     }
 
     /**
-     * Get the context key for this event's current process.
-     */
-    protected function processContextKey(): string
-    {
-        return self::PROCESS_CONTEXT_KEY_PREFIX . spl_object_id($this);
-    }
-
-    /**
      * Get the context key for this event's overlap skip state.
      */
     protected function skippedBecauseOverlappingContextKey(): string
@@ -1084,7 +1078,7 @@ class Event
             Application::artisanBinary(),
         ], [
             'php',
-            preg_replace("#['\"]#", '', Application::artisanBinary()),
+            str_replace(["'", '"'], '', Application::artisanBinary()),
         ], $command);
     }
 

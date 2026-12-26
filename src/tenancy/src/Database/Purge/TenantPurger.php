@@ -299,6 +299,7 @@ class TenantPurger
             $result = $this->tenancy->forTenant(
                 $tenant,
                 fn (): TenantArchiveResult => $this->tenancy->withExternalStateCleanup(
+                    // @phpstan-ignore argument.type (a shell being discarded has its manifest hash)
                     static fn (): TenantArchiveResult => $participant->discard($tenant, $tenant->imported_manifest_hash),
                 ),
             );
@@ -317,8 +318,8 @@ class TenantPurger
      * Advance pending external-state cleaners once, checkpointing each completed class or cursor.
      *
      * @param list<TenantExternalStateCleaner> $cleaners
-     * @param array<string, array<string, mixed>|true> $progress
-     * @param Closure(array<string, array<string, mixed>|true>): void $save
+     * @param array<class-string<TenantExternalStateCleaner>, array<string, mixed>|true> $progress
+     * @param Closure(array<class-string<TenantExternalStateCleaner>, array<string, mixed>|true>): void $save
      * @return null|PurgeDeliveryResult null when every cleaner completed,
      *                                  otherwise the unfinished delivery
      */
@@ -739,6 +740,7 @@ class TenantPurger
                 throw TenantImportException::staleShellChanged($tenant->getTenantKey());
             }
 
+            // @phpstan-ignore arrayUnpacking.nonIterable (a shell with datasets or cleaners to discard has a finalization record)
             $locked->import_finalization = [...$locked->import_finalization, $field => $progress];
             $locked->withLifecycleMutation(static fn () => $locked::withoutTimestamps(
                 static fn () => $locked->save(),
@@ -820,6 +822,7 @@ class TenantPurger
      */
     protected function tenantModel(): Tenant
     {
+        /** @var class-string<Tenant> $class */
         $class = $this->config->string('tenancy.tenant_model');
 
         return new $class;

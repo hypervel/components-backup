@@ -60,7 +60,7 @@ class AuthorizationFinalizer
      * @template TResult
      * @param array<string, mixed> $pending
      * @param Closure(): TResult $complete
-     * @return null|TResult
+     * @return ($approval is AuthorizationApproval::Remembered ? null|TResult : TResult)
      */
     public function approve(
         Request $request,
@@ -97,8 +97,7 @@ class AuthorizationFinalizer
             }
         }
 
-        return TokenIssuance::run($this->servers, function () use ($request, $authorization, $pending, $user, $approval, $complete, $presented, $selected, $duration): mixed {
-            $issuance = TokenIssuance::current();
+        return TokenIssuance::run($this->servers, function (TokenIssuance $issuance) use ($request, $authorization, $pending, $user, $approval, $complete, $presented, $selected, $duration): mixed {
             $client = $authorization->getClient();
             if ($authorization instanceof AuthorizationRequestInterface && $client instanceof ClientEntity && $client->registrationId !== null) {
                 if ($approval === AuthorizationApproval::Remembered) {
@@ -118,17 +117,16 @@ class AuthorizationFinalizer
                 $authorization->setClient($client);
             }
             $clientId = $client->getIdentifier();
-            $consent = $this->consents->lockForUser(
-                $clientId,
-                $pending['provider'],
-                $user->getAuthIdentifier(),
-                $approval !== AuthorizationApproval::Remembered,
-            );
 
-            // Revocation or expiry may have won after the controller's unlocked pre-check.
-            if ($approval === AuthorizationApproval::Remembered
-                && ($consent === null || ! $consent->covers($selected['scopes'], $selected['permissions']))) {
-                return null;
+            if ($approval === AuthorizationApproval::Remembered) {
+                $consent = $this->consents->lockForUser($clientId, $pending['provider'], $user->getAuthIdentifier(), false);
+
+                // Revocation or expiry may have won after the controller's unlocked pre-check.
+                if ($consent === null || ! $consent->covers($selected['scopes'], $selected['permissions'])) {
+                    return null;
+                }
+            } else {
+                $consent = $this->consents->lockForUser($clientId, $pending['provider'], $user->getAuthIdentifier());
             }
 
             if ($approval === AuthorizationApproval::Prompt) {
@@ -208,17 +206,20 @@ class AuthorizationFinalizer
                     $values = $permissions['resources'] = [];
                 }
 
+                // @phpstan-ignore offsetAccess.notFound (the key check above requires every submitted namespace to have been presented)
                 if (! is_array($values) || array_diff_key($values, $presented['permissions']['resources']) !== []) {
                     throw OAuthServerException::invalidRequest('permissions');
                 }
 
                 foreach ($values as $resource => $resourceScopes) {
                     $permissions['resources'][$resource] = array_values(array_intersect(
+                        // @phpstan-ignore offsetAccess.notFound (the key check above requires every submitted namespace to have been presented)
                         $this->selectedValues($resourceScopes, $presented['permissions']['resources'][$resource], 'permissions'),
                         $scopes,
                     ));
                 }
             } else {
+                // @phpstan-ignore argument.type (the key check above requires every submitted namespace to have been presented)
                 $permissions[$namespace] = $this->selectedValues($values, $presented['permissions'][$namespace], 'permissions');
             }
         }

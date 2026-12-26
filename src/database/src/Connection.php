@@ -35,6 +35,7 @@ use Hypervel\Support\Number;
 use Hypervel\Support\Traits\Macroable;
 use LogicException;
 use RuntimeException;
+use SensitiveParameter;
 use Swoole\Coroutine\CanceledException;
 use Throwable;
 use UnitEnum;
@@ -294,7 +295,7 @@ abstract class Connection implements ConnectionInterface, NonCopyableContext
      *
      * @param array<string, mixed> $config
      */
-    public function __construct(string $database = '', string $tablePrefix = '', array $config = [])
+    public function __construct(string $database = '', string $tablePrefix = '', #[SensitiveParameter] array $config = [])
     {
         // First we will setup the default properties. We keep track of the DB
         // name we are connected to since it is needed when some reflective
@@ -1053,6 +1054,7 @@ abstract class Connection implements ConnectionInterface, NonCopyableContext
             if ($this->transactions === 0
                 && ! $this->reconnectAllowed
                 && $this->foreignKeyConstraintSuppressionDepth === 0
+                // @phpstan-ignore argument.type (a query exception always has a previous exception)
                 && $this->causedByLostConnection($e->getPrevious())
             ) {
                 try {
@@ -1088,6 +1090,7 @@ abstract class Connection implements ConnectionInterface, NonCopyableContext
     protected function tryAgainIfCausedByLostConnection(QueryException $e, string $query, array $bindings, Closure $callback): mixed
     {
         // Queries run while reconnecting (e.g. from ConnectionEstablished listeners) must not reconnect again...
+        // @phpstan-ignore argument.type (a query exception always has a previous exception)
         if (! $this->reconnecting && $this->causedByLostConnection($e->getPrevious())) {
             $this->reconnecting = true;
 

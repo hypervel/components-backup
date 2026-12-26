@@ -43,6 +43,7 @@ use function substr;
 use function trim;
 
 /**
+ * @phpstan-import-type CompositeType from Type
  * @phpstan-import-type ResolvedBinding from RequestCompiler
  */
 class Grammar extends BaseGrammar
@@ -166,6 +167,7 @@ class Grammar extends BaseGrammar
     public function compileTruncate(BaseBuilder $query): array
     {
         $this->ensureCanWrite($query, allowCluster: true);
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $sql = 'truncate table ' . $this->wrapTable($query->from);
 
         if ($query instanceof Builder && $query->cluster !== null) {
@@ -258,6 +260,7 @@ class Grammar extends BaseGrammar
 
         $this->ensureCanWrite($query);
 
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         return 'insert into ' . $this->wrapTable($query->from)
             . ($columns === [] ? '' : ' (' . $this->columnize($columns) . ')') . ' format ' . $format;
     }
@@ -303,6 +306,7 @@ class Grammar extends BaseGrammar
     {
         $sql = '';
 
+        // @phpstan-ignore foreach.nonIterable (called only for a query with unions)
         foreach ($query->unions as $union) {
             $sql .= $this->compileUnion($union);
         }
@@ -423,6 +427,7 @@ class Grammar extends BaseGrammar
     protected function compileMutation(Builder $query, string $command): string
     {
         $this->ensureCanWrite($query, allowCluster: true, allowPartition: true);
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $sql = 'alter table ' . $this->wrapTable($query->from);
 
         if ($query->cluster !== null) {
@@ -774,7 +779,7 @@ class Grammar extends BaseGrammar
         $sql = [];
 
         foreach ($predicates as $where) {
-            $sql[] = $where['boolean'] . ' ' . $this->{'where' . $where['type']}($query, $where);
+            $sql[] = $this->normalizeBoolean($where['boolean']) . ' ' . $this->{'where' . $where['type']}($query, $where);
         }
 
         return $clause . ' ' . $this->removeLeadingBoolean(implode(' ', $sql));
@@ -820,12 +825,14 @@ class Grammar extends BaseGrammar
         if ($value === null) {
             $sql = 'NULL';
         } elseif (in_array($shape->name, ['Nullable', 'LowCardinality', 'SimpleAggregateFunction'], true)) {
+            /** @var Type $child */
             $child = $shape->arguments[$shape->name === 'SimpleAggregateFunction' ? 1 : 0];
             $sql = $this->renderParameter($child, $value, $child);
         } elseif ($value instanceof Parameter) {
             $inner = $type->name === 'Geometry' ? $this->getGeometryCastType($value->type) : $value->type;
             $sql = $this->renderParameter($inner, $value->value, $inner->getSerializationType());
         } elseif ($shape->name === 'Map') {
+            /** @var CompositeType $shape */
             $entries = [];
 
             foreach ($value->pairs() as [$key, $entry]) {
@@ -838,6 +845,7 @@ class Grammar extends BaseGrammar
             $entries = [];
 
             foreach ($value as $index => $entry) {
+                /** @var Type $child */
                 $child = $shape->arguments[$shape->name === 'Array' ? 0 : $index];
                 $entries[] = $this->renderParameter($child, $entry, $child);
             }
@@ -879,6 +887,7 @@ class Grammar extends BaseGrammar
 
         while ($shape->name === 'Array') {
             ++$depth;
+            /** @var Type $shape */
             $shape = $shape->arguments[0];
         }
 

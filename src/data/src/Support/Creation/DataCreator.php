@@ -11,6 +11,7 @@ use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Pagination\CursorPaginator as CursorPaginatorContract;
 use Hypervel\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Hypervel\Contracts\Pagination\Paginator as PaginatorContract;
+use Hypervel\Data\Attributes\AutoLazy;
 use Hypervel\Data\Attributes\AutoWhenLoadedLazy;
 use Hypervel\Data\Casts\Cast;
 use Hypervel\Data\Casts\IterableItemCast;
@@ -47,6 +48,7 @@ use Hypervel\Pagination\AbstractPaginator;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Enumerable;
 use Hypervel\Support\LazyCollection;
+use ReflectionAttribute;
 use Stringable;
 use Traversable;
 use UnitEnum;
@@ -158,7 +160,7 @@ class DataCreator
         CreationContext $context,
         mixed ...$payloads,
     ): BaseData {
-        /** @var BaseData $data */
+        /** @var TData $data */
         $data = $this->execute($class, $context, $payloads);
 
         return $data;
@@ -262,6 +264,7 @@ class DataCreator
         $shouldValidate = $this->validator->shouldValidate($context, [$items]);
 
         if ($items instanceof LazyCollection && ! $shouldValidate) {
+            // @phpstan-ignore return.type (the lazy source keeps TKey even when intersected with paginator interfaces)
             return $this->collectLazy($class, $context, $items, $into);
         }
 
@@ -421,6 +424,7 @@ class DataCreator
         $payloads = $this->resolveFactoryPayloads($dataClass, $context, $payloads);
 
         if ($payloads instanceof BaseData) {
+            // @phpstan-ignore return.type (named factories and direct creation enforce the class)
             return $payloads;
         }
 
@@ -434,6 +438,7 @@ class DataCreator
         );
 
         if ($direct !== null) {
+            // @phpstan-ignore return.type (named factories and direct creation enforce the class)
             return $direct;
         }
 
@@ -832,7 +837,7 @@ class DataCreator
     /**
      * Fill one post-factory value through the general construction path.
      *
-     * @param array<array-key, mixed> $payloads
+     * @param list<mixed> $payloads
      * @return bool false when nested input could not be read and was kept as given
      */
     protected function fillGeneralNode(
@@ -1059,10 +1064,14 @@ class DataCreator
             // Targetless families compile to Copy and return before reaching conversion.
             $target = $property->constructionTarget;
             $properties[$property->name] = match ($operation) {
+                // @phpstan-ignore argument.type (the operation fixes the target's kind)
                 DataPropertyOperation::Builtin => ValueCaster::castBuiltin($target, $value),
+                // @phpstan-ignore argument.type (the operation fixes the target's kind)
                 DataPropertyOperation::Enum => ValueCaster::castEnum($target, $value, $property),
+                // @phpstan-ignore argument.type (the operation fixes the target's kind)
                 DataPropertyOperation::Date => ValueCaster::castDate($target, $value, $context),
                 DataPropertyOperation::Data => $this->createUnvalidatedNode(
+                    // @phpstan-ignore argument.type (the operation fixes the target's kind)
                     $target,
                     $context,
                     [$value],
@@ -2104,6 +2113,7 @@ class DataCreator
                     $state->writePropertyValue($inputPath, $value);
                     $properties[$property->name] = $this->buildAutoLazy(
                         $property,
+                        $property->autoLazy,
                         $value,
                         $state,
                         $extensions,
@@ -2121,6 +2131,7 @@ class DataCreator
                 if ($property->autoLazy !== null && $this->isAutoWhenLoaded($property)) {
                     $properties[$property->name] = $this->buildAutoLazy(
                         $property,
+                        $property->autoLazy,
                         UnknownProperty::create(),
                         $state,
                         $extensions,
@@ -2153,7 +2164,7 @@ class DataCreator
 
             $properties[$property->name] = $property->autoLazy === null
                 ? $this->castProperty($property, $value, $state, $extensions, $properties, $castInputs)
-                : $this->buildAutoLazy($property, $value, $state, $extensions, $properties, $castInputs);
+                : $this->buildAutoLazy($property, $property->autoLazy, $value, $state, $extensions, $properties, $castInputs);
 
             if ($castInputs !== null && ! $contextual) {
                 $castInputs[$property->name] = $properties[$property->name];
@@ -2230,11 +2241,13 @@ class DataCreator
     /**
      * Build one automatic lazy property around the ordinary cast path.
      *
+     * @param ReflectionAttribute<AutoLazy> $autoLazy
      * @param array<string, mixed> $properties
      * @param null|array<string, mixed> $castInputs
      */
     protected function buildAutoLazy(
         DataProperty $property,
+        ReflectionAttribute $autoLazy,
         mixed $value,
         ConstructionState $state,
         CreationExtensions $extensions,
@@ -2275,7 +2288,7 @@ class DataCreator
             );
         };
 
-        return $extensions->autoLazy($property)->build(
+        return $extensions->autoLazy($autoLazy)->build(
             $castValue,
             $recipe['source'],
             $property,
@@ -2429,6 +2442,7 @@ class DataCreator
                 continue;
             }
 
+            // @phpstan-ignore argument.type (a castable type names a Castable class)
             $cast = $extensions->castableCast($type->name);
             $castInputs ??= $this->castInputs($state, $properties);
             $casted = $cast->cast($property, $value, $castInputs, $state->context);
@@ -2565,12 +2579,14 @@ class DataCreator
         array $properties,
         ?array &$castInputs,
     ): mixed {
+        /** @var Type $itemType An iterable type with item metadata has an item type. */
+        $itemType = $type->iterableItemType;
         // Property casts run first, followed by the factory and configured casts for the item type.
-        $casts = [...$casts, ...$extensions->itemCasts($property, $type, $state->context)];
+        $casts = [...$casts, ...$extensions->itemCasts($property, $type->name, $itemType, $state->context)];
 
         // Built before entering the property, so every item's cast sees the owning object's values.
         if ($castInputs === null
-            && ($casts !== [] || $this->hasCastableType($type->iterableItemType))
+            && ($casts !== [] || $this->hasCastableType($itemType))
         ) {
             $castInputs = $this->castInputs($state, $properties);
         }
@@ -2581,10 +2597,10 @@ class DataCreator
             && ! $type->kind->isPaginator()
             && ! $type->kind->isCursorPaginator()
         ) {
-            return $value->map(function (mixed $item) use ($property, $type, $state, $extensions, $casts, $itemInputs): mixed {
+            return $value->map(function (mixed $item) use ($property, $itemType, $state, $extensions, $casts, $itemInputs): mixed {
                 return $this->castIterableItem(
                     $property,
-                    $type->iterableItemType,
+                    $itemType,
                     $item,
                     $state,
                     $extensions,
@@ -2608,7 +2624,7 @@ class DataCreator
             foreach ($values as $key => $item) {
                 $items[$key] = $this->castIterableItem(
                     $property,
-                    $type->iterableItemType,
+                    $itemType,
                     $item,
                     $state,
                     $extensions,
@@ -2664,6 +2680,7 @@ class DataCreator
                 continue;
             }
 
+            // @phpstan-ignore argument.type (a castable type names a Castable class)
             $casted = $extensions->castableCast($namedType->name)->cast($property, $value, $castInputs, $state->context);
 
             if (! $casted instanceof Uncastable) {
@@ -2767,15 +2784,16 @@ class DataCreator
             return true;
         }
 
-        foreach ($property->type->getIterableTypes() as $type) {
-            if (! $type->kind->isDataCollectable() && $extensions->itemCasts($property, $type, $context) !== []) {
+        foreach ($property->type->getNamedTypes() as $type) {
+            if ($type->isCastable) {
                 return true;
             }
-        }
 
-        foreach ($property->type->getNamedTypes() as $type) {
-            if ($type->isCastable
-                || ($type->iterableItemType !== null && $this->hasCastableType($type->iterableItemType))
+            $itemType = $type->iterableItemType;
+
+            if ($itemType !== null
+                && ($this->hasCastableType($itemType)
+                    || (! $type->kind->isDataCollectable() && $extensions->itemCasts($property, $type->name, $itemType, $context) !== []))
             ) {
                 return true;
             }
@@ -3053,7 +3071,7 @@ class DataCreator
     /**
      * Merge the keys of every normalized source for unknown-field detection.
      *
-     * @param list<array<array-key, mixed>|Normalized> $sources
+     * @param array<int, array<array-key, mixed>|Normalized> $sources
      * @param CreationContext<BaseData> $context
      * @return array<array-key, mixed>
      */

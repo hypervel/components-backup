@@ -148,7 +148,7 @@ class Validator implements ValidatorContract
     /**
      * The rules to be applied to the data.
      *
-     * @var array<array-key, array<int, array<array-key, mixed>|object|string>>
+     * @var array<array-key, list<array<array-key, mixed>|object|string>>
      */
     protected array $rules = [];
 
@@ -458,7 +458,7 @@ class Validator implements ValidatorContract
     /**
      * The default numeric related validation rules.
      *
-     * @var string[]
+     * @var list<string>
      */
     protected array $defaultNumericRules = ['Numeric', 'Integer', 'Decimal'];
 
@@ -564,12 +564,14 @@ class Validator implements ValidatorContract
     /**
      * Add an after validation callback.
      *
+     * @param array<array-key, callable|object>|callable $callback
      * @return $this
      */
-    public function after(array|callable|string $callback): static
+    public function after(array|callable $callback): static
     {
         if (is_array($callback) && ! is_callable($callback)) {
             foreach ($callback as $rule) {
+                // @phpstan-ignore argument.type (a listed object without an after method is invokable)
                 $this->after(is_object($rule) && method_exists($rule, 'after') ? $rule->after(...) : $rule);
             }
 
@@ -585,6 +587,8 @@ class Validator implements ValidatorContract
 
     /**
      * Determine if the data passes the validation rules.
+     *
+     * @phpstan-assert !null $this->messages
      */
     public function passes(): bool
     {
@@ -635,6 +639,7 @@ class Validator implements ValidatorContract
                 $after($this);
             }
 
+            // @phpstan-ignore method.nonObject (validation starts by creating the message bag)
             return $this->messages->isEmpty();
         } finally {
             $this->ruleDeclarations = null;
@@ -990,7 +995,7 @@ class Validator implements ValidatorContract
         [$connection, $table, $modelIdColumn] = $this->parseTable((string) $parameters[0]);
         $column = $this->getQueryColumn($parameters, $attribute);
 
-        if ($column === '' || $column === false) {
+        if ($column === '') {
             return null;
         }
 
@@ -1125,32 +1130,40 @@ class Validator implements ValidatorContract
 
     /**
      * Execute the callback if the data passes the validation rules.
+     *
+     * @template TWhenReturnType = never
+     *
+     * @param (callable($this): (null|TWhenReturnType|void)) $callback
+     * @param null|(callable($this): (null|TWhenReturnType|void)) $default
+     * @return $this|TWhenReturnType
      */
     public function whenPasses(callable $callback, ?callable $default = null): mixed
     {
-        if ($this->passes()) {
-            return $callback($this) ?? $this;
-        }
-        if ($default) {
-            return $default($this) ?? $this;
-        }
+        $callback = $this->passes() ? $callback : $default;
 
-        return $this;
+        /** @var null|TWhenReturnType $result */
+        $result = $callback === null ? null : $callback($this);
+
+        return $result ?? $this;
     }
 
     /**
      * Execute the callback if the data fails the validation rules.
+     *
+     * @template TWhenReturnType = never
+     *
+     * @param (callable($this): (null|TWhenReturnType|void)) $callback
+     * @param null|(callable($this): (null|TWhenReturnType|void)) $default
+     * @return $this|TWhenReturnType
      */
     public function whenFails(callable $callback, ?callable $default = null): mixed
     {
-        if ($this->fails()) {
-            return $callback($this) ?? $this;
-        }
-        if ($default) {
-            return $default($this) ?? $this;
-        }
+        $callback = $this->fails() ? $callback : $default;
 
-        return $this;
+        /** @var null|TWhenReturnType $result */
+        $result = $callback === null ? null : $callback($this);
+
+        return $result ?? $this;
     }
 
     /**
@@ -1361,6 +1374,7 @@ class Validator implements ValidatorContract
                 return;
             }
 
+            // @phpstan-ignore encapsedStringPart.nonString (a rule object that is not a rule contract was wrapped or compiled before validation)
             $method = "validate{$rule}";
 
             $this->numericRules = $this->defaultNumericRules;
@@ -1380,10 +1394,12 @@ class Validator implements ValidatorContract
             if (! $passes) {
                 // Database rules execute from their header and typed conditions, but failed()
                 // and message replacers receive the complete parameter list as in Laravel.
+                // @phpstan-ignore argument.type (a rule object that is not a rule contract was wrapped or compiled before validation)
                 $this->addFailure($attribute, $rule, match (true) {
                     $declaration instanceof DatabaseRulePlan => $declaration->failureParameters($parameters),
                     // A check that failed before querying has not read the builder's conditions yet.
                     $declaration instanceof Exists, $declaration instanceof Unique => (new DatabaseRulePlan(
+                        // @phpstan-ignore argument.type (a rule object that is not a rule contract was wrapped or compiled before validation)
                         $rule,
                         $parameters,
                         $this->currentRuleConditions ?? $declaration->queryConditions(),
@@ -1400,10 +1416,12 @@ class Validator implements ValidatorContract
 
     /**
      * Determine if the given rule depends on other fields.
+     *
+     * @phpstan-assert-if-true =string $rule
      */
     protected function dependsOnOtherFields(object|string $rule): bool
     {
-        return in_array($rule, $this->dependentRules);
+        return in_array($rule, $this->dependentRules, true);
     }
 
     /**
@@ -1420,6 +1438,7 @@ class Validator implements ValidatorContract
         if (preg_match('/^' . $pattern . '/', $attribute, $keys)) {
             array_shift($keys);
 
+            // @phpstan-ignore return.type (a pattern without named groups captures a list)
             return $keys;
         }
 
@@ -1603,6 +1622,7 @@ class Validator implements ValidatorContract
     protected function hasNotFailedPreviousRuleIfPresenceRule(object|string $rule, string $attribute): bool
     {
         return in_array($rule, ['Unique', 'Exists'], true)
+            // @phpstan-ignore method.nonObject (validation starts by creating the message bag)
             ? ! $this->messages->has($this->replacePlaceholderInString($attribute))
             : true;
     }
@@ -1653,6 +1673,7 @@ class Validator implements ValidatorContract
             foreach ($messages as $key => $message) {
                 $key = is_string($key) ? $key : $originalAttribute;
 
+                // @phpstan-ignore method.nonObject (validation starts by creating the message bag)
                 $this->messages->add($key, $this->makeReplacements(
                     $message,
                     $key === $originalAttribute ? $attributeWithPlaceholders : $key,
@@ -1671,6 +1692,7 @@ class Validator implements ValidatorContract
         $cleanedAttribute = $this->replacePlaceholderInString($attribute);
 
         if ($this->hasRule($attribute, ['Bail'])) {
+            // @phpstan-ignore method.nonObject (validation starts by creating the message bag)
             return $this->messages->has($cleanedAttribute);
         }
 
@@ -2368,7 +2390,7 @@ class Validator implements ValidatorContract
     {
         if (! is_a($exception, ValidationException::class, true)) {
             throw new InvalidArgumentException(
-                sprintf('Exception [%s] is invalid. It must extend [%s].', $exception, ValidationException::class)
+                sprintf('Exception [%s] is invalid. It must extend [%s].', is_string($exception) ? $exception : $exception::class, ValidationException::class)
             );
         }
 
@@ -2442,6 +2464,7 @@ class Validator implements ValidatorContract
     {
         [$class, $method] = Str::parseCallback($callback, 'validate');
 
+        // @phpstan-ignore method.nonObject (rules that need the container run through the factory, which sets it)
         return $this->container->make($class)
             ->{$method}(...array_values($parameters));
     }

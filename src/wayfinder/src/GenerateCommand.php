@@ -22,11 +22,8 @@ use ReflectionClass;
 use RuntimeException;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
 
-use function array_combine;
 use function array_fill_keys;
 use function array_filter;
-use function array_keys;
-use function array_map;
 use function array_pop;
 use function array_slice;
 use function array_unique;
@@ -379,6 +376,7 @@ class GenerateCommand extends Command
             if (strcasecmp($path, $barrelPath) === 0) {
                 throw new InvalidArgumentException(sprintf(
                     'Controller [%s] cannot generate module [%s] because it conflicts with barrel [%s] on case-insensitive filesystems.',
+                    // @phpstan-ignore method.nonObject (a group has at least one route)
                     $routes->first()->controller(),
                     $path,
                     $barrelPath,
@@ -392,6 +390,7 @@ class GenerateCommand extends Command
         $methodRoutes = $routes->groupBy(fn (Route $route) => $route->method());
         $invokableRoutes = $methodRoutes->get('__invoke');
         $defaultExport = $invokableRoutes instanceof Collection
+            // @phpstan-ignore method.nonObject (a group has at least one route)
             ? TypeScript::safeMethod($invokableRoutes->first()->originalJsMethod(), 'Method')
             : TypeScript::safeMethod(last(explode('.', $namespace)), 'Method');
         $allocatableRoutes = $invokableRoutes instanceof Collection
@@ -406,6 +405,7 @@ class GenerateCommand extends Command
 
         $allocatedNames = $this->allocateNames(
             $allocatableRoutes->map(fn (Collection $routes): array => [
+                // @phpstan-ignore method.nonObject (a group has at least one route)
                 'name' => $routes->first()->originalJsMethod(),
                 'createsForm' => $withForm,
             ]),
@@ -415,7 +415,7 @@ class GenerateCommand extends Command
         $allocatedMethods = [];
 
         foreach ($allocatableRoutes->keys()->values() as $index => $action) {
-            $allocatedMethods[(string) $action] = $allocatedNames->get($index);
+            $allocatedMethods[(string) $action] = $allocatedNames[$index];
         }
 
         if ($invokableRoutes instanceof Collection) {
@@ -426,6 +426,7 @@ class GenerateCommand extends Command
             $method = $allocatedMethods[(string) $action];
 
             if ($routes->count() === 1) {
+                // @phpstan-ignore argument.type (a group has at least one route)
                 $this->writeControllerMethodExport($routes->first(), $path, $method);
 
                 return;
@@ -436,12 +437,14 @@ class GenerateCommand extends Command
 
         if ($invokableRoutes instanceof Collection) {
             $methodProps = $allocatableRoutes->map(function (Collection $routes, int|string $action) use ($allocatedMethods, $defaultExport): string {
+                // @phpstan-ignore method.nonObject (a group has at least one route)
                 $property = Js::from($routes->first()->originalJsMethod())->toHtml();
 
                 return "{$defaultExport}[{$property}] = {$allocatedMethods[(string) $action]}";
             })->implode(PHP_EOL);
         } else {
             $methodProps = $allocatableRoutes->map(function (Collection $routes, int|string $action) use ($allocatedMethods): string {
+                // @phpstan-ignore method.nonObject (a group has at least one route)
                 $property = TypeScript::quoteIfNeeded($routes->first()->originalJsMethod());
                 $method = $allocatedMethods[(string) $action];
 
@@ -537,15 +540,11 @@ class GenerateCommand extends Command
      */
     private function safeParamNames(string $method): array
     {
-        $reserved = [
-            'args' => 'routeArgs',
-            'options' => 'routeOptions',
-            'parsedArgs' => 'routeParsedArgs',
+        return [
+            'args' => $method === 'args' ? 'routeArgs' : 'args',
+            'options' => $method === 'options' ? 'routeOptions' : 'options',
+            'parsedArgs' => $method === 'parsedArgs' ? 'routeParsedArgs' : 'parsedArgs',
         ];
-
-        $params = array_map(fn (string $default, string $name) => $method === $name ? $default : $name, $reserved, array_keys($reserved));
-
-        return array_combine(array_keys($reserved), $params);
     }
 
     /**
@@ -555,17 +554,19 @@ class GenerateCommand extends Command
      */
     private function writeMultiRouteControllerMethodExport(Collection $routes, string $path, string $method): void
     {
-        $isInvokable = $routes->first()->hasInvokableController();
+        /** @var Route $first A method group has at least one route. */
+        $first = $routes->first();
+        $isInvokable = $first->hasInvokableController();
 
         $duplicateUris = $routes->duplicates(fn (Route $route) => $route->uri());
 
         // @phpstan-ignore argument.type (handle() registers the wayfinder view namespace when the command runs.)
         $this->appendContent($path, $this->view->make('wayfinder::multi-method', [
             'method' => $method,
-            'original_method' => $routes->first()->originalJsMethod(),
-            'path' => $routes->first()->controllerPath(),
-            'line' => $routes->first()->controllerMethodLineNumber(),
-            'controller' => $routes->first()->controller(),
+            'original_method' => $first->originalJsMethod(),
+            'path' => $first->controllerPath(),
+            'line' => $first->controllerMethodLineNumber(),
+            'controller' => $first->controller(),
             'isInvokable' => $isInvokable,
             'shouldExport' => ! $isInvokable,
             'withForm' => $this->option('with-form') === true,
@@ -916,7 +917,9 @@ class GenerateCommand extends Command
         $startLine = $method->getStartLine();
         $endLine = $method->getEndLine();
 
+        // @phpstan-ignore argument.type (a middleware's handle method is declared in a source file and an unreadable one must fail here)
         $lines = file($fileName);
+        // @phpstan-ignore argument.type (a middleware's handle method is declared in a source file and an unreadable one must fail here)
         $methodContents = implode('', array_slice($lines, $startLine - 1, $endLine - $startLine + 1));
 
         if (! str_contains($methodContents, 'URL::defaults')) {

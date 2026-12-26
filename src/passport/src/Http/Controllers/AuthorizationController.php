@@ -262,7 +262,9 @@ class AuthorizationController
             throw new LeagueException('The authorization server requires account selection.', 9, 'account_selection_required', 400);
         }
 
-        if ($guard->guest()) {
+        $user = $guard->user();
+
+        if ($user === null) {
             if ($silent) {
                 throw OAuthServerException::loginRequired($authRequest);
             }
@@ -277,10 +279,9 @@ class AuthorizationController
             $this->promptForLogin($request);
         }
 
-        $user = $guard->user();
-
         if (isset($pending['user_id']) && ($pending['user_id'] !== (string) $user->getAuthIdentifier()
             || $pending['provider'] !== $this->getApprovingProvider())) {
+            // @phpstan-ignore argument.type (a pending authorization with a user was resumed by its token)
             $this->pending->pull($request, $authorization);
 
             throw InvalidAuthTokenException::different();
@@ -288,6 +289,7 @@ class AuthorizationController
 
         $pending['user_id'] = (string) $user->getAuthIdentifier();
         $pending['provider'] = $this->getApprovingProvider();
+        // @phpstan-ignore argument.type (the authenticated user's identifier is not empty)
         $authRequest->setUser(new User($pending['user_id']));
 
         if (in_array('select_account', $prompts, true) && ! ($pending['account_selected'] ?? false)) {
@@ -375,6 +377,7 @@ class AuthorizationController
         return $viewResponse->withParameters([
             'client' => $client, 'user' => $user, 'scopes' => $scopes,
             'redirectUri' => $pending['redirect_uri'],
+            // @phpstan-ignore argument.type (the pending authorization state arrives as array<string, mixed>)
             'resources' => Passport::resourcesFor(array_keys($pending['permissions']['resources'] ?? [])),
             'permissions' => $pending['permissions'], 'request' => $request, 'authToken' => $authorization,
         ]);
@@ -399,7 +402,7 @@ class AuthorizationController
     /**
      * Transform the authorization request's scopes into Scope instances.
      *
-     * @return Scope[]
+     * @return list<Scope>
      */
     protected function parseScopes(AuthorizationRequestInterface $authRequest): array
     {
@@ -417,7 +420,7 @@ class AuthorizationController
      * Consent::covers() for remembered coverage, or Client::skipsAuthorization()
      * for trusted approval without remembered consent.
      *
-     * @param Scope[] $scopes
+     * @param list<Scope> $scopes
      * @param ConsentPermissions $permissions
      */
     protected function hasGrantedScopes(Authenticatable $user, Client $client, array $scopes, array $permissions = []): bool

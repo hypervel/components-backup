@@ -38,6 +38,7 @@ use function is_array;
 use function is_null;
 use function is_numeric;
 use function is_string;
+use function preg_last_error_msg;
 use function preg_replace;
 use function sprintf;
 use function str_contains;
@@ -423,9 +424,10 @@ trait QueriesRelationships
         }
 
         return $this->where(function ($query) use ($relation, $models, $morphType, $foreignKey) {
-            $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models) use ($query, $relation, $morphType, $foreignKey) {
-                $query->orWhere(function ($query) use ($relation, $models, $morphType, $foreignKey) {
-                    $query->where($morphType, $models->first()->getMorphClass())
+            // Grouping can turn a string returned by getMorphClass() into an integer key.
+            $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models, $morphClass) use ($query, $relation, $morphType, $foreignKey) {
+                $query->orWhere(function ($query) use ($relation, $models, $morphClass, $morphType, $foreignKey) {
+                    $query->where($morphType, (string) $morphClass)
                         ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName()));
                 });
             });
@@ -473,9 +475,10 @@ trait QueriesRelationships
         }
 
         return $this->whereNot(function ($query) use ($relation, $models, $morphType, $foreignKey) {
-            $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models) use ($query, $relation, $morphType, $foreignKey) {
-                $query->orWhere(function ($query) use ($relation, $models, $morphType, $foreignKey) {
-                    $query->whereNullSafeEquals($morphType, $models->first()->getMorphClass())
+            // Grouping can turn a string returned by getMorphClass() into an integer key.
+            $models->groupBy(fn ($model) => $model->getMorphClass())->each(function ($models, $morphClass) use ($query, $relation, $morphType, $foreignKey) {
+                $query->orWhere(function ($query) use ($relation, $models, $morphClass, $morphType, $foreignKey) {
+                    $query->whereNullSafeEquals($morphType, (string) $morphClass)
                         ->whereIn($foreignKey, $this->getOwnerKeys($models, $relation->getDeclaredOwnerKeyName()));
                 });
             });
@@ -559,7 +562,7 @@ trait QueriesRelationships
             $related = $relatedCollection->first();
         }
 
-        if ($relatedCollection->isEmpty()) {
+        if ($related === null) {
             throw new InvalidArgumentException('Collection given to whereBelongsTo method may not be empty.');
         }
 
@@ -610,7 +613,7 @@ trait QueriesRelationships
 
         $related = $relatedCollection->first();
 
-        if ($relatedCollection->isEmpty()) {
+        if ($related === null) {
             throw new InvalidArgumentException('Collection given to whereAttachedTo method may not be empty.');
         }
 
@@ -711,6 +714,7 @@ trait QueriesRelationships
             $query->orders = null;
             $query->setBindings([], 'order');
 
+            // @phpstan-ignore argument.type (the existence query always selects a column)
             if (count($query->columns) > 1) {
                 $query->columns = [$query->columns[0]];
                 $query->bindings['select'] = [];
@@ -724,7 +728,7 @@ trait QueriesRelationships
                     '/[^[:alnum:][:space:]_]/u',
                     '',
                     sprintf('%s %s %s', $name, $function, strtolower($this->getQuery()->getGrammar()->getValue($column)))
-                )
+                ) ?? throw new RuntimeException(preg_last_error_msg())
             );
 
             // Unlike Laravel, the value cannot take a name the model already has: it would be read in

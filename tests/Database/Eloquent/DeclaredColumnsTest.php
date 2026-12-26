@@ -543,15 +543,15 @@ class DeclaredColumnsTest extends TestCase
     {
         $model = new KeylessModel;
 
-        $this->assertNull($model->getKeyName());
+        $this->assertFalse($model->hasPrimaryKey());
         $this->assertNull($model->getKey());
         $this->assertFalse($model->getIncrementing());
 
         // A pivot is found by its foreign keys, and Pivot's own $incrementing and $guarded are not the model's.
-        $this->assertNull((new KeylessPivot)->getKeyName());
+        $this->assertFalse((new KeylessPivot)->hasPrimaryKey());
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The [' . KeylessModel::class . '] model has no key, so it has no qualified key name.');
+        $this->expectExceptionMessage('No primary key defined on model.');
 
         $model->getQualifiedKeyName();
     }
@@ -792,7 +792,12 @@ class DeclaredColumnsTest extends TestCase
         $this->assertSame('id', $map->primaryKey);
         $this->assertFalse($map->incrementing);
         $this->assertSame(ColumnMap::UUID_V7, $map->keyIdKind());
-        $this->assertSame(['id' => true, 'tenant_id' => true, 'public_id' => true, 'digest' => true], $map->binary);
+        $this->assertSame([
+            'id' => ColumnMap::BINARY_UUID,
+            'tenant_id' => ColumnMap::BINARY_UUID,
+            'public_id' => ColumnMap::BINARY_ULID,
+            'digest' => ColumnMap::BINARY,
+        ], $map->binary);
         $this->assertSame(['digest'], $map->hidden);
         $this->assertSame(['tenant_id' => hex2bin('018f4e1c5b7a7c3d9e2f0a1b2c3d4e5f')], $map->defaults);
 
@@ -890,10 +895,10 @@ class DeclaredColumnsTest extends TestCase
         ], $model->getDatabaseAttributesForInsert());
 
         // A lookup key is found by its bytes, whatever letter case the caller holds.
-        $this->assertEquals(new BinaryParameter($bytes), $model->binaryKeyBinding('550E8400-E29B-41D4-A716-446655440000'));
-        $this->assertSame($parameter = new BinaryParameter($bytes), $model->binaryKeyBinding($parameter));
-        $this->assertNull($model->binaryKeyBinding('not-a-uuid'));
-        $this->assertNull($model->binaryKeyBinding(5));
+        $this->assertEquals(new BinaryParameter($bytes), Model::binaryKeyBinding('550E8400-E29B-41D4-A716-446655440000', ColumnMap::BINARY_UUID));
+        $this->assertSame($parameter = new BinaryParameter($bytes), Model::binaryKeyBinding($parameter, ColumnMap::BINARY_UUID));
+        $this->assertNull(Model::binaryKeyBinding('not-a-uuid', ColumnMap::BINARY_UUID));
+        $this->assertNull(Model::binaryKeyBinding(5, ColumnMap::BINARY_UUID));
 
         $this->assertEquals(new BinaryParameter($bytes), $model->encodeBinaryAttributeForDatabase('id', '550e8400-e29b-41d4-a716-446655440000'));
         $this->assertEquals(new BinaryParameter("\x01"), $model->encodeBinaryAttributeForDatabase('digest', "\x01"));
@@ -902,7 +907,7 @@ class DeclaredColumnsTest extends TestCase
         $keyed = new DigestKeyModel;
         $keyed->digest = "\x00\xff";
 
-        $this->assertEquals(new BinaryParameter("\x00\xff"), $keyed->binaryKeyBinding("\x00\xff"));
+        $this->assertEquals(new BinaryParameter("\x00\xff"), Model::binaryKeyBinding("\x00\xff", ColumnMap::BINARY));
         $this->assertEquals(['digest' => new BinaryParameter("\x00\xff")], $keyed->getDatabaseAttributesForInsert());
 
         $this->expectException(InvalidArgumentException::class);

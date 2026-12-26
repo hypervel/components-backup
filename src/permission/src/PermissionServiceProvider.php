@@ -98,9 +98,9 @@ class PermissionServiceProvider extends ServiceProvider
      */
     public static function bladeMethodWrapper(string $method, mixed $role, ?string $guard = null): bool
     {
-        $authGuard = Container::getInstance()->make(AuthFactory::class)->guard(Guard::normalizeName($guard));
+        $user = Container::getInstance()->make(AuthFactory::class)->guard(Guard::normalizeName($guard))->user();
 
-        return $authGuard->check() && $authGuard->user()->{$method}($role);
+        return $user !== null && $user->{$method}($role);
     }
 
     /**
@@ -127,7 +127,7 @@ class PermissionServiceProvider extends ServiceProvider
     protected function registerBladeExtensions(): void
     {
         $this->callAfterResolving('blade.compiler', function (BladeCompiler $bladeCompiler): void {
-            $bladeMethodWrapper = '\\' . static::class . '::bladeMethodWrapper';
+            $bladeMethodWrapper = static::bladeMethodWrapper(...);
 
             // permission checks
             $bladeCompiler->if('haspermission', fn () => $bladeMethodWrapper('checkPermissionTo', ...func_get_args()));

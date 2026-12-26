@@ -66,7 +66,7 @@ class TenantDomainManager
         }
 
         return $this->tenancy->withoutTenantScope(
-            fn (): ?TenantDomain => $this->domainQuery()->find($id),
+            fn (): ?TenantDomain => $this->domainQuery()->useWritePdo()->find($id),
         );
     }
 
@@ -272,6 +272,7 @@ class TenantDomainManager
                 &$failureSamples,
             ): void {
                 $query = $this->domainQuery()
+                    ->useWritePdo()
                     ->where('platform_domain_key', $platformDomainKey)
                     ->where('base_domain', '!=', $base);
 

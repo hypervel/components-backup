@@ -342,6 +342,7 @@ class DatabaseDriver implements CanListStoredFeatures, CanSetManyFeaturesForScop
             }
 
             foreach (array_chunk($features, intdiv($bindingLimit, 2)) as $featureChunk) {
+                // @phpstan-ignore argument.type (a feature chunk fills at most half the binding limit)
                 foreach (array_chunk($scopes, $bindingLimit - count($featureChunk)) as $scopeChunk) {
                     $predicates[] = [$featureChunk, $scopeChunk];
                 }
@@ -650,7 +651,7 @@ class DatabaseDriver implements CanListStoredFeatures, CanSetManyFeaturesForScop
     /**
      * Get the columns that identify a stored value.
      *
-     * @return list<string>
+     * @return non-empty-list<non-empty-string>
      */
     protected function uniqueBy(?FeaturePartition $partition): array
     {
@@ -713,15 +714,17 @@ class DatabaseDriver implements CanListStoredFeatures, CanSetManyFeaturesForScop
      */
     protected function invalidate(?FeaturePartition $partition, ?array $scopes = null): void
     {
-        if ($this->cache === null) {
+        $cache = $this->cache;
+
+        if ($cache === null) {
             return;
         }
 
         $connection = $this->connectionName();
 
         $this->connection()->afterCommitOrNow(fn () => $scopes === null
-            ? $this->cache->rotatePartition($connection, $partition)
-            : $this->cache->rotateScopes($connection, $partition, $scopes));
+            ? $cache->rotatePartition($connection, $partition)
+            : $cache->rotateScopes($connection, $partition, $scopes));
     }
 
     /**
@@ -731,6 +734,7 @@ class DatabaseDriver implements CanListStoredFeatures, CanSetManyFeaturesForScop
      */
     public function connectionName(): string
     {
+        /** @var string $connection A database store uses a configured default connection. */
         $connection = $this->connection ?? $this->db->getDefaultConnection();
 
         // First resolution writes, and every statement on a read connection goes to a replica.

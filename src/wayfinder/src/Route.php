@@ -123,6 +123,7 @@ class Route
      */
     public function namedMethod(): string
     {
+        // @phpstan-ignore argument.type (only named routes are written to a named file)
         return $this->finalJsMethod(Str::afterLast($this->name(), '.'));
     }
 
@@ -133,6 +134,7 @@ class Route
     {
         return $this->hasInvokableController()
             ? Str::start($this->base->getActionName(), '\\')
+            // @phpstan-ignore argument.type (a controller route that is not invokable has a controller class)
             : Str::start($this->base->getControllerClass(), '\\');
     }
 
@@ -291,6 +293,7 @@ class Route
         $controller = $this->controller();
 
         if ($controller === '\Closure') {
+            // @phpstan-ignore argument.type (a route's closure or controller method is declared in a source file)
             $path = $this->pathResolver->resolve((new ReflectionClosure($this->closure()))->getFileName());
 
             if (str_contains($path, 'laravel-serializable-closure')) {
@@ -321,6 +324,7 @@ class Route
         $controller = $this->controller();
 
         if ($controller === '\Closure') {
+            // @phpstan-ignore return.type (a route's closure or controller method is declared in a source file)
             return (new ReflectionClosure($this->closure()))->getStartLine();
         }
 
@@ -331,6 +335,7 @@ class Route
         $reflection = (new ReflectionClass($controller));
 
         if ($reflection->hasMethod($this->method())) {
+            // @phpstan-ignore return.type (a route's closure or controller method is declared in a source file)
             return $reflection->getMethod($this->method())->getStartLine();
         }
 

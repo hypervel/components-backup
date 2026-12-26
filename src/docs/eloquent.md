@@ -211,7 +211,9 @@ class Flight extends Model
 }
 ```
 
-For tables without a primary key, declare `protected ?string $primaryKey = null;`. These models support retrieval and insertion, but updating, refreshing, or deleting an instance throws an exception. Eloquent collection methods such as `merge()` and `unique()` also throw because they require primary keys. Use explicit query conditions for updates and deletes, `concat()` to combine collections, and `unique('column')` to remove duplicates.
+For a table without a primary key, omit `#[PrimaryKey]` from the model's columns class. If the model does not declare its columns, set `protected ?string $primaryKey = null;`. Call `hasPrimaryKey()` before `getKeyName()` when a model may have no key, since `getKeyName()` throws in that case.
+
+You can retrieve and insert these models. By default, Eloquent cannot identify a single row to update, refresh or delete. Use explicit query conditions for updates and deletes. To combine collections of these models, use `concat()`. To remove duplicates, specify the column to compare with `unique('column')`.
 
 <a name="composite-primary-keys"></a>
 #### "Composite" Primary Keys

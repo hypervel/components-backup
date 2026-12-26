@@ -269,7 +269,7 @@ When a ported command accesses the application instance directly, replace Larave
 
 Models and commands are common examples, but they are not an exhaustive list. Audit properties declared by mailables, form requests, queueable jobs, and any other class that extends a Hypervel class or composes a Hypervel trait. Inspect the current parent class and every composed trait before adding or retaining a property declaration.
 
-Some typed properties have no default value. For example, a Hypervel mailable's `$markdown`, `$view`, and `$textView` properties must not be read directly before they have been initialized. Use `isset()` or `??` when testing an optional value, or assign a valid string before reading it.
+Some typed properties have no default value. For example, a Hypervel mailable's `$markdown`, `$view`, and `$textView` properties must not be read directly before they have been initialized. Use `isset()` or `??` when testing an optional value, or assign a valid string before reading it. The same applies to a command's `$input`, `$output`, `$components`, and `$hypervel` properties before the command runs, an Eloquent builder's `$model`, the `$provider` of a guard that uses `GuardHelpers`, and a test case's `$app` before `setUp()` and after `tearDown()`. Laravel leaves these `null` until they are set, so replace comparisons against `null` and `?->` with `isset()`.
 
 <a name="inherited-methods"></a>
 ### Inherited Methods
@@ -420,6 +420,8 @@ Static properties and singleton object properties persist (are cached) for the w
 
 If a public method mutates static or singleton-held state, make sure that state is intended to affect the worker lifetime. If the mutation should only affect one request or job, move the state to context or bind the service as scoped.
 
+Some framework methods that Laravel code often calls during a request also change state for the whole worker. `View::share` always does, so pass request data through the view's data or a view composer instead; see [sharing data with all views](/docs/{{version}}/views#sharing-data-with-all-views).
+
 Check [buffered Monolog handlers](/docs/{{version}}/logging#customizing-monolog-for-channels) that rely on PHP shutdown to flush each request. Hypervel workers can serve many requests before shutdown.
 
 <a name="container-lifecycles"></a>
@@ -453,6 +455,8 @@ Container lifecycles are adapted for Swoole:
 
 > [!WARNING]
 > Unbound concrete classes are automatically cached for the worker lifetime after their first resolution. If an unbound class captures the current user, tenant, request, or other mutable per-request data in its constructor, ordinary tests may pass while concurrent requests receive another request's state. Register the class with `bind()` for a fresh instance, use `scoped()` for one instance per request or job coroutine, call `makeTransient()` for one normal resolution without implicit auto-singletoning or constructor-derived execution scope, construct a guaranteed fresh instance with `build()`, or implement `Transient` when every subclass must always be fresh. Hypervel's intrinsically fresh model, value, builder, pending-request, pipeline, and response families already implement `Transient`; see [Transient Classes](/docs/{{version}}/container#transient-classes) for the current list and binding behavior.
+
+A singleton or unbound class that injects a scoped service through its constructor throws a `BindingResolutionException` when it is built. Make the consumer scoped, or resolve the scoped service when it is used.
 
 Hypervel treats a contextual attribute's resolved value as authoritative, including `null`. Laravel constructor injection may fall through from `null` to class or primitive resolution, a contextual binding, or a declared default. Move that fallback into the attribute resolver when porting code that relies on this behavior.
 
@@ -930,6 +934,8 @@ Move `#[Table]` arguments to [typed properties](#inherited-properties) on the mo
 
 An attribute on a model class or one of its traits must name a class that exists, or the model throws when it boots. PHP ignores an attribute it cannot resolve, so one with a missing `use` line or a misspelled name would otherwise do nothing. This includes an attribute from a package that is only installed in development: install it in production too, or remove the attribute.
 
+A model's `getKeyName()` method returns a string and throws for a model [without a primary key](/docs/{{version}}/eloquent#primary-keys). Replace comparisons of `getKeyName()` against `null` with `hasPrimaryKey()`, and declare `: string` on overrides.
+
 Replace static `$builder`, `$collectionClass` and `$factory` with `#[UseEloquentBuilder]`, `#[CollectedBy]` and `#[UseFactory]`, and remove the `HasBuilder` and `HasCollection` traits: the attributes also type the model's queries and collections during analysis. For a dynamic builder or collection, override `newEloquentBuilder()` or `newCollection()`. Every model has the `factory` method, which reads `#[UseFactory]` from the model's own class and throws without it. Add the attribute to each model that has a factory, including subclasses, and remove `HasFactory` and `newFactory()`. A relationship can no longer be named `factory`. On the [factory](/docs/{{version}}/eloquent-factories), replace `#[UseModel]` with `protected ?string $model`. The constructor and `useModel()` can override this default. Override `modelName()` for a fixed target.
 
 A model always [hides the same attributes](/docs/{{version}}/eloquent-serialization#hiding-attributes-from-json). Replace `$visible` and `#[Visible]` with a `$hidden` list of the attributes to leave out. Replace `makeHidden`, `makeVisible`, `setHidden`, `setVisible`, `mergeHidden`, `mergeVisible` and their `If` forms, on models and collections, with an [API resource](/docs/{{version}}/eloquent-resources) that lists the fields for that response. A trait that hides an attribute appends its name to `$this->hidden` in its initializer.
@@ -977,6 +983,8 @@ The query builder's `delete` takes no ID, since a `null` ID would delete every r
 A model that uses `BroadcastsEvents` sets its [broadcast queue options](/docs/{{version}}/broadcasting#customizing-the-model-broadcasting-queue) with methods. Replace the `$broadcastConnection`, `$broadcastQueue` and `$broadcastAfterCommit` properties, which throw when the model boots, and the `BroadcastsEventsAfterCommit` trait with the `broadcastConnection`, `broadcastQueue` and `broadcastAfterCommit` methods.
 
 A [model factory](/docs/{{version}}/eloquent-factories#persisting-models) method returns one model or a collection, never either. `create`, `make` and `raw` throw when the factory has a count: replace `User::factory(3)->create()`, `count(3)->create()` and `times(3)->create()` with `User::factory()->count(3)->createMany()`, and move attributes passed to a counted `create` into `state`. Replace `createMany(3)` with `count(3)->createMany()`, `createOne` and `makeOne` with `create` and `make`, and magic methods such as `hasPosts(3)` and `forUser()` with `has(Post::factory()->count(3))` and `for(User::factory())`. Replace `dontExpandRelationshipsByDefault` with `withoutParents` on the factory.
+
+Eloquent reuses each [custom cast](/docs/{{version}}/eloquent-mutators#custom-casts) object for the lifetime of the worker, where Laravel creates one per model. Remove any state a cast keeps in its properties between calls.
 
 Hypervel requires a newer MariaDB version than Laravel. Check the [supported database versions](/docs/{{version}}/database#introduction) and upgrade older servers before porting.
 

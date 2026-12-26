@@ -105,12 +105,13 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
      */
     public function can(string $scope): bool
     {
-        if (empty($this->attributes['oauth_scopes'])) {
+        $scopes = $this->scopes();
+
+        if ($scopes === []) {
             return false;
         }
 
-        return in_array('*', $this->attributes['oauth_scopes'], true)
-            || $this->scopeExistsIn($scope, $this->attributes['oauth_scopes']);
+        return in_array('*', $scopes, true) || $this->scopeExistsIn($scope, $scopes);
     }
 
     /**
@@ -198,6 +199,6 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
      */
     public function toJson(int $options = 0): string
     {
-        return json_encode($this->jsonSerialize(), $options);
+        return json_encode($this->jsonSerialize(), $options | JSON_THROW_ON_ERROR);
     }
 }

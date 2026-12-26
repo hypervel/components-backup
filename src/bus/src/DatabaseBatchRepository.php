@@ -16,9 +16,9 @@ use Hypervel\Database\SQLiteConnection;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
+use stdClass;
 use Throwable;
 
-use function array_key_last;
 use function array_map;
 use function array_pop;
 use function array_values;
@@ -76,7 +76,7 @@ class DatabaseBatchRepository implements PrunableBatchRepository
         $next = null;
         if (count($rows) > $limit) {
             array_pop($rows);
-            $next = $rows[array_key_last($rows)]->id;
+            $next = $rows[$limit - 1]->id;
         }
 
         return [array_values($this->toBatches($rows)), $next];
@@ -85,7 +85,7 @@ class DatabaseBatchRepository implements PrunableBatchRepository
     /**
      * Read batch rows in descending cursor order.
      *
-     * @return array<array-key, object>
+     * @return array<int, stdClass>
      */
     private function getBatchRows(int $limit, mixed $before): array
     {
@@ -100,7 +100,7 @@ class DatabaseBatchRepository implements PrunableBatchRepository
     /**
      * Hydrate a page of batches keyed by ID.
      *
-     * @param array<array-key, object> $rows
+     * @param array<array-key, stdClass> $rows
      * @return array<string, Batch>
      */
     protected function toBatches(array $rows): array
@@ -129,7 +129,7 @@ class DatabaseBatchRepository implements PrunableBatchRepository
     /**
      * Load current progress for the requested batches in descending ID order.
      *
-     * @param list<string> $ids
+     * @param array<int, string> $ids
      * @return list<Batch>
      */
     public function findMany(array $ids): array
@@ -149,6 +149,7 @@ class DatabaseBatchRepository implements PrunableBatchRepository
      */
     public function getFailedJobIds(string $batchId): array
     {
+        // @phpstan-ignore return.type (a keyless pluck appends non-null text IDs)
         return $this->getConnection()->table($this->resultsTable)->useWritePdo()
             ->where('batch_id', $batchId)->whereNotNull('retry_id')->pluck('retry_id')->all();
     }
@@ -173,6 +174,8 @@ class DatabaseBatchRepository implements PrunableBatchRepository
 
     /**
      * Insert the batch and return its initial values.
+     *
+     * @return stdClass
      */
     protected function insertBatch(PendingBatch $batch): object
     {
@@ -260,6 +263,8 @@ class DatabaseBatchRepository implements PrunableBatchRepository
 
     /**
      * Correct enrollment against results read under the parent lock.
+     *
+     * @param stdClass $row
      */
     protected function releaseFromBatch(Builder $parent, object $row, int $count): ?UpdatedBatchJobCounts
     {
@@ -701,6 +706,8 @@ class DatabaseBatchRepository implements PrunableBatchRepository
 
     /**
      * Convert the given raw batch to a Batch object.
+     *
+     * @param stdClass $batch
      */
     protected function toBatch(object $batch): Batch
     {
@@ -714,8 +721,8 @@ class DatabaseBatchRepository implements PrunableBatchRepository
             $batch->outstanding_failed_jobs !== null && (int) $batch->outstanding_failed_jobs === 0 ? [] : null,
             $this->unserialize($batch->options),
             CarbonImmutable::createFromTimestamp($batch->created_at, date_default_timezone_get()),
-            $batch->cancelled_at ? CarbonImmutable::createFromTimestamp($batch->cancelled_at, date_default_timezone_get()) : $batch->cancelled_at,
-            $batch->finished_at ? CarbonImmutable::createFromTimestamp($batch->finished_at, date_default_timezone_get()) : $batch->finished_at
+            $batch->cancelled_at === null ? null : CarbonImmutable::createFromTimestamp($batch->cancelled_at, date_default_timezone_get()),
+            $batch->finished_at === null ? null : CarbonImmutable::createFromTimestamp($batch->finished_at, date_default_timezone_get())
         );
     }
 

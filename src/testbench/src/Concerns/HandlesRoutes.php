@@ -130,21 +130,25 @@ trait HandlesRoutes
 
         static::usesTestingFeature($attribute = new UsesVendor, Attribute::TARGET_METHOD);
 
+        // Routes may be cached before setUp() creates the application.
+        $app = $this->app ?? null;
+
         if (
-            $this->app instanceof HypervelApplication
+            $app instanceof HypervelApplication
             && property_exists($this, 'setUpHasRun') /* @phpstan-ignore function.alreadyNarrowedType (not every class using this trait declares the property) */
             && $this->setUpHasRun === true
         ) {
-            $attribute->beforeEach($this->app);
+            $attribute->beforeEach($app);
         }
 
         $files = new Filesystem;
 
         $basePath = static::applicationBasePath();
 
-        if ($this->app instanceof HypervelApplication) {
-            $cachedRoutesPath = $this->app->getCachedRoutesPath();
+        if ($app instanceof HypervelApplication) {
+            $cachedRoutesPath = $app->getCachedRoutesPath();
         } else {
+            /** @var null|string $configuredCachedRoutesPath */
             // @phpstan-ignore hypervel.noEnvCallsOutsideOfConfig (cache paths are read before configuration loads, as Application::normalizeCachePath() does)
             $configuredCachedRoutesPath = Env::get('APP_ROUTES_CACHE');
 
@@ -177,7 +181,7 @@ trait HandlesRoutes
             }
         }
 
-        if ($this->app instanceof HypervelApplication) {
+        if ($app instanceof HypervelApplication) {
             $this->reloadingApplicationForCachedRoutes = true;
 
             try {
@@ -208,10 +212,7 @@ trait HandlesRoutes
         }
 
         $this->afterApplicationCreated(function (): void {
-            /** @var ApplicationContract $app */
-            $app = $this->app;
-
-            (new SyncTestbenchCachedRoutes)->bootstrap($app);
+            (new SyncTestbenchCachedRoutes)->bootstrap($this->app);
         });
 
         $this->syncTestbenchRoutesHasRun = true;

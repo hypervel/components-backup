@@ -17,10 +17,11 @@ use Hypervel\Support\Facades\DB;
 use ReflectionMethod;
 use stdClass;
 
-use function array_key_last;
 use function array_slice;
+use function array_values;
 use function count;
 use function str_replace;
+use function trim;
 
 class BatchesController extends Controller
 {
@@ -45,8 +46,9 @@ class BatchesController extends Controller
     public function index(Request $request): array
     {
         try {
-            if ($request->filled('query')) {
-                return $this->searchBatches($request);
+            $query = $request->query->getString('query');
+            if (trim($query) !== '') {
+                return $this->searchBatches($request, $query);
             }
 
             $before = $request->query('before_id');
@@ -55,8 +57,8 @@ class BatchesController extends Controller
             } else {
                 $batches = $this->batches->get(self::PER_PAGE + 1, $before);
                 $hasMore = count($batches) > self::PER_PAGE;
-                $batches = array_slice($batches, 0, self::PER_PAGE);
-                $next = $hasMore ? $batches[array_key_last($batches)]->id : null;
+                $batches = array_values(array_slice($batches, 0, self::PER_PAGE));
+                $next = $hasMore ? $batches[self::PER_PAGE - 1]->id : null;
             }
         } catch (QueryException $e) {
             $batches = [];
@@ -74,12 +76,12 @@ class BatchesController extends Controller
      *
      * @return array{batches: array<int, Batch>, next_before_id: ?string}
      */
-    private function searchBatches(Request $request): array
+    private function searchBatches(Request $request, string $query): array
     {
         $pattern = '%' . str_replace(
             ['!', '%', '_'],
             ['!!', '!%', '!_'],
-            $request->query('query')
+            $query
         ) . '%';
 
         $beforeId = $request->query('before_id');

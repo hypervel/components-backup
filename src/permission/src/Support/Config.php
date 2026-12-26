@@ -135,6 +135,7 @@ class Config
      */
     public static function defaultModel(): ?string
     {
+        // @phpstan-ignore return.type (the configured value is a class name)
         return self::repository()->nullableString('permission.models.default_model', null);
     }
 
@@ -213,6 +214,7 @@ class Config
      */
     public static function wildcardPermissionClass(): string
     {
+        // @phpstan-ignore return.type (the configured value is a class name)
         return self::repository()->string('permission.wildcard_permission', WildcardPermission::class);
     }
 }

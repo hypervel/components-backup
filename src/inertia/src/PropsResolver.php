@@ -15,6 +15,7 @@ use Hypervel\Inertia\DevTools\RequestRecorder;
 use Hypervel\Inertia\Support\Header;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\App;
+use Hypervel\Support\Str;
 use JsonSerializable;
 use Throwable;
 
@@ -33,7 +34,6 @@ use function is_string;
 use function method_exists;
 use function str_contains;
 use function str_starts_with;
-use function strstr;
 
 class PropsResolver
 {
@@ -264,9 +264,7 @@ class PropsResolver
         }
 
         foreach (array_keys($resolved) as $key) {
-            $this->sharedPropKeys[] = str_contains((string) $key, '.')
-                ? strstr((string) $key, '.', true)
-                : (string) $key;
+            $this->sharedPropKeys[] = Str::before((string) $key, '.');
         }
 
         $this->sharedPropKeys = array_values(array_unique($this->sharedPropKeys));
@@ -778,6 +776,7 @@ class PropsResolver
      */
     protected function matchesOnly(string $path): bool
     {
+        // @phpstan-ignore foreach.nonIterable (callers check that the filter is set)
         foreach ($this->only as $onlyPath) {
             if ($this->pathIsSameOrDescendant($path, $onlyPath)) {
                 return true;
@@ -792,6 +791,7 @@ class PropsResolver
      */
     protected function leadsToOnly(string $path): bool
     {
+        // @phpstan-ignore foreach.nonIterable (callers check that the filter is set)
         foreach ($this->only as $onlyPath) {
             if (str_starts_with($onlyPath, "{$path}.")) {
                 return true;
@@ -806,6 +806,7 @@ class PropsResolver
      */
     protected function matchesExcept(string $path): bool
     {
+        // @phpstan-ignore foreach.nonIterable (callers check that the filter is set)
         foreach ($this->except as $exceptPath) {
             if ($this->pathIsSameOrDescendant($path, $exceptPath)) {
                 return true;

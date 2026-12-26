@@ -424,6 +424,7 @@ class Router implements RegistrarContract
      */
     public function mergeWithLastGroup(array $new, bool $prependExistingPrefix = true): array
     {
+        // @phpstan-ignore argument.type (callers check that a group is open)
         return RouteGroup::merge($new, array_last($this->groupStack), $prependExistingPrefix);
     }
 
@@ -625,10 +626,19 @@ class Router implements RegistrarContract
     public function respondWithRoute(string $name): SymfonyResponse
     {
         $currentRequest = $this->getCurrentRequest();
+        // @phpstan-ignore method.nonObject (a route responds within a request)
+        $routeResolver = $currentRequest->getRouteResolver();
 
         $route = tap($this->routes->getByName($name))->bind($currentRequest); // @phpstan-ignore method.notFound (tap proxy __call)
 
-        return $this->runRoute($currentRequest, $route);
+        try {
+            // @phpstan-ignore argument.type (a route responds within a request)
+            return $this->runRoute($currentRequest, $route);
+        } finally {
+            // The request belongs to the outer route again once the named route has responded.
+            // @phpstan-ignore method.nonObject (a route responds within a request)
+            $currentRequest->setRouteResolver($routeResolver);
+        }
     }
 
     /**
@@ -1224,6 +1234,7 @@ class Router implements RegistrarContract
      */
     public function input(string $key, mixed $default = null): mixed
     {
+        // @phpstan-ignore method.nonObject (called while a route handles the request)
         return $this->current()->parameter($key, $default);
     }
 

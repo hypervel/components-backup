@@ -457,8 +457,8 @@
                 "ignore": {
                     "hypervel/guzzle": null,
                     "hypervel/guzzle-promises": null,
-                    "league/commonmark": {
-                        "constraint": "2.11.1",
+                    "nesbot/carbon": {
+                        "constraint": "3.17.0",
                         "reason": "Allow the patched release while earlier versions are blocked by security advisories."
                     }
                 }
@@ -582,10 +582,12 @@
         ],
         "generate:grpc-health": "bash bin/generate-grpc-health.sh",
         "lint": [
+            "Composer\\Config::disableProcessTimeout",
             "php-cs-fixer fix --diff --dry-run",
             "@lint:skeletons @no_additional_args"
         ],
         "lint:fix": [
+            "Composer\\Config::disableProcessTimeout",
             "php-cs-fixer fix",
             "@lint:skeletons:fix @no_additional_args"
         ],

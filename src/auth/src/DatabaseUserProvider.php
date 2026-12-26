@@ -8,14 +8,13 @@ use Closure;
 use Hypervel\Contracts\Auth\Authenticatable as UserContract;
 use Hypervel\Contracts\Auth\UserProvider;
 use Hypervel\Contracts\Hashing\Hasher as HasherContract;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\ConnectionResolverInterface;
 use SensitiveParameter;
 
 use function array_filter;
 use function hash_equals;
-use function is_array;
+use function is_iterable;
 use function is_null;
 use function is_string;
 use function str_contains;
@@ -104,7 +103,7 @@ class DatabaseUserProvider implements UserProvider
         $query = $connection->table($this->table);
 
         foreach ($credentials as $key => $value) {
-            if (is_array($value) || $value instanceof Arrayable) {
+            if (is_iterable($value)) {
                 $query->whereIn($key, $value);
             } elseif ($value instanceof Closure) {
                 $value($query);

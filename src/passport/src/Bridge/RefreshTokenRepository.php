@@ -39,6 +39,7 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
             return null;
         }
 
+        // @phpstan-ignore argument.type (a refresh token is issued after its access token)
         if (($callback = Passport::$issueRefreshTokensCallback) && ! $callback($issuance?->accessToken)) {
             if ($issuance?->grant instanceof RefreshTokenModel) {
                 throw OAuthServerException::invalidGrant();

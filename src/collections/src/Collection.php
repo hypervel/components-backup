@@ -34,6 +34,7 @@ use function array_diff_key;
 use function array_diff_ukey;
 use function array_filter;
 use function array_find_key;
+use function array_first;
 use function array_flip;
 use function array_intersect;
 use function array_intersect_assoc;
@@ -651,6 +652,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
             return $this->items[$key ?? ''];
         }
 
+        // @phpstan-ignore argument.type (offsetSet accepts a new key)
         $this->offsetSet($key, $value = value($value));
 
         return $value;
@@ -1126,6 +1128,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
             $results[] = array_pop($this->items);
         }
 
+        // @phpstan-ignore return.type (the loop pops no more items than the collection holds)
         return $this->newInstance($results);
     }
 
@@ -1156,6 +1159,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     public function push(mixed ...$values): static
     {
         foreach ($values as $value) {
+            // @phpstan-ignore assign.propertyType (the property keeps the original key type inside the mutator)
             $this->items[] = $value;
         }
 
@@ -1172,6 +1176,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function unshift(mixed ...$values): static
     {
+        // @phpstan-ignore assign.propertyType (the property keeps the original key type inside the mutator)
         array_unshift($this->items, ...$values);
 
         return $this;
@@ -1513,7 +1518,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
 
         $items = $this->unless($filter === null)->filter($filter);
 
-        $count = $items->count();
+        $count = count($items->items);
 
         if ($count === 0) {
             throw new ItemNotFoundException;
@@ -1523,7 +1528,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
             throw new MultipleItemsFoundException($count);
         }
 
-        return $items->first();
+        return array_first($items->items);
     }
 
     /**
@@ -2093,6 +2098,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function add(mixed $item): static
     {
+        // @phpstan-ignore assign.propertyType (the property keeps the original key type inside the mutator)
         $this->items[] = $item;
 
         return $this;
@@ -2149,6 +2155,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     public function offsetSet($offset, $value): void
     {
         if (is_null($offset)) {
+            // @phpstan-ignore assign.propertyType (the property keeps the original key type inside the mutator)
             $this->items[] = $value;
         } else {
             $this->items[$offset] = $value;

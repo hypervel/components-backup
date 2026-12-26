@@ -43,16 +43,56 @@ class TenantRepository
      */
     public function findByKey(string $key): (TenantContract&Model)|null
     {
+        return $this->readByKey($key, confirm: false);
+    }
+
+    /**
+     * Find a tenant by its stable key, confirming missing or inactive tenants on the writer.
+     *
+     * Another server may have finished setup or restored the tenant. Even a
+     * writable provisioning copy can still point to the wrong storage bucket.
+     */
+    public function findConfirmedByKey(string $key): (TenantContract&Model)|null
+    {
+        return $this->readByKey($key, confirm: true);
+    }
+
+    /**
+     * Read a tenant snapshot and optionally confirm its availability.
+     */
+    protected function readByKey(string $key, bool $confirm): (TenantContract&Model)|null
+    {
         if (! Tenant::isCanonicalKey($key)) {
             return null;
         }
 
-        $cacheKey = $this->tenantCacheKey($key);
-        $read = fn (): ?array => $this->newTenantQuery()->useWritePdo()
-            ->whereKey($key)->first()?->getRawOriginal();
-        $attributes = $this->cache->remember($cacheKey, $this->tenantModel(...), $read);
+        $queried = false;
+        $read = function () use ($key, &$queried): ?array {
+            $queried = true;
 
-        return $attributes === null ? null : $this->hydrate($attributes);
+            return $this->findFreshByKey($key)?->getRawOriginal();
+        };
+
+        $attributes = $this->cache->remember($this->tenantCacheKey($key), $this->tenantModel(...), $read);
+        $tenant = $attributes === null ? null : $this->hydrate($attributes);
+
+        if (! $confirm || $queried) {
+            return $tenant;
+        }
+
+        return $tenant?->isActive() ? $tenant : $this->findFreshByKey($key);
+    }
+
+    /**
+     * Find a tenant by its stable key directly on the writer.
+     */
+    public function findFreshByKey(string $key): (TenantContract&Model)|null
+    {
+        if (! Tenant::isCanonicalKey($key)) {
+            return null;
+        }
+
+        return $this->newTenantQuery()->useWritePdo()->whereKey($key)->first();
     }
 
     /**
@@ -68,8 +108,9 @@ class TenantRepository
      */
     public function findByKeyOrSlug(string $value): (TenantContract&Model)|null
     {
-        return $this->findByKey($value)
-            ?? $this->findBySlug($value);
+        // A queued command must not act on a slug's previous owner.
+        return $this->findFreshByKey($value)
+            ?? $this->findFreshByColumn('slug', strtolower($value));
     }
 
     /**
@@ -80,12 +121,7 @@ class TenantRepository
         string $value,
     ): (TenantContract&Model)|null {
         $cacheKey = $this->bindingCacheKey($field, $value);
-        $read = function () use ($field, $value): ?string {
-            $tenant = $this->newTenantQuery()->useWritePdo()->where($field, $value)->first();
-
-            return $tenant !== null && $this->formatter->format($tenant, $field) === $value
-                ? $tenant->getTenantKey() : null;
-        };
+        $read = fn (): ?string => $this->findFreshByColumn($field, $value)?->getTenantKey();
 
         $key = $this->cache->remember($cacheKey, $this->tenantModel(...), $read);
         if ($key === null) {
@@ -102,6 +138,17 @@ class TenantRepository
         $tenant = $key === null ? null : $this->findByKey($key);
 
         return $tenant !== null && $this->formatter->format($tenant, $field) === $value ? $tenant : null;
+    }
+
+    /**
+     * Find a tenant on the writer using the exact spelling of a binding field.
+     */
+    protected function findFreshByColumn(string $field, string $value): (TenantContract&Model)|null
+    {
+        $tenant = $this->newTenantQuery()->useWritePdo()->where($field, $value)->first();
+
+        return $tenant !== null && $this->formatter->format($tenant, $field) === $value
+            ? $tenant : null;
     }
 
     /**
@@ -185,24 +232,32 @@ class TenantRepository
      */
     public function primaryHostname(string $tenantKey, string $type): ?string
     {
-        $cacheKey = $this->primaryHostnameCacheKey($tenantKey, $type);
-        $read = function () use ($tenantKey, $type): ?string {
-            $hostname = $this->database
-                ->connection($this->tenantModel()->getConnectionName())
-                ->table('tenant_domains')
-                ->useWritePdo()
-                ->where('tenant_id', $tenantKey)
-                ->where('type', $type)
-                ->where('is_primary', true)
-                ->where('is_verified', true)
-                ->where('is_validated', true)
-                ->whereNotNull('activated_at')
-                ->whereNull('disabled_at')
-                ->value('domain');
+        return $this->cache->remember(
+            $this->primaryHostnameCacheKey($tenantKey, $type),
+            $this->tenantModel(...),
+            fn (): ?string => $this->freshPrimaryHostname($tenantKey, $type),
+        );
+    }
 
-            return is_string($hostname) ? $hostname : null;
-        };
-        return $this->cache->remember($cacheKey, $this->tenantModel(...), $read);
+    /**
+     * Return the primary serving hostname directly from the writer.
+     */
+    public function freshPrimaryHostname(string $tenantKey, string $type): ?string
+    {
+        $hostname = $this->database
+            ->connection($this->tenantModel()->getConnectionName())
+            ->table('tenant_domains')
+            ->useWritePdo()
+            ->where('tenant_id', $tenantKey)
+            ->where('type', $type)
+            ->where('is_primary', true)
+            ->where('is_verified', true)
+            ->where('is_validated', true)
+            ->whereNotNull('activated_at')
+            ->whereNull('disabled_at')
+            ->value('domain');
+
+        return is_string($hostname) ? $hostname : null;
     }
 
     /**
@@ -308,6 +363,7 @@ class TenantRepository
      */
     protected function tenantModel(): Tenant
     {
+        /** @var class-string<Tenant> $class */
         $class = $this->config->string('tenancy.tenant_model');
 
         return new $class;

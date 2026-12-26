@@ -33,9 +33,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
 
 use function array_unique;
-use function class_exists;
 use function Hypervel\Coroutine\run;
 use function Hypervel\Support\swoole_hook_flags;
+use function is_a;
 use function is_int;
 use function is_numeric;
 use function is_string;
@@ -131,7 +131,7 @@ class Command extends SymfonyCommand
     /**
      * The Hypervel application instance.
      */
-    protected ?ApplicationContract $hypervel = null;
+    protected ApplicationContract $hypervel;
 
     public function __construct(?string $name = null)
     {
@@ -272,6 +272,7 @@ class Command extends SymfonyCommand
      */
     protected function configureUsingFluentDefinition(): void
     {
+        // @phpstan-ignore argument.type (called only when a signature is set)
         [$name, $arguments, $options] = Parser::parse($this->signature);
 
         parent::__construct($this->name = $name);
@@ -403,6 +404,7 @@ class Command extends SymfonyCommand
                 $this->eventDispatcher->dispatch(new BeforeHandle($this, $input));
             }
 
+            // @phpstan-ignore argument.type (the command defines the method it names)
             $statusCode = $this->hypervel->call([$this, $method]);
             if (is_int($statusCode)) {
                 $this->exitCode = $statusCode;
@@ -467,7 +469,8 @@ class Command extends SymfonyCommand
     protected function resolveCommand(SymfonyCommand|string $command): SymfonyCommand
     {
         if (is_string($command)) {
-            if (! class_exists($command)) {
+            if (! is_a($command, SymfonyCommand::class, true)) {
+                // @phpstan-ignore method.nonObject (a command that calls another by name runs inside a console application)
                 $command = clone $this->getApplication()->find($command);
             } else {
                 $command = clone $this->hypervel->make($command);
@@ -476,9 +479,7 @@ class Command extends SymfonyCommand
             $command = clone $command;
         }
 
-        if ($command instanceof SymfonyCommand) {
-            $command->setApplication($this->getApplication());
-        }
+        $command->setApplication($this->getApplication());
 
         if ($command instanceof self) {
             $command->setHypervel($this->getHypervel());
@@ -512,7 +513,7 @@ class Command extends SymfonyCommand
      */
     public function getHypervel(): ApplicationContract
     {
-        if ($this->hypervel === null) {
+        if (! isset($this->hypervel)) {
             throw new RuntimeException('The Hypervel application instance has not been set on this command.');
         }
 

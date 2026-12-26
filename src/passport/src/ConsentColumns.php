@@ -26,7 +26,7 @@ class ConsentColumns extends Columns
 
     public int|string $user_id;
 
-    /** @var null|array<string> */
+    /** @var null|list<string> */
     public ?array $scopes;
 
     /** @var ConsentPermissions */

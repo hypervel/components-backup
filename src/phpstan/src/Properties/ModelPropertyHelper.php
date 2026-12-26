@@ -44,6 +44,7 @@ use ReflectionException;
 use ReflectionNamedType;
 
 use function array_all;
+use function array_filter;
 use function array_key_exists;
 use function array_keys;
 use function array_values;
@@ -120,10 +121,14 @@ class ModelPropertyHelper
         return TrinaryLogic::lazyExtremeIdentity(
             TypeUtils::flattenTypes($modelType),
             static function (Type $type) use ($propertyName): TrinaryLogic {
-                $classReflections = $type->getObjectClassReflections();
-                $isAbstractModel = static fn (ClassReflection $classReflection): bool => $classReflection->isAbstract() && $classReflection->is(Model::class);
+                // An interface intersected with a model says nothing about the model's columns.
+                $models = array_filter(
+                    $type->getObjectClassReflections(),
+                    static fn (ClassReflection $classReflection): bool => $classReflection->is(Model::class),
+                );
+                $isAbstract = static fn (ClassReflection $classReflection): bool => $classReflection->isAbstract();
 
-                return $classReflections !== [] && array_all($classReflections, $isAbstractModel)
+                return $models !== [] && array_all($models, $isAbstract)
                     ? TrinaryLogic::createYes()
                     : $type->hasInstanceProperty($propertyName);
             },
@@ -163,7 +168,7 @@ class ModelPropertyHelper
         }
 
         // HasAttributes::hasAttribute() accepts a cast key without a column, such as a class cast built from other columns.
-        if ($propertyName === $modelInstance->getKeyName() || $this->modelCastHelper->hasCastEntry($classReflection, $propertyName)) {
+        if (($modelInstance->hasPrimaryKey() && $propertyName === $modelInstance->getKeyName()) || $this->modelCastHelper->hasCastEntry($classReflection, $propertyName)) {
             return TrinaryLogic::createYes();
         }
 
@@ -275,7 +280,12 @@ class ModelPropertyHelper
         }
 
         $lookup = $this->findTable($classReflection, $model);
-        $table = $lookup['table'] ?? null;
+
+        if ($lookup === null) {
+            return null;
+        }
+
+        $table = $lookup['table'];
 
         if ($table === null || ! $table->complete || $lookup['config']->customized) {
             return null;
@@ -429,7 +439,7 @@ class ModelPropertyHelper
         $hasCast = $this->modelCastHelper->hasCastForProperty($classReflection, $propertyName);
         $cast = $this->modelCastHelper->getCastForProperty($classReflection, $propertyName);
 
-        if ($propertyName === $modelInstance->getKeyName() && ! isset($table->columns[$propertyName])) {
+        if ($modelInstance->hasPrimaryKey() && $propertyName === $modelInstance->getKeyName() && ! isset($table->columns[$propertyName])) {
             $keyType = $this->stringResolver->resolve($modelInstance->getKeyType());
             [$readableType, $writableType, $readNullable, $writeNullable] = [$keyType, $keyType, false, false];
         } else {

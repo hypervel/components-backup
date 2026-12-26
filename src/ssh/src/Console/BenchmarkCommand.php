@@ -115,7 +115,7 @@ COMMAND;
      */
     protected array $scenarios = [];
 
-    /** @var array<string, array<string, null|float|int|string>> */
+    /** @var array<string, array{scenario: string, capture: null|string, operations: int, failures: int, bytes: int, retained_samples: int, mean_ms: null|float, min_ms: null|float, max_ms: null|float, p50_ms: null|float, p95_ms: null|float, p99_ms: null|float, ops_per_second: float, mebibytes_per_second: float}> */
     protected array $results = [];
 
     /**
@@ -171,12 +171,12 @@ COMMAND;
 
         if (! (bool) $this->option('force')) {
             $confirmed = (bool) $this->option('json')
-                ? $this->getOutput()?->getErrorStyle()->confirm('Run this SSH benchmark?', false) === true
+                ? $this->getOutput()->getErrorStyle()->confirm('Run this SSH benchmark?', false)
                 : $this->confirm('Run this SSH benchmark?', false);
 
             if (! $confirmed) {
                 if ((bool) $this->option('json')) {
-                    $this->getOutput()?->getErrorStyle()->warning('SSH benchmark cancelled.');
+                    $this->getOutput()->getErrorStyle()->warning('SSH benchmark cancelled.');
                 } else {
                     $this->components->warn('SSH benchmark cancelled.');
                 }
@@ -780,13 +780,13 @@ COMMAND;
         );
 
         if ((bool) $this->option('json')) {
-            $errorOutput = $this->getOutput()?->getErrorStyle();
+            $errorOutput = $this->getOutput()->getErrorStyle();
 
             if ($this->getHypervel()->isProduction()) {
-                $errorOutput?->warning('This SSH benchmark will run against production targets.');
+                $errorOutput->warning('This SSH benchmark will run against production targets.');
             }
 
-            $errorOutput?->table(['Setting', 'Value'], $rows);
+            $errorOutput->table(['Setting', 'Value'], $rows);
 
             return;
         }

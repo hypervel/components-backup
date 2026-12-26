@@ -26,6 +26,9 @@ use function trim;
 use function urldecode;
 use function urlencode;
 
+/**
+ * @phpstan-type OAuthParameters array{resource?: list<string>, ...<array-key, string>}
+ */
 class RequestParameters
 {
     public const int MAX_ENCODED_LENGTH = 65536;
@@ -51,11 +54,13 @@ class RequestParameters
     /**
      * Read protocol parameters submitted as a form.
      *
-     * @return array<array-key, list<string>|string>
+     * @return OAuthParameters
      */
     public static function fromForm(Request $request): array
     {
-        if (strtolower(trim(explode(';', $request->header('Content-Type', ''))[0])) !== 'application/x-www-form-urlencoded') {
+        $contentType = $request->headers->get('Content-Type');
+
+        if ($contentType === null || strtolower(trim(explode(';', $contentType)[0])) !== 'application/x-www-form-urlencoded') {
             throw OAuthServerException::invalidRequest('request', 'OAuth POST requests must use form encoding.');
         }
 
@@ -65,7 +70,7 @@ class RequestParameters
     /**
      * Read OAuth parameters without losing repeated resource indicators or duplicate scalar fields.
      *
-     * @return array<array-key, list<string>|string>
+     * @return OAuthParameters
      */
     public static function fromRequest(Request $request): array
     {
@@ -99,7 +104,7 @@ class RequestParameters
     /**
      * Parse a query string or form body using OAuth's repeated-parameter rules.
      *
-     * @return array<array-key, list<string>|string>
+     * @return OAuthParameters
      */
     public static function parse(string $encoded): array
     {
@@ -123,6 +128,7 @@ class RequestParameters
             }
 
             if ($name === 'resource') {
+                // @phpstan-ignore offsetAssign.dimType (only resource collects a list)
                 $parameters[$name][] = $value;
             } elseif (array_key_exists($name, $parameters) || str_contains($name, '[') || str_contains($name, ']')) {
                 throw OAuthServerException::invalidRequest($name);
@@ -131,6 +137,7 @@ class RequestParameters
             }
         }
 
+        // @phpstan-ignore return.type (only resource collects a list)
         return static::normalize($parameters);
     }
 
@@ -146,6 +153,7 @@ class RequestParameters
         foreach ($parameters as $name => $value) {
             if (! mb_check_encoding((string) $name, 'UTF-8')
                 || (is_string($value) && ! mb_check_encoding($value, 'UTF-8'))
+                // @phpstan-ignore argument.type (PHP checks each element of a resource list and filtering keeps its type)
                 || ($name === 'resource' && is_array($value) && ! mb_check_encoding($value, 'UTF-8'))) {
                 throw OAuthServerException::invalidRequest('request', 'OAuth parameters must use UTF-8.');
             }
@@ -160,13 +168,14 @@ class RequestParameters
             }
         }
 
+        // @phpstan-ignore return.type (PHP checks each element of a resource list and filtering keeps its type)
         return $parameters;
     }
 
     /**
      * Encode protocol parameters without PHP's bracket notation for repeated resources.
      *
-     * @param array<array-key, list<string>|string> $parameters
+     * @param OAuthParameters $parameters
      */
     public static function toQuery(array $parameters): string
     {

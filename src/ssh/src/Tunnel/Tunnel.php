@@ -75,6 +75,7 @@ class Tunnel
         }
 
         while ($written < $length) {
+            // @phpstan-ignore argument.type (a closed stream fails on the parameter type)
             $chunkBytes = fwrite($this->stream, substr($bytes, $written));
 
             if ($chunkBytes === false || $chunkBytes === 0) {
@@ -89,10 +90,13 @@ class Tunnel
 
     /**
      * Read bytes from the tunnel.
+     *
+     * @param positive-int $length
      */
     public function read(int $length = 8192): string
     {
         ConnectionResolver::releaseIdleConnections();
+        // @phpstan-ignore argument.type (a closed stream fails on the parameter type)
         $bytes = fread($this->stream, $length);
 
         if ($bytes === false) {
@@ -146,6 +150,7 @@ class Tunnel
      */
     public function stream(): mixed
     {
+        // @phpstan-ignore return.type (callers read the stream of an open tunnel)
         return $this->stream;
     }
 

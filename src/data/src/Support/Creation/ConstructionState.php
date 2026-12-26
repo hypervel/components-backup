@@ -64,7 +64,7 @@ final class ConstructionState
     /** @var StructureNode */
     private array $structure;
 
-    /** @var list<array{payloadPath: non-empty-list<array-key>, structureKey: ?string, itemKey: null|array-key}> */
+    /** @var list<array{payloadPath: non-empty-list<array-key>, structureKey: null, itemKey: array-key}|array{payloadPath: non-empty-list<array-key>, structureKey: string, itemKey: null}> */
     private array $path = [];
 
     /**
@@ -172,6 +172,7 @@ final class ConstructionState
      */
     public function writeNodeValue(mixed $value): void
     {
+        // @phpstan-ignore argument.type (only a nested value is restored, so its path has a segment)
         $this->writeAtPath($this->path(), $value, true);
     }
 

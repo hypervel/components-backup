@@ -120,9 +120,7 @@ class ImplicitRouteBinding
     {
         $limit = count(array_unique([...$route->parameterNames(), ...array_keys($route->defaults)]));
 
-        foreach (self::valueParameters($route) as $position => $parameter) {
-            $enum = Reflector::getParameterClassName($parameter);
-
+        foreach (self::valueParameters($route) as $position => [$parameter, $enum]) {
             if ($position >= $limit && $enum !== null && ! $parameter->isDefaultValueAvailable()) {
                 throw new LogicException(sprintf(
                     'The action of route [%s] takes the enum [%s] as $%s, but the route has no parameter in that position. An enum parameter takes the route value in its position.',
@@ -143,9 +141,7 @@ class ImplicitRouteBinding
     {
         $enums = [];
 
-        foreach (self::valueParameters($route) as $position => $parameter) {
-            $enum = Reflector::getParameterClassName($parameter);
-
+        foreach (self::valueParameters($route) as $position => [, $enum]) {
             if ($enum !== null) {
                 $enums[$position] = [$enum, RouteActionParameters::enumIsIntBacked($enum)];
             }
@@ -160,7 +156,7 @@ class ImplicitRouteBinding
      * The container fills a parameter with a contextual attribute, and one typed as a class that is
      * not a backed enum, so neither takes a position.
      *
-     * @return list<ReflectionParameter>
+     * @return list<array{ReflectionParameter, null|class-string<BackedEnum>}>
      */
     private static function valueParameters(Route $route): array
     {
@@ -171,7 +167,7 @@ class ImplicitRouteBinding
 
             if (Util::getContextualAttributeFromDependency($parameter) === null
                 && ($class === null || is_a($class, BackedEnum::class, true))) {
-                $parameters[] = $parameter;
+                $parameters[] = [$parameter, $class];
             }
         }
 

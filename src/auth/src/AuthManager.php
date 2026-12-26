@@ -17,6 +17,7 @@ use Hypervel\Support\RebindsCallbacksToSelf;
 use InvalidArgumentException;
 use ReflectionException;
 use RuntimeException;
+use SensitiveParameter;
 use UnitEnum;
 
 use function array_unique;
@@ -141,7 +142,7 @@ class AuthManager implements FactoryContract
 
         $guard = new SessionGuard(
             $name,
-            $this->createUserProvider($config['provider']),
+            $this->createUserProvider($config['provider']) ?? throw new InvalidArgumentException("Authentication user provider [{$config['provider']}] is not defined."),
             $this->app->make('session.store'),
             $this->app,
             rehashOnLogin: $repository->boolean('hashing.rehash_on_login'),
@@ -176,7 +177,7 @@ class AuthManager implements FactoryContract
         // Keep the public factory defaults aligned with TokenGuard's constructor.
         return new TokenGuard(
             $name,
-            $this->createUserProvider($config['provider']),
+            $this->createUserProvider($config['provider']) ?? throw new InvalidArgumentException("Authentication user provider [{$config['provider']}] is not defined."),
             $this->app,
             $config['input_key'] ?? 'api_token',
             $config['storage_key'] ?? 'api_token',
@@ -468,7 +469,7 @@ class AuthManager implements FactoryContract
      *
      * @param array<array-key, mixed> $parameters
      */
-    public function __call(string $method, array $parameters): mixed
+    public function __call(string $method, #[SensitiveParameter] array $parameters): mixed
     {
         return $this->guard()->{$method}(...$parameters);
     }

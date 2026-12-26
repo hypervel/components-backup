@@ -78,8 +78,12 @@ class TenantUrlGenerator
         mixed $parameters = [],
         bool $absolute = true,
     ): string {
-        if ($route instanceof BackedEnum && ! is_string($route = $route->value)) {
-            throw new InvalidArgumentException('Attribute [name] expects a string backed enum.');
+        if ($route instanceof BackedEnum) {
+            $route = $route->value;
+
+            if (! is_string($route)) {
+                throw new InvalidArgumentException('Attribute [name] expects a string backed enum.');
+            }
         }
 
         $tenant = $this->resolveTenant($tenant);
@@ -143,7 +147,9 @@ class TenantUrlGenerator
             ? $tenant
             : $tenant->getTenantKey();
 
+        // Another server may have created the tenant since this server cached the miss.
         return $this->tenants->findByKey($key)
+            ?? $this->tenants->findFreshByKey($key)
             ?? throw TenantNotFoundException::forKey($key);
     }
 
@@ -169,17 +175,12 @@ class TenantUrlGenerator
             return $this->origins->generate($hostname, $role);
         }
 
-        $hostname = $this->tenants->primaryHostname(
-            $tenant->getTenantKey(),
-            $role->name,
-        );
+        $key = $tenant->getTenantKey();
 
-        if ($hostname === null) {
-            throw TenantUrlUnavailableException::noServingDomain(
-                $tenant->getTenantKey(),
-                $role->name,
-            );
-        }
+        // The local cache may still show no primary domain after another server activates it.
+        $hostname = $this->tenants->primaryHostname($key, $role->name)
+            ?? $this->tenants->freshPrimaryHostname($key, $role->name)
+            ?? throw TenantUrlUnavailableException::noServingDomain($key, $role->name);
 
         return $this->origins->generate($hostname, $role);
     }

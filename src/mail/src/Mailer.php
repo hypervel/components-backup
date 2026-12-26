@@ -216,6 +216,7 @@ class Mailer implements MailerContract, MailQueueContract
         $data['message'] = $this->createMessage();
 
         return $this->replaceEmbeddedAttachments(
+            // @phpstan-ignore argument.type (a view to render has an HTML or text part)
             $this->renderView($view ?: $plain, $data),
             $data['message']->getSymfonyMessage()->getAttachments()
         );
@@ -306,6 +307,7 @@ class Mailer implements MailerContract, MailQueueContract
         $mailable = $mailable->mailer($this->name);
 
         if ($mailable instanceof ShouldQueue) {
+            // @phpstan-ignore argument.type (the mail manager sets the queue factory)
             $mailable->queue($this->queue);
             return null;
         }
@@ -393,6 +395,7 @@ class Mailer implements MailerContract, MailQueueContract
     {
         $message->forgetTo();
 
+        // @phpstan-ignore offsetAccess.notFound (this runs only when a global address is set), offsetAccess.notFound (this runs only when a global address is set)
         $message->to($this->to['address'], $this->to['name'], true);
 
         $message->forgetCc();
@@ -409,6 +412,7 @@ class Mailer implements MailerContract, MailQueueContract
             $view->onQueue($queue); // @phpstan-ignore method.notFound (Queueable method outside the Mailable contract)
         }
 
+        // @phpstan-ignore argument.type (the mail manager sets the queue factory)
         return $view->mailer($this->name)->queue($this->queue);
     }
 
@@ -440,6 +444,7 @@ class Mailer implements MailerContract, MailQueueContract
             $view->onQueue($queue); // @phpstan-ignore method.notFound (Queueable method outside the Mailable contract)
         }
 
+        // @phpstan-ignore argument.type (the mail manager sets the queue factory)
         return $view->mailer($this->name)->later($delay, $this->queue);
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Auth;
 
+use ArrayIterator;
 use Hypervel\Auth\Authenticatable as AuthenticatableTrait;
 use Hypervel\Auth\EloquentUserProvider;
 use Hypervel\Auth\GenericUser;
@@ -105,10 +106,14 @@ class AuthEloquentUserProviderTest extends TestCase
 
     public function testRetrieveByCredentialsReturnsUser(): void
     {
-        $user = $this->newProvider()->retrieveByCredentials(['username' => 'dayle', 'password' => 'foo', 'group' => ['one', 'two']]);
+        $provider = $this->newProvider();
+        $user = $provider->retrieveByCredentials(['username' => 'dayle', 'password' => 'foo', 'group' => ['one', 'two']]);
 
         $this->assertInstanceOf(EloquentProviderUserStub::class, $user);
         $this->assertSame('taylor', $user->name);
+
+        $user = $provider->retrieveByCredentials(['username' => 'dayle', 'group' => new ArrayIterator(['one', 'three'])]);
+        $this->assertSame('other', $user->name);
     }
 
     public function testRetrieveByCredentialsAcceptsCallback(): void

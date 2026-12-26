@@ -30,6 +30,7 @@ use Hypervel\Support\Attributes\Unsupported;
 use Hypervel\Support\Collection;
 use Hypervel\Support\LazyCollection;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 use function array_filter;
 use function array_flip;
@@ -79,6 +80,7 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
         protected AlgoliaSearchClient $algolia,
         protected bool $softDelete = false,
         protected bool $identify = false,
+        #[SensitiveParameter]
         protected array $config = [],
     ) {
     }
@@ -91,12 +93,12 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
      */
     public function update(EloquentCollection $models): void
     {
-        if ($models->isEmpty()) {
-            return;
-        }
-
         /** @var EloquentCollection<int, Model&SearchableInterface> $models */
         $firstModel = $models->first();
+
+        if ($firstModel === null) {
+            return;
+        }
         $index = $firstModel->indexableAs();
 
         if ($firstModel::isSoftDeletable() && $this->softDelete) {
@@ -134,12 +136,12 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
      */
     public function delete(EloquentCollection $models): void
     {
-        if ($models->isEmpty()) {
-            return;
-        }
-
         /** @var EloquentCollection<int, Model&SearchableInterface> $models */
         $firstModel = $models->first();
+
+        if ($firstModel === null) {
+            return;
+        }
 
         $keys = $models instanceof RemoveableScoutCollection
             ? $models->pluck($firstModel->getScoutKeyName())
@@ -427,10 +429,16 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
 
     /**
      * Map the given results to instances of the given model via a lazy collection.
+     *
+     * @template TModel of Model
+     *
+     * @param Builder<TModel> $builder
+     * @param TModel $model
+     * @return LazyCollection<int, TModel>
      */
     public function lazyMap(Builder $builder, mixed $results, Model $model): LazyCollection
     {
-        /** @var Model&SearchableInterface $model */
+        /** @var SearchableInterface&TModel $model */
         if (count($results['hits']) === 0) {
             return LazyCollection::empty();
         }
@@ -504,6 +512,7 @@ class AlgoliaEngine extends Engine implements ConfiguresFilterAttributes, Delete
                 }
 
                 /** @var null|array<string, mixed>|GetTaskResponse $task */
+                // @phpstan-ignore offsetAccess.notFound (the SDK's array and its ArrayAccess response model both expose taskID)
                 $task = $this->algolia->waitForTask($index, $response['taskID']);
 
                 if (($task['status'] ?? null) !== 'published') {

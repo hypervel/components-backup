@@ -18,6 +18,7 @@ use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Support\Facades\Facade;
 use Hypervel\Testbench\Attributes\WithConfig;
 use Hypervel\Tests\Ai\TestCase;
+use Hypervel\Tests\Concerns\InteractsWithExceptionTraces;
 use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class AiManagerTest extends TestCase
 {
+    use InteractsWithExceptionTraces;
     use VerifiesDoubles;
 
     protected AiManager $manager;
@@ -97,6 +99,14 @@ class AiManagerTest extends TestCase
         $this->expectExceptionMessage('The provider name cannot be empty.');
 
         Ai::build(['name' => '', 'driver' => 'anthropic', 'key' => 'tenant-key']);
+    }
+
+    public function testOnDemandProviderConfigIsHiddenFromExceptionTraces(): void
+    {
+        $this->assertTraceArgumentsHide(
+            'secret-key',
+            fn () => Ai::build(['name' => 'tenant', 'driver' => 'unsupported', 'key' => 'secret-key']),
+        );
     }
 
     public function testRebuildingANamedOnDemandProviderUsesTheNewConfiguration(): void

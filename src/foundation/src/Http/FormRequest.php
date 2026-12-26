@@ -28,6 +28,7 @@ use ReflectionClass;
 use function array_key_exists;
 use function array_keys;
 use function is_array;
+use function is_string;
 use function method_exists;
 use function sprintf;
 
@@ -195,6 +196,7 @@ class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
                 }
 
                 if ($name === FailOnUnknownFields::class) {
+                    // @phpstan-ignore property.notFound (the attribute name was matched above)
                     $failOnUnknownFields ??= $attribute->newInstance()->value;
                 }
             }
@@ -280,7 +282,7 @@ class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
     {
         $exception = $validator->getException();
 
-        throw (new $exception($validator))
+        throw (is_string($exception) ? new $exception($validator) : $exception)
             ->errorBag($this->errorBag)
             ->redirectTo($this->getRedirectUrl());
     }
@@ -336,6 +338,7 @@ class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
      */
     public function safe(?array $keys = null): array|ValidatedInput
     {
+        // @phpstan-ignore method.nonObject (the request is validated when it is resolved)
         $validated = new ValidatedInput($this->castValidatedInput($this->validator->validated()));
 
         return is_array($keys)
@@ -351,6 +354,7 @@ class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
      */
     public function validated(array|int|string|null $key = null, mixed $default = null): mixed
     {
+        // @phpstan-ignore method.nonObject (the request is validated when it is resolved)
         return data_get($this->castValidatedInput($this->validator->validated()), $key, $default);
     }
 
@@ -390,6 +394,8 @@ class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
      * Set the Validator instance.
      *
      * @return $this
+     *
+     * @phpstan-assert !null $this->validator
      */
     public function setValidator(Validator $validator): static
     {

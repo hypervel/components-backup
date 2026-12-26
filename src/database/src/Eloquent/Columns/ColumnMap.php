@@ -151,7 +151,7 @@ class ColumnMap
      *
      * @param array<string, int> $kinds the kind of every declared column
      * @param array<string, bool> $nullable whether each column accepts null
-     * @param array<string, int> $scales the scale of each decimal column
+     * @param array<string, non-negative-int> $scales the scale of each decimal column
      * @param array<string, class-string<BackedEnum>> $enums the class of each enum column
      * @param array<string, string> $casts the cast of every column that converts its stored value
      * @param array<string, string> $types the declared type of every column converted by its cast
@@ -168,7 +168,7 @@ class ColumnMap
      * @param array<string, mixed> $defaults the stored value a new model starts with for each column that has a default
      * @param array<string, true> $required the columns an insert must supply a value for, as keys
      * @param array<string, true> $requiredTimestamps the timestamp columns an insert must supply while the model's timestamps are off, as keys
-     * @param array<string, true> $binary the columns stored as bytes, which a query binds as binary, as keys
+     * @param array<string, int> $binary the binding kind of each column stored as bytes
      */
     public function __construct(
         public readonly array $kinds,
@@ -418,7 +418,7 @@ class ColumnMap
                 $kinds[$name] = $binary ? self::BINARY : ($binaryUuid ? self::BINARY_UUID : self::BINARY_ULID);
                 // Serialization, original values and plucked values still convert through the casts.
                 $casts[$name] = $binary ? AsBinary::bytes() : ($binaryUuid ? AsBinary::uuid() : AsBinary::ulid());
-                $binaryColumns[$name] = true;
+                $binaryColumns[$name] = $kinds[$name];
             } elseif (isset(self::SCALARS[$type])) {
                 $kinds[$name] = self::SCALARS[$type];
                 $casts[$name] = $type;
@@ -699,7 +699,8 @@ class ColumnMap
      */
     private static function ensureCastReturnsType(string $cast, string $type, string $name, string $columns): void
     {
-        [$class, $arguments] = explode(':', $cast, 2) + [1 => null];
+        $parts = explode(':', $cast, 2);
+        $class = $parts[0];
 
         // A built-in cast name is not a class, and an enum that only serializes to an array converts as an enum.
         if (! class_exists($class) || (enum_exists($class) && ! is_subclass_of($class, Castable::class))) {
@@ -709,7 +710,7 @@ class ColumnMap
         // A caster is only reflected here, so nothing is constructed beyond what castUsing() builds itself.
         try {
             $caster = is_subclass_of($class, Castable::class)
-                ? $class::castUsing($arguments === null ? [] : explode(',', $arguments))
+                ? $class::castUsing(isset($parts[1]) ? explode(',', $parts[1]) : [])
                 : $class;
         } catch (InvalidArgumentException $exception) {
             // The cast names what is wrong with its arguments, but not the column that passed them.
@@ -792,6 +793,7 @@ class ColumnMap
      * Get the stored form of a column's default value.
      *
      * @param class-string $columns
+     * @param non-negative-int $scale
      *
      * @throws LogicException
      */

@@ -19,6 +19,8 @@ use Hypervel\Contracts\Queue\QueueableCollection;
 use Hypervel\Contracts\Queue\QueueableEntity;
 use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Contracts\Support\Jsonable;
+use Hypervel\Coroutine\Coroutine;
+use Hypervel\Coroutine\Exceptions\ForeignCancellationException;
 use Hypervel\Coroutine\Mutex;
 use Hypervel\Database\BinaryParameter;
 use Hypervel\Database\Connection;
@@ -38,7 +40,6 @@ use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
-use Hypervel\Engine\Coroutine;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
@@ -59,6 +60,7 @@ use ReflectionProperty;
 use ReflectionReference;
 use RuntimeException;
 use Stringable;
+use Throwable;
 use UnitEnum;
 
 use function array_any;
@@ -75,7 +77,6 @@ use function array_merge;
 use function array_replace;
 use function array_unique;
 use function array_values;
-use function assert;
 use function class_exists;
 use function count;
 use function ctype_lower;
@@ -91,7 +92,6 @@ use function is_bool;
 use function is_float;
 use function is_int;
 use function is_iterable;
-use function is_null;
 use function is_numeric;
 use function is_object;
 use function is_scalar;
@@ -311,6 +311,16 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @var array<class-string<self>, bool>
      */
     protected static array $booted = [];
+
+    /**
+     * The failure each model's boot ended with.
+     *
+     * A failed boot may have registered only some of the model's scopes and observers,
+     * so the model cannot be used until the worker restarts or boot state is cleared.
+     *
+     * @var array<class-string<self>, Throwable>
+     */
+    protected static array $bootFailures = [];
 
     /**
      * The callbacks that should be executed after the model has booted.
@@ -627,6 +637,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             );
         }
 
+        static::ensureBootHasNotFailed();
+
         $mutexKey = 'database.model.booting.' . $class;
         $locked = false;
 
@@ -644,28 +656,43 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                 return;
             }
 
+            // A sibling's boot may have failed while this coroutine waited.
+            static::ensureBootHasNotFailed();
+
             static::$booting[$class] = $coroutineId;
 
-            // An unserialized model skips its initializers, so the columns the class declares are read
-            // here, before anything can ask an instance about them.
-            static::columnMap();
+            try {
+                // An unserialized model skips its initializers, so the columns the class declares are read
+                // here, before anything can ask an instance about them.
+                static::columnMap();
 
-            $this->fireModelEvent('booting', false);
+                $this->fireModelEvent('booting', false);
 
-            static::booting();
-            static::boot();
+                static::booting();
+                static::boot();
 
-            static::$booted[$class] = true;
+                static::$booted[$class] = true;
 
-            static::booted();
+                static::booted();
 
-            static::$bootedCallbacks[$class] ??= [];
+                static::$bootedCallbacks[$class] ??= [];
 
-            foreach (static::$bootedCallbacks[$class] as $callback) {
-                $callback();
+                foreach (static::$bootedCallbacks[$class] as $callback) {
+                    $callback();
+                }
+
+                $this->fireModelEvent('booted', false);
+            } catch (Throwable $exception) {
+                // What the boot registered cannot be undone, so it can be neither kept nor run again.
+                unset(static::$booted[$class]);
+
+                // The owner's cancellation belongs to the owner. Later callers see an ordinary failure.
+                static::$bootFailures[$class] = Coroutine::causedByCancellation($exception)
+                    ? new ForeignCancellationException('The coroutine booting the model was canceled.', previous: $exception)
+                    : $exception;
+
+                throw $exception;
             }
-
-            $this->fireModelEvent('booted', false);
         } finally {
             if ((static::$booting[$class] ?? null) === $coroutineId) {
                 unset(static::$booting[$class]);
@@ -674,6 +701,21 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             if ($locked) {
                 Mutex::unlock($mutexKey);
             }
+        }
+    }
+
+    /**
+     * Ensure an earlier boot of the model did not fail.
+     *
+     * @throws RuntimeException
+     */
+    protected static function ensureBootHasNotFailed(): void
+    {
+        if (isset(static::$bootFailures[static::class])) {
+            throw new RuntimeException(
+                'Model [' . static::class . '] failed to boot.',
+                previous: static::$bootFailures[static::class],
+            );
         }
     }
 
@@ -787,9 +829,11 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                 // Unlike Laravel, which ignores a builder class of another kind and fails on a wrong collection class
                 // only where a collection is first built.
                 if ($name === UseEloquentBuilder::class || $name === CollectedBy::class) {
-                    [$expected, $class] = $name === UseEloquentBuilder::class
-                        ? [Builder::class, $attribute->newInstance()->builderClass]
-                        : [Collection::class, $attribute->newInstance()->collectionClass];
+                    /** @var CollectedBy|UseEloquentBuilder $association */
+                    $association = $attribute->newInstance();
+                    [$expected, $class] = $association instanceof UseEloquentBuilder
+                        ? [Builder::class, $association->builderClass]
+                        : [Collection::class, $association->collectionClass];
 
                     if (! is_a($class, $expected, true) || ! (new ReflectionClass($class))->isInstantiable()) {
                         throw new LogicException(sprintf(
@@ -891,6 +935,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         static::$booting = [];
         static::$booted = [];
+        static::$bootFailures = [];
         static::$bootedCallbacks = [];
         static::$initialStates = [];
         static::$clonesNewInstances = [];
@@ -1938,7 +1983,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     private function getRawKeyForQuery(): mixed
     {
         // Keyless models can be inserted, but these queries need a row identity.
-        $keyName = $this->getKeyName() ?? throw new LogicException('No primary key defined on model.');
+        $keyName = $this->getKeyName();
 
         // Unlike Laravel, a stored model is found only by the key it was fetched with: a key assigned to a
         // model fetched without one would write another row. The current key identifies a model only
@@ -2075,16 +2120,15 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             throw new LogicException('Cannot use saveOrIgnore on a model without attributes.');
         }
 
-        $keyName = $this->getKeyName();
-        $incrementing = $this->getIncrementing();
+        $incrementingKey = $this->getIncrementing() ? $this->getKeyName() : null;
         $refreshes = $this->refreshesAfterInsert($attributes);
 
         // The insert returns what the model reads back, so no second query is needed. A model
         // that reads nothing back still names a column, which tells whether the row was inserted.
         $returning = match (true) {
-            $incrementing => [$keyName, ...$refreshes],
+            $incrementingKey !== null => [$incrementingKey, ...$refreshes],
             $refreshes !== [] => $refreshes,
-            default => [$keyName ?? '*'],
+            default => [$this->primaryKey === null ? '*' : $this->getKeyName()],
         };
 
         // Keep array-valued attributes inside the model's single row. Unlike Laravel, call the
@@ -2097,8 +2141,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $row = (array) $row;
 
-        if ($incrementing) {
-            $this->setAttribute($keyName, $query->getQuery()->getProcessor()->normalizeInsertId($row[$keyName]));
+        if ($incrementingKey !== null) {
+            $this->setAttribute($incrementingKey, $query->getQuery()->getProcessor()->normalizeInsertId($row[$incrementingKey]));
         }
 
         if ($refreshes !== []) {
@@ -2124,8 +2168,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     protected function insertAndSetId(Builder $query, array $attributes): bool
     {
         $keyName = $this->getKeyName();
-
-        assert($keyName !== null);
 
         // Only insertGetId() inserts a row of column defaults when there are no attributes.
         $refreshes = $this->refreshesAfterInsert($attributes);
@@ -2211,7 +2253,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         $this->mergeAttributesFromCachedCasts();
 
-        if (is_null($this->getKeyName())) {
+        if ($this->primaryKey === null) {
             throw new LogicException('No primary key defined on model.');
         }
 
@@ -2801,7 +2843,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public function replicate(?array $except = null): static
     {
         $defaults = array_values(array_filter([
-            $this->getKeyName(),
+            $this->primaryKey === null ? null : $this->getKeyName(),
             $this->getCreatedAtColumn(),
             $this->getUpdatedAtColumn(),
             ...$this->uniqueIds(),
@@ -3051,6 +3093,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public static function resolveConnection(UnitEnum|string|null $connection = null): Connection
     {
+        // @phpstan-ignore method.nonObject (the database service provider sets the resolver)
         return static::$resolver->connection($connection);
     }
 
@@ -3154,10 +3197,22 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
     /**
      * Get the primary key for the model.
+     *
+     * @throws LogicException
      */
-    public function getKeyName(): ?string
+    public function getKeyName(): string
     {
-        return $this->primaryKey;
+        return $this->primaryKey ?? throw new LogicException('No primary key defined on model.');
+    }
+
+    /**
+     * Determine if the model has a primary key.
+     *
+     * Final because the model reads the property directly on its key access paths.
+     */
+    final public function hasPrimaryKey(): bool
+    {
+        return $this->primaryKey !== null;
     }
 
     /**
@@ -3181,13 +3236,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function getQualifiedKeyName(): string
     {
-        $key = $this->getKeyName();
-
-        if ($key === null) {
-            throw new LogicException(sprintf('The [%s] model has no key, so it has no qualified key name.', static::class));
-        }
-
-        return $this->qualifyColumn($key);
+        return $this->qualifyColumn($this->getKeyName());
     }
 
     /**
@@ -3220,7 +3269,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     public function getIncrementing(): bool
     {
         // A keyless insert must not try to store a generated ID after writing the row.
-        return $this->incrementing && $this->getKeyName() !== null;
+        return $this->incrementing && $this->primaryKey !== null;
     }
 
     /**
@@ -3244,11 +3293,11 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function getKey(): mixed
     {
-        $key = $this->getKeyName();
-
-        if ($key === null) {
+        if ($this->primaryKey === null) {
             return null;
         }
+
+        $key = $this->getKeyName();
 
         // An unsaved model has no key yet, even when its key column is declared as not nullable.
         if (! array_key_exists($key, $this->attributes) && (static::$columnMaps[static::class] ?? false)) {
@@ -3269,9 +3318,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             return $this->getKey();
         }
 
-        $keyName = $this->getKeyName();
-
-        if ($keyName !== null && $this->hasRawBinaryKey($keyName)) {
+        if ($this->primaryKey !== null && $this->hasRawBinaryKey($keyName = $this->getKeyName())) {
             return $this->prepareKeyForDatabase($this->attributes[$keyName]);
         }
 
@@ -3300,7 +3347,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      *
      * @internal
      */
-    public function binaryKeyBinding(mixed $key): ?BinaryParameter
+    public static function binaryKeyBinding(mixed $key, int $kind): ?BinaryParameter
     {
         if ($key instanceof BinaryParameter) {
             return $key;
@@ -3309,8 +3356,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         if (! is_string($key = self::normalizeKeyValue($key, 'string'))) {
             return null;
         }
-
-        $kind = static::columnMap()->kinds[$this->primaryKey];
 
         if ($kind !== ColumnMap::BINARY && ($key = ColumnMap::binaryIdBytes($kind, $key)) === null) {
             return null;
@@ -3330,7 +3375,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function getColumnKeyType(string $column): ?string
     {
-        if ($this->getKeyType() === 'string' && $column === $this->getKeyName()) {
+        if ($this->getKeyType() === 'string' && $this->primaryKey !== null && $column === $this->getKeyName()) {
             return 'string';
         }
 
@@ -3353,7 +3398,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         $type = $this->getColumnKeyType($column);
 
-        return $type === 'string' || ($type === null && $column !== $this->getKeyName());
+        return $type === 'string' || ($type === null && ($this->primaryKey === null || $column !== $this->getKeyName()));
     }
 
     /**
@@ -3689,6 +3734,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         static::$dispatcher = null;
         static::$booting = [];
         static::$booted = [];
+        static::$bootFailures = [];
         static::$bootedCallbacks = [];
         static::$traitInitializers = [];
         static::$globalScopes = [];

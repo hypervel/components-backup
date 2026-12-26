@@ -36,8 +36,8 @@ trait ResumesToolApprovals
     /**
      * Replace another provider's raw paused-turn replay state with its generic mapping, since raw blocks are only valid verbatim on the provider that produced them.
      *
-     * @param array<int, Message> $messages
-     * @return array<int, Message>
+     * @param list<Message> $messages
+     * @return list<Message>
      */
     protected function withoutForeignReplayBlocks(array $messages): array
     {
@@ -46,7 +46,7 @@ trait ResumesToolApprovals
                 && filled($message->replayBlocks)
                 && $message->replayBlocksProvider !== null
                 && $message->replayBlocksProvider !== $this->name()) {
-                return new AssistantMessage($message->content, $message->toolCalls);
+                return clone($message, ['replayBlocks' => [], 'replayBlocksProvider' => null]);
             }
 
             return $message;
@@ -58,6 +58,8 @@ trait ResumesToolApprovals
      *
      * @param array<int, Message> $messages
      * @param array<ProviderTool|Tool> $tools
+     *
+     * @phpstan-assert-if-true !=null $prompt->approvalDecisions
      */
     protected function resumesApproval(AgentPrompt $prompt, array $messages, array $tools): bool
     {

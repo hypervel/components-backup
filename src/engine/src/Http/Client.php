@@ -10,6 +10,7 @@ use Hypervel\Engine\Exceptions\HttpClientException;
 use Hypervel\Engine\Exceptions\RunningInNonCoroutineException;
 use InvalidArgumentException;
 use LogicException;
+use SensitiveParameter;
 use Swoole\Coroutine\CanceledException;
 use Swoole\Coroutine\Http\Client as NativeClient;
 use Swoole\Exception as SwooleException;
@@ -122,7 +123,7 @@ class Client implements ClientInterface
     /**
      * Send an HTTP request.
      */
-    public function request(string $method = 'GET', string $path = '/', array $headers = [], string $contents = '', string $version = '1.1'): RawResponse
+    public function request(string $method = 'GET', string $path = '/', #[SensitiveParameter] array $headers = [], string $contents = '', string $version = '1.1'): RawResponse
     {
         $this->ensureIdle();
         if (Coroutine::id() < 0) {
@@ -165,6 +166,7 @@ class Client implements ClientInterface
                 $client->statusCode,
                 $this->decodeHeaders($headers),
                 $body,
+                // @phpstan-ignore offsetAccess.notFound (a completed request has its stats)
                 $client->stats['http_version'] === 1 ? '1.0' : '1.1',
             );
         } catch (SwooleException $exception) {
@@ -251,8 +253,10 @@ class Client implements ClientInterface
         $body = '';
         $started = hrtime(true);
         try {
+            // @phpstan-ignore method.nonObject (the stream is read while the client is connected)
             while (($chunk = $socket->recvWithBuffer()) !== '') {
                 if ($chunk === false) {
+                    // @phpstan-ignore property.nonObject (the stream is read while the client is connected), property.nonObject (the stream is read while the client is connected)
                     $this->throwFailure($socket->errCode, $socket->errMsg);
                 }
                 $body .= $chunk;
@@ -261,6 +265,7 @@ class Client implements ClientInterface
             return $body;
         } finally {
             // Swoole stops accounting for the response when it hands off the socket.
+            // @phpstan-ignore offsetAccess.notFound (a completed request has its stats)
             $this->client->stats['total_time'] += (hrtime(true) - $started) / 1e9;
             $this->client->stats['size_download'] = strlen($body);
         }
@@ -286,13 +291,13 @@ class Client implements ClientInterface
      */
     private function decodeHeaders(array $headers): array
     {
+        $decoded = [];
+
         foreach ($headers as $name => $header) {
-            if (! is_array($header)) {
-                $headers[$name] = [$header];
-            }
+            $decoded[$name] = is_array($header) ? $header : [$header];
         }
 
-        return $headers;
+        return $decoded;
     }
 
     /**
@@ -301,7 +306,7 @@ class Client implements ClientInterface
      * @param array<string, string|string[]> $headers
      * @return array<string, string>
      */
-    private function encodeHeaders(array $headers): array
+    private function encodeHeaders(#[SensitiveParameter] array $headers): array
     {
         $result = [];
         foreach ($headers as $name => $value) {

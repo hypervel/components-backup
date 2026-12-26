@@ -135,11 +135,11 @@ trait AsPivot
     protected function hasOwnKeyValue(): bool
     {
         // A pivot that declares its columns has a key only when it marks one.
-        $key = $this->getKeyName();
-
-        if ($key === null) {
+        if ($this->primaryKey === null) {
             return false;
         }
+
+        $key = $this->getKeyName();
 
         // A stored pivot is found by the values it was fetched with, as a stored model is.
         return $this->exists && ! $this->wasRecentlyCreated
@@ -306,6 +306,7 @@ trait AsPivot
             ));
         }
 
+        // @phpstan-ignore return.type (`setTable()` has just set the table)
         return $this->table;
     }
 

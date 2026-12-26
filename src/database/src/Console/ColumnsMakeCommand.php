@@ -71,6 +71,7 @@ class ColumnsMakeCommand extends Command
             $this->fail("The columns class [{$columns}] is written beside its model, so it must be in the model's namespace.");
         }
 
+        // @phpstan-ignore argument.type (A user-defined model has a source file.)
         $path = dirname($reflection->getFileName()) . DIRECTORY_SEPARATOR . $class . '.php';
 
         if ($files->exists($path)) {

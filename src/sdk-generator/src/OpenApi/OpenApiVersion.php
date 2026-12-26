@@ -23,7 +23,7 @@ enum OpenApiVersion: string
         $swagger = $root->get('swagger');
         $openapi = $root->get('openapi');
 
-        if ($root->kind !== SourceKind::Object || ($swagger === null) === ($openapi === null)) {
+        if ($root->kind !== SourceKind::Object || ($swagger === null && $openapi === null) || ($swagger !== null && $openapi !== null)) {
             throw new InvalidOpenApiException('An OpenAPI document must declare exactly one swagger or openapi version.', $root->location);
         }
 
@@ -35,7 +35,7 @@ enum OpenApiVersion: string
             return self::Swagger20;
         }
 
-        if ($openapi->kind !== SourceKind::String || ! preg_match('/\A3\.([012])\.[0-9]+\z/', $openapi->value, $matches)) {
+        if ($openapi->kind !== SourceKind::String || ! preg_match('/\A3\.([012])\.[0-9]+\z/', $openapi->string(), $matches)) {
             throw new InvalidOpenApiException('Supported openapi feature lines are 3.0, 3.1 and 3.2.', $openapi->location);
         }
 

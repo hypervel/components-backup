@@ -12,6 +12,7 @@ use DateTimeInterface;
 use DateTimeZone;
 use Egulias\EmailValidator\EmailValidator;
 use Egulias\EmailValidator\Validation\DNSCheckValidation;
+use Egulias\EmailValidator\Validation\EmailValidation;
 use Egulias\EmailValidator\Validation\Extra\SpoofCheckValidation;
 use Egulias\EmailValidator\Validation\MultipleValidationWithAnd;
 use Egulias\EmailValidator\Validation\NoRFCWarningsValidation;
@@ -58,7 +59,6 @@ use function array_is_list;
 use function array_key_exists;
 use function array_map;
 use function array_merge;
-use function array_pad;
 use function array_reduce;
 use function array_replace;
 use function array_slice;
@@ -674,11 +674,13 @@ trait ValidatesAttributes
     /**
      * Validate that the password of the currently authenticated user matches the given value.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     protected function validateCurrentPassword(string $attribute, mixed $value, mixed $parameters): bool
     {
+        // @phpstan-ignore method.nonObject (rules that need the container run through the factory, which sets it)
         $auth = $this->container->make('auth');
+        // @phpstan-ignore method.nonObject (rules that need the container run through the factory, which sets it)
         $hasher = $this->container->make('hash');
 
         $guard = $auth->guard(array_first($parameters));
@@ -687,6 +689,7 @@ trait ValidatesAttributes
             return false;
         }
 
+        // @phpstan-ignore method.nonObject (`guest()` was checked above)
         return $hasher->check($value, $guard->user()->getAuthPassword());
     }
 
@@ -878,7 +881,7 @@ trait ValidatesAttributes
     /**
      * Validate the dimensions of an image matches the given values.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateDimensions(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -974,7 +977,7 @@ trait ValidatesAttributes
 
         [$numerator, $denominator] = array_replace(
             [1, 1],
-            array_filter(sscanf($parameters['ratio'], '%f/%d'))
+            array_filter(sscanf($parameters['ratio'], '%f/%d') ?? [])
         );
 
         $precision = 1 / (max(($width + $height) / 2, $height) + 1);
@@ -995,7 +998,7 @@ trait ValidatesAttributes
 
         [$minNumerator, $minDenominator] = array_replace(
             [1, 1],
-            array_filter(sscanf($parameters['min_ratio'], '%f/%d'))
+            array_filter(sscanf($parameters['min_ratio'], '%f/%d') ?? [])
         );
 
         $precision = 1 / (max(($width + $height) / 2, $height) + 1);
@@ -1016,7 +1019,7 @@ trait ValidatesAttributes
 
         [$maxNumerator, $maxDenominator] = array_replace(
             [1, 1],
-            array_filter(sscanf($parameters['max_ratio'], '%f/%d'))
+            array_filter(sscanf($parameters['max_ratio'], '%f/%d') ?? [])
         );
 
         $precision = 1 / (max(($width + $height) / 2, $height) + 1);
@@ -1284,11 +1287,11 @@ trait ValidatesAttributes
      */
     protected function getLooseDistinctValueGroups(mixed $value): array
     {
-        if (is_string($value) && ! is_numeric($value)) {
-            return [["string:{$value}" => ''], ["string:{$value}", 'any']];
-        }
-
-        if (! is_int($value) && ! is_string($value) && ! (is_float($value) && is_finite($value))) {
+        if (is_string($value)) {
+            if (! is_numeric($value)) {
+                return [["string:{$value}" => ''], ["string:{$value}", 'any']];
+            }
+        } elseif (! is_int($value) && ! (is_float($value) && is_finite($value))) {
             $identity = $this->getDistinctValueIdentity($value);
 
             return [['any' => $identity], ["equal-to:{$identity}"]];
@@ -1460,7 +1463,8 @@ trait ValidatesAttributes
                 $validation === 'spoof' => new SpoofCheckValidation,
                 $validation === 'filter' => new FilterEmailValidation,
                 $validation === 'filter_unicode' => FilterEmailValidation::unicode(),
-                is_string($validation) && class_exists($validation) => $this->container->make($validation),
+                // @phpstan-ignore method.nonObject (rules that need the container run through the factory, which sets it)
+                is_string($validation) && is_a($validation, EmailValidation::class, true) => $this->container->make($validation),
                 default => throw new InvalidArgumentException(sprintf(
                     'Validation rule email parameter [%s] is not supported.',
                     is_string($validation) ? $validation : get_debug_type($validation),
@@ -1498,7 +1502,7 @@ trait ValidatesAttributes
     /**
      * Validate the encoding of an attribute.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      *
      * @throws InvalidArgumentException
      */
@@ -1753,7 +1757,7 @@ trait ValidatesAttributes
             $table = $model->getTable();
             $connection ??= $model->getConnectionName();
 
-            $idColumn = $model->getKeyName();
+            $idColumn = $model->hasPrimaryKey() ? $model->getKeyName() : null;
         }
 
         return $this->parsedTables[$tableParameter] = [$connection, $table, $idColumn ?? null];
@@ -1764,7 +1768,7 @@ trait ValidatesAttributes
      *
      * @param array<int, mixed> $parameters
      */
-    public function getQueryColumn(array $parameters, string $attribute): bool|string
+    public function getQueryColumn(array $parameters, string $attribute): string
     {
         return isset($parameters[1]) && $parameters[1] !== 'NULL'
             ? $parameters[1]
@@ -1810,7 +1814,9 @@ trait ValidatesAttributes
             return false;
         }
 
-        return in_array(strtolower($value->getClientOriginalExtension()), $parameters);
+        return in_array(strtolower(
+            $value instanceof UploadedFile ? $value->getClientOriginalExtension() : $value->getExtension()
+        ), $parameters);
     }
 
     /**
@@ -1836,7 +1842,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is greater than another attribute.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateGt(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -1887,7 +1893,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is less than another attribute.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateLt(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -1938,7 +1944,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is greater than or equal another attribute.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateGte(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -1989,7 +1995,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is less than or equal another attribute.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateLte(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2040,7 +2046,7 @@ trait ValidatesAttributes
     /**
      * Get the field value a comparison rule compares against.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     protected function getComparedValue(array $parameters): mixed
     {
@@ -2050,7 +2056,7 @@ trait ValidatesAttributes
     /**
      * Determine if a comparison rule compares against its parameter itself, even when an input field has that name.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     protected function isLiteralComparison(array $parameters): bool
     {
@@ -2360,9 +2366,15 @@ trait ValidatesAttributes
             return false;
         }
 
-        return $value->getPath() !== ''
-            && (in_array($value->getMimeType(), $parameters)
-                || in_array(explode('/', $value->getMimeType())[0] . '/*', $parameters));
+        if ($value->getPath() === '') {
+            return false;
+        }
+
+        $mimeType = $value->getMimeType();
+
+        return $mimeType !== null
+            && (in_array($mimeType, $parameters)
+                || in_array(explode('/', $mimeType)[0] . '/*', $parameters));
     }
 
     /**
@@ -2442,7 +2454,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is missing when another attribute has a given value.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateMissingIf(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2460,7 +2472,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is missing unless another attribute has a given value.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateMissingUnless(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2631,7 +2643,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is present when another attribute has a given value.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validatePresentIf(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2649,7 +2661,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute is present unless another attribute has a given value.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validatePresentUnless(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2699,7 +2711,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute passes a regular expression check.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateRegex(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2715,7 +2727,7 @@ trait ValidatesAttributes
     /**
      * Validate that an attribute does not pass a regular expression check.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      */
     public function validateNotRegex(string $attribute, mixed $value, mixed $parameters): bool
     {
@@ -2964,7 +2976,7 @@ trait ValidatesAttributes
     /**
      * Prepare the values and the other value for validation.
      *
-     * @param array<int, int|string> $parameters
+     * @param array<int, string> $parameters
      * @return array{array<int, mixed>, mixed}
      */
     public function parseDependentRuleParameters(array $parameters): array
@@ -3321,6 +3333,8 @@ trait ValidatesAttributes
 
     /**
      * Check that the given value is a valid file instance.
+     *
+     * @phpstan-assert-if-true File $value
      */
     public function isValidFileInstance(mixed $value): bool
     {
@@ -3367,15 +3381,15 @@ trait ValidatesAttributes
     /**
      * Parse named parameters to $key => $value items.
      *
-     * @param array<int, int|string> $parameters
-     * @return null|array<string, ?string>
+     * @param array<int, string> $parameters
+     * @return ($parameters is non-empty-array ? array<string, ?string> : null)
      */
     public function parseNamedParameters(array $parameters): ?array
     {
         return array_reduce($parameters, function ($result, $item) {
-            [$key, $value] = array_pad(explode('=', $item, 2), 2, null);
+            $parts = explode('=', $item, 2);
 
-            $result[$key] = $value;
+            $result[$parts[0]] = $parts[1] ?? null;
 
             return $result;
         });
@@ -3384,7 +3398,13 @@ trait ValidatesAttributes
     /**
      * Require a certain number of parameters to be present.
      *
-     * @param array<array-key, mixed> $parameters
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param positive-int $count
+     * @param array<TKey, TValue> $parameters
+     *
+     * @phpstan-assert non-empty-array<TKey, TValue> $parameters
      *
      * @throws InvalidArgumentException
      */

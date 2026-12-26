@@ -75,6 +75,7 @@ class ScheduleListCommand extends Command
         $events = new Collection(
             empty($environments)
                 ? $this->schedule->events()
+                // @phpstan-ignore argument.type (the option holds environment names)
                 : $this->schedule->eventsForEnvironments($environments)
         );
 
@@ -174,6 +175,7 @@ class ScheduleListCommand extends Command
      */
     private function getCronExpressionSpacing(Collection $events): array
     {
+        // @phpstan-ignore argument.type (preg_split with this fixed pattern returns a list)
         $rows = $events->map(fn ($event) => array_map(mb_strlen(...), preg_split('/\s+/', $event->expression)));
 
         return (new Collection($rows[0] ?? []))->keys()->map(fn ($key) => $rows->max($key))->all();
@@ -186,7 +188,13 @@ class ScheduleListCommand extends Command
      */
     private function getRepeatExpressionSpacing(Collection $events): int
     {
-        return $events->map(fn ($event) => \mb_strlen($this->getRepeatExpression($event)))->max();
+        $spacing = 0;
+
+        foreach ($events as $event) {
+            $spacing = max($spacing, \mb_strlen($this->getRepeatExpression($event)));
+        }
+
+        return $spacing;
     }
 
     /**
@@ -352,6 +360,7 @@ class ScheduleListCommand extends Command
         $expressions = preg_split('/\s+/', $expression);
 
         return (new Collection($spacing))
+            // @phpstan-ignore offsetAccess.nonOffsetAccessible (preg_split with this fixed pattern returns a list)
             ->map(fn ($length, $index) => str_pad($expressions[$index], $length))
             ->implode(' ');
     }

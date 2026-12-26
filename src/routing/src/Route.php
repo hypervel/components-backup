@@ -39,6 +39,7 @@ use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionParameter;
+use RuntimeException;
 use Stringable;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\CompiledRoute;
@@ -63,6 +64,7 @@ use function is_null;
 use function is_string;
 use function ltrim;
 use function method_exists;
+use function preg_last_error_msg;
 use function preg_match;
 use function preg_match_all;
 use function preg_replace;
@@ -224,6 +226,8 @@ class Route
      *
      * Serialized closures are decoded once. Direct callable objects are retained
      * on the shared route for the worker lifetime.
+     *
+     * @var null|(callable&object)
      */
     protected ?object $callable = null;
 
@@ -265,7 +269,7 @@ class Route
      *
      * Kept with the value it was derived from, so replacing the action is noticed without a reset.
      *
-     * @var null|array{0: mixed, 1: bool, 2: null|array{string, ?string}}
+     * @var null|array{0: mixed, 1: bool, 2: null|array{string, string}}
      */
     private ?array $controllerAction = null;
 
@@ -365,19 +369,17 @@ class Route
      */
     protected function runCallable(): mixed
     {
-        if (! $this->callable) {
-            $this->callable = $this->isSerializedClosure()
-                ? unserialize($this->action['uses'], ['allowed_classes' => [
-                    SerializableClosure::class,
-                    UnsignedSerializableClosure::class,
-                    NativeSerializer::class,
-                    SignedSerializer::class,
-                    SelfReference::class,
-                ]])->getClosure()
-                : $this->action['uses'];
-        }
+        $callable = $this->callable ??= $this->isSerializedClosure()
+            ? unserialize($this->action['uses'], ['allowed_classes' => [
+                SerializableClosure::class,
+                UnsignedSerializableClosure::class,
+                NativeSerializer::class,
+                SignedSerializer::class,
+                SelfReference::class,
+            ]])->getClosure()
+            : $this->action['uses'];
 
-        return $this->callableDispatcher()->dispatch($this, $this->callable);
+        return $this->callableDispatcher()->dispatch($this, $callable);
     }
 
     /**
@@ -385,6 +387,7 @@ class Route
      */
     protected function callableDispatcher(): CallableDispatcher
     {
+        // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
         return $this->callableDispatcher ??= $this->container->make(CallableDispatcher::class);
     }
 
@@ -423,6 +426,7 @@ class Route
         }
 
         if ($this->controller !== null) {
+            // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
             if ($this->controllerRevision === $this->container->resolutionRevision()) {
                 return $this->controller;
             }
@@ -435,14 +439,17 @@ class Route
         }
 
         $class = ltrim((string) $this->getControllerClass(), '\\');
+        // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
         $controller = $this->container->make($class);
 
         // Binding attributes can establish the lifetime during the first resolution.
+        // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
         if ($this->container->canReuseSharedInstance($class, $controller)) {
             if ($this->instanceMiddlewareAttributes !== null) {
                 $this->forgetControllerAndMiddleware();
             }
 
+            // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
             $this->controllerRevision = $this->container->resolutionRevision();
 
             return $this->controller = $controller;
@@ -480,17 +487,17 @@ class Route
     /**
      * Parse the controller.
      *
-     * @return array{string, ?string}
+     * @return array{string, string}
      */
     protected function parseControllerCallback(): array
     {
         $uses = $this->action['uses'];
 
         if ($this->controllerAction !== null && $this->controllerAction[0] === $uses) {
-            return $this->controllerAction[2] ??= Str::parseCallback($uses);
+            return $this->controllerAction[2] ??= Str::parseCallback($uses, '__invoke');
         }
 
-        return Str::parseCallback($uses);
+        return Str::parseCallback($uses, '__invoke');
     }
 
     /**
@@ -873,6 +880,7 @@ class Route
     public function where(array|string $name, ?string $expression = null): static
     {
         foreach ($this->parseWhere($name, $expression) as $name => $expression) {
+            // @phpstan-ignore assign.propertyType (a parameter named as a string comes with its expression)
             $this->wheres[$name] = $expression;
             $this->compiled = null;
         }
@@ -977,8 +985,12 @@ class Route
             return $this->getDomain();
         }
 
-        if ($domain instanceof BackedEnum && ! is_string($domain = $domain->value)) {
-            throw new InvalidArgumentException('Enum must be string backed.');
+        if ($domain instanceof BackedEnum) {
+            $domain = $domain->value;
+
+            if (! is_string($domain)) {
+                throw new InvalidArgumentException('Enum must be string backed.');
+            }
         }
 
         $this->ensureNoBindingField($domain);
@@ -1025,6 +1037,7 @@ class Route
      */
     public function getDomain(): ?string
     {
+        // @phpstan-ignore return.type (the domain action is a string)
         return isset($this->action['domain'])
             ? str_replace(['http://', 'https://'], '', $this->action['domain'])
             : null;
@@ -1184,6 +1197,7 @@ class Route
      */
     protected function addGroupNamespaceToStringUses(string $action): string
     {
+        // @phpstan-ignore method.nonObject (the router gives a route its router when it is created)
         $groupStack = last($this->router->getGroupStack());
 
         if (isset($groupStack['namespace']) && ! str_starts_with($action, '\\')) {
@@ -1254,6 +1268,7 @@ class Route
      */
     public function gatherMiddleware(): array
     {
+        // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
         if ($this->controllerRevision !== null && $this->controllerRevision !== $this->container->resolutionRevision()) {
             $this->forgetControllerAndMiddleware();
         }
@@ -1335,8 +1350,7 @@ class Route
             return [];
         }
 
-        $controllerClass = $this->getControllerClass();
-        $controllerMethod = $this->getControllerMethod();
+        [$controllerClass, $controllerMethod] = $this->parseControllerCallback();
         $attributes = $this->instanceMiddlewareAttributes ?? $this->attributeProvidedControllerMiddleware($controllerClass, $controllerMethod);
 
         if (is_a($controllerClass, HasMiddleware::class, true)) {
@@ -1403,10 +1417,7 @@ class Route
             return [];
         }
 
-        [$controllerClass, $controllerMethod] = [
-            $this->getControllerClass(),
-            $this->getControllerMethod(),
-        ];
+        [$controllerClass, $controllerMethod] = $this->parseControllerCallback();
 
         return $this->attributeProvidedControllerMiddlewareExclusions($controllerClass, $controllerMethod);
     }
@@ -1430,6 +1441,7 @@ class Route
     private function controllerMiddlewareAttributes(string $class, string $method, string $attribute): array
     {
         try {
+            // @phpstan-ignore argument.type (reflection checks the controller name)
             $current = new ReflectionClass($class);
         } catch (ReflectionException) {
             return [];
@@ -1482,6 +1494,7 @@ class Route
      */
     public function excludedMiddleware(): array
     {
+        // @phpstan-ignore return.type (excluded middleware are names)
         return array_merge(
             (array) ($this->action['excluded_middleware'] ?? []),
             $this->excludedControllerMiddleware(),
@@ -1597,8 +1610,11 @@ class Route
             return $this->controllerDispatcher;
         }
 
+        // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
         return $this->controllerDispatcher = $this->container->bound(ControllerDispatcherContract::class)
+            // @phpstan-ignore method.nonObject (the router gives a route its container before it is dispatched)
             ? $this->container->make(ControllerDispatcherContract::class)
+            // @phpstan-ignore argument.type (the router gives a route its container before it is dispatched)
             : new ControllerDispatcher($this->container);
     }
 
@@ -1625,7 +1641,7 @@ class Route
     public function toSymfonyRoute(): SymfonyRoute
     {
         return new SymfonyRoute(
-            preg_replace('/\{(\w+?)\?\}/', '{$1}', $this->uri()),
+            preg_replace('/\{(\w+?)\?\}/', '{$1}', $this->uri()) ?? throw new RuntimeException(preg_last_error_msg()),
             $this->getOptionalParameterNames(),
             $this->wheres,
             ['utf8' => true],

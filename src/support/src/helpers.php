@@ -349,7 +349,7 @@ if (! function_exists('preg_replace_array')) {
 
         return preg_replace_callback($pattern, static function () use ($replacements, &$index): string {
             return (string) ($replacements[$index++] ?? '');
-        }, $subject);
+        }, $subject) ?? throw new RuntimeException(preg_last_error_msg());
     }
 }
 
@@ -547,6 +547,7 @@ if (! function_exists('trait_uses_recursive')) {
             $traits += trait_uses_recursive($trait);
         }
 
+        // @phpstan-ignore return.type (each key of class_uses() is the same trait name as its value)
         return $traits;
     }
 }

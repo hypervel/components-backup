@@ -161,6 +161,7 @@ class WorkCommand extends Command
         $options->coroutineContext[self::LATEST_STARTED_AT_CONTEXT_KEY] = null;
 
         return $this->worker
+            // @phpstan-ignore argument.type (a name option without a value fails on the parameter type)
             ->setName($this->option('name'))
             ->setCache($this->cache->store())
             ->{$this->option('once') ? 'runNextJob' : 'daemon'}(
@@ -282,7 +283,7 @@ class WorkCommand extends Command
                 'queue' => $queue,
                 'status' => $status,
                 'timestamp' => $this->now()->format('Y-m-d\TH:i:s.uP'),
-            ]), OutputInterface::OUTPUT_RAW);
+            ], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
 
             return;
         }
@@ -317,7 +318,7 @@ class WorkCommand extends Command
                 'jobs_processed' => $event->jobsProcessed,
                 'memory' => is_null($event->memoryUsage) ? null : round($event->memoryUsage, 1),
                 'timestamp' => $this->now()->format('Y-m-d\TH:i:s.uP'),
-            ]));
+            ], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
 
             return;
         }

@@ -9,6 +9,7 @@ use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\View\Factory;
 use Hypervel\Filesystem\Filesystem;
+use Hypervel\Support\Arr;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
 use Hypervel\View\AnonymousComponent;
@@ -16,6 +17,7 @@ use Hypervel\View\DynamicComponent;
 use Hypervel\View\ViewFinderInterface;
 use InvalidArgumentException;
 use ReflectionClass;
+use RuntimeException;
 
 use function array_map;
 use function array_merge;
@@ -26,6 +28,7 @@ use function in_array;
 use function is_array;
 use function is_null;
 use function is_numeric;
+use function preg_last_error_msg;
 use function preg_match_all;
 use function preg_replace;
 use function preg_replace_callback;
@@ -148,7 +151,7 @@ class ComponentTagCompiler
             $attributes = $this->getAttributesFromAttributeString($matches['attributes']);
 
             return $this->componentString($matches[1], $attributes);
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -237,7 +240,7 @@ class ComponentTagCompiler
             $attributes = $this->getAttributesFromAttributeString($matches['attributes']);
 
             return $this->componentString($matches[1], $attributes) . "\n@endComponentClass##END-COMPONENT-CLASS##";
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -512,9 +515,12 @@ class ComponentTagCompiler
             ? (new Collection($constructor->getParameters()))->map(fn ($parameter) => $parameter->getName())->all()
             : [];
 
-        return (new Collection($attributes))
-            ->partition(fn ($value, $key) => in_array(Str::camel($key), $parameterNames))
-            ->all();
+        [$data, $extra] = Arr::partition(
+            $attributes,
+            fn ($value, $key) => in_array(Str::camel($key), $parameterNames),
+        );
+
+        return [new Collection($data), new Collection($extra)];
     }
 
     /**
@@ -522,7 +528,7 @@ class ComponentTagCompiler
      */
     protected function compileClosingTags(string $value): string
     {
-        return preg_replace('/<\/\s*x[-\:][\w\-\:\.]*\s*>/', ' @endComponentClass##END-COMPONENT-CLASS##', $value);
+        return preg_replace('/<\/\s*x[-\:][\w\-\:\.]*\s*>/', ' @endComponentClass##END-COMPONENT-CLASS##', $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -600,9 +606,9 @@ class ComponentTagCompiler
             }
 
             return " @slot({$name}, null, [" . $this->attributesToString($attributes) . ']) ';
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
 
-        return preg_replace('/<\/\s*x[\-\:]slot[^>]*>/', ' @endslot', $value);
+        return preg_replace('/<\/\s*x[\-\:]slot[^>]*>/', ' @endslot', $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -675,7 +681,7 @@ class ComponentTagCompiler
 
         return preg_replace_callback($pattern, function (array $matches) {
             return " :{$matches[1]}=\"\${$matches[1]}\"";
-        }, $value);
+        }, $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -688,7 +694,7 @@ class ComponentTagCompiler
             \{\{\s*(\$attributes(?:[^}]+?(?<!\s))?)\s*\}\} # exact match of attributes variable being echoed
         /x';
 
-        return preg_replace($pattern, ' :attributes="$1"', $attributeString);
+        return preg_replace($pattern, ' :attributes="$1"', $attributeString) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -708,7 +714,7 @@ class ComponentTagCompiler
                 return $match[0];
             },
             $attributeString
-        );
+        ) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -728,7 +734,7 @@ class ComponentTagCompiler
                 return $match[0];
             },
             $attributeString
-        );
+        ) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -743,7 +749,7 @@ class ComponentTagCompiler
             =             # only match attributes that have a value
         /xm';
 
-        return preg_replace($pattern, ' bind:$1=', $attributeString);
+        return preg_replace($pattern, ' bind:$1=', $attributeString) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**

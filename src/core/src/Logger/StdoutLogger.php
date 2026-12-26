@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Psr\Log\InvalidArgumentException as PsrInvalidArgumentException;
 use Psr\Log\LoggerTrait;
 use Psr\Log\LogLevel;
+use RuntimeException;
 use Stringable;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\ConsoleOutput;
@@ -21,9 +22,11 @@ use Throwable;
 
 use function array_key_exists;
 use function array_map;
+use function bin2hex;
 use function date;
 use function get_debug_type;
 use function get_resource_type;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_bool;
@@ -33,9 +36,12 @@ use function is_object;
 use function is_resource;
 use function is_string;
 use function json_encode;
+use function preg_last_error_msg;
+use function preg_replace_callback;
 use function sprintf;
 use function str_contains;
 use function str_ends_with;
+use function str_split;
 use function strtoupper;
 use function strtr;
 
@@ -54,6 +60,11 @@ class StdoutLogger implements StdoutLoggerInterface
         | JSON_PRESERVE_ZERO_FRACTION
         | JSON_INVALID_UTF8_SUBSTITUTE
         | JSON_PARTIAL_OUTPUT_ON_ERROR;
+
+    /**
+     * C0 controls other than tab and newline, DEL, and the UTF-8 encoded C1 controls.
+     */
+    private const string TERMINAL_CONTROL_PATTERN = '/[\x00-\x08\x0B-\x1F\x7F]|\xC2[\x80-\x9F]/';
 
     private const array STANDARD_LEVELS = [
         LogLevel::EMERGENCY => true,
@@ -297,10 +308,17 @@ class StdoutLogger implements StdoutLoggerInterface
     }
 
     /**
-     * Escape dynamic text that Symfony Console would otherwise interpret as markup.
+     * Escape dynamic text that the terminal or Symfony Console would otherwise interpret.
      */
     protected function escapeLineValue(string $value): string
     {
+        // Logged data can carry terminal control sequences that rewrite what an operator sees.
+        $value = preg_replace_callback(
+            self::TERMINAL_CONTROL_PATTERN,
+            static fn (array $matches): string => '\x' . implode('\x', str_split(strtoupper(bin2hex($matches[0])), 2)),
+            $value,
+        ) ?? throw new RuntimeException(preg_last_error_msg());
+
         if (! str_contains($value, '<') && ! str_contains($value, '>') && ! str_ends_with($value, '\\')) {
             return $value;
         }

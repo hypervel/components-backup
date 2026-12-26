@@ -329,19 +329,16 @@ class SchemaGraph
             $types = $this->schemas->impliedTypes($composition->branches);
         }
 
-        $forbidsValue = $use->inline
-            ? fn (array $sources): bool => $this->compositions->forbidsValue($sources, inline: true)
-            : $this->compositions->forbidsValue(...);
         $object = $concrete && ($types === null || in_array('object', $types, true))
             ? $this->objects->normalize(
                 $composition->branches,
                 fn (array $sources): bool => $this->schemas->isExcluded($sources, $use->direction),
                 additionalRequired: $composition->presenceRequired(),
-                forbidsValue: $forbidsValue,
+                forbidsValue: fn (array $sources): bool => $this->compositions->forbidsValue($sources, $use->inline),
             )
             : null;
         $array = $concrete && ($types === null || in_array('array', $types, true))
-            ? $this->arrays->normalize($composition->branches, $forbidsValue)
+            ? $this->arrays->normalize($composition->branches, fn (array $sources): bool => $this->compositions->forbidsValue($sources, $use->inline))
             : null;
 
         return new SchemaNode($composition, null, $object, $array, $discriminators, $alternatives, $types, $enum);
@@ -363,30 +360,33 @@ class SchemaGraph
 
         foreach ($group->members as $candidate) {
             $types = $this->compositions->rootTypes($candidate);
-            $resolved = null;
 
             if ($types === null || in_array('null', $types, true)) {
                 $resolved = $this->compositions->resolve(new SchemaUse($candidate, $composition->use->direction));
                 $types = $this->resolveEnum($resolved)->types ?? $resolved->types;
-            }
 
-            if ($types === null) {
-                return $composition;
-            }
-
-            if ($types === ['null']) {
-                if ($resolved->mapped !== [] || $resolved->groups !== []
-                    || array_any($resolved->branches, static fn (Schema $schema): bool => $schema->structuralKeywords !== [])) {
+                if ($types === null) {
                     return $composition;
                 }
 
-                ++$nulls;
-            } elseif ($member === null) {
-                $member = $candidate;
-                $memberTypes = $types;
-            } else {
+                if ($types === ['null']) {
+                    if ($resolved->mapped !== [] || $resolved->groups !== []
+                        || array_any($resolved->branches, static fn (Schema $schema): bool => $schema->structuralKeywords !== [])) {
+                        return $composition;
+                    }
+
+                    ++$nulls;
+
+                    continue;
+                }
+            }
+
+            if ($member !== null) {
                 return $composition;
             }
+
+            $member = $candidate;
+            $memberTypes = $types;
         }
 
         if ($nulls === 0 || $member === null) {

@@ -96,11 +96,12 @@ class BearerTokenValidator implements AuthorizationValidatorInterface
         }
 
         $credentials = BearerRequestFactory::credentials($request->getHeaderLine('authorization'));
-        $jwt = $credentials['token'] ?? '';
 
-        if ($jwt === '') {
+        if ($credentials === null || $credentials['token'] === '') {
             throw OAuthServerException::accessDenied('Missing access token');
         }
+
+        $jwt = $credentials['token'];
 
         $claims = $this->validateToken($jwt)->claims();
         $confirmation = $claims->get('cnf');
@@ -138,6 +139,7 @@ class BearerTokenValidator implements AuthorizationValidatorInterface
     {
         try {
             // Attempt to parse the JWT
+            // @phpstan-ignore argument.type (League's contracts and stored records give plain strings where a non-empty one is required)
             $token = $this->jwtConfiguration->parser()->parse($jwt);
         } catch (Exception $exception) {
             throw OAuthServerException::accessDenied($exception->getMessage(), null, $exception);

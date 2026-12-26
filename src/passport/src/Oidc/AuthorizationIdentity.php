@@ -7,7 +7,9 @@ namespace Hypervel\Passport\Oidc;
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Passport\Client;
 use Hypervel\Passport\Oidc\Contracts\OidcAuthenticatable;
+use Hypervel\Passport\Oidc\Exceptions\IdentityUnavailableException;
 use Hypervel\Passport\ServerFactory;
+use Hypervel\Passport\Token;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use LogicException;
 
@@ -29,6 +31,8 @@ class AuthorizationIdentity
      *
      * @param array{aud?: null|string, nonce: null|string, max_age: null|int, acr_values: list<string>, login_hint: null|string, hint_sub: null|string, claims: array<string, array<string, array<string, mixed>>>} $request
      * @return array<string, mixed>
+     *
+     * @phpstan-assert !null $provider
      */
     public function capture(Authenticatable $user, ?string $provider, string $guard, Client $client, array $request): array
     {
@@ -71,6 +75,19 @@ class AuthorizationIdentity
             'nonce' => $request['nonce'],
             'claims' => $request['claims'],
         ];
+    }
+
+    /**
+     * Read the identity recorded on an OpenID access token.
+     *
+     * @return array<string, mixed>
+     * @phpstan-assert !null $token
+     */
+    public static function fromToken(?Token $token): array
+    {
+        $identity = $token?->oidc;
+
+        return $identity ?? throw new IdentityUnavailableException('The access token has no OpenID identity.');
     }
 
     /**

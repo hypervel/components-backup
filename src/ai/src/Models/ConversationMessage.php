@@ -20,6 +20,7 @@ use Override;
 use function array_column;
 use function array_filter;
 use function array_map;
+use function array_merge;
 use function array_values;
 
 #[UseColumns(ConversationMessageColumns::class)]
@@ -39,7 +40,7 @@ class ConversationMessage extends Model
     #[Appended]
     protected function toolCalls(): Attribute
     {
-        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps, 'tool_calls')));
+        return Attribute::get(fn (): array => array_merge(...array_column($this->steps, 'tool_calls')));
     }
 
     /**
@@ -50,7 +51,7 @@ class ConversationMessage extends Model
     #[Appended]
     protected function providerToolCalls(): Attribute
     {
-        return Attribute::get(fn (): array => Arr::collapse(array_column($this->steps, 'provider_tool_calls')));
+        return Attribute::get(fn (): array => array_merge(...array_column($this->steps, 'provider_tool_calls')));
     }
 
     /**

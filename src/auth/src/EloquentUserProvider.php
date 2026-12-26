@@ -12,7 +12,6 @@ use Hypervel\Contracts\Auth\Authenticatable as UserContract;
 use Hypervel\Contracts\Auth\UserProvider;
 use Hypervel\Contracts\Cache\Repository as CacheRepository;
 use Hypervel\Contracts\Hashing\Hasher as HasherContract;
-use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
@@ -26,10 +25,9 @@ use function array_all;
 use function array_filter;
 use function array_values;
 use function hash_equals;
-use function is_array;
+use function is_iterable;
 use function is_null;
 use function is_string;
-use function ltrim;
 use function serialize;
 use function str_contains;
 
@@ -149,17 +147,17 @@ class EloquentUserProvider implements UserProvider
      */
     public function retrieveById(mixed $identifier): ?UserContract
     {
-        if (! $this->cache) {
+        if (! ($cache = $this->cache)) {
             return $this->fetchUserById($identifier);
         }
 
         return $this->cacheCoordinator->fill(
-            $this->cache,
+            $cache,
             fn (): Model => $this->createModel(),
             $this->buildCacheKey($identifier),
             $this->cacheTtl,
             fn () => $this->fetchUserByIdForCache($identifier),
-            writeCache: fn (): CacheRepository => $this->resolveWriteCache(),
+            writeCache: fn (): CacheRepository => $this->resolveWriteCache($cache),
         );
     }
 
@@ -258,7 +256,7 @@ class EloquentUserProvider implements UserProvider
         $query = $this->newModelQuery();
 
         foreach ($credentials as $key => $value) {
-            if (is_array($value) || $value instanceof Arrayable) {
+            if (is_iterable($value)) {
                 $query->whereIn($key, $value);
             } elseif ($value instanceof Closure) {
                 $value($query);
@@ -532,15 +530,15 @@ class EloquentUserProvider implements UserProvider
      * repository's config and event dispatcher wiring (CachePut events
      * etc. fire correctly on tagged writes).
      */
-    protected function resolveWriteCache(): CacheRepository
+    protected function resolveWriteCache(CacheRepository $cache): CacheRepository
     {
         $effectiveTags = $this->effectiveCacheTags();
 
         if ($effectiveTags === []) {
-            return $this->cache;
+            return $cache;
         }
 
-        return $this->cache->tags($effectiveTags);
+        return $cache->tags($effectiveTags);
     }
 
     /**
@@ -557,7 +555,9 @@ class EloquentUserProvider implements UserProvider
      */
     protected function effectiveCacheTags(): array
     {
-        if ($this->cacheTags === null || $this->cacheTags === []) {
+        $tags = $this->cacheTags;
+
+        if ($tags === null || $tags === []) {
             return [];
         }
 
@@ -565,7 +565,7 @@ class EloquentUserProvider implements UserProvider
             ? (static::$cacheTagsResolver)()
             : [];
 
-        return [...$this->cacheTags, ...$dynamic];
+        return [...$tags, ...$dynamic];
     }
 
     /**
@@ -678,9 +678,7 @@ class EloquentUserProvider implements UserProvider
      */
     public function createModel(): Model
     {
-        $class = '\\' . ltrim($this->model, '\\');
-
-        return new $class;
+        return new ($this->model);
     }
 
     /**

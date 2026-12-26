@@ -384,11 +384,33 @@ try {
 }
 ```
 
+If your code needs to continue even when the exception handler fails, you may replace the cancellation check and `report` call above with `Hypervel\Support\FailureReporter::reportUnlessCanceled($exception)`. It rethrows cancellation, including cancellation raised while reporting. If reporting fails for any other reason, it writes both exceptions to PHP's error log.
+
 `Coroutine::causedByCancellation` also recognizes cancellation when a `finally` block throws another exception while unwinding it. Rethrowing preserves any cleanup error for the caller to report. A cancellation wrapped in `Hypervel\Coroutine\Exceptions\ForeignCancellationException` came from another coroutine, such as the owner of a shared operation this code was waiting for. If the chain reaches that exception before it reaches a cancellation, `causedByCancellation` returns `false`, so you can handle it as an ordinary failure. `ChildCancellationException` extends it for independently canceled children.
 
 When work is shared, store its result or failure before waking waiting coroutines, and retain failures that later callers need to read. When passing cancellation to another coroutine, wrap it in `ForeignCancellationException`, or `ChildCancellationException` for an independently canceled child. Rethrow the original only in the canceled coroutine. Canceled work must not appear to have succeeded with an empty result.
 
 Libraries may wrap cancellation in a more specific exception, such as Flysystem's `UnableToReadFile`. Check for cancellation before translating these exceptions, so callers do not treat canceled work as an ordinary application failure.
+
+Some libraries retry or replace every `Exception` thrown by a callback you give them, such as an HTTP handler. A canceled request would then be sent again, or its cancellation would be lost. In that callback, you may rethrow the cancellation as a `Hypervel\Coroutine\Exceptions\CancellationError`. A library that catches `Exception` does not catch an `Error`, so the failure reaches your code with the cancellation still in its chain:
+
+```php
+use Hypervel\Coroutine\Coroutine;
+use Hypervel\Coroutine\Exceptions\CancellationError;
+use Throwable;
+
+$handler = function ($request, array $options = []) use ($send) {
+    try {
+        return $send($request, $options);
+    } catch (Throwable $exception) {
+        throw Coroutine::causedByCancellation($exception)
+            ? new CancellationError($exception)
+            : $exception;
+    }
+};
+```
+
+Hypervel does this for the Google Cloud Storage client it builds for the `gcs` filesystem driver.
 
 A direct `CanceledException` catch only matches cancellation thrown directly. Check the whole `try` block: if it also runs callbacks, listeners, or `DB::releaseIdleConnections()`, use `causedByCancellation` to recognize cancellation carried by another exception.
 

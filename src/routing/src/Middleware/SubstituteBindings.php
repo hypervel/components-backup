@@ -34,6 +34,7 @@ class SubstituteBindings
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // @phpstan-ignore argument.type (route middleware runs for a matched route)
         $this->router->substituteImplicitBindings($request->route());
 
         return $next($request);

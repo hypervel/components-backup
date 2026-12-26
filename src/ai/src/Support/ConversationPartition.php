@@ -41,6 +41,7 @@ readonly class ConversationPartition
             $manager->ensureConversationWriteAllowed($writeTarget);
         }
 
+        // @phpstan-ignore argument.type (a partition column is set together with its resolver)
         return new self($column, $value);
     }
 

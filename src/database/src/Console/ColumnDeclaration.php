@@ -198,6 +198,7 @@ class ColumnDeclaration
      *
      * @param null|string $type bool, decimal, float, int or string; any other type holds no default
      * @param string $literal the default's text, as the schema builder reports it in default_literal
+     * @param non-negative-int $scale
      */
     public static function phpDefault(?string $type, string $literal, int $scale = 0): ?string
     {
@@ -236,10 +237,15 @@ class ColumnDeclaration
      * Get the scale a table column's full type states, or null when it states none.
      *
      * SQLite and a PostgreSQL numeric with no precision state none.
+     *
+     * @return null|non-negative-int
      */
     public static function decimalScale(string $type): ?int
     {
-        return preg_match('/\(\d+,\s*(\d+)\)/', $type, $matches) === 1 ? (int) $matches[1] : null;
+        /** @var null|non-negative-int $scale */
+        $scale = preg_match('/\(\d+,\s*(\d+)\)/', $type, $matches) === 1 ? (int) $matches[1] : null;
+
+        return $scale;
     }
 
     /**

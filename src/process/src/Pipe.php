@@ -25,12 +25,18 @@ class Pipe
     protected array $pendingProcesses = [];
 
     /**
+     * The callback that resolves the pending processes.
+     */
+    protected Closure $callback;
+
+    /**
      * Create a new series of piped processes.
      */
     public function __construct(
         protected Factory $factory,
-        protected Closure $callback
+        callable $callback
     ) {
+        $this->callback = $callback(...);
     }
 
     /**
@@ -56,6 +62,7 @@ class Pipe
             throw new InvalidArgumentException('Process pipe must contain at least one pending process.');
         }
 
+        // @phpstan-ignore return.type (a pipe with at least one process returns its last result)
         return (new Collection($this->pendingProcesses))
             ->reduce(function ($previousProcessResult, $pendingProcess, $key) use ($output) {
                 if (! $pendingProcess instanceof PendingProcess) {

@@ -12,6 +12,7 @@ use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
 use InvalidArgumentException;
+use SensitiveParameter;
 use UnitEnum;
 
 use function base64_decode;
@@ -82,7 +83,7 @@ class PasswordBrokerManager implements FactoryContract
         // aggregate service of sorts providing a convenient interface for resets.
         return new PasswordBroker(
             $this->createTokenRepository($config),
-            $this->app->make('auth')->createUserProvider($config['provider']),
+            $this->app->make('auth')->createUserProvider($config['provider']) ?? throw new InvalidArgumentException("Authentication user provider [{$config['provider']}] is not defined."),
             $name,
             $this->app->bound('events') ? $this->app->make('events') : null,
             timeboxDuration: $this->app->make('config')->integer('auth.timebox_duration'),
@@ -245,7 +246,7 @@ class PasswordBrokerManager implements FactoryContract
      *
      * @param array<array-key, mixed> $parameters
      */
-    public function __call(string $method, array $parameters): mixed
+    public function __call(string $method, #[SensitiveParameter] array $parameters): mixed
     {
         return $this->broker()->{$method}(...$parameters);
     }

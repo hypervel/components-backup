@@ -32,6 +32,7 @@ class AuthenticationContext
     public function recordAuthentication(string $guard, ?int $time = null, ?string $acr = null, array $amr = []): void
     {
         $this->session->put($this->sessionKey($guard), [
+            // @phpstan-ignore argument.type (called after the guard authenticated a user)
             ...$this->identity($this->auth->guard($guard)->user(), $this->auth->getUserProviderName($guard)),
             'auth_time' => $time ?? Date::now()->unix(),
             'acr' => $acr,
@@ -54,7 +55,11 @@ class AuthenticationContext
             return null;
         }
 
-        return array_intersect_key($evidence, array_flip(['auth_time', 'acr', 'amr']));
+        return [
+            'auth_time' => $evidence['auth_time'],
+            'acr' => $evidence['acr'],
+            'amr' => $evidence['amr'],
+        ];
     }
 
     /**

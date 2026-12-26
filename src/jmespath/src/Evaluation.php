@@ -237,6 +237,7 @@ class Evaluation
             $arguments[$index] = $this->ensureSignature($function, $index + 1, $parameter, $argument);
         }
 
+        // @phpstan-ignore callable.nonCallable (an extension function has a callback)
         return $this->withCallDepth(fn () => ($function->callback)(...$arguments));
     }
 
@@ -459,6 +460,7 @@ class Evaluation
     {
         $keys = [];
 
+        // @phpstan-ignore foreach.nonIterable (PHP iterates the public properties of stdClass)
         foreach ($this->ensureObject('keys', 1, $object) as $key => $value) {
             $this->charge(1);
             $keys[] = (string) $key;
@@ -476,6 +478,7 @@ class Evaluation
     {
         $values = [];
 
+        // @phpstan-ignore foreach.nonIterable (PHP iterates the public properties of stdClass)
         foreach ($this->ensureObject('values', 1, $value) as $element) {
             $this->charge(1);
             $values[] = $element;
@@ -636,6 +639,7 @@ class Evaluation
         foreach ($objects as $index => $object) {
             $position = $index + 1;
 
+            // @phpstan-ignore foreach.nonIterable (PHP iterates the public properties of stdClass)
             foreach ($this->ensureObject('merge', $position, $object) as $key => $value) {
                 $this->charge(1);
                 $key = (string) $key;
@@ -904,6 +908,7 @@ class Evaluation
         // This loop visits every value of a result, so it computes and spends
         // units inline rather than through method calls; each value is charged
         // before the next is read, and a container before it is entered.
+        // @phpstan-ignore foreach.nonIterable (PHP iterates the public properties of stdClass)
         foreach ($value as $key => $element) {
             if (is_string($key)) {
                 $this->charge($this->byteUnits(self::ENCODED_BYTE_GROWTH * strlen($key)));

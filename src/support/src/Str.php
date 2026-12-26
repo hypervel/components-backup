@@ -295,6 +295,7 @@ class Str
      */
     public static function ascii(string|int|float|bool|BaseStringable|null $value, string $language = 'en'): string
     {
+        // @phpstan-ignore argument.type (@TODO: Remove once portable-ascii accepts locale strings in the to_ascii() PHPDoc.)
         return ASCII::to_ascii((string) $value, $language, replace_single_chars_only: false);
     }
 
@@ -531,12 +532,12 @@ class Str
     public static function deduplicate(string $string, array|string $characters = ' '): string
     {
         if (is_string($characters)) {
-            return preg_replace('/' . preg_quote($characters, '/') . '+/u', $characters, $string);
+            return preg_replace('/' . preg_quote($characters, '/') . '+/u', $characters, $string) ?? throw new RuntimeException(preg_last_error_msg());
         }
 
         return array_reduce(
             $characters,
-            fn ($carry, $character) => preg_replace('/' . preg_quote($character, '/') . '+/u', $character, $carry),
+            fn ($carry, $character) => preg_replace('/' . preg_quote($character, '/') . '+/u', $character, $carry) ?? throw new RuntimeException(preg_last_error_msg()),
             $string
         );
     }
@@ -857,7 +858,7 @@ class Str
             return rtrim(mb_strimwidth($value, 0, $limit, '', 'UTF-8')) . $end;
         }
 
-        $value = trim(preg_replace('/[\n\r]+/', ' ', strip_tags($value)));
+        $value = trim(preg_replace('/[\n\r]+/', ' ', strip_tags($value)) ?? throw new RuntimeException(preg_last_error_msg()));
 
         $trimmed = rtrim(mb_strimwidth($value, 0, $limit, '', 'UTF-8'));
 
@@ -1029,7 +1030,7 @@ class Str
      */
     public static function numbers(string|array $value): string|array
     {
-        return preg_replace('/\D/', '', $value);
+        return preg_replace('/\D/', '', $value) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -1074,6 +1075,7 @@ class Str
             return [$callback, $default];
         }
 
+        // @phpstan-ignore return.type (splitting at a known delimiter with a limit of two gives two strings)
         return static::contains($callback, '@') ? explode('@', $callback, 2) : [$callback, $default];
     }
 
@@ -1184,6 +1186,7 @@ class Str
 
                 $bytesSize = (int) ceil($size / 3) * 3;
 
+                // @phpstan-ignore argument.type (the loop only requests bytes while characters remain)
                 $bytes = random_bytes($bytesSize);
 
                 $string .= substr(str_replace(['/', '+', '='], '', base64_encode($bytes)), 0, $size);
@@ -1379,7 +1382,7 @@ class Str
             // ASCII terms retain native case folding even alongside Unicode terms.
             $subject = static::isAscii($term)
                 ? str_ireplace($term, $replacement, $subject)
-                : preg_replace_callback('/' . preg_quote($term, '/') . '/iu', fn (): string => $replacement, $subject);
+                : preg_replace_callback('/' . preg_quote($term, '/') . '/iu', fn (): string => $replacement, $subject) ?? throw new RuntimeException(preg_last_error_msg());
         }
 
         return $subject;
@@ -1552,7 +1555,7 @@ class Str
      * Split a Unicode string into words.
      *
      * @param PREG_SPLIT_DELIM_CAPTURE|PREG_SPLIT_NO_EMPTY $flags
-     * @return list<string>
+     * @return ($flags is PREG_SPLIT_NO_EMPTY ? list<string> : non-empty-list<string>)
      */
     private static function splitWords(string $value, string $pattern = '/\s+/u', int $flags = PREG_SPLIT_NO_EMPTY): array
     {
@@ -1670,7 +1673,7 @@ class Str
         // Convert all dashes/underscores into separator
         $flip = $separator === '-' ? '_' : '-';
 
-        $title = preg_replace('![' . preg_quote($flip) . ']+!u', $separator, $title);
+        $title = preg_replace('![' . preg_quote($flip) . ']+!u', $separator, $title) ?? throw new RuntimeException(preg_last_error_msg());
 
         // Replace dictionary words
         foreach ($dictionary as $key => $value) {
@@ -1680,10 +1683,10 @@ class Str
         $title = str_replace(array_keys($dictionary), array_values($dictionary), $title);
 
         // Remove all characters that are not the separator, letters, numbers, or whitespace
-        $title = preg_replace('![^' . preg_quote($separator) . '\pL\pN\s]+!u', '', static::lower($title));
+        $title = preg_replace('![^' . preg_quote($separator) . '\pL\pN\s]+!u', '', static::lower($title)) ?? throw new RuntimeException(preg_last_error_msg());
 
         // Replace all separator characters and whitespace by a single separator
-        $title = preg_replace('![' . preg_quote($separator) . '\s]+!u', $separator, $title);
+        $title = preg_replace('![' . preg_quote($separator) . '\s]+!u', $separator, $title) ?? throw new RuntimeException(preg_last_error_msg());
 
         return trim($title, $separator);
     }
@@ -1694,9 +1697,9 @@ class Str
     public static function snake(string $value, string $delimiter = '_'): string
     {
         if (! ctype_lower($value)) {
-            $value = preg_replace('/\s+/u', '', ucwords($value));
+            $value = preg_replace('/\s+/u', '', ucwords($value)) ?? throw new RuntimeException(preg_last_error_msg());
 
-            $value = static::lower(preg_replace('/(.)(?=[A-Z])/u', '$1' . $delimiter, $value));
+            $value = static::lower(preg_replace('/(.)(?=[A-Z])/u', '$1' . $delimiter, $value) ?? throw new RuntimeException(preg_last_error_msg()));
         }
 
         return $value;
@@ -1770,7 +1773,7 @@ class Str
      */
     public static function squish(string $value): string
     {
-        return preg_replace('~(\s|\x{3164}|\x{1160})+~u', ' ', static::trim($value));
+        return preg_replace('~(\s|\x{3164}|\x{1160})+~u', ' ', static::trim($value)) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -2018,7 +2021,7 @@ class Str
 
         return preg_replace_callback($pattern, function ($matches) {
             return $matches[1] . mb_strtoupper($matches[2]);
-        }, $string);
+        }, $string) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**
@@ -2038,6 +2041,7 @@ class Str
      */
     public static function wordCount(string $string, ?string $characters = null): int
     {
+        // @phpstan-ignore return.type (format zero returns a nonnegative word count)
         return str_word_count($string, 0, $characters);
     }
 
@@ -2081,7 +2085,7 @@ class Str
     public static function uuid(): Uuid
     {
         return static::$uuidFactory
-            ? static::factoryUuid()
+            ? static::factoryUuid(static::$uuidFactory)
             : Uuid::v4();
     }
 
@@ -2091,7 +2095,7 @@ class Str
     public static function uuid7(?DateTimeInterface $time = null): Uuid
     {
         if (static::$uuidFactory) {
-            return static::factoryUuid();
+            return static::factoryUuid(static::$uuidFactory);
         }
 
         if ($time === null) {
@@ -2107,16 +2111,18 @@ class Str
     public static function orderedUuid(): Uuid
     {
         return static::$uuidFactory
-            ? static::factoryUuid()
+            ? static::factoryUuid(static::$uuidFactory)
             : Uuid::v7();
     }
 
     /**
      * Resolve a UUID from the custom factory, coercing strings to Uuid instances.
+     *
+     * @param Closure(): (string|Uuid) $factory
      */
-    protected static function factoryUuid(): Uuid
+    protected static function factoryUuid(Closure $factory): Uuid
     {
-        $uuid = call_user_func(static::$uuidFactory);
+        $uuid = $factory();
 
         return $uuid instanceof Uuid ? $uuid : Uuid::fromString((string) $uuid);
     }

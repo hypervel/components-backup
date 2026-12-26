@@ -49,6 +49,7 @@ class ArtifactGenerator
 
         foreach ($classes->all() as $schema) {
             $data[] = $schema->kind === ArtifactKind::Data ? $generator->generate($schema)
+                // @phpstan-ignore argument.type (a class of the enum kind has an enum shape)
                 : $enums->generate($schema->className, $schema->path, $schema->node->enum, $schema->primary, $schema->documentation->description, $schema->documentation->deprecated);
         }
 
@@ -100,10 +101,12 @@ class ArtifactGenerator
         $connector = (new ConnectorGenerator($context))->generate(array_map(static fn (string $class): GeneratedType => $resourceArtifacts[$class], $roots));
         $authentication = (new AuthenticationGenerator($context))->generate();
         $source = $model->sources[$definition->primarySource]->entry->node;
+        // @phpstan-ignore argument.type (the helper names are recorded from literal calls in the renderers), argument.type (the helper names are recorded from literal calls in the renderers)
         $parameters = (new ParameterGenerator($definition->bracketedArrays))->generate($definition->package->namespace, $source, ...$forms->parameterHelpers(), ...$requests->parameterHelpers());
         $registry = new ArtifactRegistry;
 
         foreach ([
+            // @phpstan-ignore argument.type (the helper names are recorded from literal calls in the renderers), argument.type (the helper names are recorded from literal calls in the renderers), argument.type (the helper names are recorded from literal calls in the renderers)
             ...(new WireGenerator)->generate($definition->package->namespace, $source, ...$generator->helpers(), ...$forms->helpers(), ...$requests->helpers()),
             ...($parameters === null ? [] : [$parameters]),
             ...$data,
@@ -114,6 +117,7 @@ class ArtifactGenerator
             ...array_values($resourceArtifacts),
             $connector,
         ] as $artifact) {
+            // @phpstan-ignore argument.type (only a backed enum has a class, and the enum generator returns an artifact for one)
             $registry->add($artifact);
         }
 

@@ -284,6 +284,7 @@ class MorphTo extends BelongsTo
     {
         $class = Model::getActualClassNameForMorph($type);
 
+        // @phpstan-ignore return.type (the morph map resolves the related model at runtime)
         return tap(new $class, function ($instance) {
             if (in_array($instance->getConnectionName(), [null, ''], true)) {
                 $instance->setConnection($this->getConnection()->getWritableName());
@@ -358,6 +359,20 @@ class MorphTo extends BelongsTo
         $this->parent->setAttribute($this->morphType, null);
 
         return $this->parent->setRelation($this->relationName, null);
+    }
+
+    #[Override]
+    public function is(?Model $model): bool
+    {
+        if (! $this->eagerLoadingPlaceholder) {
+            return parent::is($model);
+        }
+
+        if ($model !== null) {
+            $this->parent->ensureMorphTypeIsLoaded($this->morphType, $this->foreignKey);
+        }
+
+        return false;
     }
 
     #[Override]
@@ -489,7 +504,9 @@ class MorphTo extends BelongsTo
             'parameters' => [true, $callback],
         ];
 
-        return $this->when(true, $callback);
+        $callback($this->query);
+
+        return $this;
     }
 
     /**
@@ -506,7 +523,9 @@ class MorphTo extends BelongsTo
             'parameters' => [true, $callback],
         ];
 
-        return $this->when(true, $callback);
+        $callback($this->query);
+
+        return $this;
     }
 
     /**
@@ -523,7 +542,9 @@ class MorphTo extends BelongsTo
             'parameters' => [true, $callback],
         ];
 
-        return $this->when(true, $callback);
+        $callback($this->query);
+
+        return $this;
     }
 
     /**

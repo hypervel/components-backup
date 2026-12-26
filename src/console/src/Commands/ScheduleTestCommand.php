@@ -8,6 +8,7 @@ use Hypervel\Console\Command;
 use Hypervel\Console\Scheduling\CallbackEvent;
 use Hypervel\Console\Scheduling\Event;
 use Hypervel\Console\Scheduling\Schedule;
+use RuntimeException;
 
 use function array_filter;
 use function array_keys;
@@ -17,6 +18,7 @@ use function array_unique;
 use function count;
 use function Hypervel\Prompts\select;
 use function key;
+use function preg_last_error_msg;
 use function preg_match;
 use function preg_replace;
 use function sprintf;
@@ -61,7 +63,7 @@ class ScheduleTestCommand extends Command
 
         if (! empty($name = $this->option('name'))) {
             $matches = array_filter($commandNames, function (string $commandName) use ($name): bool {
-                return trim(preg_replace('/^php artisan /', '', $commandName)) === $name;
+                return trim(preg_replace('/^php artisan /', '', $commandName) ?? throw new RuntimeException(preg_last_error_msg())) === $name;
             });
 
             if (count($matches) !== 1) {
@@ -81,6 +83,7 @@ class ScheduleTestCommand extends Command
 
         $command = $event instanceof CallbackEvent
             ? $summary
+            // @phpstan-ignore argument.type (only callback events have no command)
             : Event::normalizeCommand($event->command);
 
         if (! $event instanceof CallbackEvent && ! $event->isSystem) {
@@ -119,8 +122,10 @@ class ScheduleTestCommand extends Command
 
             preg_match('/\[(\d+)\]/', $selectedCommand, $choice);
 
+            // @phpstan-ignore offsetAccess.notFound (the selected value is one of the offered names)
             return (int) $choice[1];
         }
+        // @phpstan-ignore return.type (the selected value is one of the offered names)
         return array_search(
             select('Which command would you like to run?', $commandNames),
             $commandNames

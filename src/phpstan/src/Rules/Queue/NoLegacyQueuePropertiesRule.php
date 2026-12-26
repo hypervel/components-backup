@@ -258,8 +258,11 @@ class NoLegacyQueuePropertiesRule implements Rule
     {
         [, $parameter] = self::ATTRIBUTES[$property];
 
+        if ($parameter === null) {
+            return [];
+        }
+
         return match ($property) {
-            'failOnTimeout', 'countCrashesAsExceptions', 'deleteWhenMissingModels' => [],
             'backoff' => ['backoff' => [$value]],
             'debounceFor' => ['debounceFor' => $value, 'maxWait' => $this->helper->nearestAttribute($levels, DebounceFor::class)[0]['maxWait'] ?? null],
             default => [$parameter => $value],
@@ -276,11 +279,15 @@ class NoLegacyQueuePropertiesRule implements Rule
      */
     private function place(array $levels, ?ClassReflection $trait, string $attributeClass, array $arguments): array
     {
+        $level = $levels[0];
+
         if ($trait === null) {
-            $levels[0]['own'][$attributeClass] = $arguments;
+            $level['own'][$attributeClass] = $arguments;
         } else {
-            $levels[0]['traits'][$trait->getName()][$attributeClass] = $arguments;
+            $level['traits'][$trait->getName()][$attributeClass] = $arguments;
         }
+
+        $levels[0] = $level;
 
         return $levels;
     }

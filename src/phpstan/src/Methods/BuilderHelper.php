@@ -188,28 +188,25 @@ class BuilderHelper
     private function determineEloquentBuilder(ClassReflection $modelReflection): string|Type
     {
         $method = $modelReflection->getNativeMethod('newEloquentBuilder');
-        [$builderClassName, $attributedClass] = $this->findUseEloquentBuilder($modelReflection);
-
-        // The model rejects a class that is not an Eloquent builder when it boots, which ModelDeclarationRule
-        // reports. Such a model is typed with the base builder.
-        $builderReflection = $builderClassName !== null
-            && $this->reflectionProvider->hasClass($builderClassName)
-            && $this->reflectionProvider->getClass($builderClassName)->is(EloquentBuilder::class)
-                ? $this->reflectionProvider->getClass($builderClassName)
-                : null;
+        $attribute = $this->findUseEloquentBuilder($modelReflection);
 
         if ($method->getDeclaringClass()->getName() === Model::class) {
-            return $builderReflection?->getName() ?? EloquentBuilder::class;
+            return $attribute === null ? EloquentBuilder::class : $attribute[0]->getName();
         }
 
         $declaredType = $method->getVariants()[0]->getReturnType();
+
+        if ($attribute === null) {
+            return $declaredType;
+        }
+
+        [$builderReflection, $attributedClass] = $attribute;
         $declaredClassNames = $declaredType->getObjectClassNames();
 
         // The override decides on its own, so its declared return is kept. One that reads the attribute, as Nested
         // Set's HasNode does, builds the class it names: a class at or below the override that names a subclass of
         // the declared builder gets that subclass. An override below the attribute replaced it.
-        return $builderReflection !== null
-            && $attributedClass->is($method->getDeclaringClass()->getName())
+        return $attributedClass->is($method->getDeclaringClass()->getName())
             && count($declaredClassNames) === 1
             && $builderReflection->getName() !== $declaredClassNames[0]
             && $builderReflection->is($declaredClassNames[0])
@@ -247,10 +244,9 @@ class BuilderHelper
      *
      * It instantiates the attribute, so the argument may also be named.
      *
-     * @return array{?string, ?ClassReflection} the builder class name, and the class that carries the attribute or
-     *                                          uses the trait that does
+     * @return null|array{ClassReflection, ClassReflection} the builder and the class that declares or imports the attribute
      */
-    private function findUseEloquentBuilder(ClassReflection $modelReflection): array
+    private function findUseEloquentBuilder(ClassReflection $modelReflection): ?array
     {
         foreach ([$modelReflection, ...$modelReflection->getParents()] as $classReflection) {
             foreach (ReflectionHelper::classAndTraits($classReflection) as $sourceReflection) {
@@ -262,14 +258,20 @@ class BuilderHelper
 
                 $arguments = $attributes[0]->getArgumentsExpressions();
 
-                return [
-                    $this->attributeClassNames->resolve($arguments[0] ?? $arguments['builderClass'] ?? null, $sourceReflection, $modelReflection),
-                    $classReflection,
-                ];
+                $name = $this->attributeClassNames->resolve($arguments[0] ?? $arguments['builderClass'] ?? null, $sourceReflection, $modelReflection);
+
+                // ModelDeclarationRule reports an invalid builder. Don't fall through to a parent's attribute.
+                if ($name === null || ! $this->reflectionProvider->hasClass($name)) {
+                    return null;
+                }
+
+                $builder = $this->reflectionProvider->getClass($name);
+
+                return $builder->is(EloquentBuilder::class) ? [$builder, $classReflection] : null;
             }
         }
 
-        return [null, null];
+        return null;
     }
 
     /**
@@ -284,6 +286,18 @@ class BuilderHelper
         if ($modelReflection === null) {
             return null;
         }
+
+        return $this->builderForModel($modelReflection, $modelType, $modelQuery);
+    }
+
+    /**
+     * Return the builder type the given model class creates, with the given model type bound to it.
+     *
+     * @param bool $modelQuery whether to return newModelQuery()'s builder instead of newQuery()'s
+     */
+    public function builderForModel(ClassReflection $modelReflection, Type $modelType, bool $modelQuery = false): Type
+    {
+        $modelClassName = $modelReflection->getName();
 
         $builder = $modelQuery
             ? ($this->modelQueryBuilders[$modelClassName] ??= $this->determineModelQueryBuilder($modelReflection))

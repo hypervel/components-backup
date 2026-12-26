@@ -163,6 +163,7 @@ class FakeTextGateway implements StepTextGateway
         $response = $this->nextResponse(
             $provider,
             $model,
+            // @phpstan-ignore argument.type (a user message is created with content)
             $prompt,
             $attachments,
             $schema
@@ -280,7 +281,7 @@ class FakeTextGateway implements StepTextGateway
             ),
             is_array($response) => new StructuredTextResponse(
                 $response,
-                json_encode($response),
+                json_encode($response, JSON_THROW_ON_ERROR),
                 new TextUsage,
                 new Meta($provider->name(), $model)
             ),

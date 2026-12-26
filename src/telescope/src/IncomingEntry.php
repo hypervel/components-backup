@@ -44,9 +44,9 @@ class IncomingEntry
     /**
      * The entry's content.
      *
-     * @var array<array-key, mixed>|string
+     * @var array<array-key, mixed>
      */
-    public array|string $content = [];
+    public array $content = [];
 
     /**
      * The entry's tags.
@@ -243,6 +243,8 @@ class IncomingEntry
 
     /**
      * Determine if the incoming entry is an exception.
+     *
+     * @phpstan-assert-if-true IncomingExceptionEntry $this
      */
     public function isException(): bool
     {

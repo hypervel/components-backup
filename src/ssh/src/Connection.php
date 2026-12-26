@@ -50,7 +50,6 @@ use InvalidArgumentException;
 use SensitiveParameter;
 use Throwable;
 
-use function array_pad;
 use function array_reverse;
 use function bin2hex;
 use function ceil;
@@ -457,7 +456,9 @@ class Connection
         $parts = ['install', '-m', CommandString::escapeArgument(sprintf('%04o', $mode))];
 
         if ($owner !== null) {
-            [$ownerUser, $ownerGroup] = array_pad(explode(':', $owner, 2), 2, null);
+            $ownerParts = explode(':', $owner, 2);
+            $ownerUser = $ownerParts[0];
+            $ownerGroup = $ownerParts[1] ?? null;
 
             if ($ownerUser === '') {
                 throw new InvalidArgumentException('The SSH upload owner must include a user name.');
@@ -1022,6 +1023,8 @@ class Connection
 
     /**
      * Call a Swoole-provided ssh2_* function dynamically.
+     *
+     * @param callable-string $function
      */
     protected function callSsh2(string $function, mixed ...$parameters): mixed
     {

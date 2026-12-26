@@ -167,7 +167,7 @@ trait ResolvesJsonApiElements
             return $resourceId;
         }
 
-        if (! ($this->resource instanceof Model || method_exists($this->resource, 'getKey'))) {
+        if (! $this->resource instanceof Model && (! is_object($this->resource) || ! method_exists($this->resource, 'getKey'))) {
             throw ResourceIdentificationException::attemptingToDetermineIdFor($this);
         }
 
@@ -433,6 +433,8 @@ trait ResolvesJsonApiElements
 
     /**
      * Create a resource for the related model.
+     *
+     * @param null|class-string<JsonApiResource> $resourceClass
      */
     protected function makeRelatedResource(Model $relatedModel, ?string $resourceClass): JsonApiResource
     {
@@ -516,6 +518,7 @@ trait ResolvesJsonApiElements
         $relatedModels->groupBy(fn ($relatedModel) => serialize([$relatedModel::class, $relatedModel->getConnectionName()]))->each(function ($relatedModels) use ($request, $resourceClass, $requestedRelationships) {
             // Existing resources may need constructor arguments unavailable to this optional preload.
             // Skip reconstruction failures; actual rendering validates resources and rescue preserves cancellation.
+            // @phpstan-ignore method.nonObject (a group has at least one model)
             $relatedResource = rescue(fn () => $relatedModels->first()->toResource($resourceClass), report: false);
 
             if (! $relatedResource instanceof JsonApiResource || ! $relatedResource->usesRequestQueryString) {
@@ -628,6 +631,7 @@ trait ResolvesJsonApiElements
             }
 
             if (isset($requested[$name])) {
+                // @phpstan-ignore argument.type (the resolver checks that a named resource class exists)
                 $relationships[$name] = new RelationResolver((string) $name, $value);
             } elseif (is_string($value)) {
                 // A missing resource class is a configuration error even when the client omits the relationship.
@@ -728,6 +732,7 @@ trait ResolvesJsonApiElements
             $this->resolveResourceType($request) => true,
         ];
 
+        // @phpstan-ignore argument.type (the relationships were collected above)
         while ($index < count($this->loadedRelationshipsMap)) {
             [$resourceInstance, $type, $id, $pivotAccessor, $origin] = $this->loadedRelationshipsMap[$index];
 

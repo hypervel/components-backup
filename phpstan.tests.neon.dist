@@ -16,5 +16,3 @@ parameters:
             - tests/PHPStan/*/data/*
             - tests/PHPStan/Fixtures
             - tests/PHPStan/application
-    # Inline ignores in shared test files may belong to the other configurations.
-    reportUnmatchedIgnoredErrors: false

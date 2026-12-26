@@ -9,10 +9,10 @@ use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Query\JoinClause;
 use Hypervel\Support\Arr;
-use Hypervel\Support\Collection;
 use InvalidArgumentException;
 use LogicException;
 
+use function array_fill_keys;
 use function array_key_exists;
 use function array_key_last;
 use function array_merge;
@@ -91,16 +91,17 @@ trait CanBeOneOfMany
             $this->guessRelationship()
         );
 
-        $keyName = $this->query->getModel()->getKeyName();
+        $model = $this->query->getModel();
 
         // Rows that tie on the given columns are told apart by their key.
-        if ($keyName === null) {
+        if (! $model->hasPrimaryKey()) {
             throw new LogicException(sprintf(
                 'ofMany() needs the key of [%s] to pick one row when several tie, and the model has none.',
-                $this->query->getModel()::class,
+                $model::class,
             ));
         }
 
+        $keyName = $model->getKeyName();
         $columns = is_string($column) ? [
             $column => $aggregate,
             $keyName => $aggregate,
@@ -170,9 +171,7 @@ trait CanBeOneOfMany
      */
     public function latestOfMany(string|array $column, ?string $relation = null): static
     {
-        return $this->ofMany(Collection::wrap($column)->mapWithKeys(function ($column) {
-            return [$column => 'MAX'];
-        })->all(), 'MAX', $relation);
+        return $this->ofMany(array_fill_keys(Arr::wrap($column), 'MAX'), 'MAX', $relation);
     }
 
     /**
@@ -183,9 +182,7 @@ trait CanBeOneOfMany
      */
     public function oldestOfMany(string|array $column, ?string $relation = null): static
     {
-        return $this->ofMany(Collection::wrap($column)->mapWithKeys(function ($column) {
-            return [$column => 'MIN'];
-        })->all(), 'MIN', $relation);
+        return $this->ofMany(array_fill_keys(Arr::wrap($column), 'MIN'), 'MIN', $relation);
     }
 
     /**
@@ -283,9 +280,7 @@ trait CanBeOneOfMany
      */
     protected function getRelationQuery(): Builder
     {
-        return $this->isOneOfMany()
-            ? $this->oneOfManySubQuery
-            : $this->query;
+        return $this->oneOfManySubQuery ?? $this->query;
     }
 
     /**

@@ -60,7 +60,7 @@ class TokenIssuance implements NonCopyableContext, Transient
     /** @var null|list<string> */
     public ?array $approvedScopes = null;
 
-    /** @var null|list<string> */
+    /** @var null|array<string> */
     public ?array $refreshTokenScopes = null;
 
     /** @var null|list<string> */
@@ -104,7 +104,7 @@ class TokenIssuance implements NonCopyableContext, Transient
      * Run a fresh issuance and restore any enclosing operation afterwards.
      *
      * @template TResult
-     * @param Closure(): TResult $callback
+     * @param Closure(self): TResult $callback
      * @param array<string, mixed> $attributes
      * @return TResult
      */
@@ -121,7 +121,7 @@ class TokenIssuance implements NonCopyableContext, Transient
             CoroutineContext::set(self::CONTEXT_KEY, $issuance);
 
             try {
-                $result = $callback();
+                $result = $callback($issuance);
                 $issuance->commit();
 
                 return $result;
@@ -265,7 +265,7 @@ class TokenIssuance implements NonCopyableContext, Transient
             if ($grant instanceof RefreshToken) {
                 self::revokeRefreshTokenFamily($grant->family_id);
             } elseif ($grant instanceof AuthCode) {
-                $record = $grant->newQuery()->useWritePdo()->find($grant->getKey());
+                $record = $grant->newQuery()->useWritePdo()->whereKey($grant->getKey())->first();
 
                 if ($record !== null) {
                     self::revokeAuthCodeTokens($record);
@@ -292,14 +292,20 @@ class TokenIssuance implements NonCopyableContext, Transient
      */
     protected function commit(): void
     {
+        $connection = $this->connection;
+
+        if ($connection === null) {
+            return;
+        }
+
         try {
-            $this->connection?->commit();
+            $connection->commit();
         } catch (Throwable $exception) {
             if (Coroutine::causedByCancellation($exception)) {
                 throw $exception;
             }
 
-            if ($this->connection->transactionLevel() !== $this->transactionLevel) {
+            if ($connection->transactionLevel() !== $this->transactionLevel) {
                 throw $exception;
             }
 
@@ -369,17 +375,21 @@ class TokenIssuance implements NonCopyableContext, Transient
      */
     public static function revokeAuthCodeTokens(AuthCode $code): void
     {
-        if ($code->access_token_id === null) {
+        $accessTokenId = $code->access_token_id;
+
+        if ($accessTokenId === null) {
             return;
         }
 
-        $code->getConnection()->transaction(static function () use ($code): void {
-            if ($code->family_id !== null) {
-                self::revokeRefreshTokenFamily($code->family_id);
+        $familyId = $code->family_id;
+
+        $code->getConnection()->transaction(static function () use ($accessTokenId, $familyId): void {
+            if ($familyId !== null) {
+                self::revokeRefreshTokenFamily($familyId);
             }
 
             // Access-token-only grants have no family, and cleanup may remove an older refresh link.
-            self::revokeAccessTokens(Passport::token()->newQuery()->whereKey($code->access_token_id));
+            self::revokeAccessTokens(Passport::token()->newQuery()->whereKey($accessTokenId));
         });
     }
 

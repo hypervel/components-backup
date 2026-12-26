@@ -35,19 +35,18 @@ use function array_values;
 use function current;
 use function in_array;
 use function is_array;
-use function is_callable;
 use function method_exists;
 use function sprintf;
 use function usort;
 
 class Server implements ServerInterface
 {
-    protected ?SwooleServer $server = null;
+    protected SwooleServer $server;
 
     /** @var array<string, string> */
     protected array $onRequestCallbacks = [];
 
-    /** @var array<string, null|Closure> */
+    /** @var array<string, Closure> */
     protected array $primaryResponseCallbacks = [];
 
     public function __construct(protected Container $container, protected LoggerInterface $logger, protected Dispatcher $eventDispatcher)
@@ -111,13 +110,14 @@ class Server implements ServerInterface
             $sockType = $server->getSockType();
             $callbacks = $server->getCallbacks();
 
-            if (! $this->server instanceof SwooleServer) {
+            if (! isset($this->server)) {
                 $this->server = $this->makeServer($type, $host, $port, $config->getMode(), $sockType);
                 $callbacks = array_replace($this->defaultCallbacks(), $config->getCallbacks(), $callbacks);
                 if ($this->server->set(array_replace($config->getSettings(), $server->getSettings())) === false) {
                     throw new ServerException("Failed to configure server [{$name}].");
                 }
                 $this->registerSwooleEvents($this->server, $callbacks, $name);
+                // @phpstan-ignore argument.type (a created server has its primary port)
                 ServerManager::add($name, [$type, current($this->server->ports)]);
 
                 // Trigger BeforeMainServerStart event, this event only triggers once before main server start.
@@ -208,7 +208,7 @@ class Server implements ServerInterface
     /**
      * Register Swoole event callbacks on the server or port.
      *
-     * @param array<string, null|array{string, string}|Closure> $events
+     * @param array<string, array{string, string}|Closure> $events
      */
     protected function registerSwooleEvents(SwoolePort|SwooleServer $server, array $events, string $serverName): void
     {
@@ -226,10 +226,6 @@ class Server implements ServerInterface
             && ($mainServer->mode === SWOOLE_BASE
                 || ($mainServer->mode === SWOOLE_PROCESS && in_array((int) ($settings['dispatch_mode'] ?? 2), [2, 4, 8], true)));
 
-        if ($cancelResponses) {
-            $events[Event::ON_CLOSE] ??= null;
-        }
-
         foreach ($events as $event => $callback) {
             if (! Event::isSwooleEvent($event)) {
                 continue;
@@ -244,17 +240,19 @@ class Server implements ServerInterface
                 $class = $this->container->make($className);
                 if (method_exists($class, 'setServerName')) {
                     // Override the server name.
+                    // @phpstan-ignore method.nonObject (the container built the configured class)
                     $class->setServerName($serverName);
                 }
                 if ($class instanceof BootstrapsForServer) {
                     $class->bootstrapForServer($serverName);
                 }
-                $callback = [$class, $method];
+                // @phpstan-ignore argument.type (a configured class and method pair is called on that instance)
+                $callback = Closure::fromCallable([$class, $method]);
             }
 
             if ($server instanceof SwooleServer
                 && in_array($event, [Event::ON_REQUEST, Event::ON_HANDSHAKE, Event::ON_CLOSE], true)) {
-                $this->primaryResponseCallbacks[$event] = $callback === null ? null : Closure::fromCallable($callback);
+                $this->primaryResponseCallbacks[$event] = $callback;
             }
 
             if ($cancelResponses && $event === Event::ON_CLOSE) {
@@ -262,31 +260,33 @@ class Server implements ServerInterface
                     try {
                         ResponseCancellation::cancel($connection);
                     } finally {
-                        if ($callback !== null) {
-                            $callback($server, $connection, $reactor);
-                        }
+                        $callback($server, $connection, $reactor);
                     }
                 };
             }
 
-            if (
-                ($event === Event::ON_REQUEST || $event === Event::ON_HANDSHAKE)
-                && is_callable($callback)
-            ) {
+            if ($event === Event::ON_REQUEST || $event === Event::ON_HANDSHAKE) {
                 $callback = $this->guardResponseCallback($callback, (bool) $server->ssl);
             }
 
             // Failures while receiving another worker's output must not kill a healthy
             // serving worker. Task, startup, and teardown callbacks remain fail-fast.
-            if (
-                ($event === Event::ON_PIPE_MESSAGE || $event === Event::ON_FINISH)
-                && is_callable($callback)
-            ) {
+            if ($event === Event::ON_PIPE_MESSAGE || $event === Event::ON_FINISH) {
                 $callback = $this->guardWorkerDeliveryCallback($callback);
             }
 
             if ($server->on($event, $callback) === false) {
                 throw new ServerException("Failed to register event [{$event}] on server [{$serverName}].");
+            }
+        }
+
+        if ($cancelResponses && ! isset($events[Event::ON_CLOSE])) {
+            $registered = $server->on(Event::ON_CLOSE, static function (SwooleServer $server, int $connection): void {
+                ResponseCancellation::cancel($connection);
+            });
+
+            if ($registered === false) {
+                throw new ServerException('Failed to register event [' . Event::ON_CLOSE . "] on server [{$serverName}].");
             }
         }
     }
@@ -312,6 +312,8 @@ class Server implements ServerInterface
 
                 try {
                     if ($response->isWritable()) {
+                        // Swoole answers 200 by default, which would report this failure as a success.
+                        $response->status(500);
                         $response->end();
                     }
                 } catch (Throwable) {

@@ -20,6 +20,7 @@ use RuntimeException;
 use SensitiveParameter;
 use Throwable;
 
+use function array_keys;
 use function base64_encode;
 use function bin2hex;
 use function Hypervel\Support\defer;
@@ -48,10 +49,11 @@ class ProcessDriver implements Driver
     {
         $command = Application::formatCommandString('invoke-serialized-closure');
 
+        $wrapped = Arr::wrap($tasks);
         $envelopeKeys = [];
 
-        $results = $this->processFactory->pool(function (Pool $pool) use ($tasks, $command, $timeout, &$envelopeKeys) {
-            foreach (Arr::wrap($tasks) as $key => $task) {
+        $results = $this->processFactory->pool(function (Pool $pool) use ($wrapped, $command, $timeout, &$envelopeKeys) {
+            foreach ($wrapped as $key => $task) {
                 $envelopeKeys[$key] = bin2hex(random_bytes(32));
 
                 $process = $pool->as((string) $key)->path(base_path())->env([
@@ -68,13 +70,22 @@ class ProcessDriver implements Driver
             }
         })->start()->wait();
 
-        return $results->collect()->mapWithKeys(function ($result, $key) use ($envelopeKeys) {
+        $decoded = [];
+
+        foreach (array_keys($wrapped) as $key) {
+            $result = $results[$key];
+
+            // @phpstan-ignore method.nonObject (the pool returns a result for every process it started)
             if ($result->failed()) {
+                // @phpstan-ignore method.nonObject (the pool returns a result for every process it started), method.nonObject (the pool returns a result for every process it started)
                 throw new Exception('Concurrent process failed with exit code [' . $result->exitCode() . ']. Message: ' . $result->errorOutput());
             }
 
-            return [$key => SerializedClosureResult::decode($this->parseEnvelope($result->output(), $envelopeKeys[$key]))];
-        })->all();
+            // @phpstan-ignore method.nonObject (the pool returns a result for every process it started)
+            $decoded[$key] = SerializedClosureResult::decode($this->parseEnvelope($result->output(), $envelopeKeys[$key]));
+        }
+
+        return $decoded;
     }
 
     /**

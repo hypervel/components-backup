@@ -128,6 +128,7 @@ class Blueprint
     public function __construct(Connection $connection, string $table, ?Closure $callback = null)
     {
         $this->connection = $connection;
+        // @phpstan-ignore assign.propertyType (the connection's schema builder sets the grammar first)
         $this->grammar = $connection->getSchemaGrammar();
         $this->table = $table;
 
@@ -807,6 +808,7 @@ class Blueprint
             $this->indexCommand('foreign', $columns, $name)->getAttributes()
         );
 
+        // @phpstan-ignore assign.propertyType (this replaces the index command just appended)
         $this->commands[count($this->commands) - 1] = $command;
 
         return $command;
@@ -1716,6 +1718,7 @@ class Blueprint
         // convention of the table name, followed by the columns, followed by an
         // index type, such as primary or index, which makes the index unique.
         $index = $index === null || $index === ''
+            // @phpstan-ignore argument.type (expression indexes require an explicit name)
             ? $this->createIndexName($type, $columns)
             : $index;
 
@@ -1786,6 +1789,7 @@ class Blueprint
      */
     protected function newColumnDefinition(array $attributes): ColumnDefinition
     {
+        // @phpstan-ignore return.type (subclasses specializing the column type override this factory)
         return new ColumnDefinition($attributes);
     }
 
@@ -1926,6 +1930,8 @@ class Blueprint
 
     /**
      * Determine if the blueprint has state.
+     *
+     * @phpstan-assert-if-true !null $this->state
      */
     private function hasState(): bool
     {
@@ -1935,8 +1941,9 @@ class Blueprint
     /**
      * Get the state of the blueprint.
      */
-    public function getState(): ?BlueprintState
+    public function getState(): BlueprintState
     {
+        // @phpstan-ignore return.type (the SQLite grammar reads the state only for an alter command, which is created with it)
         return $this->state;
     }
 

@@ -9,6 +9,7 @@ use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Encryption\DecryptException;
 use Hypervel\Contracts\Encryption\StringEncrypter;
 use Hypervel\Database\Eloquent\Builder;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Passport\Contracts\OAuthenticatable;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\Date;
@@ -94,8 +95,10 @@ class ClientRepository
         $key = Passport::client()->registrationIdFor(static::RESOLVED_NAMESPACE, $id);
         $resolver = Passport::$clientResolver;
         $cache = app(PassportCache::class);
+        // @phpstan-ignore argument.type (called only for an identifier the resolver handles)
         $client = $cache->rememberResolverDecision($key, $resolver, function () use ($resolver, $id, $cache, $key): ?Client {
             $stored = $cache->findRegistration($key);
+            // @phpstan-ignore callable.nonCallable (called only for an identifier the resolver handles)
             $client = $resolver($id, $stored);
             if ($client === null || (! $client->exists && $stored !== null)) {
                 return null;
@@ -285,11 +288,12 @@ class ClientRepository
 
         if ($attributes !== []) {
             $client = Passport::client();
-            $columns = $client::columnMap()->kinds;
+            /** @var ColumnMap $columns */
+            $columns = $client::columnMap();
             $fixed = $this->publicClientAttributes('', $name, $redirectUris, false);
 
             foreach ($attributes as $attribute => $value) {
-                if (! isset($columns[$attribute])) {
+                if (! isset($columns->kinds[$attribute])) {
                     throw new InvalidArgumentException(sprintf('The stateless client attribute [%s] is not a column of [%s].', $attribute, $client::class));
                 }
 
@@ -343,7 +347,9 @@ class ClientRepository
         }
 
         // An identifier may carry attributes for columns only some applications' client models declare.
-        $attributes = Arr::only($payload['attributes'], array_keys($client::columnMap()->kinds));
+        /** @var ColumnMap $columns */
+        $columns = $client::columnMap();
+        $attributes = Arr::only($payload['attributes'], array_keys($columns->kinds));
 
         return $this->preparePublicClient($client, $key, $payload['name'], $payload['redirect_uris'], false, $attributes);
     }

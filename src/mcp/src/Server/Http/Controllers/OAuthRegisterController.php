@@ -8,6 +8,7 @@ use Closure;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Container\BindingResolutionException;
 use Hypervel\Coroutine\Coroutine;
+use Hypervel\Database\Eloquent\Columns\ColumnMap;
 use Hypervel\Events\Dispatcher;
 use Hypervel\Events\NullDispatcher;
 use Hypervel\Http\JsonResponse;
@@ -259,6 +260,7 @@ class OAuthRegisterController
      */
     protected function hasDefaultClientScopes(Client $client): bool
     {
+        /** @var ColumnMap $columns */
         $columns = $client::columnMap();
 
         return array_key_exists('scopes', $columns->defaults) || in_array('scopes', $columns->databaseDefaults, true);
@@ -347,7 +349,10 @@ class OAuthRegisterController
      */
     protected function supportedMetadataColumns(Client $client): array
     {
-        return array_values(array_intersect(['logo_uri', 'client_uri'], array_keys($client::columnMap()->kinds)));
+        /** @var ColumnMap $columns */
+        $columns = $client::columnMap();
+
+        return array_values(array_intersect(['logo_uri', 'client_uri'], array_keys($columns->kinds)));
     }
 
     /**

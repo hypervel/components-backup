@@ -57,6 +57,11 @@ class AsCollection implements Castable
                     && ! (is_a($this->arguments[0], Collection::class, true) && (new ReflectionClass($this->arguments[0]))->isInstantiable())) {
                     throw new InvalidArgumentException('The provided class must extend [' . Collection::class . '] and be instantiable.');
                 }
+
+                // Unlike upstream, the map is parsed here: Eloquent reuses the cast, so get() must not write to it.
+                if (is_string($this->arguments[1]) && $this->arguments[1] !== '') {
+                    $this->arguments[1] = Str::parseCallback($this->arguments[1]);
+                }
             }
 
             /**
@@ -72,6 +77,7 @@ class AsCollection implements Castable
 
                 $data = Json::decode($attributes[$key]);
 
+                /** @var class-string<Collection<array-key, mixed>> $collectionClass */
                 $collectionClass = empty($this->arguments[0]) ? Collection::class : $this->arguments[0];
 
                 if (! is_array($data)) {
@@ -82,10 +88,6 @@ class AsCollection implements Castable
 
                 if (! isset($this->arguments[1]) || ! $this->arguments[1]) {
                     return $instance;
-                }
-
-                if (is_string($this->arguments[1])) {
-                    $this->arguments[1] = Str::parseCallback($this->arguments[1]);
                 }
 
                 if (is_callable($this->arguments[1])) {
@@ -137,7 +139,7 @@ class AsCollection implements Castable
                     return true;
                 }
 
-                $map = is_string($this->arguments[1]) ? Str::parseCallback($this->arguments[1]) : $this->arguments[1];
+                $map = $this->arguments[1];
 
                 // A callable map's results cannot be checked, so the next read applies it instead.
                 return ! is_callable($map) && $value->every(fn ($item) => $item instanceof $map[0]);
@@ -167,6 +169,7 @@ class AsCollection implements Castable
             $map = $map[0] . '@' . $map[1];
         }
 
+        // @phpstan-ignore argument.type (callable pairs have been encoded and null gives an empty field)
         return static::class . ':' . implode(',', [$class, $map]);
     }
 

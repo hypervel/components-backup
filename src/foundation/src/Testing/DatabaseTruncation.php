@@ -12,10 +12,11 @@ use Hypervel\Database\PdoConnection;
 use Hypervel\Database\SQLiteDatabase;
 use Hypervel\Foundation\Testing\Concerns\InteractsWithParallelDatabase;
 use Hypervel\Foundation\Testing\Traits\CanConfigureMigrationCommands;
-use Hypervel\Support\Arr;
 use Hypervel\Support\Collection;
 use LogicException;
 
+use function array_column;
+use function array_filter;
 use function array_intersect;
 use function array_merge;
 use function in_array;
@@ -242,28 +243,27 @@ trait DatabaseTruncation
     /**
      * Truncate the database tables for the given database connection.
      */
-    protected function truncateTablesForConnection(Connection $connection, ?string $name): void
+    protected function truncateTablesForConnection(Connection $connection, string $name): void
     {
         $dispatcher = $connection->getEventDispatcher();
 
         $connection->unsetEventDispatcher();
 
         try {
-            $tables = (new Collection($this->getAllTablesForConnection($connection, $name)))
-                ->when(
-                    $this->tablesToTruncate($connection, $name),
-                    function (Collection $tables, array $tablesToTruncate) {
-                        return $tables->filter(fn (array $table) => $this->tableExistsIn($table, $tablesToTruncate));
-                    },
-                    function (Collection $tables) use ($connection, $name) {
-                        $exceptTables = $this->exceptTables($connection, $name);
+            $tables = $this->getAllTablesForConnection($connection, $name);
 
-                        return (new Collection($connection->getSchemaBuilder()->withoutCoveredPartitions($tables->all(), $exceptTables)))
-                            ->reject(fn (array $table) => $this->tableExistsIn($table, $exceptTables));
-                    }
-                )
-                ->pluck('schema_qualified_name')
-                ->all();
+            if ($tablesToTruncate = $this->tablesToTruncate($connection, $name)) {
+                $tables = array_filter($tables, fn (array $table) => $this->tableExistsIn($table, $tablesToTruncate));
+            } else {
+                $exceptTables = $this->exceptTables($connection, $name);
+
+                $tables = array_filter(
+                    $connection->getSchemaBuilder()->withoutCoveredPartitions($tables, $exceptTables),
+                    fn (array $table) => ! $this->tableExistsIn($table, $exceptTables),
+                );
+            }
+
+            $tables = array_column($tables, 'schema_qualified_name');
 
             $connection->withoutTablePrefix(
                 fn ($connection) => $connection->getSchemaBuilder()->truncateTables($tables)
@@ -280,7 +280,7 @@ trait DatabaseTruncation
      *
      * @return list<TruncationTable>
      */
-    protected function getAllTablesForConnection(ConnectionInterface $connection, ?string $name): array
+    protected function getAllTablesForConnection(ConnectionInterface $connection, string $name): array
     {
         if (isset(static::$allTables[$name])) {
             return static::$allTables[$name];
@@ -290,7 +290,7 @@ trait DatabaseTruncation
         $schemas = $schema->getCurrentSchemaListing();
 
         // An empty PostgreSQL search path selects no schemas, but getTables([]) would select them all.
-        return static::$allTables[$name] = $schemas === [] ? [] : Arr::from($schema->getTables($schemas));
+        return static::$allTables[$name] = $schemas === [] ? [] : $schema->getTables($schemas);
     }
 
     /**
@@ -323,7 +323,7 @@ trait DatabaseTruncation
      *
      * @return null|array<int, string>
      */
-    protected function tablesToTruncate(ConnectionInterface $connection, ?string $connectionName): ?array
+    protected function tablesToTruncate(ConnectionInterface $connection, string $connectionName): ?array
     {
         return property_exists($this, 'tablesToTruncate') && is_array($this->tablesToTruncate)
             ? $this->tablesToTruncate[$connectionName] ?? $this->tablesToTruncate
@@ -335,11 +335,12 @@ trait DatabaseTruncation
      *
      * @return list<string>
      */
-    protected function exceptTables(ConnectionInterface $connection, ?string $connectionName): array
+    protected function exceptTables(ConnectionInterface $connection, string $connectionName): array
     {
         $migrationsTable = $connection->getTablePrefix()
             . $this->app->make('config')->string('database.migrations.table');
 
+        // @phpstan-ignore return.type (the test's exceptTables property lists table names)
         return property_exists($this, 'exceptTables') && is_array($this->exceptTables)
             ? array_merge(
                 $this->exceptTables[$connectionName] ?? $this->exceptTables,

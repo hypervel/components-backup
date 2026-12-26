@@ -112,7 +112,7 @@ class Builder implements BuilderContract
      *
      * @var TModel
      */
-    protected ?Model $model = null;
+    protected Model $model;
 
     /**
      * The attributes that should be added to new models created by this builder.
@@ -379,12 +379,12 @@ class Builder implements BuilderContract
         }
 
         // A key stored as bytes is found by its bytes, whether the caller holds them or the key's text.
-        if (isset($this->model::columnMap()?->binary[$this->model->getKeyName()])) {
+        if (($kind = $this->model::columnMap()?->binary[$this->model->getKeyName()] ?? null) !== null) {
             if (is_iterable($id)) {
                 $ids = [];
 
                 foreach ($this->normalizeFindIds($id) as $value) {
-                    if (($binding = $this->model->binaryKeyBinding($value)) !== null) {
+                    if (($binding = Model::binaryKeyBinding($value, $kind)) !== null) {
                         $ids[] = $binding;
                     }
                 }
@@ -394,7 +394,7 @@ class Builder implements BuilderContract
                 return $this;
             }
 
-            if (($binding = $this->model->binaryKeyBinding($id)) === null) {
+            if (($binding = Model::binaryKeyBinding($id, $kind)) === null) {
                 $this->query->whereIn($key, [], $boolean, $not);
 
                 return $this;
@@ -525,6 +525,7 @@ class Builder implements BuilderContract
             func_num_args() === 2
         );
 
+        // @phpstan-ignore argument.type (the argument count determines the callback's builder before forwarding)
         return $this->where($column, $operator, $value, 'or');
     }
 
@@ -546,6 +547,7 @@ class Builder implements BuilderContract
             return $this;
         }
 
+        // @phpstan-ignore argument.type (the argument count determines the callback's builder before forwarding)
         return $this->where($column, $operator, $value, $boolean . ' not');
     }
 
@@ -561,6 +563,7 @@ class Builder implements BuilderContract
             [$value, $operator] = [$operator, '='];
         }
 
+        // @phpstan-ignore argument.type (the argument count determines the callback's builder before forwarding)
         return $this->whereNot($column, $operator, $value, 'or');
     }
 
@@ -684,7 +687,7 @@ class Builder implements BuilderContract
     public function fillAndInsertGetId(array $values): int|string
     {
         $values = $this->fillForInsert([$values])[0];
-        $keyName = $this->model->getKeyName();
+        $keyName = $this->model->hasPrimaryKey() ? $this->model->getKeyName() : null;
         // SQLite and MySQL report a rowid or zero for keys assigned by the model.
         $key = $keyName === null || $this->model->getIncrementing() ? null : ($values[$keyName] ?? null);
 
@@ -1140,6 +1143,7 @@ class Builder implements BuilderContract
         }
 
         $rows = $builder->query->getForModels($builder->columnsForModels($columns));
+        // @phpstan-ignore argument.type (canReadAttributeRows() means the parent query fetches associative arrays)
         $batch = $rows === [] ? null : $builder->model->newArrayBatch($rows, $builder->query->getConnection()->getWritableName());
 
         if ($batch === null) {
@@ -1292,6 +1296,7 @@ class Builder implements BuilderContract
         }
 
         foreach ($loaders as $loader) {
+            // @phpstan-ignore argument.type (canReadAttributeRows() means the parent query fetches associative arrays)
             $loader->extract($rows);
         }
 
@@ -1506,7 +1511,6 @@ class Builder implements BuilderContract
         $builder = $this->applyScopes();
         // Scopes can replace the model when adding query-time casts.
         $instance = $builder->newModelInstance();
-        $direct = null;
         $query = $builder->query;
 
         // The base cursor() selects every table, and takes no columns. A copy keeps this builder as it was.
@@ -1514,20 +1518,33 @@ class Builder implements BuilderContract
             $query = (clone $query)->select($columns);
         }
 
-        return $query->cursor()->map(function ($record) use ($instance, &$direct) {
-            $model = $instance->newFromBuilder($record);
+        $records = $query->cursor();
 
-            // Callbacks can change between rows.
-            if ($direct && $this->afterQueryCallbacks === []) {
-                return $model;
+        // Unlike Laravel, one generator hydrates and filters each row instead of chaining map() and reject().
+        return new LazyCollection(function () use ($records, $instance) {
+            $direct = null;
+
+            foreach ($records as $key => $record) {
+                $model = $instance->newFromBuilder($record);
+
+                // Callbacks can change between rows.
+                if ($direct && $this->afterQueryCallbacks === []) {
+                    yield $key => $model;
+
+                    continue;
+                }
+
+                $collection = $instance->newCollection([$model]);
+                $direct ??= static::class === self::class && $collection::class === Collection::class
+                    && (new ReflectionMethod($instance, 'newCollection'))->class === Model::class;
+
+                $model = $this->applyAfterQueryCallbacks($collection)->first();
+
+                if ($model !== null) {
+                    yield $key => $model;
+                }
             }
-
-            $collection = $instance->newCollection([$model]);
-            $direct ??= static::class === self::class && $collection::class === Collection::class
-                && (new ReflectionMethod($instance, 'newCollection'))->class === Model::class;
-
-            return $this->applyAfterQueryCallbacks($collection)->first();
-        })->reject(fn ($model) => is_null($model));
+        });
     }
 
     /**
@@ -2242,7 +2259,7 @@ class Builder implements BuilderContract
      */
     public function hasNamedScope(string $scope): bool
     {
-        return $this->model && $this->model->hasNamedScope($scope);
+        return isset($this->model) && $this->model->hasNamedScope($scope);
     }
 
     // Hypervel has no scopes([...]), which names scopes with strings. Call each scope method.
@@ -2491,7 +2508,7 @@ class Builder implements BuilderContract
     /**
      * Prevent the specified relations from being eager loaded.
      *
-     * @param list<string>|string $relations
+     * @param array<int, string>|string $relations
      * @return $this
      *
      * @throws InvalidArgumentException
@@ -2920,6 +2937,7 @@ class Builder implements BuilderContract
      */
     public function setModel(Model $model): static
     {
+        // @phpstan-ignore assign.propertyType (the receiver's new model type takes effect after the call)
         $this->model = $model;
 
         $this->query->from($model->getTable());
@@ -3167,6 +3185,7 @@ class Builder implements BuilderContract
     {
         $clone = $this->clone();
 
+        // @phpstan-ignore argument.type (the underlying driver query can define additional binding types)
         return $clone->setQuery($clone->getQuery()->cloneWithoutBindings($except));
     }
 

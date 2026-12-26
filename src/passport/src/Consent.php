@@ -58,20 +58,30 @@ class Consent extends Model
             return false;
         }
 
+        $resources = $permissions['resources'] ?? [];
+        unset($permissions['resources']);
+
         // Resource-only approval must not authorize the default audience, even without scopes.
-        if (empty($permissions['resources']) && ($this->scopes === null || array_diff($scopes, $this->scopes) !== [])) {
+        if ($resources === [] && ($this->scopes === null || array_diff($scopes, $this->scopes) !== [])) {
             return false;
         }
 
+        if ($resources === [] && $permissions === []) {
+            return true;
+        }
+
+        $remembered = $this->permissions;
+        $rememberedResources = $remembered['resources'] ?? [];
+        unset($remembered['resources']);
+
+        foreach ($resources as $resource => $resourceScopes) {
+            if (! isset($rememberedResources[$resource]) || array_diff($resourceScopes, $rememberedResources[$resource]) !== []) {
+                return false;
+            }
+        }
+
         foreach ($permissions as $namespace => $requested) {
-            if ($namespace === 'resources') {
-                foreach ($requested as $resource => $resourceScopes) {
-                    if (! isset($this->permissions['resources'][$resource])
-                        || array_diff($resourceScopes, $this->permissions['resources'][$resource]) !== []) {
-                        return false;
-                    }
-                }
-            } elseif (array_diff($requested, $this->permissions[$namespace] ?? []) !== []) {
+            if (array_diff($requested, $remembered[$namespace] ?? []) !== []) {
                 return false;
             }
         }

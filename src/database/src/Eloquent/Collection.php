@@ -246,7 +246,7 @@ class Collection extends BaseCollection implements QueueableCollection
         }
 
         // A key stored as bytes is compared by its bytes, since the caller may hold its text in any letter case.
-        if ($forDatabase && isset($model::columnMap()?->binary[$model->getKeyName()])) {
+        if ($forDatabase && ($kind = $model::columnMap()?->binary[$model->getKeyName()] ?? null) !== null) {
             $found = $missing = $distinct = [];
             $selected = isset($model->{$model->getKeyName()});
 
@@ -255,7 +255,7 @@ class Collection extends BaseCollection implements QueueableCollection
             }
 
             foreach ($requested as $index => $key) {
-                $bytes = $model->binaryKeyBinding($key)?->value;
+                $bytes = Model::binaryKeyBinding($key, $kind)?->value;
 
                 if ($bytes === null || ($selected && ! isset($found[$bytes]))) {
                     $missing[$index] = $key;
@@ -378,7 +378,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw $this->missingKeyError($item);
+                throw new MissingAttributeException($item, $item->getKeyName());
             }
 
             $modelKeys[$collectionKey] = $key;
@@ -407,6 +407,7 @@ class Collection extends BaseCollection implements QueueableCollection
 
         $this->each(function ($item, $collectionKey) use ($modelsByKey, $attributes, $casts, $modelKeys) {
             $key = $modelKeys[$collectionKey];
+            // @phpstan-ignore offsetAccess.invalidOffset (the model keys were checked above)
             $aggregateModel = $modelsByKey[$this->getDictionaryKey($key instanceof BinaryParameter ? $item->getKey() : $key)] ?? null;
 
             if ($aggregateModel === null) {
@@ -554,7 +555,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * Load a relationship path if it is not already eager loaded.
      *
      * @param Collection<int, TModel> $models
-     * @param array<int, array<array-key, callable|string>> $path
+     * @param non-empty-array<int, array<array-key, callable|string>> $path
      */
     protected function loadMissingRelation(self $models, array $path): void
     {
@@ -792,7 +793,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw $this->missingKeyError($item);
+                throw new MissingAttributeException($item, $item->getKeyName());
             }
 
             $modelKeys[$collectionKey] = $key;
@@ -815,7 +816,9 @@ class Collection extends BaseCollection implements QueueableCollection
         foreach ($modelKeys as $collectionKey => $key) {
             $dictionaryKey = $this->getDictionaryKey($key instanceof BinaryParameter ? $this->items[$collectionKey]->getKey() : $key);
 
+            // @phpstan-ignore offsetAccess.invalidOffset (the model keys were checked above)
             if (isset($freshModels[$dictionaryKey])) {
+                // @phpstan-ignore offsetAccess.invalidOffset (the model keys were checked above)
                 $freshItems[$collectionKey] = $freshModels[$dictionaryKey];
             }
         }
@@ -1033,18 +1036,6 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Create the exception for a model whose key a query needs and that has none.
-     */
-    private function missingKeyError(Model $model): LogicException|MissingAttributeException
-    {
-        $keyName = $model->getKeyName();
-
-        return $keyName === null
-            ? new LogicException('No primary key defined on model.')
-            : new MissingAttributeException($model, $keyName);
-    }
-
-    /**
      * Get the dictionary key of a model.
      *
      * Unlike Laravel, a model without a key value is rejected: skipping it would drop it from the result.
@@ -1060,7 +1051,7 @@ class Collection extends BaseCollection implements QueueableCollection
             return $key;
         }
 
-        throw $model->getKeyName() === null
+        throw ! $model->hasPrimaryKey()
             ? new LogicException('No primary key defined on model.')
             : new InvalidArgumentException(sprintf('A [%s] model without a key value cannot be compared by key.', $model::class));
     }
@@ -1359,7 +1350,7 @@ class Collection extends BaseCollection implements QueueableCollection
             $key = $item->getKeyForDatabase();
 
             if ($key === null) {
-                throw $this->missingKeyError($item);
+                throw new MissingAttributeException($item, $item->getKeyName());
             }
 
             $modelKeys[] = $key;

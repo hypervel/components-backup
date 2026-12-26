@@ -11,6 +11,7 @@ use DateTimeInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Routing\UrlGenerator as UrlGeneratorContract;
+use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Http\Request;
 use Hypervel\Routing\Exceptions\UrlGenerationException;
@@ -24,6 +25,7 @@ use Hypervel\Support\InteractsWithTime;
 use Hypervel\Support\Str;
 use Hypervel\Support\Traits\Macroable;
 use InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
@@ -45,6 +47,7 @@ use function ksort;
 use function ltrim;
 use function parse_str;
 use function parse_url;
+use function preg_last_error_msg;
 use function preg_match;
 use function preg_quote;
 use function preg_replace;
@@ -189,7 +192,7 @@ class UrlGenerator implements UrlGeneratorContract
     /**
      * Get the URL for the previous request.
      */
-    public function previous(bool|string $fallback = false): string
+    public function previous(false|string $fallback = false): string
     {
         $referrer = $this->getRequest()->headers->get('referer');
 
@@ -208,7 +211,7 @@ class UrlGenerator implements UrlGeneratorContract
     /**
      * Get the previous path info for the request.
      */
-    public function previousPath(bool|string $fallback = false): string
+    public function previousPath(false|string $fallback = false): string
     {
         $previousPath = parse_url($this->previous($fallback), PHP_URL_PATH);
 
@@ -218,7 +221,7 @@ class UrlGenerator implements UrlGeneratorContract
 
         $basePath = parse_url($this->to('/'), PHP_URL_PATH) ?: '';
         $previousPath = $basePath !== '/'
-            ? preg_replace('#^' . preg_quote($basePath, '#') . '(?=/|$)#', '', $previousPath)
+            ? preg_replace('#^' . preg_quote($basePath, '#') . '(?=/|$)#', '', $previousPath) ?? throw new RuntimeException(preg_last_error_msg())
             : $previousPath;
 
         return rtrim($previousPath, '/') ?: '/';
@@ -382,6 +385,7 @@ class UrlGenerator implements UrlGeneratorContract
 
         ksort($parameters);
 
+        // @phpstan-ignore argument.type (the routing service provider sets the key resolver)
         $key = call_user_func($this->keyResolver);
         $signature = hash_hmac(
             'sha256',
@@ -391,6 +395,7 @@ class UrlGenerator implements UrlGeneratorContract
         $url = $this->route($name, $parameters + ['signature' => $signature], $absolute);
 
         // Positional values can replace reserved query values, while placeholders can consume the signature or expiry.
+        // @phpstan-ignore argument.type (a generated URL can be parsed)
         $query = HeaderUtils::parseQuery(parse_url($url, PHP_URL_QUERY) ?? '');
 
         if (($query['signature'] ?? null) !== $signature) {
@@ -496,6 +501,7 @@ class UrlGenerator implements UrlGeneratorContract
 
         $original = rtrim($url . '?' . $queryString, '?');
 
+        // @phpstan-ignore argument.type (the routing service provider sets the key resolver)
         $keys = call_user_func($this->keyResolver);
 
         $keys = is_array($keys) ? $keys : [$keys];
@@ -549,8 +555,12 @@ class UrlGenerator implements UrlGeneratorContract
      */
     public function route(BackedEnum|string $name, mixed $parameters = [], bool $absolute = true): string
     {
-        if ($name instanceof BackedEnum && ! is_string($name = $name->value)) {
-            throw new InvalidArgumentException('Attribute [name] expects a string backed enum.');
+        if ($name instanceof BackedEnum) {
+            $name = $name->value;
+
+            if (! is_string($name)) {
+                throw new InvalidArgumentException('Attribute [name] expects a string backed enum.');
+            }
         }
 
         if (! is_null($route = $this->routes->getByName($name))) {
@@ -671,7 +681,7 @@ class UrlGenerator implements UrlGeneratorContract
 
         return str_starts_with($root, $start)
             ? $scheme . substr($root, strlen($start))
-            : preg_replace('~' . $start . '~', $scheme, $root, 1);
+            : Str::replaceFirst($start, $scheme, $root);
     }
 
     /**
@@ -761,17 +771,14 @@ class UrlGenerator implements UrlGeneratorContract
     /**
      * Set the default named parameters used by the URL generator.
      *
-     * Request-scoped when a request is present: the defaults are stored in
-     * coroutine Context and isolated to the current request. Outside a request
-     * (boot, queue jobs, scheduled tasks, console), they are stored on the
-     * worker-global route URL generator, shared across concurrent coroutines
-     * and persisting for the worker lifetime until changed or flushed.
-     *
-     * Use useDefaults() for operation-local defaults outside an HTTP request.
+     * Inside a coroutine, the defaults apply to that coroutine only: the
+     * current request, job, scheduled task or command. Outside one, as when
+     * a service provider boots, they are stored on the worker-shared route URL
+     * generator and apply to everything the worker handles afterwards.
      */
     public function defaults(array $defaults): void
     {
-        if (RequestContext::getOrNull() !== null) {
+        if (Coroutine::inCoroutine()) {
             CoroutineContext::set(
                 self::DEFAULT_PARAMETERS_CONTEXT_KEY,
                 array_merge(CoroutineContext::get(self::DEFAULT_PARAMETERS_CONTEXT_KEY, []), $defaults)

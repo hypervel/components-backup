@@ -775,6 +775,7 @@ abstract class Factory
      */
     public function getRandomRecycledModel(string $modelClassName): ?Model
     {
+        // @phpstan-ignore return.type (recycled models are grouped by exact class)
         return $this->recycle->get($modelClassName)?->random();
     }
 
@@ -1007,6 +1008,7 @@ abstract class Factory
                 : $rootNamespace . $factoryBasename;
         };
 
+        // @phpstan-ignore return.type (the resolver maps the current factory to its declared model)
         return $resolver($this);
     }
 

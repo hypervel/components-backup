@@ -35,6 +35,7 @@ use function is_scalar;
 use function is_string;
 use function json_encode;
 use function ltrim;
+use function preg_last_error_msg;
 use function preg_replace;
 use function str_contains;
 use function str_replace;
@@ -42,6 +43,7 @@ use function str_starts_with;
 use function strcspn;
 use function strlen;
 use function strrpos;
+use function strtolower;
 use function substr;
 use function trim;
 use function ucfirst;
@@ -83,6 +85,11 @@ class Grammar extends BaseGrammar
         'offset',
         'lock',
     ];
+
+    /**
+     * The booleans that may join one where or having clause to the next.
+     */
+    protected const array BOOLEANS = ['and' => true, 'or' => true, 'and not' => true, 'or not' => true];
 
     /**
      * Compile a select query into SQL.
@@ -182,20 +189,30 @@ class Grammar extends BaseGrammar
         $sql = [];
 
         foreach ($this->selectComponents as $component) {
+            // Checking with isset() and reading the named property is faster than reading the component into a local.
             if (isset($query->{$component})) {
                 // This grammar's own compilers are called by name, which costs less than building
                 // each name. A component that only a subclass compiles is found by its name.
                 $sql[$component] = match ($component) {
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'aggregate' => $this->compileAggregate($query, $query->aggregate),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'columns' => $this->compileColumns($query, $query->columns),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'from' => $this->compileFrom($query, $query->from),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'joins' => $this->compileJoins($query, $query->joins),
                     'wheres' => $this->compileWheres($query),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'groups' => $this->compileGroups($query, $query->groups),
                     'havings' => $this->compileHavings($query),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'orders' => $this->compileOrders($query, $query->orders),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'limit' => $this->compileLimit($query, $query->limit),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'offset' => $this->compileOffset($query, $query->offset),
+                    // @phpstan-ignore argument.type (the loop checked that the component is set)
                     'lock' => $this->compileLock($query, $query->lock),
                     default => $this->{'compile' . ucfirst($component)}($query, $query->{$component}),
                 };
@@ -335,7 +352,7 @@ class Grammar extends BaseGrammar
         $sql = [];
 
         foreach ($query->wheres as $key => $where) {
-            $sql[$key] = $where['boolean'] . ' ' . $this->{"where{$where['type']}"}($query, $where);
+            $sql[$key] = $this->normalizeBoolean($where['boolean']) . ' ' . $this->{"where{$where['type']}"}($query, $where);
         }
 
         return $sql;
@@ -954,8 +971,9 @@ class Grammar extends BaseGrammar
     {
         $sql = [];
 
+        // @phpstan-ignore foreach.nonIterable (called only for a query with that clause)
         foreach ($query->havings as $having) {
-            $sql[] = $having['boolean'] . ' ' . $this->compileHaving($having);
+            $sql[] = $this->normalizeBoolean($having['boolean']) . ' ' . $this->compileHaving($having);
         }
 
         return 'having ' . $this->removeLeadingBoolean(implode(' ', $sql));
@@ -973,6 +991,7 @@ class Grammar extends BaseGrammar
         // clause into SQL based on the components that make it up from builder.
         return match ($having['type']) {
             'Raw' => $having['sql'],
+            // @phpstan-ignore argument.type (havingBetween supplied the bounds, column and negation flag)
             'between' => $this->compileHavingBetween($having),
             'Null' => $this->compileHavingNull($having),
             'NotNull' => $this->compileHavingNotNull($having),
@@ -1149,6 +1168,7 @@ class Grammar extends BaseGrammar
      */
     protected function compileGroupLimit(Builder $query): string
     {
+        // @phpstan-ignore offsetAccess.notFound (called only for a query with a group limit)
         $limit = $query->groupLimit['value'];
         $offset = $query->offset;
 
@@ -1162,6 +1182,7 @@ class Grammar extends BaseGrammar
         $components = $this->compileComponents($query);
 
         $components['columns'] .= $this->compileRowNumber(
+            // @phpstan-ignore offsetAccess.notFound (called only for a query with a group limit)
             $query->groupLimit['column'],
             $components['orders'] ?? ''
         );
@@ -1207,6 +1228,7 @@ class Grammar extends BaseGrammar
     {
         $sql = '';
 
+        // @phpstan-ignore foreach.nonIterable (called only for a query with that clause)
         foreach ($query->unions as $union) {
             $sql .= $this->compileUnion($union);
         }
@@ -1263,6 +1285,7 @@ class Grammar extends BaseGrammar
     protected function compileUnionAggregate(Builder $query): string
     {
         $aggregate = $query->aggregate;
+        // @phpstan-ignore argument.type (called only for a query with an aggregate)
         $sql = $this->compileAggregate($query, $aggregate);
         $query->aggregate = null;
 
@@ -1304,6 +1327,7 @@ class Grammar extends BaseGrammar
         // Essentially we will force every insert to be treated as a batch insert which
         // simply makes creating the SQL easier for us since we can utilize the same
         // basic routine regardless of an amount of records given to us to insert.
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         if (empty($values)) {
@@ -1384,6 +1408,7 @@ class Grammar extends BaseGrammar
      */
     public function compileInsertUsing(Builder $query, array $columns, string $sql): string
     {
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         if (empty($columns) || $columns === ['*']) {
@@ -1417,6 +1442,7 @@ class Grammar extends BaseGrammar
             throw new RuntimeException('This database engine does not support offsets in this update statement.');
         }
 
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         $columns = $this->compileUpdateColumns($query, $values);
@@ -1521,6 +1547,7 @@ class Grammar extends BaseGrammar
             throw new RuntimeException('This database engine does not support limits in joined update statements.');
         }
 
+        // @phpstan-ignore argument.type (called only for a query with joins)
         $joins = $this->compileJoins($query, $query->joins);
 
         return "update {$table} {$joins} set {$columns} {$where}";
@@ -1656,6 +1683,7 @@ class Grammar extends BaseGrammar
             throw new RuntimeException('This database engine does not support offsets in this delete statement.');
         }
 
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         $table = $this->wrapTable($query->from);
 
         $where = $this->compileWheres($query);
@@ -1682,6 +1710,7 @@ class Grammar extends BaseGrammar
     {
         $alias = last(explode(' as ', $table));
 
+        // @phpstan-ignore argument.type (called only for a query with joins)
         $joins = $this->compileJoins($query, $query->joins);
 
         return "delete {$alias} from {$table} {$joins} {$where}";
@@ -1731,6 +1760,7 @@ class Grammar extends BaseGrammar
      */
     public function compileTruncate(Builder $query): array
     {
+        // @phpstan-ignore argument.type (a query without a table fails on `wrapTable()`'s parameter type)
         return ['truncate table ' . $this->wrapTable($query->from) => []];
     }
 
@@ -1833,6 +1863,27 @@ class Grammar extends BaseGrammar
     }
 
     /**
+     * Get the boolean that joins a clause to the one before it, in lower case.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function normalizeBoolean(string $boolean): string
+    {
+        // The boolean is written into the SQL as it is, and callers often take it from a request.
+        if (isset(static::BOOLEANS[$boolean])) {
+            return $boolean;
+        }
+
+        $lower = strtolower($boolean);
+
+        if (isset(static::BOOLEANS[$lower])) {
+            return $lower;
+        }
+
+        throw new InvalidArgumentException('Clause boolean must be "and", "or", "and not", or "or not".');
+    }
+
+    /**
      * Remove the leading boolean from a statement.
      */
     protected function removeLeadingBoolean(string $value): string
@@ -1845,7 +1896,7 @@ class Grammar extends BaseGrammar
             return substr($value, 3);
         }
 
-        return preg_replace('/and |or /i', '', $value, 1);
+        return preg_replace('/and |or /i', '', $value, 1) ?? throw new RuntimeException(preg_last_error_msg());
     }
 
     /**

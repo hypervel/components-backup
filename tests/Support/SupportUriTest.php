@@ -21,6 +21,7 @@ use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use League\Uri\Contracts\UriInterface;
 use League\Uri\Uri as LeagueUri;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use stdClass;
 use Stringable;
 use TypeError;
@@ -39,6 +40,14 @@ class SupportUriTest extends TestCase
         $this->assertSame('https://hypervel.org/signed-route', Uri::signedRoute('')->value());
         $this->assertSame('https://hypervel.org/signed-route', Uri::temporarySignedRoute('', 60)->value());
         $this->assertSame('https://hypervel.org/action', Uri::action('')->value());
+    }
+
+    public function testSpecialUrlsRequireTheUrlGeneratorResolver(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('The URL generator resolver has not been set.');
+
+        Uri::to('');
     }
 
     // REMOVED: testSpecialUrlParametersAcceptUrlRoutableInstances - Hypervel has no UrlRoutable; a URL takes the value.
@@ -672,12 +681,12 @@ class CustomUrlGeneratorResolver implements UrlGenerator
         return 'https://hypervel.org/current';
     }
 
-    public function previous(bool|string $fallback = false): string
+    public function previous(false|string $fallback = false): string
     {
         return 'https://hypervel.org/previous';
     }
 
-    public function previousPath(bool|string $fallback = false): string
+    public function previousPath(false|string $fallback = false): string
     {
         return '/previous';
     }

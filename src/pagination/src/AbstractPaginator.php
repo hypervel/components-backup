@@ -228,6 +228,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
     {
         $path = $this->path();
 
+        // @phpstan-ignore argument.type (a paginator's path is a string)
         return $path . (str_contains($path, '?') ? '&' : '?');
     }
 
@@ -579,6 +580,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public static function viewFactory(): Factory
     {
+        // @phpstan-ignore argument.type (the pagination service provider sets the view factory resolver)
         return call_user_func(static::$viewFactoryResolver);
     }
 
@@ -675,6 +677,8 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
 
     /**
      * Get the number of items for the current page.
+     *
+     * @return int<0, max>
      */
     public function count(): int
     {
@@ -688,6 +692,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public function getCollection(): Collection
     {
+        // @phpstan-ignore return.type (the items are the collection type the paginator was given)
         return $this->items;
     }
 
@@ -705,6 +710,7 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, Htmlab
      */
     public function setCollection(Collection $collection): static
     {
+        // @phpstan-ignore assign.propertyType (the items are the collection type the paginator was given)
         $this->items = $collection;
 
         return $this;

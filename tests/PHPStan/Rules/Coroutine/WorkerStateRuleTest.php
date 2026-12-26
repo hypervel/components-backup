@@ -37,6 +37,7 @@ use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ContractImplementation;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\CountingMiddleware;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\FactoryBoundService;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\HelperController;
+use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\InheritingScopedDependencyConsumer;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\JobService;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\LexicalChildController;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\LocalConfig;
@@ -50,6 +51,7 @@ use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ReportEvent;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\RepositoryPropertyController;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ScopedBoundService;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ScopedController;
+use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ScopedDependencyConsumer;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ScopedHelperController;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\SendReportListener;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ServiceContract;
@@ -86,6 +88,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 use function array_map;
 use function array_merge;
+use function dirname;
 use function sprintf;
 
 /** @extends RuleTestCase<WorkerStateRule> */
@@ -97,9 +100,17 @@ class WorkerStateRuleTest extends RuleTestCase
 
     private const string SHARED_STATE_TIP = 'Pass request values to the methods that use them or keep them in CoroutineContext. If the whole object belongs to one request, mark it #[Scoped].';
 
+    private const string SCOPED_DEPENDENCY = 'Constructor parameter $%2$s of %1$s is scoped to one request or job, but the container shares %1$s for the whole worker.';
+
+    private const string SCOPED_DEPENDENCY_TIP = 'Mark the class #[Scoped], register it with scoped(), or resolve the dependency when it is used.';
+
     private const string SHARED_WRITE = '%1$s::%2$s() writes $this->%3$s while handling a request, but the container shares %1$s across concurrent requests.';
 
     private const string SHARED_WRITE_TIP = 'Keep per-request values in local variables or CoroutineContext.';
+
+    private const string CAST_WRITE = '%s::%s() writes $this->%s, but Eloquent reuses the cast for every model and request.';
+
+    private const string CAST_TIP = 'Keep values for one call in local variables, and values for one request in CoroutineContext.';
 
     private const string STATIC_STATE = 'Static property %s::$%s keeps %s, which the whole worker then shares.';
 
@@ -360,7 +371,7 @@ class WorkerStateRuleTest extends RuleTestCase
 
     public static function getAdditionalConfigFiles(): array
     {
-        return [__DIR__ . '/../phpstan-rules.neon'];
+        return [dirname(__DIR__) . '/phpstan-rules.neon'];
     }
 
     /**
@@ -385,6 +396,16 @@ class WorkerStateRuleTest extends RuleTestCase
             $line,
             self::STATIC_TIP,
         ];
+        $scopedDependency = static fn (string $class, string $parameter, int $line): array => [
+            sprintf(self::SCOPED_DEPENDENCY, self::NAMESPACE . $class, $parameter),
+            $line,
+            self::SCOPED_DEPENDENCY_TIP,
+        ];
+        $castWrite = static fn (string $class, string $method, string $property, int $line): array => [
+            sprintf(self::CAST_WRITE, self::NAMESPACE . $class, $method, $property),
+            $line,
+            self::CAST_TIP,
+        ];
         $cache = static fn (string $kind, string $class, string $property, int $line): array => [
             sprintf(self::CACHE, $kind, self::NAMESPACE . $class, $property),
             $line,
@@ -393,70 +414,77 @@ class WorkerStateRuleTest extends RuleTestCase
 
         return [
             'shared' => [
-                $sharedState('SharedService', 'request', 'the current request', 84),
-                $sharedState('NestedService', 'user', 'a user', 138),
-                $sharedState('SelfBuildingSingleton', 'request', 'the current request', 181),
-                $sharedState('CurrentUserSingleton', 'user', 'a user', 208),
-                $sharedState('CachedService', 'request', 'the current request', 232),
-                $sharedState('SingletonBoundService', 'request', 'the current request', 276),
-                $sharedState('ContractImplementation', 'request', 'the current request', 300),
-                $sharedState('AttributeSingleton', 'request', 'the current request', 322),
-                $sharedState('ReassignedUserService', 'user', 'a user', 366),
-                $sharedState('CurrentUserCacheService', 'user', 'a user', 394),
-                $sharedState('RequestCaptureService', 'request', 'the current request', 400),
-                $sharedState('ContextualImplementation', 'request', 'the current request', 415),
-                $sharedState('OtherConsumer', 'model', 'a user', 428),
-                $sharedWrite('CountingMiddleware', 'handle', 'handled', 445),
-                $sharedWrite('ReportController', 'show', 'shown', 463),
-                $sharedState('ReportService', 'request', 'the current request', 504),
-                $sharedState('ClosureService', 'request', 'the current request', 524),
-                $sharedState('JobService', 'request', 'the current request', 589),
-                $sharedState('SendReportListener', 'request', 'the current request', 606),
-                $sharedState('MappedHandler', 'request', 'the current request', 656),
-                $sharedWrite('HelperController', 'track', 'tracked', 696),
-                $sharedWrite('OverridingRecordingController', 'record', 'overridden', 758),
-                $sharedWrite('LexicalParentController', 'resolve', 'resolved', 776),
-                $sharedWrite('RepositoryPropertyController', 'update', 'settings', 860),
+                $sharedState('SharedService', 'request', 'the current request', 85),
+                $sharedState('NestedService', 'user', 'a user', 139),
+                $sharedState('SelfBuildingSingleton', 'request', 'the current request', 182),
+                $sharedState('CurrentUserSingleton', 'user', 'a user', 209),
+                $sharedState('CachedService', 'request', 'the current request', 233),
+                $sharedState('SingletonBoundService', 'request', 'the current request', 277),
+                $sharedState('ContractImplementation', 'request', 'the current request', 301),
+                $sharedState('AttributeSingleton', 'request', 'the current request', 323),
+                $sharedState('ReassignedUserService', 'user', 'a user', 367),
+                $sharedState('CurrentUserCacheService', 'user', 'a user', 395),
+                $sharedState('RequestCaptureService', 'request', 'the current request', 401),
+                $sharedState('ContextualImplementation', 'request', 'the current request', 416),
+                $sharedState('OtherConsumer', 'model', 'a user', 429),
+                $sharedWrite('CountingMiddleware', 'handle', 'handled', 446),
+                $sharedWrite('ReportController', 'show', 'shown', 464),
+                $sharedState('ReportService', 'request', 'the current request', 505),
+                $sharedState('ClosureService', 'request', 'the current request', 525),
+                $sharedState('JobService', 'request', 'the current request', 590),
+                $sharedState('SendReportListener', 'request', 'the current request', 607),
+                $sharedState('MappedHandler', 'request', 'the current request', 657),
+                $sharedWrite('HelperController', 'track', 'tracked', 697),
+                $sharedWrite('OverridingRecordingController', 'record', 'overridden', 759),
+                $sharedWrite('LexicalParentController', 'resolve', 'resolved', 777),
+                $sharedWrite('RepositoryPropertyController', 'update', 'settings', 861),
+                $scopedDependency('ScopedDependencyConsumer', 'scoped', 869),
+                $scopedDependency('ScopedDependencyConsumer', 'user', 871),
+                $scopedDependency('InheritingScopedDependencyConsumer', 'scoped', 876),
+                $scopedDependency('InheritingScopedDependencyConsumer', 'user', 876),
+                $castWrite('RememberingCast', 'get', 'lastKey', 895),
+                $castWrite('RememberingCast', 'decode', 'decoded', 907),
+                $castWrite('RememberingInboundCast', 'set', 'previous', 917),
             ],
             'static' => [
-                [sprintf(self::STATIC_STATE, self::NAMESPACE . 'SharedService', 'current', 'the current request'), 85, self::STATIC_TIP],
-                $staticWrite('CountingMiddleware', 'seen', self::REQUEST, 446),
-                $staticWrite('StoreReportRequest', 'validated', self::REQUEST, 534),
-                $staticWrite('ProcessReport', 'runs', self::JOB, 549),
-                $staticWrite('RebuildReport', 'rebuilt', self::JOB, 803),
-                $staticWrite('RepositoryPropertyController', 'defaults', self::REQUEST, 859),
+                [sprintf(self::STATIC_STATE, self::NAMESPACE . 'SharedService', 'current', 'the current request'), 86, self::STATIC_TIP],
+                $staticWrite('CountingMiddleware', 'seen', self::REQUEST, 447),
+                $staticWrite('StoreReportRequest', 'validated', self::REQUEST, 535),
+                $staticWrite('ProcessReport', 'runs', self::JOB, 550),
+                $staticWrite('RebuildReport', 'rebuilt', self::JOB, 804),
+                $staticWrite('RepositoryPropertyController', 'defaults', self::REQUEST, 860),
             ],
             'cache' => [
-                $cache('Property', 'SharedService', 'visits', 86),
                 $cache('Property', 'SharedService', 'visits', 87),
                 $cache('Property', 'SharedService', 'visits', 88),
-                $cache('Static property', 'SharedService', 'memo', 93),
-                $cache('Static property', 'CountingMiddleware', 'clients', 447),
+                $cache('Property', 'SharedService', 'visits', 89),
+                $cache('Static property', 'SharedService', 'memo', 94),
+                $cache('Static property', 'CountingMiddleware', 'clients', 448),
             ],
             // Without the cache check, the request-keyed static write in middleware is still a request-time write.
             'static cache write' => [
-                $staticWrite('CountingMiddleware', 'clients', self::REQUEST, 447),
+                $staticWrite('CountingMiddleware', 'clients', self::REQUEST, 448),
             ],
             'config' => [
-                [sprintf(self::CONFIG, self::REQUEST), 448, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::REQUEST), 464, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::REQUEST), 449, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::REQUEST), 465, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::REQUEST), 466, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::REQUEST), 467, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::REQUEST), 468, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 550, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 564, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 568, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::REQUEST), 469, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 551, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 565, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::JOB), 569, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::REQUEST), 697, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 804, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 815, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 817, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 829, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 570, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::REQUEST), 698, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 805, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 816, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 818, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::JOB), 830, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 832, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 831, self::CONFIG_TIP],
                 [sprintf(self::CONFIG, self::JOB), 833, self::CONFIG_TIP],
-                [sprintf(self::CONFIG, self::JOB), 836, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 834, self::CONFIG_TIP],
+                [sprintf(self::CONFIG, self::JOB), 837, self::CONFIG_TIP],
             ],
         ];
     }
@@ -530,6 +558,8 @@ class WorkerStateRuleTest extends RuleTestCase
 
         $container->bind(BoundFreshService::class);
         $container->singleton(SingletonBoundService::class);
+        $container->singleton(ScopedDependencyConsumer::class);
+        $container->singleton(InheritingScopedDependencyConsumer::class);
         $container->scoped(ScopedBoundService::class);
         $container->singleton(FactoryBoundService::class, static fn (): FactoryBoundService => new FactoryBoundService);
         $container->singleton(ServiceContract::class, ContractImplementation::class);

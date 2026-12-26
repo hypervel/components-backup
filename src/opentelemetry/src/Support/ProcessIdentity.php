@@ -77,7 +77,7 @@ final readonly class ProcessIdentity
     /**
      * Return Hypervel-specific resource attributes.
      *
-     * @return array<string, int|string>
+     * @return array<non-empty-string, int|string>
      */
     public function resourceAttributes(): array
     {
@@ -93,6 +93,7 @@ final readonly class ProcessIdentity
             $attributes['hypervel.process.index'] = $this->processIndex;
         }
 
+        // @phpstan-ignore return.type (a custom process identity has its class, name and index)
         return $attributes;
     }
 }

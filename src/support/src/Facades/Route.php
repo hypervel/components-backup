@@ -88,7 +88,7 @@ namespace Hypervel\Support\Facades;
  * @method static \Hypervel\Routing\RouteRegistrar attribute(string $key, mixed $value)
  * @method static \Hypervel\Routing\RouteRegistrar can(\UnitEnum|string $ability, array<int, string>|string $models = [])
  * @method static \Hypervel\Routing\RouteRegistrar controller(string $controller)
- * @method static \Hypervel\Routing\RouteRegistrar domain(\BackedEnum|string $value)
+ * @method static \Hypervel\Routing\RouteRegistrar domain(null|\BackedEnum|string $value)
  * @method static \Hypervel\Routing\RouteRegistrar metadata(array<array-key, mixed> $metadata)
  * @method static \Hypervel\Routing\RouteRegistrar middleware(null|array<int, string|\Stringable>|string|\Stringable $middleware)
  * @method static \Hypervel\Routing\RouteRegistrar name(\BackedEnum|string $value)

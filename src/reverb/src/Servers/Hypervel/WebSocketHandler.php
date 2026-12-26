@@ -63,6 +63,7 @@ class WebSocketHandler implements OnOpenInterface, OnMessageInterface, OnCloseIn
     public function onOpen(WebSocketServer $server, Request $request): void
     {
         $httpRequest = RequestContext::get();
+        // @phpstan-ignore method.nonObject (the handshake matched a route)
         $appKey = $httpRequest->route()->parameter('appKey');
         $lifecycle = new ConnectionLifecycle($request->fd);
 
@@ -138,9 +139,11 @@ class WebSocketHandler implements OnOpenInterface, OnMessageInterface, OnCloseIn
             }
 
             // Enforce per-app message size limit before passing to the protocol server.
-            // In Laravel Reverb, this is handled by Ratchet's MessageBuffer.
+            // In Laravel Reverb, this is handled by Ratchet's MessageBuffer, which also
+            // closes the connection. Oversized frames never reach the rate limiter, so
+            // leaving the connection open would let a client send them without end.
             if (strlen($frame->data) > $connection->app()->maxMessageSize()) {
-                $server->push($frame->fd, 'Maximum message size exceeded');
+                $connection->terminate(WEBSOCKET_CLOSE_MESSAGE_TOO_BIG, 'Maximum message size exceeded');
 
                 return;
             }

@@ -268,6 +268,7 @@ class MercureBroadcaster extends Broadcaster
                     [$this->channelTopic($channel)],
                     json_encode([
                         'channels' => [$channel],
+                        // @phpstan-ignore method.nonObject (an encrypted channel is accepted only with an encrypter)
                         'data' => $this->encrypter->encrypt($plaintext, $channel),
                     ], JSON_THROW_ON_ERROR),
                     true,
@@ -388,6 +389,7 @@ class MercureBroadcaster extends Broadcaster
     protected function broadcastingIdentifier(mixed $user): string
     {
         return (string) (method_exists($user, 'getAuthIdentifierForBroadcasting')
+            // @phpstan-ignore method.nonObject (the authenticated user is an object)
             ? $user->getAuthIdentifierForBroadcasting()
             : $user->getAuthIdentifier());
     }

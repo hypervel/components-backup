@@ -115,6 +115,7 @@ trait HasGlobalScopes
                 // @phpstan-ignore argument.type (Named entries supply a scope instance or closure.)
                 static::addGlobalScope($key, $scope);
             } else {
+                // @phpstan-ignore argument.type (Only named entries can supply a closure.)
                 static::addGlobalScope($scope);
             }
         }
@@ -141,7 +142,10 @@ trait HasGlobalScopes
     public static function getGlobalScope(string $scope): Scope|Closure|null
     {
         // Read directly: a dot path would split a scope name that contains a dot.
-        return static::$globalScopes[static::class][$scope] ?? null;
+        /** @var null|(Closure(Builder<static>): mixed)|Scope<static> $registered */
+        $registered = static::$globalScopes[static::class][$scope] ?? null;
+
+        return $registered;
     }
 
     /**
@@ -164,6 +168,9 @@ trait HasGlobalScopes
      */
     public function getGlobalScopes(): array
     {
-        return static::$globalScopes[static::class] ?? [];
+        /** @var array<string, (Closure(Builder<static>): mixed)|Scope<static>> $scopes */
+        $scopes = static::$globalScopes[static::class] ?? [];
+
+        return $scopes;
     }
 }

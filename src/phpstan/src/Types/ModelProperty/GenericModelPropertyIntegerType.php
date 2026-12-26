@@ -37,7 +37,7 @@ class GenericModelPropertyIntegerType extends IntegerType
             return $this->type->accepts($type->type, $strictTypes);
         }
 
-        // An integer range hands the question back to an integer type, so it is answered below like any other integer.
+        // Delegating to an integer range here would recurse back into accepts().
         if ($type instanceof CompoundType && ! $type instanceof IntegerRangeType) {
             return $type->isAcceptedBy($this, $strictTypes);
         }
@@ -58,7 +58,6 @@ class GenericModelPropertyIntegerType extends IntegerType
             return $this->type->isSuperTypeOf($type->type);
         }
 
-        // An integer range hands the question back to an integer type, so it is answered below like any other integer.
         if ($type instanceof CompoundType && ! $type instanceof IntegerRangeType) {
             return $type->isSubTypeOf($this);
         }

@@ -18,7 +18,7 @@ use function swoole_strerror;
 
 class WebSocket implements WebSocketInterface
 {
-    protected ?Response $connection;
+    final protected Response $connection;
 
     /**
      * @var array<string, callable>
@@ -67,7 +67,7 @@ class WebSocket implements WebSocketInterface
                     );
                 }
 
-                if ($frame === false || $frame instanceof CloseFrame || $frame === '') {
+                if (! $frame instanceof SwFrame || $frame instanceof CloseFrame) {
                     if ($callback = $this->events[static::ON_CLOSE] ?? null) {
                         $callback($this->connection, $this->connection->fd);
                     }
@@ -87,7 +87,7 @@ class WebSocket implements WebSocketInterface
                 }
             }
         } finally {
-            $this->connection = null;
+            unset($this->connection);
             $this->events = [];
         }
     }

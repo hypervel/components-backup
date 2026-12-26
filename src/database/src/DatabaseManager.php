@@ -30,6 +30,7 @@ use Hypervel\Support\Traits\Macroable;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
+use SensitiveParameter;
 use UnitEnum;
 
 use function array_intersect;
@@ -234,7 +235,7 @@ class DatabaseManager implements ConnectionResolverInterface
      * @throws RuntimeException Always - dynamic connections not supported in Hypervel
      */
     #[Unsupported('Configure every connection in config/database.php.')]
-    public function build(array $config): never
+    public function build(#[SensitiveParameter] array $config): never
     {
         throw new RuntimeException(
             'Dynamic database connections via DB::build() are not supported in Hypervel. '
@@ -250,7 +251,7 @@ class DatabaseManager implements ConnectionResolverInterface
      * @throws RuntimeException Always - dynamic connections not supported in Hypervel
      */
     #[Unsupported('Configure every connection in config/database.php.')]
-    public function connectUsing(string $name, array $config, bool $force = false): never
+    public function connectUsing(string $name, #[SensitiveParameter] array $config, bool $force = false): never
     {
         throw new RuntimeException(
             'Dynamic database connections via DB::connectUsing() are not supported in Hypervel. '
@@ -358,13 +359,7 @@ class DatabaseManager implements ConnectionResolverInterface
     #[BootOrTestsOnly]
     public function purge(UnitEnum|string|null $name = null): void
     {
-        if ($name instanceof UnitEnum) {
-            $name = (string) enum_value($name);
-        }
-
-        $requestedName = $name === null || $name === ''
-            ? $this->getDefaultConnection()
-            : $name;
+        $requestedName = $this->connectionName($name);
         $connectionName = ConnectionName::parse($requestedName);
         $variants = $this->connectionNameVariants($requestedName);
 
@@ -415,13 +410,7 @@ class DatabaseManager implements ConnectionResolverInterface
      */
     public function disconnect(UnitEnum|string|null $name = null): void
     {
-        if ($name instanceof UnitEnum) {
-            $name = (string) enum_value($name);
-        }
-
-        $requestedName = $name === null || $name === ''
-            ? $this->getDefaultConnection()
-            : $name;
+        $requestedName = $this->connectionName($name);
         $connectionName = ConnectionName::parse($requestedName);
 
         $this->disconnectManagerOwnedConnection($connectionName);
@@ -460,13 +449,7 @@ class DatabaseManager implements ConnectionResolverInterface
      */
     public function reconnect(UnitEnum|string|null $name = null): Connection
     {
-        if ($name instanceof UnitEnum) {
-            $name = (string) enum_value($name);
-        }
-
-        $name = $name === null || $name === ''
-            ? $this->getDefaultConnection()
-            : $name;
+        $name = $this->connectionName($name);
 
         // Pooled mode: if we already have a connection in this coroutine, reconnect it
         $contextKey = $this->getConnectionContextKey($name);
@@ -662,15 +645,7 @@ class DatabaseManager implements ConnectionResolverInterface
      */
     protected function connectionNameVariants(UnitEnum|string|null $name): array
     {
-        if ($name instanceof UnitEnum) {
-            $name = (string) enum_value($name);
-        }
-
-        $name = $name === null || $name === ''
-            ? $this->getDefaultConnection()
-            : $name;
-
-        $base = ConnectionName::parse($name)->base;
+        $base = ConnectionName::parse($this->connectionName($name))->base;
 
         return [$base, $base . '::read', $base . '::write'];
     }
@@ -680,7 +655,23 @@ class DatabaseManager implements ConnectionResolverInterface
      */
     protected function getEffectiveConnectionName(): string
     {
-        return $this->getDefaultConnection();
+        return $this->connectionName(null);
+    }
+
+    /**
+     * Get the connection name a request resolves to: the given name, or the current default.
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function connectionName(UnitEnum|string|null $name): string
+    {
+        if ($name instanceof UnitEnum) {
+            $name = (string) enum_value($name);
+        }
+
+        return $name === null || $name === ''
+            ? $this->getDefaultConnection() ?? throw new InvalidArgumentException('No default database connection is configured.')
+            : $name;
     }
 
     /**

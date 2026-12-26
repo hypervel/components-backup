@@ -81,6 +81,7 @@ class Terminal
         }
 
         while ($written < $length) {
+            // @phpstan-ignore argument.type (a closed stream fails on the parameter type)
             $bytes = fwrite($this->stream, substr($input, $written));
 
             if ($bytes === false || $bytes === 0) {
@@ -95,10 +96,13 @@ class Terminal
 
     /**
      * Read output from the terminal.
+     *
+     * @param positive-int $length
      */
     public function read(int $length = 8192): string
     {
         ConnectionResolver::releaseIdleConnections();
+        // @phpstan-ignore argument.type (a closed stream fails on the parameter type)
         $chunk = fread($this->stream, $length);
 
         if ($chunk === false) {

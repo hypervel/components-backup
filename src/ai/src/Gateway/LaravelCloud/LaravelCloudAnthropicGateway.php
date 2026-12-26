@@ -100,6 +100,8 @@ class LaravelCloudAnthropicGateway extends AnthropicGateway
 
     /**
      * Get an HTTP client for the gateway's Anthropic Messages endpoint.
+     *
+     * @return PendingRequest<false>
      */
     #[Override]
     protected function client(Provider $provider, ?int $timeout = null): PendingRequest
@@ -168,13 +170,13 @@ class LaravelCloudAnthropicGateway extends AnthropicGateway
     /**
      * Map an assistant message, replaying only the state an Anthropic model produced.
      *
-     * @param array<int, array<string, mixed>> $mapped
+     * @param list<array<string, mixed>> $mapped
      */
     #[Override]
     protected function mapAssistantMessage(AssistantMessage|Message $message, array &$mapped): void
     {
         if ($message instanceof AssistantMessage && LaravelCloudGateway::hasOpenResponsesItems($message->replayBlocks)) {
-            $message = new AssistantMessage($message->content, $message->toolCalls);
+            $message = clone($message, ['replayBlocks' => [], 'replayBlocksProvider' => null]);
         }
 
         parent::mapAssistantMessage($message, $mapped);

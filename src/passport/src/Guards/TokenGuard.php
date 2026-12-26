@@ -12,7 +12,6 @@ use Hypervel\Context\CoroutineContext;
 use Hypervel\Context\RequestContext;
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Auth\Guard;
-use Hypervel\Contracts\Auth\UserProvider;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Encryption\DecryptException;
 use Hypervel\Contracts\Encryption\Encrypter;
@@ -46,13 +45,6 @@ class TokenGuard implements Guard
     use GuardHelpers;
 
     use Macroable;
-
-    /**
-     * The user provider implementation.
-     *
-     * @var PassportUserProvider
-     */
-    protected ?UserProvider $provider = null;
 
     /**
      * The seed for request credential context keys.
@@ -336,7 +328,9 @@ class TokenGuard implements Guard
         $jwt = $request->cookie(Passport::cookie());
 
         return (array) JWT::decode(
+            // @phpstan-ignore argument.type (the caller checked that the cookie is a string)
             Passport::$decryptsCookies
+                // @phpstan-ignore argument.type (the caller checked that the cookie is a string)
                 ? CookieValuePrefix::remove($this->encrypter->decrypt($jwt, Passport::$unserializesCookies))
                 : $jwt,
             new Key($this->servers->cookieKey(), 'HS256')

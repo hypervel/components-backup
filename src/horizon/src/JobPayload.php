@@ -18,7 +18,6 @@ use function array_intersect;
 use function array_key_exists;
 use function array_merge;
 use function count;
-use function get_class;
 use function in_array;
 use function is_a;
 use function is_array;
@@ -214,7 +213,7 @@ class JobPayload implements ArrayAccess
 
         $underlyingJob = $this->underlyingJob($job);
 
-        $jobClass = is_string($underlyingJob) ? $underlyingJob : get_class($underlyingJob);
+        $jobClass = is_string($underlyingJob) ? $underlyingJob : $underlyingJob::class;
 
         return in_array($jobClass, config()->array('horizon.silenced', []), true)
             || is_a($jobClass, Silenced::class, true)
@@ -245,7 +244,7 @@ class JobPayload implements ArrayAccess
     {
         $this->decoded = array_merge($this->decoded, $values);
 
-        $this->value = json_encode($this->decoded);
+        $this->value = json_encode($this->decoded, JSON_THROW_ON_ERROR);
 
         return $this;
     }
@@ -261,9 +260,9 @@ class JobPayload implements ArrayAccess
     /**
      * Get the "display name" for the job.
      */
-    public function displayName(): ?string
+    public function displayName(): string
     {
-        return Arr::get($this->decoded, 'displayName');
+        return $this->decoded['displayName'];
     }
 
     /**
@@ -287,6 +286,7 @@ class JobPayload implements ArrayAccess
      */
     public function offsetSet(mixed $offset, mixed $value): void
     {
+        // @phpstan-ignore offsetAccess.invalidOffset (a payload is not appended to)
         $this->decoded[$offset] = $value;
     }
 

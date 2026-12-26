@@ -29,7 +29,6 @@ use function is_string;
 use function method_exists;
 use function preg_match;
 use function preg_quote;
-use function preg_replace;
 use function random_int;
 use function str_contains;
 use function str_ends_with;
@@ -159,6 +158,7 @@ trait FormatsMessages
                             return $message[$lowerRule];
                         }
                     } else {
+                        // @phpstan-ignore return.type (a key that names a rule holds a message or its size messages)
                         return $message;
                     }
                 }
@@ -191,6 +191,7 @@ trait FormatsMessages
                             continue;
                         }
 
+                        // @phpstan-ignore return.type (a key that names a rule holds a message or its size messages)
                         return $source[$sourceKey];
                     }
 
@@ -224,6 +225,7 @@ trait FormatsMessages
                         continue;
                     }
 
+                    // @phpstan-ignore return.type (a key that names a rule holds a message or its size messages)
                     return $message;
                 }
             }
@@ -235,11 +237,13 @@ trait FormatsMessages
     /**
      * Get the custom error message from the translator.
      *
-     * @param array<int, string>|string $keys
+     * @param non-empty-array<int, string>|string $keys
      */
     protected function getCustomMessageFromTranslator(array|string $keys): string
     {
-        foreach (Arr::wrap($keys) as $key) {
+        $keys = Arr::wrap($keys);
+
+        foreach ($keys as $key) {
             $displayKey = $this->replacePlaceholderInString($key);
 
             if (($message = $this->translator->string($displayKey)) !== $displayKey) {
@@ -249,11 +253,7 @@ trait FormatsMessages
             // If an exact match was not found for the key, we will collapse all of these
             // messages and loop through them and try to find a wildcard match for the
             // given key. Otherwise, we will simply return the key's value back out.
-            $shortKey = preg_replace(
-                '/^validation\.custom\./',
-                '',
-                $key
-            );
+            $shortKey = Str::replaceStart('validation.custom.', '', $key);
 
             $message = $this->getWildcardCustomMessages(Arr::dot(
                 (array) $this->translator->get('validation.custom')
@@ -264,7 +264,7 @@ trait FormatsMessages
             }
         }
 
-        return array_last(Arr::wrap($keys));
+        return array_last($keys);
     }
 
     /**
@@ -724,6 +724,7 @@ trait FormatsMessages
     {
         [$class, $method] = Str::parseCallback($callback, 'replace');
 
+        // @phpstan-ignore method.nonObject (rules that need the container run through the factory, which sets it)
         return $this->container->make($class)
             ->{$method}(...array_slice(func_get_args(), 1));
     }

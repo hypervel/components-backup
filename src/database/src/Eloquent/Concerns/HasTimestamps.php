@@ -138,6 +138,8 @@ trait HasTimestamps
 
     /**
      * Determine if the model has an update timestamp, whether or not timestamps are being skipped.
+     *
+     * @phpstan-assert-if-true non-empty-string $this->getUpdatedAtColumn()
      */
     public function hasUpdateTimestamp(): bool
     {

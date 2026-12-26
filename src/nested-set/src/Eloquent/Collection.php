@@ -182,8 +182,15 @@ class Collection extends BaseCollection
      */
     protected function groupNodesByParent(): array
     {
+        $first = $this->first();
+
+        if ($first === null) {
+            return [[], []];
+        }
+
         $groupedNodes = [];
         $roots = [];
+        $parentIds = [];
 
         foreach ($this->items as $node) {
             if (! isset($node->getAttributes()[$node->getKeyName()])) {
@@ -191,6 +198,17 @@ class Collection extends BaseCollection
                     'Nested set tree building for [%s] requires the [%s] column in the projection.',
                     $node::class,
                     $node->getKeyName(),
+                ));
+            }
+
+            $key = $node->getKey();
+
+            // A repeated node would appear in the tree twice and could hide a cycle from the check below.
+            if (array_key_exists($key, $parentIds)) {
+                throw new LogicException(sprintf(
+                    'Nested set tree building for [%s] found the key [%s] more than once.',
+                    $node::class,
+                    $key,
                 ));
             }
 
@@ -205,6 +223,7 @@ class Collection extends BaseCollection
             }
 
             $parentId = $node->getParentId(); /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
+            $parentIds[$key] = $parentId;
 
             if ($parentId === null) {
                 $roots[] = $node;
@@ -213,7 +232,41 @@ class Collection extends BaseCollection
             }
         }
 
+        $this->ensureNoNodeIsItsOwnAncestor($parentIds, $first::class);
+
         return [$groupedNodes, $roots];
+    }
+
+    /**
+     * Ensure that no node is among its own ancestors.
+     *
+     * Damaged parent IDs can form a loop. Flattening one never finishes, and
+     * linking one leaves "children" relations that lead back to themselves.
+     *
+     * @param array<array-key, null|int|string> $parentIds
+     * @param class-string $model
+     */
+    protected function ensureNoNodeIsItsOwnAncestor(array $parentIds, string $model): void
+    {
+        // Each key records the walk that first reached it, so every node is followed once.
+        $reachedFrom = [];
+
+        foreach ($parentIds as $start => $parentId) {
+            $key = $start;
+
+            while ($key !== null && ! isset($reachedFrom[$key]) && array_key_exists($key, $parentIds)) {
+                $reachedFrom[$key] = $start;
+                $key = $parentIds[$key];
+            }
+
+            if ($key !== null && ($reachedFrom[$key] ?? null) === $start) {
+                throw new LogicException(sprintf(
+                    'Nested set tree building for [%s] found the key [%s] among its own ancestors.',
+                    $model,
+                    $key,
+                ));
+            }
+        }
     }
 
     /**

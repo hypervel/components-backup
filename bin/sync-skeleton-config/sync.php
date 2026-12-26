@@ -74,6 +74,7 @@ class SkeletonConfigSync
 
         $sources = [];
 
+        // @phpstan-ignore foreach.nonIterable (the pattern names this repository's own directory)
         foreach (glob(glob_quote($root) . '/src/foundation/config/*.php') as $path) {
             $sources[basename($path)] = file_get_contents($path);
         }
@@ -99,6 +100,7 @@ class SkeletonConfigSync
                 throw new InvalidArgumentException("Stub rule refers to missing config: {$name}");
             }
 
+            // @phpstan-ignore argument.type (an unreadable config file must fail here)
             $published[$name] = $this->transform($sources[$name], $operations, "stubs/{$name}");
             $expected["src/foundation/config-stubs/{$name}"] = $published[$name];
         }
@@ -119,6 +121,7 @@ class SkeletonConfigSync
             $this->validateKeys($options, ['files', 'preserve'], $skeleton);
             $files = $options['files'] ?? [];
             $preserved = $options['preserve'] ?? [];
+            // @phpstan-ignore argument.type (the pattern names this repository's own directory)
             $existing = array_map('basename', glob(glob_quote($root . '/skeletons/' . $skeleton) . '/config/*.php'));
 
             foreach ($preserved as $name) {
@@ -154,6 +157,7 @@ class SkeletonConfigSync
                 }
 
                 $expected["skeletons/{$skeleton}/config/{$name}"] = $this->transform(
+                    // @phpstan-ignore argument.type (an unreadable config file must fail here)
                     $published[$name] ?? $contents,
                     $files[$name] ?? [],
                     "{$skeleton}/{$name}"
@@ -173,6 +177,7 @@ class SkeletonConfigSync
 
         // This directory contains only generated overrides. Removed rules must not
         // leave obsolete stubs that config:publish would continue to prefer.
+        // @phpstan-ignore foreach.nonIterable (the pattern names this repository's own directory)
         foreach (glob(glob_quote($root) . '/src/foundation/config-stubs/*.php') as $path) {
             $relative = 'src/foundation/config-stubs/' . basename($path);
 
@@ -255,6 +260,7 @@ class SkeletonConfigSync
             throw new InvalidArgumentException("Invalid config syntax for {$context}: " . $exception->getMessage(), previous: $exception);
         }
         $tokens = $parser->getTokens();
+        // @phpstan-ignore argument.type (the parser throws on a syntax error instead of returning null)
         $statements = (new NodeTraverser(new CloningVisitor))->traverse($original);
         $returns = array_values(array_filter($statements, fn (Node $node): bool => $node instanceof Return_));
 
@@ -273,6 +279,7 @@ class SkeletonConfigSync
                 throw new InvalidArgumentException("Invalid replacement for {$context}:{$key}: " . $exception->getMessage(), previous: $exception);
             }
 
+            // @phpstan-ignore offsetAccess.notFound (the parser throws on a syntax error instead of returning null), argument.type (the parser throws on a syntax error instead of returning null)
             if (count($replacement) !== 1 || ! $replacement[0] instanceof Return_ || $replacement[0]->expr === null) {
                 throw new InvalidArgumentException("Replacement must be one PHP expression: {$context}:{$key}");
             }
@@ -286,12 +293,14 @@ class SkeletonConfigSync
 
         $statements = $this->removeUnusedImports($statements);
 
+        // @phpstan-ignore argument.type (the parser throws on a syntax error instead of returning null)
         $output = (new Standard)->printFormatPreserving($statements, $original, $tokens);
 
         // Removing the first imports can make the format-preserving printer
         // consume the blank line separating strict_types from the import block.
         $printed = $parser->parse($output);
 
+        // @phpstan-ignore foreach.nonIterable (the parser throws on a syntax error instead of returning null)
         foreach ($printed as $index => $statement) {
             if (($statement instanceof Use_ || $statement instanceof GroupUse) && ($printed[$index - 1] ?? null) instanceof Declare_) {
                 $start = $printed[$index - 1]->getEndFilePos() + 1;

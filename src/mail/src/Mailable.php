@@ -437,6 +437,7 @@ class Mailable implements MailableContract, Renderable
     protected function buildMarkdownHtml(array $viewData): Closure
     {
         return fn ($data) => Container::getInstance()->make(Markdown::class)->render(
+            // @phpstan-ignore argument.type (called only for a Markdown mailable)
             $this->markdown,
             array_merge($data, $viewData),
             theme: $this->markdownTheme()
@@ -458,6 +459,7 @@ class Mailable implements MailableContract, Renderable
             }
 
             return $this->textView ?? Container::getInstance()->make(Markdown::class)->renderText(
+                // @phpstan-ignore argument.type (called only for a Markdown mailable)
                 $this->markdown,
                 array_merge($data, $viewData)
             );
@@ -566,6 +568,7 @@ class Mailable implements MailableContract, Renderable
             }
 
             $message->attachData(
+                // @phpstan-ignore argument.type (a missing attachment fails on the parameter type)
                 $storage->get($attachment['path']),
                 $attachment['name'] ?? basename($attachment['path']),
                 $options
@@ -772,6 +775,7 @@ class Mailable implements MailableContract, Renderable
 
             $this->{$property}[] = [
                 'name' => $recipient->name ?? null,
+                // @phpstan-ignore property.notFound (a recipient object exposes its email)
                 'address' => $recipient->email,
             ];
         }
@@ -848,6 +852,7 @@ class Mailable implements MailableContract, Renderable
 
         $expected = [
             'name' => $expected->name ?? null,
+            // @phpstan-ignore property.notFound (a recipient object exposes its email)
             'address' => $expected->email,
         ];
 
@@ -1008,8 +1013,10 @@ class Mailable implements MailableContract, Renderable
     {
         foreach ($files as $file => $options) {
             if (is_int($file)) {
+                // @phpstan-ignore argument.type (a numeric key holds the file)
                 $this->attach($options);
             } else {
+                // @phpstan-ignore argument.type (a file key holds its options)
                 $this->attach($file, $options);
             }
         }
@@ -1330,7 +1337,7 @@ class Mailable implements MailableContract, Renderable
     private function formatAssertionRecipient(array|object|string $address, ?string $name = null): string
     {
         if (! is_string($address)) {
-            $address = json_encode($address);
+            $address = json_encode($address, JSON_THROW_ON_ERROR);
         }
 
         if (filled($name)) {

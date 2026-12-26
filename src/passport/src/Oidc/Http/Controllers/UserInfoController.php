@@ -11,11 +11,11 @@ use Hypervel\Passport\AccessToken;
 use Hypervel\Passport\Bridge\BearerRequestFactory;
 use Hypervel\Passport\ClientRepository;
 use Hypervel\Passport\Http\AuthenticationChallenge;
+use Hypervel\Passport\Oidc\AuthorizationIdentity;
 use Hypervel\Passport\Oidc\ClaimResolver;
 use Hypervel\Passport\Oidc\Contracts\OidcAuthenticatable;
 use Hypervel\Passport\Oidc\Exceptions\IdentityUnavailableException;
 use Hypervel\Passport\Oidc\UserResolver;
-use Hypervel\Passport\Passport;
 use Hypervel\Passport\ServerFactory;
 use League\OAuth2\Server\Exception\OAuthServerException;
 
@@ -56,11 +56,8 @@ class UserInfoController
                 throw new IdentityUnavailableException('The access token does not authorize UserInfo.');
             }
 
-            $token = Passport::tokenModel()::findToken($access->id());
-
-            if ($token === null || ($identity = $token->oidc) === null) {
-                throw new IdentityUnavailableException('The access token has no OpenID identity.');
-            }
+            $token = $access->token();
+            $identity = AuthorizationIdentity::fromToken($token);
 
             if ($identity['iss'] !== $this->servers->settings()->issuer || ($identity['client_id'] ?? $identity['aud']) !== (string) $token->client_id) {
                 throw new IdentityUnavailableException('The identity credential no longer belongs to this issuer and client.');

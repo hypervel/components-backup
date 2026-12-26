@@ -121,7 +121,7 @@ class LaravelCloudOpenResponsesGateway extends OpenResponsesGateway implements E
     /**
      * Map an assistant message, replaying only the state an Open Responses model produced.
      *
-     * @param array<int, array<string, mixed>> $input
+     * @param list<array<string, mixed>> $input
      */
     #[Override]
     protected function mapAssistantMessage(AssistantMessage|Message $message, array &$input, Provider $provider): void
@@ -129,7 +129,7 @@ class LaravelCloudOpenResponsesGateway extends OpenResponsesGateway implements E
         if ($message instanceof AssistantMessage
             && filled($message->replayBlocks)
             && ! LaravelCloudGateway::hasOnlyOpenResponsesItems($message->replayBlocks)) {
-            $message = new AssistantMessage($message->content, $message->toolCalls);
+            $message = clone($message, ['replayBlocks' => [], 'replayBlocksProvider' => null]);
         }
 
         parent::mapAssistantMessage($message, $input, $provider);

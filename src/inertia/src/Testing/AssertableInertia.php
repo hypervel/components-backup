@@ -39,7 +39,7 @@ class AssertableInertia extends AssertableJson
     /**
      * The current asset version.
      */
-    private ?string $version;
+    private string $version;
 
     /**
      * Whether history state should be encrypted.
@@ -61,7 +61,7 @@ class AssertableInertia extends AssertableJson
     /**
      * The Flash Data (if any).
      *
-     * @var array<string, mixed>
+     * @var array<array-key, mixed>
      */
     private array $flash;
 
@@ -139,7 +139,7 @@ class AssertableInertia extends AssertableJson
 
         if ($shouldExist || (is_null($shouldExist) && config()->boolean('inertia.testing.ensure_pages_exist', true))) {
             try {
-                app('inertia.view-finder')->find($value);
+                app('inertia.view-finder')->find($this->component);
             } catch (InvalidArgumentException $exception) {
                 PHPUnit::fail(sprintf('Inertia page component file [%s] does not exist.', $value));
             }
@@ -285,7 +285,7 @@ class AssertableInertia extends AssertableJson
     /**
      * Assert that the given flash data array contains the given key, optionally with the expected value.
      *
-     * @param array<string, mixed> $flash
+     * @param array<array-key, mixed> $flash
      */
     public static function assertFlashHas(array $flash, string $key, mixed $expected = null): void
     {
@@ -306,7 +306,7 @@ class AssertableInertia extends AssertableJson
     /**
      * Assert that the given flash data array does not contain the given key.
      *
-     * @param array<string, mixed> $flash
+     * @param array<array-key, mixed> $flash
      */
     public static function assertFlashMissing(array $flash, string $key): void
     {

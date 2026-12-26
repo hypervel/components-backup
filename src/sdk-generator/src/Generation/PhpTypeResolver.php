@@ -61,6 +61,7 @@ class PhpTypeResolver
 
         foreach ($this->nodes as $key => $node) {
             if ($node->enum?->backingType !== null) {
+                // @phpstan-ignore property.nonObject (a class is declared for every backed enum)
                 $this->enumClasses[$key] = $classes->get($node->composition->use)->className;
             }
         }
@@ -178,6 +179,7 @@ class PhpTypeResolver
             array_push($pending, ...$node->alternatives);
 
             if ($node->object !== null) {
+                // @phpstan-ignore argument.type (an object that forbids additional properties gets a class, so a map never does)
                 $types[] = $this->resolve(SchemaUse::fromConstraints($node->object->additionalProperties, $current->direction, $current->inline));
             }
 
@@ -221,9 +223,11 @@ class PhpTypeResolver
 
         if ($node->alternatives !== []) {
             foreach ($node->leaves($this->nodes) as $leaf) {
-                if ($leaf->external === null && array_intersect(['object', 'array'], $leaf->types ?? []) !== []) {
+                $types = $leaf->types ?? [];
+
+                if ($leaf->external === null && array_intersect(['object', 'array'], $types) !== []) {
                     $alternative = $leaf->composition->use;
-                    $identity = in_array('array', $leaf->types, true)
+                    $identity = in_array('array', $types, true)
                         ? $alternative->key()
                         : implode('|', array_diff(explode('|', $this->resolve($alternative)->native), ['null']));
                     $alternatives[$identity] ??= $alternative;
@@ -259,6 +263,7 @@ class PhpTypeResolver
         if ($node->object !== null) {
             $class = $this->classes->get($use);
             $types[] = $class === null
+                // @phpstan-ignore argument.type (an object that forbids additional properties gets a class, so a map never does)
                 ? PhpType::mapOf($this->resolve(SchemaUse::fromConstraints($node->object->additionalProperties, $use->direction, $use->inline)))
                 : new PhpType($class->className);
         }

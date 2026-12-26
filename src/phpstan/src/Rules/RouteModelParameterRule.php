@@ -295,7 +295,7 @@ class RouteModelParameterRule implements Rule
     /**
      * Get the model-typed parameters of a closure written in the call, each with its model, name and line.
      *
-     * @return list<array{string, string, int}>
+     * @return list<array{class-string<Model>, string, int}>
      */
     private function getClosureModels(ArrowFunction|Closure $closure, Scope $scope, bool $channel): array
     {
@@ -328,7 +328,7 @@ class RouteModelParameterRule implements Rule
     /**
      * Get the model-typed parameters of a method, each with its model, name and the method as the router names it.
      *
-     * @return list<array{string, string, string}>
+     * @return list<array{class-string<Model>, string, string}>
      */
     private function getMethodModels(string $class, string $method, bool $channel): array
     {
@@ -357,6 +357,8 @@ class RouteModelParameterRule implements Rule
 
     /**
      * Determine whether the class is an Eloquent model.
+     *
+     * @phpstan-assert-if-true class-string<Model> $class
      */
     private function isModel(string $class): bool
     {

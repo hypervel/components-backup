@@ -55,6 +55,7 @@ use function is_null;
 use function is_string;
 use function json_decode;
 use function microtime;
+use function preg_last_error_msg;
 use function preg_match;
 use function preg_replace;
 use function rawurldecode;
@@ -612,7 +613,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
             return rtrim($this->getSchemeAndHttpHost() . $this->getBaseUrl() . $this->getPathInfo(), '/');
         }
 
-        return rtrim(preg_replace('/\?.*/', '', $this->getUri()), '/');
+        return rtrim(preg_replace('/\?.*/', '', $this->getUri()) ?? throw new RuntimeException(preg_last_error_msg()), '/');
     }
 
     /**
@@ -972,7 +973,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
         }
 
         $rawHost = $host;
-        $host = strtolower(preg_replace('/:\d+$/', '', trim($host)));
+        $host = strtolower(preg_replace('/:\d+$/', '', trim($host)) ?? throw new RuntimeException(preg_last_error_msg()));
 
         if ($host && ! static::isHostValid($host)) {
             if (! $this->isHostValidValue) {
@@ -1459,6 +1460,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
             }
         }
 
+        // @phpstan-ignore return.type (the connecting address is a trusted proxy, so one address is always kept)
         return $clientIps ? array_reverse($clientIps) : [$firstTrustedIp];
     }
 
@@ -1718,6 +1720,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
      */
     public function offsetSet(mixed $offset, mixed $value): void
     {
+        // @phpstan-ignore argument.type (an input is not appended to)
         $this->getInputSource()->set(is_int($offset) ? (string) $offset : $offset, $value);
     }
 

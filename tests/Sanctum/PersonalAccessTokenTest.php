@@ -14,6 +14,10 @@ class PersonalAccessTokenTest extends TestCase
     {
         $token = new PersonalAccessToken;
 
+        $token->abilities = null;
+
+        $this->assertFalse($token->can('foo'));
+
         $token->abilities = [];
 
         $this->assertFalse($token->can('foo'));

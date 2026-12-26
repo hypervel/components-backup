@@ -38,7 +38,7 @@ trait HasUniqueStringIds
      */
     public function getKeyType(): string
     {
-        if (in_array($this->getKeyName(), $this->uniqueIds(), true)) {
+        if ($this->primaryKey !== null && in_array($this->getKeyName(), $this->uniqueIds(), true)) {
             return 'string';
         }
 
@@ -50,7 +50,7 @@ trait HasUniqueStringIds
      */
     public function getIncrementing(): bool
     {
-        if (in_array($this->getKeyName(), $this->uniqueIds(), true)) {
+        if ($this->primaryKey !== null && in_array($this->getKeyName(), $this->uniqueIds(), true)) {
             return false;
         }
 

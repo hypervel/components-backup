@@ -338,6 +338,7 @@ class ModelCompiler
         if ($operation->body !== null) {
             yield $operation->body->source->rawSource;
             yield $operation->body->source->declaration;
+            // @phpstan-ignore property.nonObject (a request body's media is selected with its content)
             yield $operation->body->media->content->rawSource;
 
             foreach ($operation->body->form->fields ?? [] as $field) {
@@ -384,7 +385,7 @@ class ModelCompiler
         if (($content = $value->declaration->get('content')) !== null) {
             yield $content;
 
-            foreach ($content->node->value as $name => $node) {
+            foreach ($content->node->members() as $name => $node) {
                 yield new SourceTarget($node, $content->address->child($name));
             }
         }

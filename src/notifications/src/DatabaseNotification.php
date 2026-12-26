@@ -82,10 +82,11 @@ class DatabaseNotification extends Model
             }
 
             if ($this->table !== 'notifications') {
+                // @phpstan-ignore argument.type (the base notification model declares its table)
                 $model->setTable($this->table);
             }
 
-            /** @var Builder<static> $query */
+            /** @var DatabaseNotificationBuilder<static> $query */
             $query = $model->newQuery();
 
             return $query;
