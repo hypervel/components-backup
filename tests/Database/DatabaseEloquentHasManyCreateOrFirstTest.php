@@ -7,6 +7,11 @@ namespace Hypervel\Tests\Database\DatabaseEloquentHasManyCreateOrFirstTest;
 use ArrayObject;
 use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Events\QueryExecuted;
@@ -346,6 +351,37 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $this->assertSame('bar', $result->val);
     }
 
+    public function testForceCreateOrFirstSetsTheForeignKeyAndStoresColumnsThatAreNotFillable(): void
+    {
+        $result = $this->guardedChildren()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'bar']);
+
+        $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame(123, $this->fresh()->parent_id);
+        $this->assertSame('bar', $this->fresh()->val);
+    }
+
+    public function testForceFirstOrCreateRetrievesRecordCreatedJustNow(): void
+    {
+        $this->seedRecord(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar'], 'replicated');
+
+        $result = $this->guardedChildren('replicated')->forceFirstOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('bar', $result->val);
+        $this->assertSame(1, $this->rows('replicated'));
+    }
+
+    public function testForceUpdateOrCreateUpdatesExistingRecord(): void
+    {
+        $this->seedRecord(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar']);
+
+        $result = $this->guardedChildren()->forceUpdateOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('baz', $this->fresh()->val);
+        $this->assertSame(1, $this->rows());
+    }
+
     /**
      * Get the parent's children on the given connection.
      */
@@ -355,6 +391,17 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $parent->id = 123;
 
         return $parent->children();
+    }
+
+    /**
+     * Get the parent's children as a model that marks no column fillable.
+     */
+    protected function guardedChildren(string $connection = 'default'): HasMany
+    {
+        $parent = (new ParentModel)->setConnection($connection);
+        $parent->id = 123;
+
+        return $parent->hasMany(GuardedChild::class, 'parent_id');
     }
 
     /**
@@ -428,4 +475,28 @@ class ChildModel extends Model
     protected ?string $table = 'child_table';
 
     protected array $guarded = [];
+}
+
+class GuardedChildColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public int $parent_id;
+
+    public string $attr;
+
+    public ?string $val;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
+#[UseColumns(GuardedChildColumns::class)]
+class GuardedChild extends Model
+{
+    protected ?string $table = 'child_table';
 }

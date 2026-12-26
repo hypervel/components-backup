@@ -884,6 +884,24 @@ class Builder implements BuilderContract
     }
 
     /**
+     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TModel
+     */
+    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureCanCreateOrFirst();
+
+        if (! is_null($instance = (clone $this)->where($attributes)->first())) {
+            return $instance;
+        }
+
+        return $this->forceCreateOrFirst($attributes, $values);
+    }
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
      *
      * @param array<array-key, mixed> $attributes
@@ -898,6 +916,26 @@ class Builder implements BuilderContract
 
         try {
             return $this->withSavepointIfNeeded(fn () => $this->create(array_replace($attributes, value($values))));
+        } catch (UniqueConstraintViolationException $e) {
+            return $this->useWritePdo()->where($attributes)->first() ?? throw $e;
+        }
+    }
+
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureCanCreateOrFirst();
+
+        try {
+            return $this->withSavepointIfNeeded(fn () => $this->forceCreate(array_replace($attributes, value($values))));
         } catch (UniqueConstraintViolationException $e) {
             return $this->useWritePdo()->where($attributes)->first() ?? throw $e;
         }
@@ -924,6 +962,22 @@ class Builder implements BuilderContract
         return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
             if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values))->save();
+            }
+        });
+    }
+
+    /**
+     * Create or update a record matching the attributes, and fill it with values. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TModel
+     */
+    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model
+    {
+        return tap($this->forceFirstOrCreate($attributes, $values), function ($instance) use ($values) {
+            if (! $instance->wasRecentlyCreated) {
+                $instance->forceFill(value($values))->save();
             }
         });
     }
@@ -1647,9 +1701,12 @@ class Builder implements BuilderContract
      */
     public function forceCreate(array $attributes): Model
     {
-        return $this->model::unguarded(function () use ($attributes) {
-            return $this->create($attributes);
-        });
+        // Only the attributes are assigned unguarded: the save and its listeners run with protection on.
+        $instance = $this->model::unguarded(fn () => $this->newModelInstance($attributes));
+
+        $instance->save();
+
+        return $instance;
     }
 
     /**
@@ -2097,6 +2154,26 @@ class Builder implements BuilderContract
 
         return tap($this->withTrashed()->createOrFirst($attributes, $values), function ($instance) {
             // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
+     * Create a record matching the attributes or get the first one, restoring it if it was soft deleted. Allow mass-assignment.
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed>|(Closure(): array<string, mixed>) $values
+     * @return TModel
+     *
+     * @throws LogicException
+     */
+    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->ensureSoftDeletes(__FUNCTION__);
+
+        return tap($this->withTrashed()->forceCreateOrFirst($attributes, $values), function ($instance) {
             if ($instance->trashed()) {
                 $instance->restore();
             }

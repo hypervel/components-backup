@@ -704,17 +704,48 @@ class BelongsToMany extends Relation
     {
         $this->getQuery()->ensureCanCreateOrFirst();
 
-        if (is_null($instance = (clone $this)->where($attributes)->first())) {
-            if (is_null($instance = $this->related->newQuery()->withoutGlobalScopes($this->query->removedScopes())->where($attributes)->first())) {
-                $instance = $this->createOrFirst($attributes, $values, $joining, $touch);
-            } else {
-                try {
-                    $this->getQuery()->withSavepointIfNeeded(fn () => $this->attach($instance, $joining, $touch));
-                } catch (UniqueConstraintViolationException $exception) {
-                    if (! $this->hasAttachedPivot($instance)) {
-                        throw $exception;
-                    }
-                }
+        return $this->firstOrAttach($attributes, $joining, $touch)
+            ?? $this->createOrFirst($attributes, $values, $joining, $touch);
+    }
+
+    /**
+     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     */
+    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    {
+        $this->getQuery()->ensureCanCreateOrFirst();
+
+        return $this->firstOrAttach($attributes, $joining, $touch)
+            ?? $this->forceCreateOrFirst($attributes, $values, $joining, $touch);
+    }
+
+    /**
+     * Get the first record matching the attributes, attaching it if it is not attached to the parent yet.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed> $joining
+     * @return null|TRelatedModel
+     */
+    protected function firstOrAttach(array $attributes, array $joining, bool $touch): ?Model
+    {
+        if (! is_null($instance = (clone $this)->where($attributes)->first())) {
+            return $instance;
+        }
+
+        if (is_null($instance = $this->related->newQuery()->withoutGlobalScopes($this->query->removedScopes())->where($attributes)->first())) {
+            return null;
+        }
+
+        try {
+            $this->getQuery()->withSavepointIfNeeded(fn () => $this->attach($instance, $joining, $touch));
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! $this->hasAttachedPivot($instance)) {
+                throw $exception;
             }
         }
 
@@ -738,9 +769,42 @@ class BelongsToMany extends Relation
         try {
             return $this->getQuery()->withSavepointIfNeeded(fn () => $this->create(array_replace($attributes, value($values)), $joining, $touch));
         } catch (UniqueConstraintViolationException $exception) {
-            // ...
+            return $this->attachConflictingRecord($attributes, $joining, $touch, $exception);
         }
+    }
 
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    {
+        $this->getQuery()->ensureCanCreateOrFirst();
+
+        try {
+            return $this->getQuery()->withSavepointIfNeeded(fn () => $this->forceCreate(array_replace($attributes, value($values)), $joining, $touch));
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->attachConflictingRecord($attributes, $joining, $touch, $exception);
+        }
+    }
+
+    /**
+     * Find the record a failed insert collided with and attach it if it is not attached to the parent yet.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    protected function attachConflictingRecord(array $attributes, array $joining, bool $touch, UniqueConstraintViolationException $exception): Model
+    {
         $instance = $this->related->newQuery()->withoutGlobalScopes($this->query->removedScopes())
             ->where($attributes)->useWritePdo()->first() ?? throw $exception;
 
@@ -813,6 +877,27 @@ class BelongsToMany extends Relation
     }
 
     /**
+     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    {
+        $this->withTrashed();
+
+        return tap($this->forceCreateOrFirst($attributes, $values, $joining, $touch), function ($instance) {
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
      * Create or update a related record matching the attributes, and fill it with values.
      *
      * @param array<array-key, mixed> $attributes
@@ -825,6 +910,25 @@ class BelongsToMany extends Relation
         return tap($this->firstOrCreate($attributes, $values, $joining, $touch), function ($instance) use ($values) {
             if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values));
+
+                $instance->save(touch: false);
+            }
+        });
+    }
+
+    /**
+     * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $joining
+     * @return TRelatedModel
+     */
+    public function forceUpdateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    {
+        return tap($this->forceFirstOrCreate($attributes, $values, $joining, $touch), function ($instance) use ($values) {
+            if (! $instance->wasRecentlyCreated) {
+                $instance->forceFill(value($values));
 
                 $instance->save(touch: false);
             }

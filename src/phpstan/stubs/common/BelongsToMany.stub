@@ -112,6 +112,50 @@ class BelongsToMany extends Relation
     public function updateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model;
 
     /**
+     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<mixed>  $joining
+     * @return TRelatedModel
+     */
+    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<mixed>  $joining
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<mixed>  $joining
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+
+    /**
+     * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
+     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<mixed>  $joining
+     * @return TRelatedModel
+     */
+    public function forceUpdateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+
+    /**
      * Create a related record matching the attributes, or increment the existing record.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes

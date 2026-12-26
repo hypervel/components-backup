@@ -274,6 +274,24 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
+     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TRelatedModel
+     */
+    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->getQuery()->ensureCanCreateOrFirst();
+
+        if (is_null($instance = (clone $this)->where($attributes)->first())) {
+            $instance = $this->forceCreateOrFirst($attributes, $values);
+        }
+
+        return $instance;
+    }
+
+    /**
      * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
      *
      * @param array<array-key, mixed> $attributes
@@ -288,6 +306,26 @@ abstract class HasOneOrMany extends Relation
 
         try {
             return $this->getQuery()->withSavepointIfNeeded(fn () => $this->create(array_replace($attributes, value($values))));
+        } catch (UniqueConstraintViolationException $e) {
+            return $this->useWritePdo()->where($attributes)->first() ?? throw $e;
+        }
+    }
+
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->getQuery()->ensureCanCreateOrFirst();
+
+        try {
+            return $this->getQuery()->withSavepointIfNeeded(fn () => $this->forceCreate(array_replace($attributes, value($values))));
         } catch (UniqueConstraintViolationException $e) {
             return $this->useWritePdo()->where($attributes)->first() ?? throw $e;
         }
@@ -334,6 +372,26 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
+     * Attempt to create the record. If a unique constraint violation occurs, find the matching record, including trashed records, and restore it. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TRelatedModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = []): Model
+    {
+        $this->withTrashed();
+
+        return tap($this->forceCreateOrFirst($attributes, $values), function ($instance) {
+            if ($instance->trashed()) {
+                $instance->restore();
+            }
+        });
+    }
+
+    /**
      * Create or update a related record matching the attributes, and fill it with values.
      *
      * @param array<array-key, mixed> $attributes
@@ -345,6 +403,22 @@ abstract class HasOneOrMany extends Relation
         return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
             if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values))->save();
+            }
+        });
+    }
+
+    /**
+     * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
+     *
+     * @param array<array-key, mixed> $attributes
+     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @return TRelatedModel
+     */
+    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model
+    {
+        return tap($this->forceFirstOrCreate($attributes, $values), function ($instance) use ($values) {
+            if (! $instance->wasRecentlyCreated) {
+                $instance->forceFill(value($values))->save();
             }
         });
     }

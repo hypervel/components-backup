@@ -357,6 +357,44 @@ class Builder
     public function forceCreate(array $attributes): Model;
 
     /**
+     * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function forceFirstOrCreate(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     *
+     * @throws UniqueConstraintViolationException
+     */
+    public function forceCreateOrFirst(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Create a record matching the attributes or get the first one, restoring it if it was soft deleted. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function forceCreateOrRestore(array $attributes = [], Closure|array $values = []): Model;
+
+    /**
+     * Create or update a record matching the attributes, and fill it with values. Allow mass-assignment.
+     *
+     * @param  array<model-property-key<TModel>, mixed>  $attributes
+     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @return TModel
+     */
+    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model;
+
+    /**
      * Update records in the database.
      *
      * @param  array<model-property-key<TModel>, mixed>  $values

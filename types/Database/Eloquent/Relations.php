@@ -59,6 +59,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Post', $user->posts()->make());
     // REMOVED: findOr(), firstOr(), findOrNew() and disassociate() are not ported, and find() takes one key.
     assertType('Hypervel\Types\Relations\Post', $user->posts()->create());
+    assertType('Hypervel\Types\Relations\Post', $user->posts()->forceFirstOrCreate());
     assertType('Hypervel\Types\Relations\Post', $user->posts()->save(new Post));
     $posts = $user->posts()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->saveMany($posts));
@@ -83,6 +84,9 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Role', $user->roles()->forceCreate());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->createOrFirst());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->updateOrCreate([]));
+    assertType('Hypervel\Types\Relations\Role', $user->roles()->forceFirstOrCreate());
+    assertType('Hypervel\Types\Relations\Role', $user->roles()->forceCreateOrFirst());
+    assertType('Hypervel\Types\Relations\Role', $user->roles()->forceUpdateOrCreate([]));
     assertType('Hypervel\Types\Relations\Role', $user->roles()->save(new Role));
     $roles = $user->roles()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles));
@@ -127,6 +131,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
 
     assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Types\Relations\Part, Hypervel\Types\Relations\Mechanic, Hypervel\Types\Relations\User>', $user->parts());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>', $user->parts()->getResults());
+    assertType('Hypervel\Types\Relations\Part', $user->parts()->forceUpdateOrCreate([]));
     assertType('Hypervel\Pagination\LengthAwarePaginator<int, Hypervel\Types\Relations\Part, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>>', $user->parts()->paginate());
     assertType('Hypervel\Contracts\Pagination\Paginator<int, Hypervel\Types\Relations\Part>', $user->parts()->simplePaginate());
     assertType('Hypervel\Contracts\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Part>', $user->parts()->cursorPaginate(cursor: new Cursor(['id' => 1])));

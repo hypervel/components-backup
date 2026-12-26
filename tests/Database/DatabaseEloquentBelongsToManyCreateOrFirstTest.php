@@ -9,6 +9,11 @@ use Exception;
 use Hypervel\Database\Capsule\Manager as DB;
 use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionResolverInterface;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
@@ -525,6 +530,51 @@ class DatabaseEloquentBelongsToManyCreateOrFirstTest extends TestCase
         $this->assertTrue($relation->hasAttached($related));
     }
 
+    public function testForceCreateOrFirstStoresColumnsThatAreNotFillableAndAttaches(): void
+    {
+        $result = $this->guardedRelated()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'bar']);
+
+        $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', DB::table('related_table')->value('val'));
+        $this->assertSame([[123, 1]], $this->pivots());
+    }
+
+    public function testForceCreateOrFirstAttachesTheRelatedItCollidedWith(): void
+    {
+        $this->seedRelated(['attr' => 'foo', 'val' => 'bar']);
+
+        $result = $this->guardedRelated()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('bar', $result->val);
+        $this->assertSame(1, $this->relatedRows());
+        $this->assertSame([[123, 1]], $this->pivots());
+    }
+
+    public function testForceFirstOrCreateAttachesRelatedOwnedByAnotherSource(): void
+    {
+        $this->seedRelated(['attr' => 'foo', 'val' => 'bar']);
+        $this->seedPivot(999, 1);
+
+        $result = $this->guardedRelated()->forceFirstOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame(1, $this->relatedRows());
+        $this->assertSame([[999, 1], [123, 1]], $this->pivots());
+    }
+
+    public function testForceUpdateOrCreateUpdatesExistingRelated(): void
+    {
+        $this->seedRelated(['attr' => 'foo', 'val' => 'bar']);
+        $this->seedPivot(123, 1);
+
+        $result = $this->guardedRelated()->forceUpdateOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('baz', DB::table('related_table')->value('val'));
+        $this->assertSame([[123, 1]], $this->pivots());
+    }
+
     /**
      * Create the relationship for the source model.
      */
@@ -535,6 +585,18 @@ class DatabaseEloquentBelongsToManyCreateOrFirstTest extends TestCase
         $source->exists = true;
 
         return $source->related();
+    }
+
+    /**
+     * Create the relationship to a model that marks no column fillable.
+     */
+    protected function guardedRelated(): BelongsToMany
+    {
+        $source = new SourceModel;
+        $source->id = 123;
+        $source->exists = true;
+
+        return $source->belongsToMany(GuardedRelated::class, 'pivot_table', 'source_id', 'related_id', relation: 'related');
     }
 
     /**
@@ -638,6 +700,28 @@ class SourceModel extends Model
             'related_id',
         );
     }
+}
+
+class GuardedRelatedColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public string $attr;
+
+    public ?string $val;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
+#[UseColumns(GuardedRelatedColumns::class)]
+class GuardedRelated extends Model
+{
+    protected ?string $table = 'related_table';
 }
 
 class InspectableBelongsToMany extends BelongsToMany

@@ -6,6 +6,11 @@ namespace Hypervel\Tests\Database\DatabaseEloquentHasManyThroughCreateOrFirstTes
 
 use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\HasManyThrough;
 use Hypervel\Database\UniqueConstraintViolationException;
@@ -234,6 +239,37 @@ class DatabaseEloquentHasManyThroughCreateOrFirstTest extends TestCase
         ];
     }
 
+    public function testForceCreateOrFirstStoresColumnsThatAreNotFillable(): void
+    {
+        $result = $this->guardedChildren()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'bar']);
+
+        $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', DB::table('child')->value('val'));
+    }
+
+    public function testForceCreateOrFirstRetrievesTheRecordItCollidedWith(): void
+    {
+        $this->seedRecord(['attr' => 'foo', 'val' => 'bar', 'pivot_id' => 456]);
+
+        $result = $this->guardedChildren()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'baz']);
+
+        // Both tables have an id column: the child's own must be the one read.
+        $this->assertSame(1, $result->id);
+        $this->assertSame('bar', $result->val);
+        $this->assertSame(1, $this->rows());
+    }
+
+    public function testForceUpdateOrCreateUpdatesExistingRecord(): void
+    {
+        $this->seedRecord(['attr' => 'foo', 'val' => 'bar', 'pivot_id' => 456]);
+
+        $result = $this->guardedChildren()->forceUpdateOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('baz', DB::table('child')->value('val'));
+        $this->assertSame(1, $this->rows());
+    }
+
     /**
      * Get the parent's children through the pivot model.
      */
@@ -244,6 +280,18 @@ class DatabaseEloquentHasManyThroughCreateOrFirstTest extends TestCase
         $parent->exists = true;
 
         return $parent->children();
+    }
+
+    /**
+     * Get the parent's children as a model that marks no column fillable.
+     */
+    protected function guardedChildren(): HasManyThrough
+    {
+        $parent = new ParentModel;
+        $parent->id = 123;
+        $parent->exists = true;
+
+        return $parent->hasManyThrough(GuardedChild::class, PivotModel::class, 'parent_id', 'pivot_id');
     }
 
     /**
@@ -321,4 +369,28 @@ class ParentModel extends Model
             'pivot_id',
         );
     }
+}
+
+class GuardedChildColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public ?int $pivot_id;
+
+    public string $attr;
+
+    public ?string $val;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
+#[UseColumns(GuardedChildColumns::class)]
+class GuardedChild extends Model
+{
+    protected ?string $table = 'child';
 }

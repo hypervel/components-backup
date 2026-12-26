@@ -71,7 +71,8 @@ asArray baseSole chunk chunkById chunkByIdDesc chunkForArrayReader chunkMap clon
 cursor cursorPaginate decrement decrementEach delete
 each eachById ensureOneRelationArgument eagerLoadRelations ensureCanCreateOrFirst fillAndInsert fillAndInsertGetId fillAndInsertOrIgnore fillForInsert
 find findMany findManyOrFail findOrFail first
-firstOrCreate firstOrFail firstOrNew flushState forceCreate forceDelete
+firstOrCreate firstOrFail firstOrNew flushState forceCreate forceCreateOrFirst forceCreateOrRestore forceDelete
+forceFirstOrCreate forceUpdateOrCreate
 fromQuery get getEagerLoads getForArrayReader getGlobalMacro getLimit getModel getModels
 getOffset getQuery getRelation getSourceName hasGlobalMacro hasNamedScope
 hydrate increment incrementEach incrementOrCreate latest lazy lazyById lazyByIdDesc
@@ -167,6 +168,10 @@ METHODS;
         'fillAndInsertOrIgnore',
         'firstOrCreate',
         'forceCreate',
+        'forceCreateOrFirst',
+        'forceCreateOrRestore',
+        'forceFirstOrCreate',
+        'forceUpdateOrCreate',
         'incrementOrCreate',
         'restore',
         'restoreOrCreate',

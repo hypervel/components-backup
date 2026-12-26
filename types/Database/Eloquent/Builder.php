@@ -93,6 +93,9 @@ function test(
     assertType('Hypervel\Types\Builder\User', $query->make(['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->forceCreate(['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->updateOrCreate(['id' => 1], ['name' => 'John']));
+    assertType('Hypervel\Types\Builder\User', $query->forceFirstOrCreate(['id' => 1]));
+    assertType('Hypervel\Types\Builder\User', $query->forceCreateOrFirst(['id' => 1]));
+    assertType('Hypervel\Types\Builder\User', $query->forceUpdateOrCreate(['id' => 1], ['name' => 'John']));
     assertType('Hypervel\Types\Builder\User', $query->firstOrFail());
     assertType('Hypervel\Types\Builder\User', $query->sole());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Builder\User>', $query->cursor());

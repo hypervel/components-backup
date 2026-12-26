@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Database\EloquentRelationRestoreOrCreateTest;
 
+use Carbon\CarbonImmutable;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\DeletedAt;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
@@ -220,6 +225,39 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
 
         $this->assertSame(['Trashed'], $restored);
     }
+
+    public function testForceCreateOrRestoreRestoresATrashedRowWhoseColumnsAreNotFillable(): void
+    {
+        $country = Country::create();
+        $user = User::create(['country_id' => $country->id]);
+
+        $comment = GuardedComment::query()->forceCreateOrRestore(['body' => 'Draft'], ['user_id' => $user->id]);
+        $this->assertTrue($comment->wasRecentlyCreated);
+
+        foreach ([
+            GuardedComment::query(),
+            $user->hasMany(GuardedComment::class, 'user_id'),
+            $country->hasManyThrough(GuardedComment::class, User::class, 'country_id', 'user_id'),
+        ] as $query) {
+            $comment->delete();
+
+            $restored = $query->forceCreateOrRestore(['body' => 'Draft']);
+
+            $this->assertTrue($restored->is($comment));
+            $this->assertFalse($restored->trashed());
+        }
+
+        $roles = $user->belongsToMany(GuardedRole::class, 'role_user', 'user_id', 'role_id', relation: 'roles');
+        $role = $roles->forceCreateOrRestore(['name' => 'admin']);
+        $roles->detach($role);
+        $role->delete();
+
+        $restored = (clone $roles)->forceCreateOrRestore(['id' => $role->id], ['name' => 'admin']);
+
+        $this->assertTrue($restored->is($role));
+        $this->assertFalse($restored->trashed());
+        $this->assertSame(1, (clone $roles)->count());
+    }
 }
 
 class Country extends Model
@@ -309,4 +347,44 @@ class Role extends Model
     public bool $timestamps = false;
 
     protected array $guarded = [];
+}
+
+class GuardedCommentColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public ?int $user_id;
+
+    public string $body;
+
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
+}
+
+#[UseColumns(GuardedCommentColumns::class)]
+class GuardedComment extends Model
+{
+    use SoftDeletes;
+
+    protected ?string $table = 'comments';
+}
+
+class GuardedRoleColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public string $name;
+
+    #[DeletedAt]
+    public ?CarbonImmutable $deleted_at;
+}
+
+#[UseColumns(GuardedRoleColumns::class)]
+class GuardedRole extends Model
+{
+    use SoftDeletes;
+
+    protected ?string $table = 'roles';
 }

@@ -62,7 +62,7 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
     public static function creationHelpers(): iterable
     {
         foreach (['direct', 'hasOne', 'hasMany', 'morphOne', 'morphMany', 'hasOneThrough', 'hasManyThrough', 'belongsToMany', 'morphToMany'] as $relation) {
-            foreach (['firstOrCreate', 'createOrFirst', 'updateOrCreate'] as $method) {
+            foreach (['firstOrCreate', 'createOrFirst', 'updateOrCreate', 'forceFirstOrCreate', 'forceCreateOrFirst', 'forceUpdateOrCreate'] as $method) {
                 yield $relation . ' ' . $method => [$relation, $method];
             }
         }

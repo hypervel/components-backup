@@ -20,6 +20,7 @@ function test(Post $post, Article $article): void
     assertType('int', Post::query()->restore());
     assertType('Hypervel\Types\SoftDeletes\Post', Post::query()->restoreOrCreate(['title' => 'Draft']));
     assertType('Hypervel\Types\SoftDeletes\Post', Post::query()->createOrRestore(['title' => 'Draft']));
+    assertType('Hypervel\Types\SoftDeletes\Post', Post::query()->forceCreateOrRestore(['title' => 'Draft']));
 
     assertType('Hypervel\Types\SoftDeletes\ArticleBuilder<Hypervel\Types\SoftDeletes\Article>', Article::withTrashed());
     assertType('Hypervel\Types\SoftDeletes\ArticleBuilder<Hypervel\Types\SoftDeletes\Article>', Article::query()->onlyTrashed()->published());
@@ -30,6 +31,7 @@ function test(Post $post, Article $article): void
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<Hypervel\Types\SoftDeletes\Comment, Hypervel\Types\SoftDeletes\Post>', $post->comments()->withTrashed());
     assertType('int', $post->comments()->restore());
     assertType('Hypervel\Types\SoftDeletes\Comment', $post->comments()->createOrRestore());
+    assertType('Hypervel\Types\SoftDeletes\Comment', $post->comments()->forceCreateOrRestore());
 
     // The builder's method runs before a same-named scope.
     assertType('Hypervel\Types\SoftDeletes\ArticleBuilder<Hypervel\Types\SoftDeletes\Archive>', Archive::onlyTrashed());

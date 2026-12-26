@@ -7,7 +7,14 @@ namespace Hypervel\Tests\Database\DatabaseEloquentBuilderCreateOrFirstTest;
 use ArrayObject;
 use Closure;
 use Hypervel\Database\Capsule\Manager as DB;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Builder;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\CreatedAt;
+use Hypervel\Database\Eloquent\Columns\DatabaseDefault;
+use Hypervel\Database\Eloquent\Columns\PrimaryKey;
+use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Database\Eloquent\MassAssignmentException;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Events\Dispatcher;
@@ -349,12 +356,80 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
         $this->assertSame('bar', $result->val);
     }
 
+    public function testForceCreateOrFirstStoresColumnsThatAreNotFillable(): void
+    {
+        $result = $this->guardedQuery()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'bar']);
+
+        $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', $this->fresh()->val);
+    }
+
+    public function testForceCreateOrFirstRetrievesTheRecordItCollidedWith(): void
+    {
+        $this->seedRecord(['attr' => 'foo', 'val' => 'bar']);
+
+        $result = $this->guardedQuery()->forceCreateOrFirst(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('bar', $result->val);
+        $this->assertSame(1, $this->rows());
+    }
+
+    public function testForceFirstOrCreateRetrievesRecordCreatedJustNow(): void
+    {
+        $this->seedWriter(['attr' => 'foo', 'val' => 'bar']);
+
+        $result = $this->guardedQuery('replicated')->forceFirstOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('bar', $result->val);
+        $this->assertSame(1, $this->rows('replicated'));
+    }
+
+    public function testForceUpdateOrCreateUpdatesExistingRecord(): void
+    {
+        $this->seedRecord(['attr' => 'foo', 'val' => 'bar']);
+
+        $result = $this->guardedQuery()->forceUpdateOrCreate(['attr' => 'foo'], ['val' => 'baz']);
+
+        $this->assertFalse($result->wasRecentlyCreated);
+        $this->assertSame('baz', $this->fresh()->val);
+        $this->assertSame(1, $this->rows());
+    }
+
+    public function testForceUpdateOrCreateCreatesNewRecord(): void
+    {
+        $result = $this->guardedQuery()->forceUpdateOrCreate(['attr' => 'foo'], fn () => ['val' => 'bar']);
+
+        $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', $this->fresh()->val);
+    }
+
+    public function testForceCreateLeavesProtectionOnForTheSaveListeners(): void
+    {
+        GuardedRecord::creating(static function (GuardedRecord $record): void {
+            $record->fill(['val' => 'from the listener']);
+        });
+
+        $this->expectException(MassAssignmentException::class);
+
+        $this->guardedQuery()->forceCreate(['attr' => 'foo']);
+    }
+
     /**
      * Create a model query on the given connection.
      */
     protected function modelQuery(string $connection = 'default'): Builder
     {
         return (new TestModel)->setConnection($connection)->newQuery();
+    }
+
+    /**
+     * Create a query for the model that marks no column fillable.
+     */
+    protected function guardedQuery(string $connection = 'default'): Builder
+    {
+        return (new GuardedRecord)->setConnection($connection)->newQuery();
     }
 
     /**
@@ -425,4 +500,29 @@ class TestModel extends Model
     protected ?string $table = 'records';
 
     protected array $guarded = [];
+}
+
+class GuardedRecordColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public string $attr;
+
+    public ?string $val;
+
+    #[DatabaseDefault]
+    public int $count;
+
+    #[CreatedAt]
+    public ?CarbonImmutable $created_at;
+
+    #[UpdatedAt]
+    public ?CarbonImmutable $updated_at;
+}
+
+#[UseColumns(GuardedRecordColumns::class)]
+class GuardedRecord extends Model
+{
+    protected ?string $table = 'records';
 }
