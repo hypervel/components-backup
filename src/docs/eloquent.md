@@ -501,6 +501,15 @@ To retrieve only the primary keys as an array, call `modelKeys` on the query. Pr
 $flightIds = Flight::where('active', 1)->modelKeys();
 ```
 
+When a query on a model joins another table and names no columns, Eloquent selects only the model's own table, so a joined column can never take the place of a model column with the same name, such as `id`. To read a joined column, select it under a name of its own:
+
+```php
+$flights = Flight::query()
+    ->join('airlines', 'airlines.id', '=', 'flights.airline_id')
+    ->select('flights.*', 'airlines.name as airline_name')
+    ->get();
+```
+
 <a name="refreshing-models"></a>
 #### Refreshing Models
 

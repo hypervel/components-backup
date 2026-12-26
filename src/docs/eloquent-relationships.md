@@ -1895,6 +1895,8 @@ echo $posts[0]->comments_count;
 echo $posts[0]->pending_comments_count;
 ```
 
+The name of a count, or of any other aggregate, may not be the name of a column, an accessor or a relationship of the model. Eloquent throws an `InvalidArgumentException` for such a name, so choose another one with `as`.
+
 <a name="deferred-count-loading"></a>
 #### Deferred Count Loading
 
@@ -2526,6 +2528,17 @@ To create and attach a related model while bypassing mass assignment protection,
 
 ```php
 $role = $user->roles()->forceCreate(['name' => 'Editor'], ['expires' => $expires]);
+```
+
+The `forceCreateMany` method does the same for several models. Its second argument accepts the intermediate table attributes of each model, by the same keys:
+
+```php
+$roles = $user->roles()->forceCreateMany([
+    ['name' => 'Editor'],
+    ['name' => 'Author'],
+], [
+    ['expires' => $expires],
+]);
 ```
 
 Sometimes it may be necessary to remove a role from a user. To remove a many-to-many relationship record, use the `detach` method. The `detach` method will delete the appropriate record out of the intermediate table; however, both models will remain in the database. To remove every record of the relationship, use the `detachAll` method:
