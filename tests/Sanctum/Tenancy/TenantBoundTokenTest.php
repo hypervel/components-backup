@@ -44,8 +44,12 @@ class TenantBoundTokenTest extends TestCase
         ): void {
             $table->id();
             $table->uuid('tenant_id');
+            $table->nullableMorphs('tokenable');
             $table->string('token')->nullable();
             $table->string('name')->default('Original');
+            $table->text('abilities')->nullable();
+            $table->timestamp('last_used_at')->nullable();
+            $table->dateTime('expires_at')->nullable();
             $table->timestamps();
         });
     }
@@ -224,7 +228,7 @@ class TenantBoundTokenTest extends TestCase
 }
 
 /**
- * The columns of the cut-down table these tests create, which holds only what tenant binding reads and writes.
+ * The columns of the table these tests create: a token's columns, with only the tenant required.
  */
 class TenantBoundTokenFixtureColumns extends Columns
 {
@@ -233,10 +237,20 @@ class TenantBoundTokenFixtureColumns extends Columns
 
     public string $tenant_id;
 
+    public ?string $tokenable_type;
+
+    public int|string|null $tokenable_id;
+
     public ?string $token;
 
     #[DatabaseDefault]
     public string $name;
+
+    public ?array $abilities;
+
+    public ?CarbonImmutable $last_used_at;
+
+    public ?CarbonImmutable $expires_at;
 
     #[CreatedAt]
     public ?CarbonImmutable $created_at;

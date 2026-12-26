@@ -329,7 +329,24 @@ class DeclaredColumnsTest extends TestCase
             'touches method without declared columns' => [UndeclaredTouchesModel::class, 'The #[Touches] method [' . UndeclaredTouchesModel::class . '::owner()] is only read on a model that declares its columns. Add #[UseColumns] to the model.'],
             'accessor of a column with a default' => [DefaultedAccessorModel::class, 'The column [is_active] on [' . DefaultedColumns::class . '] cannot have a default value: [' . DefaultedAccessorModel::class . '::isActive()] is its accessor, and a default is stored as written, without the accessor\'s setter. Set it in a creating hook.'],
             'method attribute whose class does not exist' => [UnknownMethodAttributeModel::class, 'The attribute #[' . __NAMESPACE__ . '\Appnded] on [' . UnknownMethodAttributeModel::class . '::nickname()] names a class that does not exist. Check its use line and its spelling.'],
+            'columns class without a column of the parent model\'s' => [IncompleteColumnsModel::class, 'The columns class [' . TextKeyColumns::class . '] of the model [' . IncompleteColumnsModel::class . '] must declare the column [name], which [' . PlainColumns::class . '] declares: #[UseColumns] names that class on [' . PlainModel::class . '].'],
+            'columns class without a column of a trait\'s' => [IncompleteTraitColumnsModel::class, 'The columns class [' . TextKeyColumns::class . '] of the model [' . IncompleteTraitColumnsModel::class . '] must declare the column [name], which [' . PlainColumns::class . '] declares: #[UseColumns] names that class on [' . NamesPlainColumns::class . '].'],
+            'property named like a column' => [ColumnNamedPropertyModel::class, 'The column [name] on [' . PlainColumns::class . '] has the name of a property of the model [' . ColumnNamedPropertyModel::class . '], which PHP reads in place of the column. Rename one of them.'],
+            'private parent property named like a column' => [ColumnNamedParentPropertyModel::class, 'The column [name] on [' . PlainColumns::class . '] has the name of a property of the model [' . ColumnNamedParentPropertyModel::class . ']'],
+            'column named like a public property of the base model' => [ExistsColumnModel::class, 'The column [exists] on [' . ExistsColumns::class . '] has the name of a property of the model [' . ExistsColumnModel::class . ']'],
+            'column named like a base model property made public' => [PublicTableColumnModel::class, 'The column [table] on [' . TableColumns::class . '] has the name of a property of the model [' . PublicTableColumnModel::class . ']'],
         ];
+    }
+
+    public function testAColumnMayHaveTheNameOfAPropertyThatIsNotReadInItsPlace(): void
+    {
+        $model = (new TableColumnModel)->forceFill(['table' => 'flights']);
+
+        $this->assertSame('flights', $model->table);
+        $this->assertSame('schema_tables', $model->getTable());
+
+        // PHP never reads a static property through an instance.
+        $this->assertSame('Taylor', (new StaticNameColumnModel)->forceFill(['name' => 'Taylor'])->name);
     }
 
     public function testWritesStoreTheFormTheTypeNames(): void
@@ -2139,4 +2156,85 @@ class UnknownMethodAttributeModel extends PlainModel
     {
         return Attribute::make(get: fn (): string => 'nickname');
     }
+}
+
+#[UseColumns(TextKeyColumns::class)]
+class IncompleteColumnsModel extends PlainModel
+{
+}
+
+#[UseColumns(PlainColumns::class)]
+trait NamesPlainColumns
+{
+}
+
+#[UseColumns(TextKeyColumns::class)]
+class IncompleteTraitColumnsModel extends Model
+{
+    use NamesPlainColumns;
+
+    protected ?string $table = 'plain';
+}
+
+class ColumnNamedPropertyModel extends PlainModel
+{
+    protected string $name = 'property';
+}
+
+abstract class PrivateNamePropertyModel extends Model
+{
+    private string $name = 'property';
+
+    /**
+     * Get the property the column of the same name would be mistaken for.
+     */
+    public function propertyName(): string
+    {
+        return $this->name;
+    }
+}
+
+#[UseColumns(PlainColumns::class)]
+class ColumnNamedParentPropertyModel extends PrivateNamePropertyModel
+{
+    protected ?string $table = 'plain';
+}
+
+class ExistsColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public bool $exists;
+}
+
+#[UseColumns(ExistsColumns::class)]
+class ExistsColumnModel extends Model
+{
+    protected ?string $table = 'plain';
+}
+
+class TableColumns extends Columns
+{
+    #[PrimaryKey]
+    public int $id;
+
+    public string $table;
+}
+
+#[UseColumns(TableColumns::class)]
+class TableColumnModel extends Model
+{
+    protected ?string $table = 'schema_tables';
+}
+
+#[UseColumns(TableColumns::class)]
+class PublicTableColumnModel extends Model
+{
+    public ?string $table = 'schema_tables';
+}
+
+class StaticNameColumnModel extends PlainModel
+{
+    public static string $name = 'static';
 }

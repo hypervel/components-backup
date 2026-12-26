@@ -362,7 +362,9 @@ class TenantNotificationTest extends TestCase
             $table->uuid('notice_uuid')->primary();
             $table->tenantUuid();
             $table->string('type');
+            $table->nullableMorphs('notifiable');
             $table->jsonb('data');
+            $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
 
@@ -841,7 +843,13 @@ class CustomKeyTenantDatabaseNotificationColumns extends Columns
 
     public string $type;
 
+    public ?string $notifiable_type;
+
+    public int|string|null $notifiable_id;
+
     public array $data;
+
+    public ?CarbonImmutable $read_at;
 
     #[CreatedAt]
     public ?CarbonImmutable $created_at;

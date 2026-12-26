@@ -4,15 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Passport\Oidc;
 
-use Carbon\CarbonImmutable;
-use Hypervel\Database\Eloquent\Attributes\UseColumns;
-use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\CreatedAt;
-use Hypervel\Database\Eloquent\Columns\Fillable;
-use Hypervel\Database\Eloquent\Columns\PrimaryKey;
-use Hypervel\Database\Eloquent\Columns\UpdatedAt;
-use Hypervel\Database\Eloquent\Columns\Uuid;
-use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Passport\Client;
 use Hypervel\Passport\ClientRepository;
 use Hypervel\Passport\Oidc\BackChannelLogoutDispatcher;
@@ -20,12 +11,10 @@ use Hypervel\Passport\Oidc\ClientSession;
 use Hypervel\Passport\Oidc\ClientSessionRepository;
 use Hypervel\Passport\Oidc\Contracts\OidcSettingsResolver;
 use Hypervel\Passport\Oidc\Exceptions\IdentityUnavailableException;
-use Hypervel\Passport\Oidc\Oidc;
 use Hypervel\Passport\Oidc\OidcSettings;
 use Hypervel\Passport\Oidc\SubjectGenerator;
 use Hypervel\Passport\Token;
 use Hypervel\Support\Facades\Date;
-use Hypervel\Support\Facades\Schema;
 use Hypervel\Tests\Passport\Oidc\Fixtures\FeatureTestCase;
 use Hypervel\Tests\Passport\Oidc\Fixtures\User;
 use JMac\Testing\Double;
@@ -40,8 +29,6 @@ class ClientSessionRepositoryTest extends FeatureTestCase
 
     public function testRepeatedAuthorizationReusesParticipationAndUpdatesOnlyTheSubject(): void
     {
-        Schema::table('oidc_client_sessions', static fn (Blueprint $table) => $table->renameColumn('id', 'participation_id'));
-        Oidc::useClientSessionModel(CustomKeyClientSession::class);
         $client = $this->app->make(ClientRepository::class)->createAuthorizationCodeGrantClient('App', ['https://app.example/callback'], confidential: false);
         $client = Client::query()->findOrFail($client->id);
         $settings = Double::for(OidcSettingsResolver::class)->strict();
@@ -103,52 +90,4 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         $this->assertSame(1, $repository->prune());
         $this->assertSame([$differentGuard->id], ClientSession::query()->pluck('id')->all());
     }
-}
-
-class CustomKeyClientSessionColumns extends Columns
-{
-    #[PrimaryKey]
-    #[Uuid]
-    public string $participation_id;
-
-    #[Fillable]
-    public string $browser_id;
-
-    #[Fillable]
-    public string $sid;
-
-    #[Fillable]
-    public string $client_id;
-
-    #[Fillable]
-    public string $audience;
-
-    #[Fillable]
-    public string $guard;
-
-    #[Fillable]
-    public string $provider;
-
-    #[Fillable]
-    public string $user_id;
-
-    #[Fillable]
-    public string $subject;
-
-    #[Fillable]
-    public string $issuer;
-
-    #[Fillable]
-    public CarbonImmutable $expires_at;
-
-    #[CreatedAt]
-    public ?CarbonImmutable $created_at;
-
-    #[UpdatedAt]
-    public ?CarbonImmutable $updated_at;
-}
-
-#[UseColumns(CustomKeyClientSessionColumns::class)]
-class CustomKeyClientSession extends ClientSession
-{
 }

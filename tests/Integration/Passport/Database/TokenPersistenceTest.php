@@ -6,14 +6,13 @@ namespace Hypervel\Tests\Integration\Passport\Database;
 
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
-use Hypervel\Database\Eloquent\Columns;
-use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Foundation\Testing\DatabaseTruncation;
 use Hypervel\Passport\Bridge\DeviceCodeRepository;
 use Hypervel\Passport\DeviceCode;
+use Hypervel\Passport\DeviceCodeColumns;
 use Hypervel\Passport\PassportServiceProvider;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Testbench\TestCase;
@@ -43,7 +42,10 @@ class TokenPersistenceTest extends TestCase
         $schema->create('persistence_tokens', static function (Blueprint $table): void {
             $table->string('id')->primary();
             $table->string('partition_id');
+            $table->string('client_id');
             $table->string('user_code');
+            $table->jsonb('scopes');
+            $table->boolean('revoked');
             $table->string('external_id')->unique();
             $table->unique(['partition_id', 'user_code'], 'Partition_Code');
         });
@@ -158,7 +160,9 @@ class TokenPersistenceTest extends TestCase
         return (new PersistenceToken)->forceFill(array_replace([
             'id' => 'token',
             'partition_id' => 'partition',
+            'client_id' => 'client',
             'user_code' => 'code',
+            'scopes' => [],
             'external_id' => 'external',
         ], $attributes));
     }
@@ -180,14 +184,9 @@ class TokenPersistenceTest extends TestCase
     }
 }
 
-class PersistenceTokenColumns extends Columns
+class PersistenceTokenColumns extends DeviceCodeColumns
 {
-    #[PrimaryKey]
-    public string $id;
-
     public string $partition_id;
-
-    public string $user_code;
 
     public string $external_id;
 }

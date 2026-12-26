@@ -56,6 +56,7 @@ use Hypervel\Support\Facades\Crypt;
 use Hypervel\Support\Facades\Date;
 use Hypervel\Support\Facades\Hash;
 use Hypervel\Support\Number;
+use Hypervel\Support\Reflector;
 use Hypervel\Support\Str;
 use Hypervel\Support\StrCache;
 use InvalidArgumentException;
@@ -79,6 +80,7 @@ use function array_filter;
 use function array_flip;
 use function array_intersect_key;
 use function array_key_exists;
+use function array_key_first;
 use function array_keys;
 use function array_map;
 use function array_merge;
@@ -107,6 +109,7 @@ use function Hypervel\Support\enum_value;
 use function implode;
 use function in_array;
 use function intdiv;
+use function is_a;
 use function is_array;
 use function is_bool;
 use function is_callable;
@@ -697,6 +700,70 @@ trait HasAttributes
     private static function ensureModelSuitsDeclaredColumns(ColumnMap $map, string $columns): void
     {
         $class = static::class;
+        $reflection = new ReflectionClass($class);
+
+        // A parent's methods and the analyzer read the parent's columns, so the model must keep every one it inherits.
+        for ($level = $reflection; $level->getName() !== self::class; $level = $level->getParentClass()) {
+            foreach (Reflector::classAndTraits($level) as $source) {
+                $inherited = ($source->getAttributes(UseColumns::class)[0] ?? null)?->newInstance()->class;
+
+                if ($inherited === null || is_a($columns, $inherited, true)) {
+                    continue;
+                }
+
+                // A variant may have a key and timestamps of its own, which the model finds through their markers.
+                $inheritedMap = ColumnMap::fromClass($inherited);
+                $missing = array_diff_key(
+                    $inheritedMap->kinds,
+                    $map->kinds,
+                    array_flip(array_filter([$inheritedMap->primaryKey, $inheritedMap->createdAt, $inheritedMap->updatedAt, $inheritedMap->deletedAt])),
+                );
+
+                if ($missing !== []) {
+                    throw new LogicException(sprintf(
+                        'The columns class [%s] of the model [%s] must declare the column [%s], which [%s] declares: #[UseColumns] names that class on [%s].',
+                        $columns,
+                        $class,
+                        array_key_first($missing),
+                        $inherited,
+                        $source->getName(),
+                    ));
+                }
+            }
+        }
+
+        $base = new ReflectionClass(self::class);
+
+        // PHP reads a real property before __get(), so a column named like one could not be read where the property
+        // is visible. A static property is never read through an instance, so it shadows nothing.
+        foreach ($map->kinds as $column => $kind) {
+            $baseProperty = $base->hasProperty($column) ? $base->getProperty($column) : null;
+
+            if ($baseProperty !== null && ! $baseProperty->isStatic() && ! $baseProperty->isPrivate()) {
+                // The base model's own protected properties are out of reach from outside unless a subclass made one public.
+                $shadowed = (new ReflectionProperty($class, $column))->isPublic();
+            } else {
+                $shadowed = false;
+
+                // A private property is only found on the class that declares it.
+                for ($level = $reflection; $level->getName() !== self::class; $level = $level->getParentClass()) {
+                    if ($level->hasProperty($column) && ! $level->getProperty($column)->isStatic()) {
+                        $shadowed = true;
+
+                        break;
+                    }
+                }
+            }
+
+            if ($shadowed) {
+                throw new LogicException(sprintf(
+                    'The column [%s] on [%s] has the name of a property of the model [%s], which PHP reads in place of the column. Rename one of them.',
+                    $column,
+                    $columns,
+                    $class,
+                ));
+            }
+        }
 
         foreach ([
             'casts' => "Declare each column's type on [{$columns}] instead.",
@@ -728,7 +795,7 @@ trait HasAttributes
         }
 
         // Neither the model nor the soft delete trait declares this one.
-        if ((new ReflectionClass($class))->hasConstant('DELETED_AT')) {
+        if ($reflection->hasConstant('DELETED_AT')) {
             throw new LogicException("The DELETED_AT constant is not supported on [{$class}], which declares its columns. Mark the column with #[DeletedAt] on [{$columns}] instead.");
         }
 
