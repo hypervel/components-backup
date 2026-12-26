@@ -2457,7 +2457,7 @@ $role = $user->roles()->restoreOrCreate(['name' => 'editor']);
 
 The `createOrRestore` method attempts creation first, then finds and restores a matching record if a unique constraint prevents the insert.
 
-Each of these methods fills the attributes it is given, so they must be mass assignable. When your own code supplies the values, use `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate` or `forceCreateOrRestore`, which [assign the attributes directly](/docs/{{version}}/eloquent#assigning-attributes-directly):
+Each of these methods fills the attributes it is given, so they must be mass assignable. When your own code supplies the values, use `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate`, `forceRestoreOrCreate` or `forceCreateOrRestore`, which [assign the attributes directly](/docs/{{version}}/eloquent#assigning-attributes-directly):
 
 ```php
 $membership = $team->memberships()->forceFirstOrCreate(
@@ -2466,16 +2466,12 @@ $membership = $team->memberships()->forceFirstOrCreate(
 );
 ```
 
-The `incrementOrCreate` method creates a related record with the given default value, or increments the column if a matching record already exists. Any extra attributes are applied when creating or incrementing the record:
+A relationship only offers the writes that link the new record to its parent. One-to-one, one-to-many and their polymorphic relationships set the foreign key, and many-to-many relationships attach the record. A write the relationship cannot link throws: `create` or `make` on a `belongsTo` or a "through" relationship, `firstOrNew` on a many-to-many relationship, and `insert` or `truncate` on any relationship. Use the related model's query for those:
 
 ```php
-$post->views()->incrementOrCreate(
-    ['date' => today()->toDateString()],
-    column: 'count',
-    default: 1,
-    step: 1,
-    extra: ['last_viewed_at' => now()],
-);
+Comment::query()->insert([
+    ['post_id' => $post->id, 'message' => 'A new comment.'],
+]);
 ```
 
 > [!NOTE]

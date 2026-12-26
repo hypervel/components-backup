@@ -973,12 +973,6 @@ These methods dispatch the model's `updating` and `updated` events. To perform t
 
 When calling `increment`, `decrement`, or their `Each` variants on a saved model, load the counter first. This also applies just after creating a model. You may supply an initial value to `create` or `firstOrCreate`, call `refresh`, or use the [`$refreshes` property](#refreshing-attributes-after-writes) to retrieve a database default. A counter containing `null` stays `null`.
 
-To create a counter with an initial value or increment an existing one, you may use `incrementOrCreate`:
-
-```php
-$flight = Flight::incrementOrCreate(['number' => 'HV123'], 'seats_booked');
-```
-
 Occasionally, you may need to update an existing model or create a new model if no matching model exists. Like the `firstOrCreate` method, the `updateOrCreate` method persists the model, so there's no need to manually call the `save` method.
 
 In the example below, if a flight exists with a `departure` location of `Oakland` and a `destination` location of `San Diego`, its `price` and `discounted` columns will be updated. If no such flight exists, a new flight will be created which has the attributes resulting from merging the first argument array with the second argument array:
@@ -1225,7 +1219,7 @@ $flight = Flight::query()->forceCreate([
 ]);
 ```
 
-The methods that find or create a model have `force` forms too: `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate` and, for models that use soft deletes, `forceCreateOrRestore`. Each behaves like the method it is named after, and all four are available on relationships:
+The methods that find or create a model have `force` forms too: `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate` and, for models that use soft deletes, `forceRestoreOrCreate` and `forceCreateOrRestore`. Each behaves like the method it is named after, and all five are available on relationships:
 
 ```php
 $account = Account::query()->forceUpdateOrCreate(

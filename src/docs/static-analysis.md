@@ -66,6 +66,7 @@
     - [Model Columns](#model-columns)
     - [Model Declarations](#model-declarations)
     - [Soft Delete Methods](#soft-delete-methods)
+    - [Unlinked Relationship Writes](#unlinked-relationship-writes)
     - [Switches for Every Model](#switches-for-every-model)
     - [Model Route Parameters](#model-route-parameters)
     - [Model Scopes and Accessors](#model-scopes-and-accessors)
@@ -125,7 +126,7 @@ You should load the extension whenever you analyze Hypervel code. Without it, PH
 <a name="analyzing-tests"></a>
 ### Analyzing Tests
 
-Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, a [switch for every model](#switches-for-every-model) called on one model, a [model-typed route parameter](#model-route-parameters), [array access on an object](#array-access-on-objects), a call to an [unsupported method](#unsupported-methods), and an attribute whose class does not exist, which PHP would ignore. To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
+Most of the extension's checks are written for application code and would report correct test code, such as a test that sleeps. A few apply to tests as well: a double that has not chosen `strict()` or `passthru()`, a call to a [removed Laravel method](#removed-laravel-methods), [extra arguments](#extra-arguments), a [soft delete method](#soft-delete-methods) on a model without soft deletes, a [write a relationship cannot link](#unlinked-relationship-writes), a [switch for every model](#switches-for-every-model) called on one model, a [model-typed route parameter](#model-route-parameters), [array access on an object](#array-access-on-objects), a call to an [unsupported method](#unsupported-methods), and an attribute whose class does not exist, which PHP would ignore. To run only these on your tests, add a separate `phpstan.tests.neon.dist` file that includes the extension's `tests.neon`:
 
 ```neon
 includes:
@@ -863,6 +864,7 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Model Columns](#model-columns) | `argument.type` for column names |
 | [Model Declarations](#model-declarations) | `hypervel.modelDeclaration` |
 | [Soft Delete Methods](#soft-delete-methods) | `hypervel.softDeleteMethod` |
+| [Unlinked Relationship Writes](#unlinked-relationship-writes) | `hypervel.unlinkedRelationWrite` |
 | [Switches for Every Model](#switches-for-every-model) | `hypervel.allModelSwitch` |
 | [Model Route Parameters](#model-route-parameters) | `hypervel.routeModelParameter` |
 | [Model Scopes and Accessors](#model-scopes-and-accessors) | `hypervel.legacyModelScope`, `hypervel.noPublicModelScopeMethod`, `hypervel.noPublicModelAccessorMethod` |
@@ -1542,7 +1544,7 @@ Fix the declaration the message names. A model's own settings are checked too, s
 <a name="soft-delete-methods"></a>
 ### Soft Delete Methods
 
-The `withTrashed`, `withoutTrashed`, `onlyTrashed`, `restore`, `restoreOrCreate`, `createOrRestore` and `forceCreateOrRestore` query methods, and a factory's `trashed` method, throw for a model that does not use the `SoftDeletes` trait. A call for such a model is reported with the message the exception would carry:
+The `withTrashed`, `withoutTrashed`, `onlyTrashed`, `restore`, `restoreOrCreate`, `createOrRestore`, `forceRestoreOrCreate` and `forceCreateOrRestore` query methods, and a factory's `trashed` method, throw for a model that does not use the `SoftDeletes` trait. A call for such a model is reported with the message the exception would carry:
 
 ```php
 // withTrashed() needs a model that uses soft deletes, and [App\Models\Post] does not.
@@ -1550,6 +1552,18 @@ $posts = Post::query()->withTrashed()->get();
 ```
 
 Calls on a relationship are checked against its related model. A query for an abstract model or the base `Model` class is not checked, since the model queried may be a subclass that soft deletes. Neither is a `morphTo` relationship, which decides for each model it loads, or a class that defines one of these methods itself.
+
+<a name="unlinked-relationship-writes"></a>
+### Unlinked Relationship Writes
+
+A relationship does not forward a method that builds or writes a record it cannot link to its parent, such as `create` on a `belongsTo` relationship, `firstOrCreate` on a "through" relationship, or `insert` and `truncate` on any relationship. The call throws, and is reported:
+
+```php
+// create() on [Hypervel\Database\Eloquent\Relations\BelongsTo] would build or write a row that is not linked to the parent model...
+$author = $post->author()->create(['name' => 'Taylor']);
+```
+
+A relationship class that defines the method itself, as `HasMany` defines `create`, is not reported. Neither is a value typed as the base `Relation` class when one of the framework's relationships defines the method.
 
 <a name="switches-for-every-model"></a>
 ### Switches for Every Model
