@@ -28,7 +28,7 @@
 
 - Once PHPStan ships the [abstract property hook reflection fix](https://github.com/Roave/BetterReflection/issues/1599), add migration connection tests for a plain property that satisfies an abstract get hook. Check the literal on the declaring migration and on a migration that inherits it. [PHPStan report](https://github.com/phpstan/phpstan/issues/15792).
 
-- Add native return types to the `test*` methods that lack them: about 5,600 methods in 490 files. `AGENTS.md` requires `: void` on test methods; a test that returns a value for `#[Depends]` takes its actual return type instead. Make the change as one approved sweep and add an automated check for missing test method return types.
+- Add native return types to the `test*` methods that lack them: about 5,600 methods in 490 files. The [testing guide](agents/testing.md#docblocks-and-types) requires `: void` on test methods. A test that returns a value for `#[Depends]` takes its actual return type instead. Make the change as one approved sweep and add an automated check for missing test method return types.
 
 ## Documentation
 
@@ -49,10 +49,6 @@
 ## Tenancy
 
 - Investigate what the framework development application would need to register `TenancyServiceProvider` in the root `composer.json` alongside Sanctum, Passport and the other providers. Decide whether sharing that setup across framework tooling would justify the changes, compared with maintaining the Tenancy models and provider registration used only for source analysis.
-
-## Database
-
-- Investigate Eloquent strictness defaults across `Model` and the application skeletons (`Model::shouldBeStrict()`, `preventLazyLoading()`, `preventSilentlyDiscardingAttributes()`, and `automaticallyEagerLoadRelationships()`). Decide whether to make either check mandatory. For configurable checks, consider framework defaults, enabling strict mode in development in the skeletons and starter kits, and logging violations in production. Weigh Laravel API parity, ported packages, `$fillable` as a whitelist, automatic eager loading, and production failure modes.
 
 ## Performance audit
 
