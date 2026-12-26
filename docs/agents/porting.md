@@ -4,6 +4,8 @@
 
 ### Policy
 
+Where Hypervel has redesigned an API, follow [Hypervel's redesign rule](../../AGENTS.md#background) before applying the upstream parity and style defaults below.
+
 When porting Laravel packages, whether first-party or third-party, keep them as close to 1:1 with upstream as possible so future changes are easy to merge. The exceptions are:
 - Modernizing PHP types, including native parameter, return, property, and class-constant types, plus other appropriate PHP 8.5+ features, strict types, and strict comparisons
 - Applying the class-import convention, including its exceptions

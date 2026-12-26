@@ -21,9 +21,11 @@ These reading requirements also apply to consumers following Hypervel convention
 
 ## Background
 
-Hypervel is a standalone Laravel-style Swoole framework. **Hypervel 0.4 is greenfield.** Never design for, propose or document backwards compatibility with previous Hypervel versions, development revisions, applications or persisted state. Preserve Laravel public API parity by default. Design internals for long-lived Swoole workers, coroutine safety and high performance.
+Hypervel is a standalone, agent-first PHP framework built on Swoole. Give agents one explicit, checkable way to do each task and make mistakes fail loudly. **Hypervel 0.4 is greenfield.** Never design for, propose or document backwards compatibility with previous Hypervel versions, development revisions, applications or persisted state. Design for long-lived workers, coroutine safety and high performance.
 
-Laravel is the main API reference. Hyperf is a historical and architectural reference for some lower-level Swoole/coroutine packages, but Hypervel code should follow current Hypervel patterns rather than copying Hyperf structure mechanically.
+**Where Hypervel has redesigned an API, follow the current Hypervel API and patterns.** Check the package’s code, tests and `DIFFERENCES.md` where present. Use Laravel as a reference for what applications can do. Adapt applicable upstream fixes, features and tests. Never restore a removed API or pattern for parity. This rule takes precedence over instructions in these guides to match Laravel’s API, naming, structure, style or ergonomics. Elsewhere, preserve Laravel public API parity by default.
+
+Hyperf is a historical and architectural reference for some lower-level Swoole/coroutine packages, but Hypervel code should follow current Hypervel patterns rather than copying Hyperf structure mechanically.
 
 Most work in this repo today is framework bug fixes and enhancements, or porting Laravel packages and updates. `docs/agents/porting-hyperf.md` applies only to the rare Hyperf package or update port.
 
