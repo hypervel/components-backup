@@ -2457,6 +2457,15 @@ $role = $user->roles()->restoreOrCreate(['name' => 'editor']);
 
 The `createOrRestore` method attempts creation first, then finds and restores a matching record if a unique constraint prevents the insert.
 
+Each of these methods fills the attributes it is given, so they must be mass assignable. When your own code supplies the values, use `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate` or `forceCreateOrRestore`, which [assign the attributes directly](/docs/{{version}}/eloquent#assigning-attributes-directly):
+
+```php
+$membership = $team->memberships()->forceFirstOrCreate(
+    ['user_id' => $user->id],
+    ['role' => MembershipRole::Member],
+);
+```
+
 The `incrementOrCreate` method creates a related record with the given default value, or increments the column if a matching record already exists. Any extra attributes are applied when creating or incrementing the record:
 
 ```php

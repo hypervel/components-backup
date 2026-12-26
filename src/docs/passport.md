@@ -788,6 +788,8 @@ $clientId = app(ClientRepository::class)->createStatelessAuthorizationCodeGrantC
 
 An unapproved identifier expires after 30 days. To change that lifetime, call `Passport::statelessClientsExpireIn(new \DateInterval('P7D'))` in the `boot` method of a service provider. After approval, Passport uses the stored client and its registered redirect URIs.
 
+The method's third argument is an array of attributes to store with the client when it is first approved. Each one must be a column your client model declares, and its value must be one that column accepts after a round trip through JSON, which rules out objects such as dates. Columns that Passport sets for every stateless client, such as `secret` and `grant_types`, cannot be given. Anything else throws an `InvalidArgumentException` when the identifier is created.
+
 Keep stateless client attributes small. They contribute to the length of the identifier included in access tokens and sent in the HTTP authorization header.
 
 #### Custom Client Identifiers
@@ -1987,7 +1989,7 @@ Event::listen(AuthorizationUserResolved::class, function (AuthorizationUserResol
 Passport::inheritGrantAttributes(['organization_id']);
 ```
 
-`inheritGrantAttributes` copies the named values from the redeemed code or refresh token into the new access and refresh tokens, and into newly created refresh-token families. Add these columns to all affected tables and to the columns classes of their models. This allows a shared token endpoint to preserve the ownership chosen at authorization. Passport always carries its own provider and consent information; listeners cannot replace these protected fields.
+`inheritGrantAttributes` copies the named values from the redeemed code or refresh token into the new access and refresh tokens, and into newly created refresh-token families. Add these columns to the access token, authorization code, device code, refresh token and refresh-token family tables, and to the columns classes of their models. Passport checks the columns classes when the application boots and throws if one of them does not declare a named attribute. This allows a shared token endpoint to preserve the ownership chosen at authorization. Passport always carries its own provider and consent information; listeners cannot replace these protected fields.
 
 The event also exposes the approving user, provider, guard, client, scopes and authoritative protocol `parameters`. Use `parameters` when interpreting authorization input, since resumed requests contain only the interaction identifier. Add application permission sets through `$event->permissions['your.namespace']`, using lists of strings, or set `$event->rememberConsentFor` to a `DateInterval` or `null` for this approval. The `resources` permission namespace is reserved.
 

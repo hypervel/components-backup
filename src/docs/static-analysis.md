@@ -1542,7 +1542,7 @@ Fix the declaration the message names. A model's own settings are checked too, s
 <a name="soft-delete-methods"></a>
 ### Soft Delete Methods
 
-The `withTrashed`, `withoutTrashed`, `onlyTrashed`, `restore`, `restoreOrCreate` and `createOrRestore` query methods, and a factory's `trashed` method, throw for a model that does not use the `SoftDeletes` trait. A call for such a model is reported with the message the exception would carry:
+The `withTrashed`, `withoutTrashed`, `onlyTrashed`, `restore`, `restoreOrCreate`, `createOrRestore` and `forceCreateOrRestore` query methods, and a factory's `trashed` method, throw for a model that does not use the `SoftDeletes` trait. A call for such a model is reported with the message the exception would carry:
 
 ```php
 // withTrashed() needs a model that uses soft deletes, and [App\Models\Post] does not.

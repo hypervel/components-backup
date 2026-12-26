@@ -1211,6 +1211,32 @@ You should pass only the input you intend to store, such as the validated input 
 $flight->fill($request->validated());
 ```
 
+<a name="assigning-attributes-directly"></a>
+#### Assigning Attributes Directly
+
+Mass assignment protection is for input your application did not choose. When your own code supplies every value, such as a command that imports records or a job that stores a token from another service, the `force` methods assign the given attributes without requiring them to be mass assignable:
+
+```php
+$flight->forceFill(['airline_id' => $airline->id])->save();
+
+$flight = Flight::query()->forceCreate([
+    'airline_id' => $airline->id,
+    'name' => 'London to Paris',
+]);
+```
+
+The methods that find or create a model have `force` forms too: `forceFirstOrCreate`, `forceCreateOrFirst`, `forceUpdateOrCreate` and, for models that use soft deletes, `forceCreateOrRestore`. Each behaves like the method it is named after, and all four are available on relationships:
+
+```php
+$account = Account::query()->forceUpdateOrCreate(
+    ['github_id' => $githubUser->getId()],
+    ['github_token' => $githubUser->token],
+);
+```
+
+> [!WARNING]
+> Never pass request input to a `force` method. It writes every column the input names.
+
 <a name="upserts"></a>
 ### Upserts
 
