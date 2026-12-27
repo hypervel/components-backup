@@ -519,7 +519,7 @@ Rejecting unknown fields can provide additional protection against mass-assignme
 <a name="customizing-the-redirect-location"></a>
 #### Customizing the Redirect Location
 
-When validation fails, Hypervel redirects the user to their previous location. To redirect to a different URL, define the `$redirect` property on your form request.
+When validation fails, Hypervel uses the [`back` helper](/docs/{{version}}/responses#redirects) to redirect the user to their previous location. If that location is on another origin, the user is redirected to your application's root URL. To redirect to a different URL, define the `$redirect` property on your form request.
 
 ```php
 <?php
