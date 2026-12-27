@@ -176,7 +176,7 @@ class WorkerLifetimes
     /** @var array<string, array{string, null|string, bool}> abstract and implicit flag => [lifetime, class, whether the container passes the constructor arguments] */
     private array $lifetimes = [];
 
-    /** @var array<string, true> */
+    /** @var array<string, bool> whether building this class requires a scoped value */
     private array $built = [];
 
     /** @var array<string, true> the worker-shared classes */
@@ -212,7 +212,7 @@ class WorkerLifetimes
     /** @var array<string, bool> lowercase "class::parameter" => whether every shared instance gets its default or a fresh value */
     private array $freshParameters = [];
 
-    /** @var array<string, array<string, true>> lowercase class => the constructor parameters its shared instance receives a scoped value in */
+    /** @var array<string, array<string, true>> lowercase class => constructor parameters that require a scoped value */
     private array $scopedDependencies = [];
 
     /** @var array<string, true> lowercase names of the queued classes the dispatcher resolves from the container as listeners */
@@ -433,8 +433,7 @@ class WorkerLifetimes
     }
 
     /**
-     * Get the constructor parameters the container resolves to a scoped value when it builds the
-     * class's worker-shared instance, which Container::ensureNoExecutionScopedDependencies() rejects.
+     * Get the constructor parameters that require scoped values when building a worker-shared instance.
      *
      * @return list<string>
      */
@@ -1051,9 +1050,9 @@ class WorkerLifetimes
 
     /**
      * Resolve the abstract as make() does while building the consumer, walking the classes it
-     * builds, and return the lifetime of the result and the class it builds.
+     * builds, and return the lifetime, the class and whether resolution requires a scoped value.
      *
-     * @return array{string, null|string}
+     * @return array{string, null|string, bool}
      */
     private function make(string $abstract, ?string $consumer): array
     {
@@ -1067,16 +1066,15 @@ class WorkerLifetimes
 
             $this->addFactoryBuild($abstract);
 
-            return [self::UNKNOWN, null];
+            return [self::UNKNOWN, null, false];
         }
 
         [$lifetime, $class, $knownArguments] = $this->getLifetime($abstract, true);
 
-        if ($class !== null) {
-            $this->build($class, $lifetime, $knownArguments);
-        }
+        $requiresScope = $class !== null && $this->build($class, $lifetime, $knownArguments);
 
-        return [$lifetime, $class];
+        // A shared dependency reports its own violation. Follow fresh dependencies to their shared consumer.
+        return [$lifetime, $class, $lifetime === self::SCOPED || ($lifetime === self::FRESH && $requiresScope)];
     }
 
     /**
@@ -1176,12 +1174,12 @@ class WorkerLifetimes
     }
 
     /**
-     * Record a built class and walk the constructor dependencies the container resolves for it.
+     * Record a built class and determine whether its constructor dependencies require a scoped value.
      *
      * A SelfBuilding class or an instance registered at boot gets its arguments elsewhere, so its
      * dependencies are not walked and none of its parameters is known to be fresh.
      */
-    private function build(string $class, string $lifetime, bool $knownArguments): void
+    private function build(string $class, string $lifetime, bool $knownArguments): bool
     {
         $shared = $lifetime === self::SHARED;
         $key = strtolower($class) . "\0" . ($shared ? 'shared' : 'other') . "\0" . ($knownArguments ? 'known' : 'unknown');
@@ -1191,26 +1189,32 @@ class WorkerLifetimes
         }
 
         if (isset($this->built[$key])) {
-            return;
+            return $this->built[$key];
         }
 
-        $this->built[$key] = true;
+        $this->built[$key] = false;
         $reflection = $this->getClass($class);
         $constructor = $reflection?->getNativeReflection()->getConstructor();
 
         if ($constructor === null) {
-            return;
+            return false;
         }
 
         $declaringClass = $constructor->getDeclaringClass()->getName();
 
         foreach ($constructor->getParameters() as $position => $parameter) {
-            [$outcome, $injected] = $knownArguments ? $this->resolveConstructorParameter($parameter, $class) : [self::UNKNOWN, null];
+            [$outcome, $injected, $requiresScope] = $knownArguments
+                ? $this->resolveConstructorParameter($parameter, $reflection, $position)
+                : [self::UNKNOWN, null, false];
 
             $this->recordInjection($declaringClass, '__construct', $parameter->getName(), $injected);
 
-            if ($shared && $knownArguments && ($outcome === self::SCOPED || $this->isExecutionScopedParameter($reflection, $position, $parameter) === true)) {
-                $this->scopedDependencies[strtolower($class)][$parameter->getName()] = true;
+            if ($requiresScope) {
+                $this->built[$key] = true;
+
+                if ($shared) {
+                    $this->scopedDependencies[strtolower($class)][$parameter->getName()] = true;
+                }
             }
 
             if ($shared) {
@@ -1219,6 +1223,8 @@ class WorkerLifetimes
                     && in_array($outcome, [self::DEFAULT, self::FRESH], true);
             }
         }
+
+        return $this->built[$key];
     }
 
     /**
@@ -1253,16 +1259,19 @@ class WorkerLifetimes
 
     /**
      * Resolve a constructor parameter as Container::resolveRecipeParameters() does for the class being
-     * built, and return what it receives with the abstract injected, when it is one known abstract.
+     * built, returning the lifetime, the injected abstract if known and whether a scoped value is needed.
      *
-     * @return array{string, null|string}
+     * @return array{string, null|string, bool}
      */
-    private function resolveConstructorParameter(ReflectionParameter $parameter, string $consumer): array
+    private function resolveConstructorParameter(ReflectionParameter $parameter, ClassReflection $reflection, int $position): array
     {
-        if ($this->getContextualAttribute($parameter) !== null) {
-            return [self::UNKNOWN, null];
+        $attribute = $this->getContextualAttribute($parameter);
+
+        if ($attribute !== null) {
+            return [self::UNKNOWN, null, $this->isExecutionScopedParameter($reflection, $position, $attribute) === true];
         }
 
+        $consumer = $reflection->getName();
         $class = $this->getParameterClass($parameter);
 
         if ($class === null) {
@@ -1271,27 +1280,32 @@ class WorkerLifetimes
                     ? self::DEFAULT
                     : self::UNKNOWN,
                 null,
+                false,
             ];
         }
 
         $concrete = $this->getContextualConcrete($consumer, $this->container->getAlias($class));
 
         if ($concrete === null && $parameter->isDefaultValueAvailable() && ! $this->container->bound($class)) {
-            return [self::DEFAULT, null];
+            return [self::DEFAULT, null, false];
         }
 
         if ($parameter->isVariadic() && is_array($concrete)) {
+            $requiresScope = false;
+
             foreach ($concrete as $abstract) {
-                if (is_string($abstract)) {
-                    $this->make($abstract, $consumer);
+                if (is_string($abstract) && $this->make($abstract, $consumer)[2]) {
+                    $requiresScope = true;
                 }
             }
 
-            return [self::UNKNOWN, null];
+            return [self::UNKNOWN, null, $requiresScope];
         }
 
         // A contextual class name replaces the dependency; a contextual closure's result is unknown.
-        return [$this->make($class, $consumer)[0], $concrete === null ? $class : (is_string($concrete) ? $concrete : null)];
+        [$lifetime, , $requiresScope] = $this->make($class, $consumer);
+
+        return [$lifetime, $concrete === null ? $class : (is_string($concrete) ? $concrete : null), $requiresScope];
     }
 
     /**
@@ -1371,7 +1385,13 @@ class WorkerLifetimes
         $scoped = false;
 
         foreach ($class->getNativeReflection()->getConstructor()?->getParameters() ?? [] as $position => $parameter) {
-            $decision = $this->isExecutionScopedParameter($class, $position, $parameter);
+            $attribute = $this->getContextualAttribute($parameter);
+
+            if ($attribute === null) {
+                continue;
+            }
+
+            $decision = $this->isExecutionScopedParameter($class, $position, $attribute);
 
             if ($decision === true) {
                 return true;
@@ -1386,11 +1406,12 @@ class WorkerLifetimes
     /**
      * Determine whether a constructor parameter's attribute resolves a value scoped to the execution,
      * or null when the attribute decides it at runtime in a way the analysis cannot read.
+     *
+     * @param ReflectionAttribute<object> $attribute
      */
-    private function isExecutionScopedParameter(ClassReflection $class, int $position, ReflectionParameter $parameter): ?bool
+    private function isExecutionScopedParameter(ClassReflection $class, int $position, ReflectionAttribute $attribute): ?bool
     {
-        $attribute = $this->getContextualAttribute($parameter);
-        $attributeClass = $attribute === null ? null : $this->getClass($attribute->getName());
+        $attributeClass = $this->getClass($attribute->getName());
 
         if ($attributeClass === null || ! $attributeClass->is(ExecutionScopedAttribute::class)) {
             return false;

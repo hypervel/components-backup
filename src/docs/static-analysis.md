@@ -207,7 +207,7 @@ Parameters that accept directories take absolute paths, or paths relative to the
 | `enableMigrationCache` | `true` | [Migrations and Schema Dumps](#migrations-and-schema-dumps) |
 | `parseModelCastsMethod` | `true` | [Cast Types](#cast-types) |
 | `checkModelProperties` | `true` | [Model Columns](#model-columns) |
-| `eloquentBuilderMacros` | The `SoftDeletes` and Scout `Searchable` macros | [Custom Builders and Collections](#custom-builders-and-collections) |
+| `eloquentBuilderMacros` | Scout `Searchable` macros | [Custom Builders and Collections](#custom-builders-and-collections) |
 | `noLegacyModelScopes` | `true` | [Model Scopes and Accessors](#model-scopes-and-accessors) |
 | `checkModelMethodVisibility` | `true` | [Model Scopes and Accessors](#model-scopes-and-accessors) |
 | `checkObserverAttributes` | `true` | [Model Observers](#model-observers) |
@@ -1323,7 +1323,7 @@ Pass request values to the methods that use them, or keep them in [CoroutineCont
 
 - A property of a shared service that keeps the current request, a response, a user, an uploaded file or a model, whether a method assigns it or the constructor receives it. (`hypervel.workerSharedState`)
 - A shared middleware, controller or job that writes to its own properties while handling a request or running a job. (`hypervel.workerSharedState`)
-- A shared service whose constructor injects a [scoped](/docs/{{version}}/container#binding-scoped) service, or a value from an attribute such as `CurrentUser`. The container refuses to build such a class. (`hypervel.workerSharedState`)
+- A shared service whose constructor requires a [scoped](/docs/{{version}}/container#binding-scoped) service or an execution-specific attribute such as `CurrentUser`, including through fresh dependencies and variadic lists. The container also checks factories and callbacks at runtime. (`hypervel.workerSharedState`)
 - A [custom cast](/docs/{{version}}/eloquent-mutators#custom-casts) that writes to its own properties outside its constructor, since Eloquent reuses one cast object for every model and request. (`hypervel.workerSharedState`)
 - A static property or global variable written while handling a request or running a job, or one that keeps any of the values above. Global variables are `$GLOBALS` entries, and names a function binds with a `global` statement that isn't inside a condition or loop. The unbounded-cache check does not inspect global arrays. (`hypervel.staticStateMutation`)
 - An array on a static property or shared service whose keys come from the request or user, such as `$this->visits[$request->ip()]`, since it can grow for as long as the worker runs. Use a cache store with an expiry instead. Keys limited to a small set of values, such as booleans or constants, are not reported, and neither is an array the same method has just reset. When the array is bounded in a way the analysis cannot see, ignore the diagnostic with a reason. (`hypervel.unboundedWorkerCache`)
@@ -1499,7 +1499,7 @@ The check detects request reads through the `request` helper, `Request` facade, 
 <a name="model-relations"></a>
 ### Model Relations
 
-Eager loading, relationship queries and relationship aggregates report a relation the model does not define. Eager loading and the `has` and `whereHas` families also check each segment of a nested path:
+Eager loading, relationship queries and relationship aggregates report a relation the model does not define. Eager loading and the `whereHas` family also check each segment of a nested path:
 
 ```php
 // Relation 'comment' is not found in App\Models\Post model.
@@ -1648,7 +1648,7 @@ class Invoice extends Model
 }
 ```
 
-The check reports `observe` calls with observer class names in a service provider's `register` and `boot` methods. Models from installed packages, which you cannot add an attribute to, are not reported, and neither are observer instances, conditional registrations or calls inside closures. Subclasses inherit the observers an attribute registers, so when the observers are meant for the model itself only, keep `observe` and ignore the diagnostic with a reason. You may disable the check using the `checkObserverAttributes` parameter.
+The check reports `observe` calls with observer class names in a service provider's `register` and `boot` methods. Models from installed packages, which you cannot add an attribute to, are not reported, and neither are conditional registrations or calls inside closures. Subclasses inherit the observers an attribute registers, so when the observers are meant for the model itself only, keep `observe` and ignore the diagnostic with a reason. You may disable the check using the `checkObserverAttributes` parameter.
 
 <a name="appended-attributes"></a>
 ### Appended Attributes

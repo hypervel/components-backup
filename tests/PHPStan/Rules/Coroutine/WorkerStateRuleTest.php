@@ -11,6 +11,7 @@ use Hypervel\Container\Container;
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Bus\Dispatcher as BusDispatcherContract;
 use Hypervel\Contracts\Config\Repository;
+use Hypervel\Contracts\Container\Transient;
 use Hypervel\Events\Dispatcher;
 use Hypervel\HttpServer\Events\RequestHandled;
 use Hypervel\HttpServer\Events\RequestReceived;
@@ -36,7 +37,9 @@ use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ContextualImplementation;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\ContractImplementation;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\CountingMiddleware;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\FactoryBoundService;
+use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\FreshScopedConsumer;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\HelperController;
+use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\IndirectScopedConsumer;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\InheritingScopedDependencyConsumer;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\JobService;
 use Hypervel\Tests\PHPStan\Rules\Coroutine\WorkerState\LexicalChildController;
@@ -100,7 +103,7 @@ class WorkerStateRuleTest extends RuleTestCase
 
     private const string SHARED_STATE_TIP = 'Pass request values to the methods that use them or keep them in CoroutineContext. If the whole object belongs to one request, mark it #[Scoped].';
 
-    private const string SCOPED_DEPENDENCY = 'Constructor parameter $%2$s of %1$s is scoped to one request or job, but the container shares %1$s for the whole worker.';
+    private const string SCOPED_DEPENDENCY = 'Constructor parameter $%2$s of %1$s requires a value scoped to one request or job, but the container shares %1$s for the whole worker.';
 
     private const string SCOPED_DEPENDENCY_TIP = 'Mark the class #[Scoped], register it with scoped(), or resolve the dependency when it is used.';
 
@@ -445,6 +448,8 @@ class WorkerStateRuleTest extends RuleTestCase
                 $castWrite('RememberingCast', 'get', 'lastKey', 895),
                 $castWrite('RememberingCast', 'decode', 'decoded', 907),
                 $castWrite('RememberingInboundCast', 'set', 'previous', 917),
+                $scopedDependency('IndirectScopedConsumer', 'fresh', 933),
+                $scopedDependency('IndirectScopedConsumer', 'entries', 934),
             ],
             'static' => [
                 [sprintf(self::STATIC_STATE, self::NAMESPACE . 'SharedService', 'current', 'the current request'), 86, self::STATIC_TIP],
@@ -560,6 +565,8 @@ class WorkerStateRuleTest extends RuleTestCase
         $container->singleton(SingletonBoundService::class);
         $container->singleton(ScopedDependencyConsumer::class);
         $container->singleton(InheritingScopedDependencyConsumer::class);
+        $container->singleton(IndirectScopedConsumer::class);
+        $container->when(IndirectScopedConsumer::class)->needs(Transient::class)->give([FreshScopedConsumer::class]);
         $container->scoped(ScopedBoundService::class);
         $container->singleton(FactoryBoundService::class, static fn (): FactoryBoundService => new FactoryBoundService);
         $container->singleton(ServiceContract::class, ContractImplementation::class);
