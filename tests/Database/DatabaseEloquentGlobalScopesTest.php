@@ -99,8 +99,6 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertEquals([1], $query->getBindings());
     }
 
-    // REMOVED: testGlobalScopesCanBeRegisteredViaArray. The next test registers the same two scopes individually.
-
     public function testNamedScopeAndClosureAreAppliedTogether(): void
     {
         $model = new NamedGlobalScopesModel;
@@ -116,9 +114,6 @@ class DatabaseEloquentGlobalScopesTest extends TestCase
         $this->assertSame('select * from "table" order by "name" asc', $query->toSql());
         $this->assertSame([], $query->getBindings());
     }
-
-    // REMOVED: testAnonymousGlobalScopeCanBeRetrievedAndRemovedByItsIdentifier. A closure scope needs a
-    // name, so no scope is stored under a number.
 
     public function testAGlobalScopeCannotBeNamedWithAnInteger(): void
     {

@@ -52,13 +52,12 @@ class AsCollection implements Castable
             {
                 $this->arguments = array_values($arguments) + ['', ''];
 
-                // Unlike Laravel, a class the cast cannot build is rejected when the cast is built, not on the first read.
                 if (! empty($this->arguments[0])
                     && ! (is_a($this->arguments[0], Collection::class, true) && (new ReflectionClass($this->arguments[0]))->isInstantiable())) {
                     throw new InvalidArgumentException('The provided class must extend [' . Collection::class . '] and be instantiable.');
                 }
 
-                // Unlike upstream, the map is parsed here: Eloquent reuses the cast, so get() must not write to it.
+                // Parse the map here because Eloquent reuses the cast and get() must not mutate it.
                 if (is_string($this->arguments[1]) && $this->arguments[1] !== '') {
                     $this->arguments[1] = Str::parseCallback($this->arguments[1]);
                 }
@@ -107,7 +106,7 @@ class AsCollection implements Castable
              */
             public function set(Model $model, string $key, mixed $value, array $attributes): array
             {
-                // Unlike Laravel, null is always stored as SQL NULL: the JSON text 'null' is a value whereNull() does not match.
+                // whereNull() matches SQL NULL but misses the JSON text 'null'.
                 if (is_null($value)) {
                     return [$key => null];
                 }
@@ -172,6 +171,4 @@ class AsCollection implements Castable
         // @phpstan-ignore argument.type (callable pairs have been encoded and null gives an empty field)
         return static::class . ':' . implode(',', [$class, $map]);
     }
-
-    // Laravel's nullable() is not ported: null is always stored as SQL NULL.
 }

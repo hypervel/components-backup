@@ -52,7 +52,7 @@ trait PreservesBindings
     }
 
     /**
-     * Add an IN predicate with Laravel's scalar-list binding semantics.
+     * Add an IN predicate with scalar-list bindings.
      *
      * @param Builder|Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *> $values
      */

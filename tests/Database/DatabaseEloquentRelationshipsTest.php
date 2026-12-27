@@ -70,9 +70,6 @@ class DatabaseEloquentRelationshipsTest extends TestCase
         $this->assertInstanceOf(CustomMorphTo::class, $post->postable());
     }
 
-    // REMOVED: testAlwaysUnsetBelongsToRelationWhenReceivedModelId - associate() takes a model in Hypervel.
-    // A raw key is assigned to the foreign key column.
-
     public function testPendingHasThroughRelationship(): void
     {
         $fluent = (new FluentMechanic)->owner();
@@ -129,11 +126,6 @@ class DatabaseEloquentRelationshipsTest extends TestCase
         $this->assertSame('environments.pro_id', $fluent->getQualifiedFirstKeyName());
         $this->assertSame('environments.pro_id', $classic->getQualifiedFirstKeyName());
     }
-
-    // REMOVED: testStringyHasThroughApi - through() takes a relationship and has() a closure in Hypervel, not
-    // the names of relationship methods.
-
-    // REMOVED: testHigherOrderHasThroughApi - throughFoo() and hasFoo() are not supported in Hypervel.
 
     public function testDynamicHasThroughMethodsAreNotSupported(): void
     {

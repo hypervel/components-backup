@@ -331,8 +331,6 @@ class RegistrarTest extends TestCase
         $this->assertTrue($hasRegisterRoute);
     }
 
-    // REMOVED: MCP authorization-server route preservation; Passport owns that discovery endpoint.
-
     public function testDoesNotOverrideAnExistingExactOauthProtectedResourceRoute(): void
     {
         Route::get('/.well-known/oauth-protected-resource', fn () => response()->json(['existing' => true]));
@@ -818,8 +816,6 @@ class RegistrarTest extends TestCase
         $this->assertSame(['read', 'mcp:use'], $clientRepository->client->fresh()?->scopes);
     }
 
-    // REMOVED: Missing scopes-column registration; explicit client ceilings require the current Passport schema.
-
     #[TestWith([null])]
     #[TestWith([[]])]
     public function testCustomScopePoliciesReturnTheirEffectiveCeiling(?array $scopes): void
@@ -1200,8 +1196,6 @@ class RegistrarTest extends TestCase
             'authorization_servers' => ['https://localhost'],
             'scopes_supported' => ['mcp:use'],
         ]);
-
-        // REMOVED: Arbitrary nested authorization-server aliases; discovery follows Passport's issuer path.
     }
 
     public function testHandlesOauthDiscoveryWithSingleSegmentPaths(): void
@@ -1218,8 +1212,6 @@ class RegistrarTest extends TestCase
             'authorization_servers' => ['https://localhost'],
             'scopes_supported' => ['mcp:use'],
         ]);
-
-        // REMOVED: MCP-path authorization-server alias; Passport checks the configured issuer.
     }
 
     public function testHandlesOauthDiscoveryWithNoPath(): void
@@ -1263,8 +1255,6 @@ class RegistrarTest extends TestCase
             'authorization_servers' => [$expected],
         ]);
     }
-
-    // REMOVED: MCP configuration overriding local AS metadata; Passport owns its issuer.
 
     #[DataProvider('customSchemeRedirects')]
     public function testAcceptsCustomSchemeRedirectUrisWhenTheSchemeIsConfigured(string $uri): void
@@ -1619,8 +1609,6 @@ class RegistrarTest extends TestCase
         ], $repository->calls[0]['attributes']);
     }
 
-    // REMOVED: Object-shaped redirect_uris coercion tests; Hypervel rejects non-list redirect_uris per RFC 7591 (see testRejectsAnObjectOfRedirectUris).
-
     public function testUsesStatelessClientsWhenTheScopesColumnHasNoDefault(): void
     {
         $repository = $this->prepareStatelessRegistration();
@@ -1657,10 +1645,6 @@ class RegistrarTest extends TestCase
             'client model default' => [PassportClientWithDefaultScopes::class],
         ];
     }
-
-    // REMOVED: testDoesNotIssueStatelessClientsWhenRequiredSchemaColumnsAreMissing covered client tables without grant_types or registration_id, which are Laravel Passport schemas older than 13.
-
-    // REMOVED: Passport::$clientUuids = false fallback test; Hypervel Passport omits the legacy clientUuids switch (a client's key is always its UUID id column).
 
     public function testFallsBackToStoredClientsWhenStatelessClientsAreDisabled(): void
     {
@@ -1763,8 +1747,6 @@ class RegistrarTest extends TestCase
         $this->assertFalse($repository->statelessCalled);
     }
 
-    // REMOVED: testFallsBackToStoredClientsWhenTheClientRepositoryCustomizesRedirectAndGrantAttributes covered an override of ClientRepository::redirectAndGrantAttributes(), which Passport no longer has.
-
     #[TestWith(['creating'])]
     #[TestWith(['created'])]
     #[TestWith(['saving'])]
@@ -1811,8 +1793,6 @@ class RegistrarTest extends TestCase
 
         $this->assertCount(1, $repository->calls);
     }
-
-    // REMOVED: testDetectsDatabaseScopeDefaultsAcrossDrivers covered the parser of the scopes column's SQL default. A client model declares a scopes default on its columns class, with a value or #[DatabaseDefault].
 
     public function testReturnsAServerErrorWhenTheStatelessClientCannotBeCreated(): void
     {

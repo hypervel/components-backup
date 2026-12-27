@@ -86,8 +86,7 @@ class NoImplicitQueryBuilderCallRuleTest extends RuleTestCase
             ],
         ];
 
-        // Hypervel: a model that forwards the call differently from Model would get another query, while a
-        // custom newQuery() runs in both forms.
+        // Custom forwarding can change the query, but both forms call newQuery().
         yield 'customized forwarding' => [
             'no-implicit-query-builder-call-forwarding.php',
             [

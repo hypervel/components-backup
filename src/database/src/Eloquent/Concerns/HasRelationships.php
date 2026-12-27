@@ -77,8 +77,6 @@ trait HasRelationships
      */
     protected static array $defaultRelationResolvers = [];
 
-    // Without Laravel's initializeHasRelationships(), an empty $touches list stays empty.
-
     /**
      * Get the dynamic relation resolver if defined or inherited, or return null.
      *
@@ -122,9 +120,6 @@ trait HasRelationships
             [static::class => [$name => $callback]]
         );
     }
-
-    // Unlike Laravel, there is no relationship autoloading (withRelationshipAutoloading(), autoloadRelationsUsing()):
-    // a relation is loaded where the code says so, with with(), load() or loadMissing().
 
     /**
      * Define a one-to-one relationship.
@@ -216,8 +211,6 @@ trait HasRelationships
 
     /**
      * Define a polymorphic one-to-one relationship.
-     *
-     * Unlike Laravel, the type and id columns are named, not a prefix they are built from.
      *
      * @template TRelatedModel of Model
      *
@@ -444,7 +437,6 @@ trait HasRelationships
      */
     public function through(HasOneOrMany $relationship): PendingHasThroughRelationship
     {
-        // Unlike Laravel, the relationship is passed, as in through($this->cars()), not named by a string.
         // @phpstan-ignore return.type (template covariance with $this vs static in PendingHasThroughRelationship)
         return new PendingHasThroughRelationship($this, $relationship);
     }
@@ -544,8 +536,6 @@ trait HasRelationships
 
     /**
      * Define a polymorphic one-to-many relationship.
-     *
-     * Unlike Laravel, the type and id columns are named, not a prefix they are built from.
      *
      * @template TRelatedModel of Model
      *
@@ -662,10 +652,7 @@ trait HasRelationships
     }
 
     /**
-     * Define a polymorphic many-to-many relationship.
-     *
-     * Unlike Laravel, the pivot's type column, the pivot table and both pivot keys are named. Nothing is
-     * built from a prefix or a model's name. There is no $inverse parameter: morphedByMany() defines that side.
+     * Define a polymorphic many-to-many relationship. Use morphedByMany() for the inverse.
      *
      * @template TRelatedModel of Model
      *
@@ -736,10 +723,7 @@ trait HasRelationships
     }
 
     /**
-     * Define a polymorphic, inverse many-to-many relationship.
-     *
-     * Unlike Laravel, the pivot's type column, the pivot table and both pivot keys are named. Nothing is
-     * built from a prefix or a model's name.
+     * Define an inverse polymorphic many-to-many relationship.
      *
      * @template TRelatedModel of Model
      *
@@ -840,8 +824,8 @@ trait HasRelationships
             return;
         }
 
-        // Unlike Laravel, the pass remembers rows instead of objects. Every level reads its owners from the
-        // database, so two models that touch each other would never meet the same object twice.
+        // Track rows because each level reloads its owners. A cycle can visit the same row
+        // through different model objects.
         $state = static::getRecursionState();
         $keyName = $this->primaryKey === null ? null : $this->getKeyName();
         $row = implode('|', [
@@ -866,8 +850,7 @@ trait HasRelationships
                 if ($this->relationLoaded($relation)) {
                     $related = $this->relations[$relation];
                 } else {
-                    // The owners are read only to touch their own owners, and a single owner to be sent
-                    // the saved event. Unlike Laravel, the query is skipped when neither can happen.
+                    // Only load owners to touch their own owners or send a single owner the saved event.
                     $owner = $touched->getRelated();
 
                     if ($owner->getTouchedRelations() === []

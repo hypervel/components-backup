@@ -166,7 +166,6 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         $post->setAttribute('other_id', 2);
         $this->assertSame(1, $country->posts()->find($post)->id);
         $this->assertSame([1], $country->posts()->findMany([$post])->modelKeys());
-        // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
         $this->assertSame(1, $country->posts()->findOrFail($post)->id);
     }
 
@@ -229,8 +228,6 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
         Country::first()->posts()->findOrFail($model ? (new Post)->forceFill(['id' => 1]) : 1);
     }
 
-    // REMOVED: testFindOrNewReturnsTheRelatedModel - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
-
     public function testFindOrFailWithManyThrowsAnException(): void
     {
         $this->expectExceptionObject(new ModelNotFoundException('No query results for model [Hypervel\Tests\Database\DatabaseEloquentHasManyThroughIntegrationTest\Post] 2'));
@@ -276,14 +273,10 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
                 $this->fail('Expected ModelNotFoundException was not thrown.');
             } catch (ModelNotFoundException $exception) {
                 $this->assertSame(Post::class, $exception->getModel());
-                // Unlike Laravel, the exception names only the keys that were not found.
                 $this->assertSame([5], $exception->getIds());
             }
         }
     }
-
-    // REMOVED: testFindOrMethod, testFindOrMethodWithMany and testFindOrMethodWithManyUsingCollection - Hypervel
-    // has no findOr(); write find($id) ?? ...
 
     public function testFirstRetrievesFirstRecord(): void
     {
@@ -665,7 +658,7 @@ class DatabaseEloquentHasManyThroughIntegrationTest extends TestCase
     }
 
     /**
-     * Migrate tables for classes with a Laravel "default" HasManyThrough setup.
+     * Migrate tables for a HasManyThrough relation with default keys.
      */
     protected function migrateDefault()
     {

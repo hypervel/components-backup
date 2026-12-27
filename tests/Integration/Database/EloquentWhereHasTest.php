@@ -58,11 +58,6 @@ class EloquentWhereHasTest extends DatabaseTestCase
         (new Text(['content' => 'test2']))->post()->associate($post)->save();
     }
 
-    // REMOVED: the whereRelation() halves of the four callback tests below, and testWhereRelation,
-    // testOrWhereRelation, testWhereDoesntHaveRelation, testOrWhereDoesntHaveRelation and their nested and
-    // morph forms - whereRelation() and its siblings are not supported in Hypervel. The tests that follow
-    // pass the same condition to whereHas() and whereDoesntHave() as a closure.
-
     #[DataProvider('dataProviderWhereHasCallback')]
     public function testWhereHasCallback(Closure $callbackEloquent, Closure $callbackQuery): void
     {

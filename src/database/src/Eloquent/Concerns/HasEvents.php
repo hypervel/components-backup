@@ -62,8 +62,7 @@ trait HasEvents
     {
         $attributes = [];
 
-        // Unlike Laravel, a trait can carry the attribute, so a concern registers its observer without a
-        // deferred observe() call. It is read from every trait the class uses, directly or through another.
+        // Include observers declared on nested traits.
         foreach (Reflector::classAndTraits(new ReflectionClass(static::class)) as $source) {
             $attributes = [...$attributes, ...$source->getAttributes(ObservedBy::class)];
         }
@@ -86,14 +85,10 @@ trait HasEvents
     }
 
     /**
-     * Register observers with the model.
+     * Register observer classes with the model.
      *
-     * Observer listeners are registered on the worker-wide event dispatcher
-     * and persist for the worker lifetime; runtime use leaks listeners
-     * across every subsequent request.
-     *
-     * Unlike Laravel, an observer object is not accepted: only its class name was registered, and the
-     * container built another instance for each event.
+     * The worker shares this dispatcher across requests. Register observers only at boot.
+     * The container resolves the observer when the event fires.
      *
      * @param array<class-string>|class-string $classes
      *
@@ -144,8 +139,6 @@ trait HasEvents
      */
     public function getObservableEvents(): array
     {
-        // Unlike Laravel, a model cannot add event names through $observables. A custom event is a real
-        // event class, dispatched from a model hook or an observer.
         return [
             'retrieved', 'creating', 'created', 'updating', 'updated',
             'saving', 'saved', 'restoring', 'restored', 'replicating',
@@ -174,9 +167,7 @@ trait HasEvents
     /**
      * Fire the given event for the model.
      *
-     * A halting event is one fired before a write. Unlike Laravel, its listeners cannot stop the
-     * write by returning false, and a returned value no longer skips the listeners after it: a
-     * listener returns nothing, and throws to stop the write.
+     * Before a write, listeners must return nothing and throw to stop the write.
      *
      * @throws LogicException
      */
@@ -192,7 +183,6 @@ trait HasEvents
             ? static::$dispatcher->{$method}(new $this->dispatchesEvents[$event]($this))
             : null;
 
-        // Unlike Laravel, a response to the custom event does not skip the model's own listeners and observers.
         if (! $halt || $response === null) {
             $response = static::$dispatcher->{$method}("eloquent.{$event}: " . static::class, $this);
         }
@@ -408,8 +398,7 @@ trait HasEvents
     /**
      * Get the event dispatcher instance.
      *
-     * Returns a NullDispatcher when events are disabled (inside withoutEvents())
-     * to ensure manual dispatch() calls are also suppressed, matching Laravel behavior.
+     * Inside withoutEvents(), a NullDispatcher suppresses manual dispatch() calls too.
      */
     public static function getEventDispatcher(): ?Dispatcher
     {

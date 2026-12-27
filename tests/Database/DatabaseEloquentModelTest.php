@@ -535,8 +535,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals($hash, $model->password_hash);
     }
 
-    // REMOVED: testArrayAccessToAttributes and testArrayAccessToIntegerOffsets - a model is not ArrayAccess.
-
     public function testOnly(): void
     {
         $model = new ModelStub;
@@ -705,8 +703,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame('select "diaa", "fares"', $builder->toSql());
     }
 
-    // REMOVED: testSaveIsCanceledIfSavingEventReturnsFalse and testUpdateIsCanceledIfUpdatingEventReturnsFalse - a listener stops a write by throwing, and one that returns a value throws.
-
     public function testEventsCanBeFiredWithCustomEventObjects(): void
     {
         $model = $this->getMockBuilder(EventObjectStub::class)->onlyMethods(['newModelQuery'])->getMock();
@@ -717,7 +713,6 @@ class DatabaseEloquentModelTest extends TestCase
         $events->listen(SavingEventStub::class, function () use (&$fired): void {
             $fired[] = 'custom';
         });
-        // Unlike Laravel, the model's own listeners and observers run after the custom event.
         $events->listen('eloquent.saving: ' . $model::class, function () use (&$fired): void {
             $fired[] = 'eloquent';
         });
@@ -983,7 +978,6 @@ class DatabaseEloquentModelTest extends TestCase
         $query = new Builder($baseQuery);
         $model->expects($this->once())->method('newModelQuery')->willReturn($query);
 
-        // Unlike Laravel, a save that stores nothing is not reported as made.
         try {
             $model->save();
             $this->fail('The empty insert was not rejected.');
@@ -997,8 +991,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertFalse($model->exists);
         $this->assertFalse($model->wasRecentlyCreated);
     }
-
-    // REMOVED: testInsertIsCanceledIfCreatingEventReturnsFalse - a listener stops a write by throwing, and one that returns a value throws.
 
     public function testInsertOrIgnoreProcessWithIncrementing(): void
     {
@@ -1145,8 +1137,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         $model->saveOrIgnore();
     }
-
-    // REMOVED: testPushNoRelations, testPushEmptyOneRelation, testPushOneRelation, testPushEmptyManyRelation, testPushManyRelation and testPushCircularRelations - push() is not supported.
 
     public function testGetAndSetTableOperations(): void
     {
@@ -1315,8 +1305,6 @@ class DatabaseEloquentModelTest extends TestCase
         }
     }
 
-    // REMOVED: testVisibleCreatesArrayWhitelist - there is no $visible list in Hypervel.
-
     public function testHiddenCanAlsoExcludeRelationships(): void
     {
         $model = new class extends ModelStub {
@@ -1386,9 +1374,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayNotHasKey('age', $array);
     }
 
-    // REMOVED: testMergeHiddenMergesHidden, testVisible and testMergeVisibleMergesVisible - a model cannot
-    // change what it hides in Hypervel, and there is no $visible list.
-
     public function testDynamicHidden(): void
     {
         $model = new DynamicHiddenStub(['name' => 'foo', 'age' => 'bar', 'id' => 'baz']);
@@ -1396,9 +1381,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayHasKey('name', $array);
         $this->assertArrayNotHasKey('age', $array);
     }
-
-    // REMOVED: testWithHidden, testMakeHidden, testDynamicVisible, testMakeVisibleIf and testMakeHiddenIf - a
-    // model cannot change what it hides in Hypervel, and there is no $visible list.
 
     public function testFillable(): void
     {
@@ -1436,10 +1418,6 @@ class DatabaseEloquentModelTest extends TestCase
         $model = (new SaveStub)->forceFill(['id' => 21]);
         $this->assertEquals(21, $model->id);
     }
-
-    // REMOVED: testFillingJSONAttributes, testJsonPathWritesRequireTheStoredDocument,
-    // testJsonPathWritesCanBuildOnALoadedNullDocument, testFillingJSONAttributesKeepsUnsavedChangesOnCastObjects
-    // and testFillingJSONAttributesRefreshesObjectsCachedByAttributeAccessors - a JSON path cannot be written on a model.
 
     public function testJsonPathWritesAreRejected(): void
     {
@@ -2007,9 +1985,6 @@ class DatabaseEloquentModelTest extends TestCase
         $model::reguard();
     }
 
-    // REMOVED: testUsesOverriddenHandlerWhenDiscardingAttributes - filling an attribute that is not fillable always
-    // throws in Hypervel, and nothing can take the exception's place.
-
     public function testFillableOverridesGuarded(): void
     {
         $model = new ModelStub;
@@ -2338,9 +2313,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertEquals($expectedAttributes, $class->getMutatedAttributes());
     }
 
-    // REMOVED: testRouteKeyIsPrimaryKey and testRouteNameIsPrimaryKeyName - Hypervel has no route model
-    // binding, so a model has no route key.
-
     public function testCloneModelMakesAFreshCopyOfTheModel(): void
     {
         $class = new ModelStub;
@@ -2454,9 +2426,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertArrayNotHasKey('updated_at', $clone->getAttributes());
         $this->assertEquals(['bar'], $clone->foo);
     }
-
-    // REMOVED: testModelObserversCanBeAttachedToModels - observe() takes class names in Hypervel, not an
-    // observer object, which was only read for its class name.
 
     public function testModelObserversCanBeAttachedToModelsWithString(): void
     {
@@ -2627,11 +2596,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         SaveStub::flushEventListeners();
     }
-
-    // REMOVED: testSetObservableEvents, testAddObservableEvent, testAddMultipleObserveableEvents, testRemoveObservableEvent and testRemoveMultipleObservableEvents - a model cannot add observable event names.
-
-    // REMOVED: testGetModelAttributeMethodThrowsExceptionIfNotRelation - reading a property never calls a
-    // relation method in Hypervel, so a method that returns no relation is not found out by reading it.
 
     #[TestWith(['withoutEvents'])]
     #[TestWith(['withoutBroadcasting'])]
@@ -3172,8 +3136,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         $model->getAttributes();
     }
-
-    // REMOVED: testModelJsonPathCastingFailsOnUnencodableData - a JSON path cannot be written on a model.
 
     public function testModelAttributeCastingFailsOnUnencodableDataWithUnicode(): void
     {
@@ -3748,8 +3710,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertSame('1', $model->id);
     }
 
-    // REMOVED: testScopesMethod and testScopesMethodWithString - Hypervel has no scopes([...]); call each scope method.
-
     public function testIsWithNull(): void
     {
         $firstInstance = new ModelStub(['id' => 1]);
@@ -3953,8 +3913,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->assertNull(Model::$encrypter);
     }
 
-    // REMOVED: testJsonFlushStateRestoresDefaultEncoderAndDecoder - Json::encodeUsing() and decodeUsing() are not supported.
-
     public function testThrowsWhenAccessingMissingAttributes(): void
     {
         $model = new ModelStub(['id' => 1]);
@@ -4008,8 +3966,6 @@ class DatabaseEloquentModelTest extends TestCase
         $this->expectExceptionObject(new MissingAttributeException($model, 'address'));
         $model->address;
     }
-
-    // REMOVED: testUsesOverriddenHandlerWhenAccessingMissingAttributes requires a configurable missing attribute handler.
 
     public function testDoesntThrowWhenAccessingMissingAttributesOnModelThatIsNotSaved(): void
     {
@@ -4187,8 +4143,6 @@ class DatabaseEloquentModelTest extends TestCase
         });
     }
 
-    // REMOVED: testTouchMethodWithMultipleAttributes - touch() takes no column. Assign the column and call save().
-
     public function testTouchRejectsAColumnArgument(): void
     {
         $model = new ModelStub;
@@ -4220,8 +4174,6 @@ class DatabaseEloquentModelTest extends TestCase
             Model::isIgnoringTouch(ModelWithoutTimestamps::class)
         );
     }
-
-    // REMOVED: Timestamp attributes. The $timestamps property determines whether to touch the model.
 
     public function testGetOriginalCastsAttributes(): void
     {
@@ -4473,8 +4425,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         $this->assertSame('{"name":"Mateus"}', $user->toJson(JSON_THROW_ON_ERROR));
     }
-
-    // REMOVED: testModelToPrettyJson - a model has no toPrettyJson() in Hypervel. Use toJson(JSON_PRETTY_PRINT).
 
     public function testFillableWithMutators(): void
     {
@@ -4818,9 +4768,6 @@ class DatabaseEloquentModelTest extends TestCase
 
         $this->assertNotInstanceOf(CustomBuilder::class, $eloquentBuilder);
     }
-
-    // REMOVED: testRouteKeyCanBeResolvedFromAttribute and testRouteKeyAttributeIsInherited - the #[RouteKey]
-    // attribute is not supported in Hypervel.
 
     public function testDefaultsMethodSetsDefaultAttributeValues(): void
     {

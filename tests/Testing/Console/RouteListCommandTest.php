@@ -229,9 +229,6 @@ class RouteListCommandTest extends TestCase
             ->assertSuccessful()
             ->expectsOutputToContain('DateTime@createFromFormat');
     }
-
-    // REMOVED: testDisplayRoutesWithBindingFields and testDisplayRoutesWithBindingFieldsAsJson - a route
-    // parameter has no binding field.
 }
 
 class RouteListFooController extends Controller

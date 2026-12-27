@@ -529,9 +529,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame('http://www.foo.com/invokable/namespace', $url->action('\root\namespace\InvokableActionStub'));
     }
 
-    // REMOVED: testRoutableInterfaceRouting and testRoutableInterfaceRoutingWithCustomBindingField - Hypervel
-    // has no UrlRoutable and no binding fields. A URL takes the value, and a model is rejected.
-
     public function testAModelIsRejectedAsAUrlParameter(): void
     {
         $url = new UrlGenerator(
@@ -567,10 +564,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $routes->add(new Route('GET', 'posts/{post}', ['as' => 'posts.show']));
         $this->assertSame('/posts/test-slug?routable', $url->route('posts.show', ['test-slug', 'routable'], false));
     }
-
-    // REMOVED: testRoutableInterfaceRoutingWithSeparateBindingFieldOnlyForSecondParameter and
-    // testRoutableInterfaceRoutingWithSingleParameter - a route has no binding fields in Hypervel and a model
-    // is not a route value. testBasicRouteGeneration covers a plain value for one parameter.
 
     public function testUrlParameterForwardingAcceptsASingleValue(): void
     {
@@ -851,8 +844,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame($expectedUrl, $url->asset('app.js'));
     }
 
-    // REMOVED: forceRootUrl() is a deprecated alias; useOrigin() is the
-    // request-isolated URL-origin API.
     public function testUseOrigin(): void
     {
         $url = new UrlGenerator(
@@ -1353,7 +1344,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertFalse($url->hasValidSignature($request));
     }
 
-    // REMOVED: Vapor raw-query datasets; Swoole supplies QUERY_STRING directly.
     public function testSignatureExpirationIsReadFromTheRawQueryString(): void
     {
         CarbonImmutable::setTestNow($now = CarbonImmutable::now());
@@ -1467,8 +1457,6 @@ class RoutingUrlGeneratorTest extends TestCase
 
         $this->assertFalse($url->hasValidSignature($request));
     }
-
-    // REMOVED: testSignedUrlImplicitModelBinding - Hypervel has no route model binding; a URL takes the value.
 
     public function testSignedRelativeUrl(): void
     {
@@ -1824,10 +1812,6 @@ class RoutingUrlGeneratorTest extends TestCase
         );
     }
 
-    // REMOVED: testBindingFieldDefaultRemainsAuthoritativeForExplicitNull and
-    // testPlainDefaultDoesNotSatisfyBoundRouteParameter - a route has no binding fields in Hypervel, so
-    // there are no "team:slug" defaults.
-
     public function testDefaultRemainsAuthoritativeForExplicitNull(): void
     {
         $url = new UrlGenerator(
@@ -2147,8 +2131,6 @@ class RoutingUrlGeneratorTest extends TestCase
         $this->assertSame('https://request.example.com/en/acme/dashboard', $url->route('dashboard'));
     }
 
-    // REMOVED: the route variants with binding fields, such as {tenant:slug} - a route has no binding fields
-    // in Hypervel, and a URL takes values, not models.
     public function testComplexRouteGenerationWithDefaults(): void
     {
         $url = new UrlGenerator(

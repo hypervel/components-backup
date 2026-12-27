@@ -145,6 +145,8 @@ return response('Hello World')->cookie(
 );
 ```
 
+Pass `null` for the domain or SameSite setting to inherit the cookie jar's default. Pass an empty string to omit that attribute. For example, `cookie('theme', 'dark', domain: '')` creates a host-only cookie even when the jar has a default domain.
+
 If you would like to ensure that a cookie is sent with the outgoing response but you do not yet have an instance of that response, you can use the `Cookie` facade to "queue" cookies for attachment to the response when it is sent. The `queue` method accepts the arguments needed to create a cookie instance. These cookies will be attached to the outgoing response before it is sent to the browser:
 
 ```php

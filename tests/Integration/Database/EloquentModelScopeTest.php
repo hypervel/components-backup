@@ -34,7 +34,6 @@ class EloquentModelScopeTest extends DatabaseTestCase
 
     public function testModelDoesNotHaveScopeWhenPrivateVisibility(): void
     {
-        // Unlike Laravel, which skips a private #[Scope] method without a word, the model is rejected.
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The #[Scope] method [' . TestScopeModel2::class . '::existsAsPrivate()] must be a public or protected instance method that takes the query as its first parameter.');
 

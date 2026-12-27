@@ -25,8 +25,6 @@ class BinaryCodec
 
     private const int BINARY_LENGTH = 16;
 
-    // Unlike Laravel, there is no register(): a custom binary format is an Attribute accessor over a #[Binary] column.
-
     /**
      * Encode a value to binary.
      *

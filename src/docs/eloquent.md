@@ -1206,7 +1206,7 @@ To restore the default guard on a subclass of an unguarded model, declare `prote
 <a name="mass-assignment-exceptions"></a>
 #### Mass Assignment Exceptions
 
-Filling an attribute that is missing from a model's `$fillable` list throws a `Hypervel\Database\Eloquent\MassAssignmentException`. Unlike Laravel, Eloquent never silently discards the attribute, so a change can't quietly have no effect.
+Filling an attribute that is missing from a model's `$fillable` list throws a `Hypervel\Database\Eloquent\MassAssignmentException`.
 
 You should pass only the input you intend to store, such as the validated input of a request:
 
@@ -1977,6 +1977,8 @@ if ($post->author()->is($user)) {
 Eloquent models dispatch several events, allowing you to hook into the following moments in a model's lifecycle: `retrieved`, `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting`, `deleted`, `trashed`, `forceDeleting`, `forceDeleted`, `restoring`, `restored`, and `replicating`.
 
 The `retrieved` event will dispatch when an existing model is retrieved from the database. When a new model is saved for the first time, the `creating` and `created` events will dispatch. The `updating` / `updated` events will dispatch when an existing model is modified and the `save` method is called. The `saving` / `saved` events will dispatch when a model is created or updated - even if the model's attributes have not been changed. Event names ending with `-ing` are dispatched before any changes to the model are persisted, while events ending with `-ed` are dispatched after the changes to the model are persisted.
+
+Use a `retrieved` listener for work that must run for each row. When loading several rows, Eloquent may copy a single model, so construction steps such as `fill` can run just once. If you override `newFromBuilder`, forward its `$connection` argument so the model keeps the correct connection for subsequent writes.
 
 To start listening to model events, define a `$dispatchesEvents` property on your Eloquent model. This property maps various points of the Eloquent model's lifecycle to your own [event classes](/docs/{{version}}/events). Each model event class should expect to receive an instance of the affected model via its constructor:
 

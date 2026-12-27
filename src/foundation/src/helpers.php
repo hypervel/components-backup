@@ -62,10 +62,7 @@ use function Hypervel\Support\enum_value;
 
 if (! function_exists('abort')) {
     /**
-     * Throw an HttpException with the given data.
-     *
-     * Unlike Laravel, the code is an error status and nothing else: a ready-made response is thrown
-     * with HttpResponseException, and there is no abort_if() or abort_unless(), since a condition is an if.
+     * Throw an HTTP error. Use HttpResponseException for a ready-made response.
      *
      * @param int<400, 599> $code
      * @param array<string, mixed> $headers
@@ -593,8 +590,6 @@ if (! function_exists('method_field')) {
         return new HtmlString('<input type="hidden" name="_method" value="' . e($method, false) . '">');
     }
 }
-
-// REMOVED: mix(); Hypervel uses Vite instead of Laravel Mix.
 
 if (! function_exists('now')) {
     /**

@@ -1113,8 +1113,6 @@ class TenantModelTest extends TestCase
         };
     }
 
-    // REMOVED: testScopedArrayTouchRejectsOwnershipColumnBeforeSql and testScopedArrayTouchRejectsAssociativeOwnershipColumn - touch() takes no column, so it cannot name the ownership column.
-
     public function testScopedTouchRejectsAColumnArgument(): void
     {
         $this->app->make(TenancyManager::class)->setTenant($this->tenant('acme'));

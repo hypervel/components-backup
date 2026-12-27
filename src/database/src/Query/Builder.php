@@ -711,7 +711,7 @@ class Builder implements BuilderContract
     public function from(Closure|self|EloquentBuilder|Relation|ExpressionContract|string $table, ?string $as = null): static
     {
         if ($this->isQueryable($table)) {
-            // Laravel uses an empty alias here, which PostgreSQL rejects; every supported database accepts a name.
+            // PostgreSQL rejects an empty alias.
             return $this->fromSub($table, $as ?? 'hypervel_table');
         }
 
@@ -1062,7 +1062,7 @@ class Builder implements BuilderContract
     {
         $this->wheres = array_merge($this->wheres, $wheres);
 
-        // Unlike Laravel, the bindings are added through addBinding(), which casts enums.
+        // Use addBinding() so enum bindings are converted too.
         return $this->addBinding($bindings, 'where');
     }
 
@@ -1610,8 +1610,8 @@ class Builder implements BuilderContract
     /**
      * Add a "where in" clause to the query.
      *
-     * Unlike Laravel, the list is any iterable, not an Arrayable: a model, a request and many other classes
-     * are Arrayable without being lists, and whereIn('id', $model) bound the model's attributes.
+     * Accept iterables for lists. Converting arbitrary Arrayable values could
+     * bind every attribute of a model passed in place of a list.
      *
      * @param Closure|EloquentBuilder<*>|iterable<array-key, mixed>|Relation<*, *, *>|self $values
      * @return $this
@@ -1637,8 +1637,8 @@ class Builder implements BuilderContract
             $values = iterator_to_array($values, false);
         }
 
-        // Unlike Laravel, check each nested entry at full depth and unwrap accepted singletons once so
-        // empty wrappers cannot mask multi-value lists and wrapped expressions or lazy collections stay intact.
+        // Inspect each entry separately so empty wrappers cannot mask multi-value lists.
+        // Unwrap once to preserve expressions and lazy collections.
         foreach ($values as $value) {
             if (is_array($value) || $value instanceof Enumerable) {
                 foreach ($values as $key => $nested) {
@@ -1661,8 +1661,7 @@ class Builder implements BuilderContract
             $booleans = [];
             $others = [];
 
-            // Unlike Laravel, keep JSON booleans separate from scalar bindings so
-            // membership follows the driver's native boolean-comparison semantics.
+            // Separate JSON booleans so membership uses the driver's native boolean comparison.
             foreach ($values as $value) {
                 if (is_bool($value)) {
                     $booleans[(int) $value] = $value;
@@ -2689,9 +2688,6 @@ class Builder implements BuilderContract
 
         return $this->whereJsonLength($column, $operator, $value, 'or');
     }
-
-    // Unlike Laravel, dynamic where methods such as whereNameAndEmail() are not supported: a where
-    // clause names its column as an argument, so a misspelled method is an unknown method. See __call().
 
     /**
      * Add a "where fulltext" clause to the query.
@@ -3754,9 +3750,6 @@ class Builder implements BuilderContract
     {
         return $this->where('id', '=', $id)->first($columns instanceof ExpressionContract ? [$columns] : $columns);
     }
-
-    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows. An Eloquent
-    // builder forwards unknown methods here, so keeping it would also run it for the removed Eloquent method.
 
     /**
      * Get a single column's value from the first result of a query.
@@ -5616,7 +5609,6 @@ class Builder implements BuilderContract
 
                 foreach ($joinBindings as $binding) {
                     if (is_array($binding) || $binding instanceof Enumerable) {
-                        // Laravel flattens these groups with Arr::flatten(), which flattens a nested value too.
                         array_push($bindings['join'], ...Arr::flatten([$binding]));
                     } else {
                         $bindings['join'][] = $binding;
@@ -5825,8 +5817,7 @@ class Builder implements BuilderContract
      */
     public function delete(): int
     {
-        // Unlike Laravel, there is no ID argument: it assumed an "id" column, and a null ID deleted every
-        // row. PHP ignores extra arguments, so an old call would do the same without this check.
+        // PHP ignores extra arguments. Reject an ID here to prevent an unfiltered delete.
         if (func_num_args() > 0) {
             throw new InvalidArgumentException("delete() takes no arguments. Use where('id', \$id)->delete().");
         }
@@ -5936,7 +5927,6 @@ class Builder implements BuilderContract
         foreach ($this->getBindingsForSelect() as $group) {
             foreach ($group as $binding) {
                 if (is_array($binding) || $binding instanceof Enumerable) {
-                    // Laravel flattens the groups with Arr::flatten(), which flattens a nested value too.
                     array_push($bindings, ...Arr::flatten([$binding]));
                 } else {
                     $bindings[] = $binding;
@@ -6010,7 +6000,7 @@ class Builder implements BuilderContract
                 $this->bindings[$type] = array_values($this->bindings[$type]);
             }
 
-            // Unlike Laravel, only the new values are cast: setBindings() casts what it stores.
+            // Existing entries were cast when stored.
             $bindings = &$this->bindings[$type];
 
             if (static::class === self::class || static::class === JoinClause::class) {

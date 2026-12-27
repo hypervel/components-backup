@@ -61,7 +61,6 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
      */
     public static function creationHelpers(): iterable
     {
-        // REMOVED: the hasOneThrough and hasManyThrough cases - a through relation has no create form.
         foreach (['direct', 'hasOne', 'hasMany', 'morphOne', 'morphMany', 'belongsToMany', 'morphToMany'] as $relation) {
             foreach (['firstOrCreate', 'createOrFirst', 'updateOrCreate', 'forceFirstOrCreate', 'forceCreateOrFirst', 'forceUpdateOrCreate'] as $method) {
                 yield $relation . ' ' . $method => [$relation, $method];

@@ -138,8 +138,6 @@ trait BroadcastsEvents
     public function newBroadcastableModelEvent(string $event): BroadcastableModelEventOccurred
     {
         return tap($this->newBroadcastableEvent($event), function ($event) {
-            // Unlike Laravel, the $broadcastConnection, $broadcastQueue and $broadcastAfterCommit properties
-            // are not read: a model overrides the methods, and declaring a property throws when it boots.
             $event->connection = $this->broadcastConnection();
             $event->queue = $this->broadcastQueue();
             $event->afterCommit = $this->broadcastAfterCommit();
@@ -165,10 +163,7 @@ trait BroadcastsEvents
     }
 
     /**
-     * Get the name the given model event should broadcast as.
-     *
-     * Unlike Laravel, this is a real method, not one the framework looks for by name: return null to
-     * broadcast under the default name.
+     * Return null to broadcast under the default event name.
      */
     public function broadcastAs(string $event): ?string
     {
@@ -176,10 +171,7 @@ trait BroadcastsEvents
     }
 
     /**
-     * Get the data to broadcast for the given model event.
-     *
-     * Unlike Laravel, this is a real method, not one the framework looks for by name: return null to
-     * broadcast the default payload.
+     * Return null to broadcast the default payload.
      *
      * @return null|array<string, mixed>
      */
@@ -205,9 +197,7 @@ trait BroadcastsEvents
     }
 
     /**
-     * Determine if the model event broadcast queued job should be dispatched after the open parent transactions are committed.
-     *
-     * Unlike Laravel, there is no BroadcastsEventsAfterCommit trait: override this method to return true.
+     * Dispatch the broadcast job after the parent transactions commit.
      */
     public function broadcastAfterCommit(): bool
     {

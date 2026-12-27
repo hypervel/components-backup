@@ -17,11 +17,10 @@ class CustomBuilder extends Builder
 
 function test(Builder $query, JoinClause $join, CustomBuilder $customQuery): void
 {
-    // Hypervel: dynamic where methods are not supported.
     assertType('*ERROR*', $query->whereName('foo'));
     assertType('*ERROR*', DB::table('users')->whereNameAndEmail('foo', 'bar'));
     assertType('*ERROR*', $join->whereName('foo'));
-    // Hypervel: a method a subclass declares keeps its signature.
+    // A subclass can declare its own method.
     assertType('string', $customQuery->whereCustom('foo'));
 
     assertType('*ERROR*', $query->doesNotExist());

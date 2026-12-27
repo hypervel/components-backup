@@ -38,11 +38,8 @@ class Authorize
     }
 
     /**
-     * Handle an incoming request.
-     *
-     * Unlike Laravel, the arguments after the ability are model class names only. Without route model
-     * binding a route parameter is a plain value, not a model to authorize, so a fetched model is
-     * authorized in the controller or in the form request's authorize() method.
+     * Arguments after the ability are model class names. Route parameters are plain values.
+     * Authorize a fetched model in the controller or the form request's authorize() method.
      *
      * @throws AuthenticationException
      * @throws AuthorizationException
@@ -53,7 +50,6 @@ class Authorize
         foreach ($models as $index => $model) {
             $models[$index] = $model = trim($model);
 
-            // A class name is taken as Laravel takes it: a name with a namespace.
             if (! str_contains($model, '\\')) {
                 throw new InvalidArgumentException(sprintf(
                     'The can middleware takes model class names, so [%s] was rejected. Authorize a fetched model in the controller or in the form request.',

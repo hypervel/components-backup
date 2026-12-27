@@ -88,9 +88,6 @@ class DatabaseEloquentAsVectorCastTest extends TestCase
         $this->assertSame('[0.5,-1.25,3.75]', $model->getAttributes()['embedding']);
     }
 
-    // REMOVED: testSetAcceptsArrayable - Hypervel's vector cast takes an array of numbers only.
-    // testSetRejectsNonArrayValues covers a collection.
-
     public function testSetStoresNullAsNull(): void
     {
         $this->useGrammar(MariaDbGrammar::class);

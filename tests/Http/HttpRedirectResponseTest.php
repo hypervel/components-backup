@@ -359,8 +359,6 @@ class HttpRedirectResponseTest extends TestCase
         $this->assertSame(['bar'], $errors->getBag('default')->get('foo'));
     }
 
-    // REMOVED: testMagicCall - dynamic with*() methods are not supported in Hypervel.
-
     public function testDynamicWithMethodsAreNotSupported(): void
     {
         $this->expectException(BadMethodCallException::class);

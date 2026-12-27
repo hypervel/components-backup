@@ -183,7 +183,6 @@ class ContainerExtendTest extends TestCase
         $this->assertSame('foobarbaz', $container->make('foo'));
     }
 
-    // Upstream: testUnsetExtend; Hypervel tests forgetExtenders() without unsupported container unset.
     public function testForgetExtenders(): void
     {
         $container = new Container;

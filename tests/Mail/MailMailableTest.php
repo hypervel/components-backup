@@ -1639,7 +1639,6 @@ class WelcomeMailableStub extends Mailable
      */
     public function build(): void
     {
-        // REMOVED: upstream calls the dynamic withLastName() here, which Hypervel does not support.
         $this->with('first_name', 'Taylor')
             ->with('lastName', 'Otwell');
     }

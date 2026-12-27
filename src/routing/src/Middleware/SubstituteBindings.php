@@ -26,9 +26,7 @@ class SubstituteBindings
     }
 
     /**
-     * Handle an incoming request.
-     *
-     * Unlike Laravel, this binds backed enums only: there is no route model binding.
+     * Bind backed enums in the route parameters.
      *
      * @throws BackedEnumCaseNotFoundException
      */

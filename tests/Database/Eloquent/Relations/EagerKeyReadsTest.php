@@ -181,8 +181,6 @@ class EagerKeyReadsTest extends TestCase
         $this->assertSame(3, $first->orderBy('posts.id')->first()->getKey());
     }
 
-    // REMOVED: an empty type, id, pivot table or pivot key falling back to a guess - the morph relations
-    // require them. The keys that stay optional still fall back.
     public function testEmptyMorphLocalKeyUsesThePrimaryKey(): void
     {
         $user = User::find(3);

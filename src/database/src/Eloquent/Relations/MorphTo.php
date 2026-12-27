@@ -314,9 +314,7 @@ class MorphTo extends BelongsTo
     }
 
     /**
-     * Associate the model instance to the given parent.
-     *
-     * Unlike Laravel, null is not accepted, since dissociate() does that, and the model must have its owner key.
+     * Associate a model that has its owner key. Use dissociate() to remove the association.
      *
      * @param TRelatedModel $model
      * @return TDeclaringModel
@@ -566,8 +564,6 @@ class MorphTo extends BelongsTo
     {
         $result = parent::__call($method, $parameters);
 
-        // Unlike Laravel, a method the query does not have is not stored for each morph target, where a
-        // misspelled name would fail later or never run. Constrain one target with constrain().
         if (in_array($method, ['select', 'selectRaw', 'selectSub', 'addSelect', 'withoutGlobalScopes'], true)) {
             $this->macroBuffer[] = ['method' => $method, 'parameters' => $parameters];
         }

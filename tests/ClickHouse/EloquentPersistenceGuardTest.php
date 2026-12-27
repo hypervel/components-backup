@@ -26,8 +26,6 @@ class EloquentPersistenceGuardTest extends TestCase
 {
     use VerifiesDoubles;
 
-    // REMOVED: testTransactionalModelHelpersRejectBeforeOpening and testUnsavedTransactionalUpdateAndDeleteRetainTheirNoOpResults - saveOrFail(), updateOrFail() and deleteOrFail() are not supported.
-
     #[DataProvider('keyModes')]
     public function testSaveOrIgnoreRejectsUniquenessSemanticsForBothKeyModes(bool $incrementing): void
     {

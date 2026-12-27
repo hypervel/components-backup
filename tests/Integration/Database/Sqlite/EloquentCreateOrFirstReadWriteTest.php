@@ -78,9 +78,6 @@ class EloquentCreateOrFirstReadWriteTest extends SqliteTestCase
         $this->refreshSchema('collision_write');
     }
 
-    // REMOVED: testHasManyThroughCollisionFallbackReadsTheWriter - a through relation has no createOrFirst().
-    // DatabaseEloquentHasManyCreateOrFirstTest covers the fallback on a relation that links its rows.
-
     public function testBelongsToManyCollisionFallbackReadsTheWriter(): void
     {
         DB::connection('collision_write')->table('read_write_related')->insert([

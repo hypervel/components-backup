@@ -170,8 +170,6 @@ class DatabaseEloquentHasOneOrManyWithAttributesTest extends TestCase
         $this->assertSame('C', $relatedModel->c);
     }
 
-    // REMOVED: testSingleAttributeApi - withAttributes() takes one array in Hypervel, not a name and a value.
-
     public function testWheresAreSet(): void
     {
         $parentId = 123;

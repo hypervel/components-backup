@@ -71,9 +71,6 @@ trait AuthorizesRequests
         return $map[$ability] ?? $ability;
     }
 
-    // Unlike Laravel, there is no authorizeResource(): it authorized the model that route model binding
-    // fetched. Authorize a fetched model in the controller action or in the form request.
-
     /**
      * Get the map of resource methods to ability names.
      *

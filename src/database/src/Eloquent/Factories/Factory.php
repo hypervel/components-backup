@@ -134,9 +134,6 @@ abstract class Factory
      */
     public static string $namespace = 'Database\Factories\\';
 
-    // REMOVED: Laravel's deprecated singular model-name resolver is omitted;
-    // use the class-keyed modelNameResolvers map.
-
     /**
      * The default model name resolvers.
      *
@@ -381,7 +378,6 @@ abstract class Factory
      */
     public function makeMany(?iterable $records = null, ?Model $parent = null): EloquentCollection
     {
-        // Unlike Laravel, use the model's own collection rather than a plain Eloquent collection.
         $instances = $this->newModel()->newCollection(array_map(
             static fn (self $factory): Model => $factory->makeInstance($parent),
             $this->factoriesForMany($records)
@@ -612,8 +608,6 @@ abstract class Factory
             ),
         ]);
     }
-
-    // Unlike Laravel, there is no set(): it is the name-and-value form of state(). Use state([$key => $value]).
 
     /**
      * Add a new sequenced state transformation to the model definition.

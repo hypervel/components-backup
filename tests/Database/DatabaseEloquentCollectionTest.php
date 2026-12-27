@@ -129,8 +129,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertTrue($c->doesntContain($mockModelBar));
     }
 
-    // REMOVED: testContainsIndicatesIfKeyedModelInArray - contains() and doesntContain() take a model or a
-    // closure in Hypervel. A model key is looked up with find().
     #[TestWith(['contains', 1])]
     #[TestWith(['contains', '1'])]
     #[TestWith(['contains', null])]
@@ -177,9 +175,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertNull((new Collection([(new CollectionModel)->forceFill(['id' => 9007199254740992])]))->find('9007199254740993.0'));
     }
 
-    // REMOVED: testContainsWithMultipleArguments and testContainsKeyAndValueIndicatesIfModelInArray - contains()
-    // and doesntContain() take a model or a closure on an Eloquent collection in Hypervel. An attribute is
-    // compared in a closure.
     #[TestWith(['contains', ['name', 'Taylor']])]
     #[TestWith(['contains', ['name', '=', 'Taylor']])]
     #[TestWith(['doesntContain', ['name', 'Taylor']])]
@@ -556,7 +551,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertEquals([1, 2, 3], $c->modelKeys());
     }
 
-    // Hypervel: merge() is not supported on an Eloquent collection. concat() and unique() keep one model per key.
     public function testCollectionMergesWithGivenCollection(): void
     {
         $one = (new CollectionModel)->forceFill(['id' => 1]);
@@ -602,8 +596,6 @@ class DatabaseEloquentCollectionTest extends TestCase
 
         $collection->getDictionary([(new CollectionModel)->forceFill(['id' => 2])]); // @phpstan-ignore hypervel.extraArguments (The test checks that the call is rejected.)
     }
-
-    // REMOVED: testCollectionMergeSkipsNullModelKeys - merge() is not supported on an Eloquent collection.
 
     #[TestWith(['unique'])]
     #[TestWith(['diff'])]
@@ -822,9 +814,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertSame([$three, $four], $uniques);
     }
 
-    // REMOVED: testOnlyReturnsCollectionWithGivenModelKeys and testExceptReturnsCollectionWithoutGivenModelKeys -
-    // only() and except() are not supported on an Eloquent collection, where they would select by model key
-    // while the base collection selects by collection key.
     #[TestWith(['only', 'Use findMany() to select models by key, or toBase()->only() to select by collection key.'])]
     #[TestWith(['except', 'Use reject() to drop models by key, or toBase()->except() to drop by collection key.'])]
     public function testOnlyAndExceptAreNotSupported(string $method, string $replacement): void
@@ -903,12 +892,6 @@ class DatabaseEloquentCollectionTest extends TestCase
         $this->assertNotInstanceOf(TestEloquentCollectionWithExtraState::class, $plucked);
         $this->assertSame([1], $plucked->all());
     }
-
-    // REMOVED: testMakeHiddenAddsHiddenOnEntireCollection, testMakeVisibleRemovesHiddenFromEntireCollection,
-    // testMergeHiddenAddsHiddenOnEntireCollection, testMergeVisibleRemovesHiddenFromEntireCollection,
-    // testSetVisibleReplacesVisibleOnEntireCollection, testSetHiddenReplacesHiddenOnEntireCollection and
-    // testMakeVisibleRemovesHiddenAndIncludesVisible - a model cannot change what it hides in Hypervel,
-    // and there is no $visible list.
 
     public function testAppendsAddsTestOnEntireCollection(): void
     {

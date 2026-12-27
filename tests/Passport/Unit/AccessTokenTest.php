@@ -23,8 +23,6 @@ class AccessTokenTest extends TestCase
 
         $this->assertFalse($token->transient());
 
-        // REMOVED: Hypervel does not forward unknown properties and methods to the stored token. The validated
-        // claims are read through methods.
         $this->assertSame(1, $token->userId());
         $this->assertSame(2, $token->clientId());
         $this->assertSame('token', $token->id());

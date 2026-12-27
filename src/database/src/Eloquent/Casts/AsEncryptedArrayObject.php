@@ -35,7 +35,6 @@ class AsEncryptedArrayObject implements Castable
             public function get(Model $model, string $key, mixed $value, array $attributes): ?ArrayObject
             {
                 if (isset($attributes[$key])) {
-                    // Unlike Laravel, the model's encrypter is used, as for every other encrypted attribute.
                     $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
 
                     return is_array($data) ? new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS) : null;

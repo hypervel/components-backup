@@ -33,8 +33,7 @@ class ReceiveFile
         }
 
         try {
-            // Unlike Laravel, pass the body as a string: Swoole has already buffered it, so
-            // getContent(true) would only copy it into a temporary stream.
+            // Swoole already buffered the body. getContent(true) would copy it to a temporary stream.
             if (! Storage::disk($this->disk)->put($path, $request->getContent())) {
                 abort(500);
             }

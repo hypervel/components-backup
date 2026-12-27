@@ -106,8 +106,6 @@ class EloquentCollectionLoadMissingTest extends DatabaseTestCase
         Post::resolveRelationUsing('1', static fn (Post $post) => $post->comments());
         $exclude = static fn (HasMany $comments) => $comments->whereKey(-1);
 
-        // REMOVED: the name-and-constraint pair, such as load('comments', $exclude), which this test
-        // told apart from a relationship named "1". The pair is not supported, so only the array form is left.
         foreach (['load', 'loadMissing', 'fresh'] as $method) {
             $post = Post::findOrFail(1)->{$method}(['comments', 1 => $exclude]);
             $this->assertCount(3, $post->getRelation('comments'));

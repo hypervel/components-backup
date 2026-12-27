@@ -56,9 +56,6 @@ class EloquentShortFormWhereHelpersTest extends DatabaseTestCase
         User::create(['email' => 'user@example.com']);
     }
 
-    // REMOVED: the whereRelation() and whereMorphRelation() assertions in the tests below - those methods and
-    // their siblings are not supported in Hypervel. A closure passed to whereHas() calls where() itself.
-
     #[DataProvider('operatorLikeValuesProvider')]
     public function testShortFormWhereHelpersTreatSecondArgumentAsValue(string $value): void
     {

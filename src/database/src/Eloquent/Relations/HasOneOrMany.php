@@ -234,8 +234,6 @@ abstract class HasOneOrMany extends Relation
         return $dictionary;
     }
 
-    // Unlike Laravel, there is no findOrNew(): write find($id) ?? $relation->make().
-
     /**
      * Get the first related model record matching the attributes or instantiate it.
      *
@@ -344,7 +342,6 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->firstOrCreate($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -383,7 +380,6 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->createOrFirst($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -445,8 +441,6 @@ abstract class HasOneOrMany extends Relation
 
         return $instance;
     }
-
-    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment(), or upsert() for one query.
 
     /**
      * Insert new records or update the existing ones.
@@ -686,9 +680,7 @@ abstract class HasOneOrMany extends Relation
     }
 
     /**
-     * Get the parent's local key value for a related model that is being made or written.
-     *
-     * Unlike Laravel, a parent that is not stored throws. It used to give the related model a null foreign key.
+     * Get the stored parent's local key for the related model's foreign key.
      *
      * @throws InvalidArgumentException
      */

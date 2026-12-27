@@ -130,8 +130,7 @@ class ModelMethods
                 $returns = null;
             }
 
-            // Unlike Laravel, a method that builds an Attribute from arguments, or a static or private
-            // one, is a helper: an accessor is called on the model with no arguments.
+            // An accessor runs on a model without arguments. Other Attribute factories are helpers.
             $isAccessor = $returns === Attribute::class
                 && ! $method->isStatic()
                 && ! $method->isPrivate()

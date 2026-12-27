@@ -93,9 +93,6 @@ class EloquentRelationRestoreOrCreateTest extends DatabaseTestCase
         $this->assertFalse($restored->trashed());
     }
 
-    // REMOVED: testRestoreOrCreateOnHasManyThrough and testCreateOrRestoreOnHasManyThrough - a through relation
-    // cannot link the row it makes, so it has no create form.
-
     public function testRestoreOrCreateOnBelongsToMany(): void
     {
         $user = User::create();

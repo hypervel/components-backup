@@ -108,8 +108,6 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
         $this->assertSame($parent, $child->parent);
     }
 
-    // REMOVED: testHasOneInverseRelationIsProperlySetToParentWhenCreatingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
-
     public function testHasOneInverseRelationIsProperlySetToParentWhenForceCreating(): void
     {
         $parent = HasOneInverseParentModel::create();
@@ -131,8 +129,6 @@ class DatabaseEloquentInverseRelationHasOneTest extends TestCase
         $this->assertTrue($child->relationLoaded('parent'));
         $this->assertSame($parent, $child->parent);
     }
-
-    // REMOVED: testHasOneInverseRelationIsProperlySetToParentWhenSavingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testHasOneInverseRelationIsProperlySetToParentWhenUpdating(): void
     {

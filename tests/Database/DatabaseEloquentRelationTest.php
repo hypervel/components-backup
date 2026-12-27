@@ -290,9 +290,6 @@ class DatabaseEloquentRelationTest extends TestCase
         $this->assertFalse($relatedChild::isIgnoringTouch());
     }
 
-    // REMOVED: testSettingMorphMapWithNumericArrayUsesTheTableNames and testSettingMorphMapWithNumericKeys -
-    // Hypervel does not guess an alias from a list of classes, and an alias is a non-empty string.
-
     #[TestWith([[ResetModelStub::class]])]
     #[TestWith([[1 => 'App\User']])]
     #[TestWith([['' => 'App\User']])]

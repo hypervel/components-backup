@@ -150,8 +150,6 @@ class TokenPersistenceTest extends TestCase
         $this->assertSame(1, $family->newQuery()->count());
     }
 
-    // REMOVED: testObserverCancellationFailsPersistence - an observer stops a save by throwing, so persistence has no canceled save to turn into an exception.
-
     /**
      * Build a credential with independently unique values.
      */

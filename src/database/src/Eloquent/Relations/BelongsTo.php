@@ -232,10 +232,8 @@ class BelongsTo extends Relation
                 continue;
             }
 
-            // Unlike Laravel, keys that are all integers or all strings are deduplicated as they are
-            // gathered, so only the distinct keys are sorted. Any other mix takes Laravel's steps.
-            // The keys are the same; their order can differ only for strings PHP cannot order
-            // consistently, such as '9', '10' and '5a', where Laravel's order follows the models.
+            // Deduplicate homogeneous integer or string keys before sorting. Mixed types
+            // need a separate pass because PHP coerces array keys.
             if ($integers && is_int($value)) {
                 $strings = false;
                 $keys[$value] = $value;
@@ -316,10 +314,7 @@ class BelongsTo extends Relation
     }
 
     /**
-     * Associate the model instance to the given parent.
-     *
-     * Unlike Laravel, this takes a model, which must have its owner key. Null is dissociate(), and a raw
-     * key is an assignment to the foreign key column.
+     * Associate a model that has its owner key. Use dissociate() to remove the association.
      *
      * @param TRelatedModel $model
      * @return TDeclaringModel
@@ -350,8 +345,6 @@ class BelongsTo extends Relation
 
         return $this->child->setRelation($this->relationName, null);
     }
-
-    // Unlike Laravel, there is no disassociate() alias: it is a second spelling of dissociate().
 
     /**
      * Touch all of the related models for the relationship.

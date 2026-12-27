@@ -98,8 +98,8 @@ trait HasNode
     /**
      * Fire the given event for the model, keeping the tree consistent around its observers.
      *
-     * Upstream maintains the tree from listeners registered in bootNodeTrait(). A listener cannot
-     * act after every deleting observer has let a delete through, so the maintenance runs here instead.
+     * A custom $dispatchesEvents result can skip listeners. Tree maintenance
+     * also needs to wait until every deleting observer has allowed the delete.
      */
     protected function fireModelEvent(string $event, bool $halt = true): void
     {
@@ -277,8 +277,6 @@ trait HasNode
             }
         }
     }
-
-    // Upstream's usesSoftDelete() is omitted: every model has isSoftDeletable().
 
     /**
      * Apply a raw node action.
@@ -1741,7 +1739,7 @@ trait HasNode
      */
     public function setParentId(int|string|null $value): static
     {
-        // Only null marks a root; unlike upstream, 0 and '' stay real parent keys.
+        // Only null marks a root. Both 0 and '' are valid parent keys.
         $this->attributes[$this->getParentIdName()] = $value;
 
         return $this;

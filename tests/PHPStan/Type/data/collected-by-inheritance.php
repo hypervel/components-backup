@@ -13,13 +13,12 @@ function test(): void
     assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\User>', User::query()->where('id', '>', 1)->get());
     assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\Admin>', Admin::all());
     assertType('CollectedByInheritance\TeamCollection', Team::all());
-    // Hypervel: the attribute is instantiated, so its named argument applies to the model and its child.
+    // The named argument applies to both the model and its child.
     assertType('CollectedByInheritance\TeamCollection', NamedArgumentParent::all());
     assertType('CollectedByInheritance\TeamCollection', NamedArgumentChild::all());
     assertType('CollectedByInheritance\StringCollection<int, CollectedByInheritance\StringChild>', StringChild::all());
     assertType('CollectedByInheritance\StringCollection<int, CollectedByInheritance\LeadingBackslashString>', LeadingBackslashString::all());
-    // REMOVED: models that use HasCollection again - Hypervel has no such trait, newCollection() is on Model.
-    // Hypervel: the attribute is also read from a trait the model uses.
+    // A trait can also declare the collection class.
     assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitMember>', TraitMember::all());
     assertType('CollectedByInheritance\BaseCollection<int, CollectedByInheritance\TraitMemberChild>', TraitMemberChild::all());
     assertType('CollectedByInheritance\BaseCollection<(int|string), CollectedByInheritance\TraitMember>', (new TraitMember)->newCollection());
@@ -51,7 +50,6 @@ class Team extends BaseModel
     }
 }
 
-/** Laravel only reads a positional argument; Hypervel instantiates the attribute, so this one applies. */
 #[CollectedBy(collectionClass: TeamCollection::class)]
 class NamedArgumentParent extends BaseModel
 {

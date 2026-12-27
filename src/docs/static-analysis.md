@@ -1387,7 +1387,7 @@ Registering a macro on one Eloquent builder instance is reported under the same 
 <a name="removed-laravel-methods"></a>
 ### Removed Laravel Methods
 
-Hypervel leaves out Laravel methods and helper functions that only add a second or looser way of doing something. PHPStan reports a call to one of them as undefined, and this diagnostic adds what to use instead:
+When a call uses an unsupported Laravel method or helper, PHPStan reports it as undefined. This diagnostic suggests the replacement.
 
 ```php
 // App\Models\User::makeHidden() is a Laravel method that Hypervel does not have.
@@ -1399,12 +1399,12 @@ $user->makeHidden('email');
 $user = User::query()->whereEmail($email)->first();
 ```
 
-A method the class does have, such as a macro or a scope with the same name, is not reported, and neither is a function your application defines. The [Laravel porting guide](/docs/{{version}}/porting-from-laravel) describes each difference.
+The rule skips existing methods, including macros and scopes, and functions your application defines.
 
 <a name="extra-arguments"></a>
 ### Extra Arguments
 
-PHPStan stops checking how many arguments a call passes once the method calls `func_num_args`, since it takes the method for one that accepts any number. A method that only counts its arguments cannot read the extra ones, so they are reported here. Eloquent's `with`, `load`, `only`, `isDirty` and similar methods take one name or one array and throw for anything more, where Laravel accepted names as separate arguments:
+PHPStan stops checking how many arguments a call passes once the method calls `func_num_args`, since it takes the method for one that accepts any number. A method that only counts its arguments cannot read the extra ones, so they are reported here. Eloquent's `with`, `load`, `only`, `isDirty` and similar methods take one name or one array and throw for anything more.
 
 ```php
 // Hypervel\Database\Eloquent\Builder::with() is called with 2 arguments but takes at most 1. It cannot read the others, so they are dropped or the call throws.
@@ -1530,7 +1530,7 @@ You may check the column arguments of your own code using the [`model-property`]
 <a name="model-declarations"></a>
 ### Model Declarations
 
-Eloquent checks a model's class when the model is first used, and throws an exception for a declaration it does not support, such as a mistake in the model's columns class or a Laravel setting that Hypervel replaced. The same mistakes are reported during analysis, on the model or its columns class, with the message the exception would carry:
+Eloquent checks a model's class when the model is first used, and throws an exception for a declaration it does not support, such as a mistake in the model's columns class or an unsupported model setting. The same mistakes are reported during analysis, on the model or its columns class, with the message the exception would carry:
 
 ```php
 class FlightColumns extends Columns

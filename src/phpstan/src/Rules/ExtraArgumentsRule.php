@@ -41,7 +41,7 @@ use function strtolower;
  * PHPStan treats a method that calls func_num_args() as variadic and stops checking how many arguments
  * its callers pass. A method that only counts its arguments, to tell an omitted argument from a null or
  * to reject extra ones, never reads the extras: PHP drops them, or the method throws. Eloquent uses that
- * guard on with(), load(), only() and others, where Laravel accepted names as separate arguments.
+ * guard on with(), load(), only() and others.
  *
  * @implements Rule<CallLike>
  */

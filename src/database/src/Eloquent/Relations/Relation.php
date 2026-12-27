@@ -270,14 +270,11 @@ abstract class Relation implements BuilderContract
         }
     }
 
-    // Unlike Laravel, there is no withConstraintsForNestedRelation(): a relation of any model other than the
-    // one being built keeps its constraints without being wrapped, however it is queried.
-
     /**
-     * Determine if constraints should be added to the relation query.
+     * Determine whether to constrain this model's relation query.
      *
-     * Pass the model the relation is defined on. Unlike Laravel, while the framework builds one model's
-     * relation for an eager load or an existence query, a relation of any other model keeps its constraints.
+     * Building a relation for eager loading or an existence query must leave
+     * relations on other models constrained.
      */
     public static function shouldAddConstraints(?Model $model = null): bool
     {
@@ -381,7 +378,6 @@ abstract class Relation implements BuilderContract
      */
     public function sole(array|string $columns = ['*']): Model
     {
-        // Relation::get() requires an array natively, unlike Laravel's untyped version.
         $results = $this->limit(2)->get(is_array($columns) ? $columns : [$columns])->all();
 
         $count = count($results);
@@ -473,9 +469,6 @@ abstract class Relation implements BuilderContract
         }
     }
 
-    // Unlike Laravel, there is no rawUpdate(): it was an Eloquent update without global scopes, and nothing
-    // about it was raw. Write withoutGlobalScopes()->update().
-
     /**
      * Add the constraints for a relationship count query.
      *
@@ -529,8 +522,7 @@ abstract class Relation implements BuilderContract
         $keys = $integers = $strings = $objects = $others = $values = [];
         $position = 0;
 
-        // Unlike Laravel, integer, string and object keys are deduplicated through array lookups, so the cost
-        // does not grow with the square of the model count. Each key keeps the position of its first model.
+        // Array lookups avoid a quadratic scan and preserve the first occurrence of each key.
         foreach ($models as $index => $model) {
             $value = $values[$index] = $key !== null ? $model->getIdentifier($key) : $model->getKey();
 
@@ -593,7 +585,7 @@ abstract class Relation implements BuilderContract
     /**
      * Take the keys remembered for the given models, so matching does not read each one again.
      *
-     * Unlike Laravel, a key changed between the eager constraints and the match is not read a second time.
+     * Match using the keys that constrained the query, even if a key has since changed.
      *
      * @param array<array-key, Model> $models
      * @return null|array<array-key, mixed> null unless these models' keys were read under the given name
@@ -781,14 +773,10 @@ abstract class Relation implements BuilderContract
     }
 
     /**
-     * Set or get the morph map for polymorphic relations.
+     * Set or get the worker-wide morph map.
      *
-     * A given map persists in a static property for the worker lifetime and
-     * applies to every polymorphic resolution across all coroutines.
-     *
-     * Unlike Laravel, an alias is a non-empty string, a class has one alias, and an alias is
-     * never guessed from a list of classes. Two aliases for one class would leave the rows
-     * stored under one of them out of every query made from that class.
+     * Each class needs a single non-empty alias. Multiple aliases would hide
+     * rows stored under a different alias when querying from the class.
      *
      * @param null|array<string, class-string<Model>> $map
      * @return array<string, class-string<Model>>

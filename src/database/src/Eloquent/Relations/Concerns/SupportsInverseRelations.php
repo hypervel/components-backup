@@ -14,9 +14,6 @@ trait SupportsInverseRelations
      */
     protected ?string $inverseRelationship = null;
 
-    // chaperone() and withoutChaperone() are not supported in Hypervel: inverse() and withoutInverse()
-    // are the one name for each. The inverse relationship is not guessed, so its name is required.
-
     /**
      * Instruct Eloquent to link the related models back to the parent after the relationship query has run.
      *

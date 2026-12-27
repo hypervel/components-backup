@@ -431,8 +431,6 @@ class DatabaseEloquentBelongsToManyCreateOrFirstTest extends TestCase
         $this->assertSame([[999, 1], [123, 1]], $this->pivots());
     }
 
-    // REMOVED: the updateOrCreate() closure cases. Both outcomes take an array.
-
     #[TestWith([false])]
     #[TestWith([true])]
     public function testPivotMembershipCheckIncludesEveryConfiguredPivotConstraint(bool $customRelatedKey): void

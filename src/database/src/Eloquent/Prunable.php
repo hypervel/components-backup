@@ -53,9 +53,6 @@ trait Prunable
     /**
      * Get the prunable model query.
      *
-     * Unlike Laravel, the method is abstract, so a model that leaves it out fails when its class
-     * is loaded and not when it is first pruned.
-     *
      * @return Builder<static>
      */
     abstract public function prunable(): Builder;

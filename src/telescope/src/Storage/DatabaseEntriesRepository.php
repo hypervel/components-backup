@@ -76,10 +76,7 @@ class DatabaseEntriesRepository implements EntriesRepository, ClearableRepositor
     }
 
     /**
-     * Find the entry with the given ID.
-     *
-     * Unlike upstream, a missing entry is null, not a ModelNotFoundException: Hypervel's exception handler
-     * does not turn that exception into a 404, so the controllers decide what a miss means.
+     * Return null for a missing entry so the controller can decide whether to send a 404.
      */
     public function find(string $id): ?EntryResult
     {

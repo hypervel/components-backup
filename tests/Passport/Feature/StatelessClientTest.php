@@ -331,7 +331,6 @@ class StatelessClientTest extends PassportTestCase
             ->assertStatus(400)
             ->assertJsonPath('error', 'unauthorized_client');
 
-        // REMOVED: The implicit grant is not supported.
         $this->assertSame(0, Passport::client()->newQuery()->count());
     }
 
@@ -447,10 +446,6 @@ class StatelessClientTest extends PassportTestCase
 
         $this->assertSame('Example', Passport::client()->newQuery()->sole()->name);
     }
-
-    // REMOVED: Integer client IDs and schemas without grant_types are not supported.
-
-    // REMOVED: testRepositoryOverridesReceiveTheClientTableColumns covered an override of ClientRepository::redirectAndGrantAttributes(). A client model sets its own defaults on its columns class or in a creating hook.
 
     public function testStatelessClientsAreNeverFirstParty(): void
     {

@@ -785,7 +785,6 @@ class MailableStub extends Mailable
      */
     public function build(): void
     {
-        // REMOVED: upstream calls the dynamic withLastName() here, which Hypervel does not support.
         $this->with('first_name', 'Taylor')
             ->with('lastName', 'Otwell');
     }
@@ -804,7 +803,6 @@ class QueueableMailableStub extends Mailable implements ShouldQueue
      */
     public function build(): void
     {
-        // REMOVED: upstream calls the dynamic withLastName() here, which Hypervel does not support.
         $this->with('first_name', 'Taylor')
             ->with('lastName', 'Otwell');
     }

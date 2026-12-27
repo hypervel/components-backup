@@ -428,8 +428,6 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => 1]);
     }
 
-    // REMOVED: testCancelledTokenCreationDoesNotInvalidateNegativeCache - a listener stops a save by throwing. testRolledBackTokenCreationKeepsTheCommittedNegativeCacheEntry covers a creation that fails.
-
     #[DefineEnvironment('useEagerTokenablePersonalAccessTokenModel')]
     public function testCachedTokenNeverRetainsEagerLoadedTokenable(): void
     {
@@ -657,8 +655,6 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         $this->assertTrue($connection->hasModifiedRecords());
     }
-
-    // REMOVED: testCancelledLastUsedAtUpdateRestoresAttributeWithoutRefreshingCache - a listener stops a save by throwing, so there is no canceled update to restore the attribute after.
 
     public function testMissingTokenableIsNotCached(): void
     {

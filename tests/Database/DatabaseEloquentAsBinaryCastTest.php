@@ -137,8 +137,6 @@ class DatabaseEloquentAsBinaryCastTest extends TestCase
             fclose($stream);
         }
     }
-
-    // REMOVED: testOfHelperMethod - there is no of(). The formats are uuid(), ulid() and bytes().
 }
 
 class AsBinaryTestModel extends Model

@@ -123,7 +123,6 @@ class Bar extends Model
 
     public function test(): void
     {
-        // Unlike upstream, self:: keeps the called model, as PHP forwards it.
         assertType('Hypervel\Database\Eloquent\Builder<static(Model\Bar)>', self::query());
         assertType('Hypervel\Database\Eloquent\Builder<static(Model\Bar)>', static::query());
         assertType('Hypervel\Database\Eloquent\Builder<Model\Bar>', Bar::query());
@@ -189,14 +188,12 @@ function test(
     assertType('Hypervel\Database\Query\Builder', User::getQuery());
     assertType('Hypervel\Database\Query\Builder', User::toBase());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::all());
-    // Unlike upstream, a callback's result stays its own type rather than the called model's collection or builder.
     assertType('App\AccountCollection<int, App\Account>', Model::withoutEvents(fn () => Account::all()));
     assertType('Hypervel\Database\Eloquent\Builder<App\Account>', User::unguarded(fn () => Account::query()));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::join('tickets.tickets', 'tickets.tickets.id', '=', 'tickets.sale_ticket.ticket_id'));
 
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', (new Thread)->where(['name' => 'bar']));
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::where(['name' => 'bar']));
-    // REMOVED: dynamic where assertions - dynamic where methods are not supported in Hypervel.
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', (new Thread)->whereIn('id', [1, 2, 3]));
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', (new User)->withWhereHas('accounts', function ($query) {
         return $query->where('active', true);
@@ -204,7 +201,6 @@ function test(
 
     assertType('int', $user->increment('counter'));
     assertType('int', $user->decrement('counter'));
-    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('int', $user->incrementEach(['counter' => 1]));
     assertType('int', $user->decrementEach(['counter' => 1]));
 
@@ -213,20 +209,17 @@ function test(
     assertType('App\User', User::create([]));
     assertType('App\User', User::forceCreate([]));
 
-    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\User', User::firstOrNew([]));
     assertType('App\User', User::updateOrCreate([]));
     assertType('App\User', User::firstOrCreate([]));
     assertType('App\User', User::createOrFirst([]));
 
     assertType('Hypervel\Database\Eloquent\Builder<App\Thread>', Thread::valid());
-    // REMOVED: the higher-order orWhere, orWhereNot and whereNot cases - Hypervel's builder has no dynamic properties.
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', User::with(['accounts' => function ($relation) {
         assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $relation);
 
         return $relation->where('active', true);
     }]));
-    // Hypervel: each key's callback receives that key's own relation, not a union of the keys' relations.
     $user->with([
         'accounts' => function ($relation) {
             assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', $relation);
@@ -269,12 +262,10 @@ function test(
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $className::query()->active()->get());
 
     assertType('string', Thread::valid()->toRawSql());
-    // Unlike upstream, a passthru dumpRawSql() returns the raw query that toBase() gives it, whose rows are not models.
+    // dumpRawSql() returns the raw query from toBase(), whose rows are not models.
     assertType('Hypervel\Database\Query\Builder', Thread::valid()->dumpRawSql());
     assertType('stdClass|null', Thread::valid()->dumpRawSql()->first());
 
-    // REMOVED: the has(), doesntHave(), hasMorph(), doesntHaveMorph() and firstWhere() cases - Hypervel has only
-    // the whereHas() forms, and no firstWhere() on a query or relationship.
     User::where(function (Builder $query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });

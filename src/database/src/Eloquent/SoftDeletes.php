@@ -136,7 +136,6 @@ trait SoftDeletes
      */
     public function restore(): void
     {
-        // Unlike Laravel, a model that is not stored is not marked as existing and then updated.
         $this->ensureStored(__FUNCTION__);
 
         $this->fireModelEvent('restoring');

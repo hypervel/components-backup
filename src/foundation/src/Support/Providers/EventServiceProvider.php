@@ -43,9 +43,6 @@ class EventServiceProvider extends ServiceProvider
      */
     protected array $subscribe = [];
 
-    // Unlike Laravel, there is no $observers map: it was a third way to register an observer. Put
-    // #[ObservedBy] on the model, or call observe() for a model the application does not own.
-
     /**
      * Indicates if events should be discovered.
      */
@@ -248,8 +245,7 @@ class EventServiceProvider extends ServiceProvider
     /**
      * Add the given event discovery paths to the application's event discovery paths.
      *
-     * Unlike Laravel, the first call does not replace the application's default
-     * Listeners directory.
+     * The default Listeners directory remains in the search path.
      *
      * The path list persists in a static property used during provider boot;
      * runtime use has no effect on already-discovered events.

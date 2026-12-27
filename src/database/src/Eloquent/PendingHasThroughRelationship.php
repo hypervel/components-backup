@@ -50,8 +50,6 @@ class PendingHasThroughRelationship
      */
     public function has(Closure $callback): HasManyThrough|HasOneThrough
     {
-        // Unlike Laravel, the distant relationship is not named by a string, and a string that names a
-        // function is not called: pass a closure, as in has(fn (Car $car) => $car->owner()).
         $distantRelation = $callback($this->localRelationship->getRelated());
 
         if ($distantRelation instanceof HasMany || $distantRelation instanceof MorphMany
@@ -88,6 +86,4 @@ class PendingHasThroughRelationship
 
         return $returnedRelation;
     }
-
-    // Unlike Laravel, hasFoo() is not read as has('foo'): a method's name carries no meaning.
 }

@@ -67,8 +67,6 @@ class ClientSessionRepositoryTest extends FeatureTestCase
         $this->app->make(ClientSessionRepository::class)->ensureActive((new Token)->forceFill(['client_id' => $session->client_id, 'oidc' => ['client_session_id' => $session->id]]));
     }
 
-    // REMOVED: testCanceledCreationCannotBeMistakenForRecordedParticipation - a listener stops a save by throwing, so there is no canceled save to mistake for a recorded one.
-
     public function testLogoutEndsOnlyTheSelectedBrowserAndExpiryUsesTheSameDeliveryPath(): void
     {
         $current = ClientSession::factory()->create();

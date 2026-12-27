@@ -38,9 +38,7 @@ class Parameter
     }
 
     /**
-     * Resolve the TypeScript types for this parameter from the action parameter of the same name.
-     *
-     * Unlike upstream, there is no route model binding, so the type is the one the action declares.
+     * Resolve TypeScript types from the action parameter of the same name.
      *
      * @return string[]
      */

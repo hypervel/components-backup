@@ -292,7 +292,7 @@ class Uri implements Htmlable, JsonSerializable, Responsable, BaseStringable
      */
     public function withQuery(array $query, bool $merge = true): static
     {
-        // Unlike Laravel, a model is not replaced by its route key. Left in, its public properties would be encoded.
+        // Encoding a model here would expose its public properties.
         foreach ($query as $value) {
             if ($value instanceof Model) {
                 throw new InvalidArgumentException(sprintf(

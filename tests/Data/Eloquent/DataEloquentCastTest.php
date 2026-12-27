@@ -434,8 +434,6 @@ class DataEloquentCastTest extends TestCase
         $this->assertFalse(StoredOverrideData::$context->mapPropertyNames);
     }
 
-    // REMOVED: testDataCastUsesTheConfiguredEloquentJsonCodec - Json::encodeUsing() and decodeUsing() are not supported.
-
     public function testDataCastRejectsAnEncodingFailure(): void
     {
         $caster = new DataEloquentCast(StoredSimpleData::class);

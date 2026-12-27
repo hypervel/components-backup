@@ -14,14 +14,12 @@ use Hypervel\Database\Eloquent\Collection;
  */
 function constrained(User $user, Builder $builder, Collection $users): void
 {
-    // Laravel keeps a relation name verbatim when it is paired with a callback.
+    // with() preserves the relation name verbatim when paired with a callback.
     User::with(['accounts:id,user_id' => static function () {}]);
     $builder->with(['accounts:id,user_id' => static fn ($query) => $query]);
     $builder->with(['accounts.transactions:id' => static function () {}]);
     $builder->with(['accounts:id.transactions' => static function () {}]);
     $builder->with(['accounts' => ['transactions:id' => static function () {}]]);
-    // REMOVED: with('accounts:id,user_id', static function () {}) - the name and callback pair is not supported,
-    // REMOVED: nor is its named form, with(callback: ..., relations: ...).
     $builder->withOnly(['accounts:id,user_id' => static function () {}]);
     $user->load(['accounts:id,user_id' => static function () {}]);
     $user->loadMissing(['accounts:id,user_id' => static function () {}]);
@@ -41,7 +39,6 @@ function parsed(User $user, Builder $builder, Collection $users, ?\Closure $call
 {
     User::with('accounts:id,user_id');
     User::with(['accounts:id,user_id', 'group:id']);
-    // REMOVED: with('accounts:id,user_id', 'group:id') - several names go in one array.
     $builder->with(['accounts:id' => ['transactions:id']]);
     $builder->with(['accounts:id' => ['transactions' => static function () {}]]);
     $builder->with(['accounts' => static function () {}, 'group:id']);

@@ -263,8 +263,6 @@ class DatabaseEloquentModelCustomCastingTest extends DatabaseTestCase
         $this->assertSame('117 Spencer St.', $model->address->lineOne);
     }
 
-    // REMOVED: testSettingAttributesUsingArrowClearsTheCastCache - a JSON path cannot be written on a model.
-
     public function testWithCastableInterface(): void
     {
         $model = new TestEloquentModelWithCustomCast;

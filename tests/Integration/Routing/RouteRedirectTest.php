@@ -41,8 +41,6 @@ class RouteRedirectTest extends TestCase
         ];
     }
 
-    // REMOVED: testRouteRedirectWithExplicitRouteModelBinding - route model binding is not supported.
-
     public function testToActionHelper(): void
     {
         Route::get('to', [ApiResourceTestController::class, 'index']);

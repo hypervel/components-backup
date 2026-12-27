@@ -44,14 +44,13 @@ function test(?int $foo): void
     throw_unless(! is_string($foo), 'Exception message');
     assertType('int', $foo);
 
-    // Hypervel: the condition binds by name.
     /** @var ?int $foo */
     throw_if(exception: 'Exception message', condition: $foo === null);
     assertType('int', $foo);
 }
 
 /**
- * Hypervel: an unpacked argument array is not the condition.
+ * An unpacked argument array is not the condition.
  *
  * @param array{bool, string} $arguments
  */

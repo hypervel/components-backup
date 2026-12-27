@@ -25,9 +25,6 @@ class SupportBinaryCodecTest extends TestCase
         $this->assertSame(['uuid', 'ulid'], BinaryCodec::formats());
     }
 
-    // REMOVED: testRegisterAddsCustomFormat, testFormatsReturnsAListAfterOverridingABuiltInFormat and
-    // testRegisterOverridesDefaultFormat - there is no register(). A custom format is an accessor over a #[Binary] column.
-
     #[DataProvider('nullAndBlankProvider')]
     public function testEncodeReturnsNullForNullAndBlank(?string $value): void
     {
@@ -54,7 +51,6 @@ class SupportBinaryCodecTest extends TestCase
         ];
     }
 
-    // Unlike upstream, this covers no registered codec: there is no register().
     public function testBlankValuesDoNotReachCustomOrInvalidFormats(): void
     {
         foreach ([null, '', " \t\n", str_repeat(' ', 16)] as $blank) {
@@ -62,8 +58,6 @@ class SupportBinaryCodecTest extends TestCase
             $this->assertNull(BinaryCodec::decode($blank, 'invalid'));
         }
     }
-
-    // REMOVED: testNullByteBinaryValuesReachCustomAndOverriddenCodecs - there is no register().
 
     #[DataProvider('invalidFormatValueProvider')]
     public function testEncodeThrowsOnInvalidFormat(string $value): void

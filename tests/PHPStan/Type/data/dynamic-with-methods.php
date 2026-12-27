@@ -33,7 +33,6 @@ class GenericMail extends Mailable
  */
 function test(Mailable $mailable, WelcomeMail $welcomeMail, CustomMail $customMail, GenericMail $genericMail, View $view, ViewContract $viewContract, CustomRedirectResponse $customResponse): void
 {
-    // Hypervel: dynamic with*() methods are not supported, so only real methods, method tags and macros exist.
     assertType('*ERROR*', redirect()->back()->withSuccess(true));
     assertType(RedirectResponse::class, redirect()->back()->withCookie('foo'));
     assertType('*ERROR*', $customResponse->withSuccess(true));

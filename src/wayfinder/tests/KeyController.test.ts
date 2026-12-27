@@ -10,9 +10,6 @@ it("can pass primitive values to routes", () => {
     );
 });
 
-// REMOVED: "can pass objects with custom key" and "model binding fields may use non-identifier property
-// names" - Hypervel has no route model binding, so a route parameter has no key to read from an object.
-
 test("route parameters use backend-equivalent encoding", () => {
     expect(show.url("hello world/ünicode'()")).toBe(
         "/keys/hello%20world/%C3%BCnicode%27%28%29",

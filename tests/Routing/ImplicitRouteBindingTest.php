@@ -189,11 +189,6 @@ class ImplicitRouteBindingTest extends TestCase
         ImplicitRouteBinding::ensureEnumsHaveValues(new Route('GET', '/test/{name}', fn (string $name, CategoryBackedEnum $category) => null));
     }
 
-    // REMOVED: testItCanResolveTheImplicitModelRouteBindingsForTheGivenRoute,
-    // testItResolvesTrashedBindingsForNonModelBindings, testItResolvesScopedTrashedBindingsThroughNonModelParents,
-    // testMissingNullBindingsReportNoIdentifiers and testItUsesAFreshModelForEachImplicitRouteBinding - Hypervel
-    // has no route model binding. Only backed enums are bound.
-
     public function testItResolvesInvokableObjectSignatureParameters(): void
     {
         $route = new Route(

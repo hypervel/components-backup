@@ -152,7 +152,4 @@ class DatabaseNotification extends Model
 
         return $this->read_at;
     }
-
-    // Unlike Laravel, the read and unread query scopes are methods of DatabaseNotificationBuilder: a
-    // #[Scope] method cannot share a name with the read() and unread() checks above.
 }

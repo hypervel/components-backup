@@ -14,9 +14,6 @@ use Hypervel\Support\Facades\Schema;
 
 class EloquentStrictLoadingTest extends DatabaseTestCase
 {
-    // REMOVED: EloquentModelRelationAutoloadTest - Hypervel has no relationship autoloading. A relation is loaded
-    // where the code says so, with with(), load() or loadMissing().
-
     protected function afterRefreshingDatabase(): void
     {
         Schema::create('test_model1', function (Blueprint $table) {
@@ -80,10 +77,6 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $this->assertInstanceOf(Collection::class, $models[0]->modelTwos);
     }
 
-    // REMOVED: testStrictModeDoesntThrowAnExceptionOnSingleModelLoading and
-    // testStrictModeDoesntThrowAnExceptionOnLazyLoadingWithSingleModel - reading a relation never queries in
-    // Hypervel, for a single model as for a list.
-
     public function testASingleModelThrowsOnARelationThatIsNotLoaded(): void
     {
         $model = EloquentStrictLoadingTestModel1::find(EloquentStrictLoadingTestModel1::create()->id);
@@ -129,13 +122,6 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
         $models[0]->modelTwos[0]->modelThrees;
     }
 
-    // REMOVED: testStrictModeWithCustomCallbackOnLazyLoading and testStrictModeWithOverriddenHandlerOnLazyLoading -
-    // a relation that is not loaded always throws in Hypervel, and nothing can take the exception's place.
-
-    // REMOVED: testStrictModeDoesntThrowAnExceptionOnManuallyMadeModel and
-    // testStrictModeDoesntThrowAnExceptionOnRecentlyCreatedModel - a model that is not stored, or was just
-    // created, does not query for a relation either.
-
     public function testAModelThatIsNotStoredThrowsOnARelationThatIsNotLoaded(): void
     {
         $model = new EloquentStrictLoadingTestModel1;
@@ -174,8 +160,6 @@ class EloquentStrictLoadingTest extends DatabaseTestCase
             $model->modelTwos;
         }
     }
-
-    // REMOVED: testModelPreventsLazyLoadingWhenGlobalPreventionIsDisabled - there is no switch to disable.
 }
 
 class EloquentStrictLoadingTestModel1 extends Model

@@ -50,8 +50,6 @@ class SupportUriTest extends TestCase
         Uri::to('');
     }
 
-    // REMOVED: testSpecialUrlParametersAcceptUrlRoutableInstances - Hypervel has no UrlRoutable; a URL takes the value.
-
     public function testWithQueryRejectsAModel(): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -567,10 +567,6 @@ class ModelSerializationTest extends TestCase
         $this->assertCount(0, $restored->collection);
     }
 
-    // REMOVED: testItUsesMorphMapForSerialization, testItUsesMorphMapForSerializationOfCollection and
-    // testItRestoresMorphMappedCollectionsInOrder - Hypervel has no ModelIdentifier::useMorphMap(). A queued
-    // model always stores its class name.
-
     /**
      * Get the expected serialization of accessible parent properties.
      */
@@ -586,7 +582,7 @@ class ModelSerializationTest extends TestCase
             strlen($userClass),
             $userClass,
         );
-        // Hypervel: unlike Laravel, the parent's private user3 is serialized too, under PHP's key for it.
+        // PHP qualifies the parent's private user3 with its declaring class.
         $parentPrivateKey = "\0" . ModelSerializationAccessibleTestClass::class . "\0user3";
 
         return sprintf(

@@ -20,12 +20,7 @@ use function is_string;
 use function sprintf;
 
 /**
- * Unlike Laravel, only backed enums are bound. There is no route model binding: a controller takes the
- * route value and runs its own query, and a model-typed action parameter is rejected when the action's
- * parameters are first read (see RouteActionParameters).
- *
- * An enum parameter takes the route value in its position, as every other action parameter does, and
- * not the value of the route parameter with its name.
+ * Bind backed enums by position, even when the route parameter and action argument have different names.
  */
 class ImplicitRouteBinding
 {

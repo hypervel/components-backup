@@ -265,6 +265,8 @@ Use these suffixes when you need to explicitly inspect a replica or force reads 
 
 Eloquent models created or retrieved through `::write` retain that connection for later saves and relation queries, including its current transaction. Models retrieved through `::read` use the base connection name for subsequent operations, so saves reach the primary.
 
+When matching transaction records to a connection, use `$connection->getNameWithReadWriteType()`. The base name alone cannot distinguish `mysql` from `mysql::write`, which can own separate transactions.
+
 <a name="the-sticky-option"></a>
 #### The `sticky` Option
 

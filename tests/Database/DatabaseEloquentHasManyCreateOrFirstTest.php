@@ -318,8 +318,6 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $this->assertSame('bar', $this->fresh()->val);
     }
 
-    // REMOVED: the updateOrCreate() closure cases. Both outcomes take an array.
-
     public function testFirstOrNewDoesNotInvokeClosureWhenRecordExists(): void
     {
         $this->seedRecord(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar']);

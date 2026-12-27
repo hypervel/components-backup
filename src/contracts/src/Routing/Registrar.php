@@ -172,8 +172,6 @@ interface Registrar
      */
     public function group(array $attributes, Closure|array|string $routes): static;
 
-    // Unlike Laravel, there is no route model binding, so no substituteBindings() or softDeletableResources().
-
     /**
      * Substitute the backed enum bindings for the route.
      */

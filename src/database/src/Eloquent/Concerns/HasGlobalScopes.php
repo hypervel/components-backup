@@ -66,13 +66,9 @@ trait HasGlobalScopes
     }
 
     /**
-     * Register a new global scope on the model.
+     * Register a worker-wide scope for every query on this model.
      *
-     * The scope persists in a static property for the worker lifetime and
-     * applies to every query for this model class across all coroutines.
-     *
-     * Unlike Laravel, a closure needs a name: `addGlobalScope('active', fn ...)`. One without a name
-     * was stored under a number no caller could pass to withoutGlobalScope().
+     * Name closure scopes so callers can remove them with withoutGlobalScope().
      *
      * @param Scope<static>|string $scope a scope, the name of a scope class, or the name for the scope given second
      * @param null|(Closure(Builder<static>): mixed)|Scope<static> $implementation
@@ -94,14 +90,11 @@ trait HasGlobalScopes
             return static::$globalScopes[static::class][$scope::class] = $scope;
         }
         if (class_exists($scope) && is_subclass_of($scope, Scope::class)) {
-            // Unlike Laravel, the container builds the scope, so one named in #[ScopedBy] can take dependencies.
             return static::$globalScopes[static::class][$scope] = Container::getInstance()->make($scope);
         }
 
         throw new InvalidArgumentException('Global scope must be an instance of Scope, the name of a class implementing ' . Scope::class . ', or a name followed by a Closure or Scope.');
     }
-
-    // Unlike Laravel, there is no addGlobalScopes(). An array key should not decide which scope types are valid.
 
     /**
      * Determine if a model has a global scope.
@@ -115,8 +108,6 @@ trait HasGlobalScopes
 
     /**
      * Get a global scope registered with the model.
-     *
-     * Unlike Laravel, a scope object is not accepted: only its class name was read.
      *
      * @param string $scope the scope's class name, or the name it was registered under
      * @return null|(Closure(Builder<static>): mixed)|Scope<static>
@@ -139,9 +130,6 @@ trait HasGlobalScopes
     {
         return static::$globalScopes;
     }
-
-    // Unlike Laravel, there is no setAllGlobalScopes(): replacing the registry changes every model's
-    // queries in the worker. Model::flushState() resets it between tests.
 
     /**
      * Get the global scopes for this class instance.

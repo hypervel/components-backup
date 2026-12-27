@@ -21,9 +21,6 @@ trait SupportsPivotInverseRelations
      */
     protected ?string $relatedInverseRelationship = null;
 
-    // chaperone() and withoutChaperone() are not supported in Hypervel: inverse() and withoutInverse()
-    // are the one name for each. The pivot's relationships are not guessed, so their names are required.
-
     /**
      * Instruct Eloquent to link the declaring and related models back to the pivot after the relationship query has run.
      *

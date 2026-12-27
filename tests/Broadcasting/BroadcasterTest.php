@@ -74,8 +74,6 @@ class BroadcasterTest extends TestCase
         };
         $parameters = $this->broadcaster->extractAuthParameters('asd', 'asd', $callback);
         $this->assertSame([], $parameters);
-
-        // REMOVED: the explicit binding case - Hypervel has no route model binding; the callback queries for its model.
     }
 
     public function testCanUseChannelClasses(): void
@@ -110,8 +108,6 @@ class BroadcasterTest extends TestCase
             'static method string' => [BroadcasterTestCallableChannelHandler::class . '::authorizeStatic'],
         ];
     }
-
-    // REMOVED: testModelRouteBinding - Hypervel has no route model binding.
 
     public function testModelTypedChannelParameterIsRejected(): void
     {
@@ -148,8 +144,6 @@ class BroadcasterTest extends TestCase
         $this->assertSame([], $this->broadcaster->retrieveChannelOptions('something'));
         $this->assertSame([], $this->broadcaster->retrieveChannelOptions('somethingelse'));
     }
-
-    // REMOVED: testNotFoundThrowsHttpException - Hypervel has no route model binding; the callback denies a missing model.
 
     #[TestWith(['missing'])]
     #[TestWith(['01'])]

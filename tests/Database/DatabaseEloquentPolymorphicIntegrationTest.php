@@ -165,9 +165,6 @@ class DatabaseEloquentPolymorphicIntegrationTest extends TestCase
         $this->assertEquals(2, $likes[2]->likeable->likes_count);
     }
 
-    // REMOVED: testFindOrNewReturnsNewMorphModelWithMorphKeysSet and testFindOrNewReturnsExistingMorphModel -
-    // Hypervel has no findOrNew(); write find($id) ?? $relation->make().
-
     public function testFirstOrNewReturnsNewMorphModelWithMorphKeysSet(): void
     {
         $post = $this->createPost();

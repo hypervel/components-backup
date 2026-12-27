@@ -354,8 +354,6 @@ class ClientResolverTest extends PassportTestCase
         $this->assertSame([], $client->redirect_uris);
     }
 
-    // REMOVED: testUnsavedClientOnlyStoresKnownColumns covered a resolved client's unknown attributes being dropped when it was stored. Filling a name that is not a column of the client model throws in the resolver.
-
     public function testResolverIsNotCachedAcrossResolvers(): void
     {
         $repository = $this->app->make(ClientRepository::class);

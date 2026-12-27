@@ -270,7 +270,6 @@ class RedirectResponse extends BaseRedirectResponse implements Responsable
             return $this->macroCall($method, $parameters);
         }
 
-        // Unlike Laravel, withFoo() does not flash a "foo" key: a misspelled method would flash a new key.
         if (str_starts_with($method, 'with')) {
             throw new BadMethodCallException(sprintf(
                 'Method %s::%s() does not exist. Dynamic with methods are not supported in Hypervel. Use with() with the key instead.',

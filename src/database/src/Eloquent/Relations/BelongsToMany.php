@@ -573,10 +573,9 @@ class BelongsToMany extends Relation
     }
 
     /**
-     * Set where clauses for pivot table columns, and give new pivot records the same values.
+     * Filter by pivot columns and assign the same values to new pivot records.
      *
-     * Unlike Laravel, there is no name-and-value form, and every column is one the pivot table has: an
-     * expression or another table's column would only filter rows, which wherePivot() and where() do.
+     * Use wherePivot() for conditions that only filter rows.
      *
      * @param array<array-key, mixed> $values
      * @return $this
@@ -699,9 +698,6 @@ class BelongsToMany extends Relation
     {
         return $this->orderBy($this->qualifyPivotColumn($column), SortDirection::Descending);
     }
-
-    // Unlike Laravel, there is no findOrNew() or firstOrNew() here: the model they make is not attached to the
-    // parent. Write firstOrCreate(), or build the model and attach it with save().
 
     /**
      * Get the first record matching the attributes. If the record is not found, create it.
@@ -866,7 +862,6 @@ class BelongsToMany extends Relation
         $this->withTrashed();
 
         return tap($this->firstOrCreate($attributes, $values, $joining, $touch), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -907,7 +902,6 @@ class BelongsToMany extends Relation
         $this->withTrashed();
 
         return tap($this->createOrFirst($attributes, $values, $joining, $touch), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -973,12 +967,8 @@ class BelongsToMany extends Relation
         return $instance;
     }
 
-    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment().
-
     /**
-     * Find a related model by its primary key.
-     *
-     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
+     * Find a related model by one primary key. Use findMany() for a list.
      *
      * @param array<int, Expression|string> $columns
      * @return null|(object{TAccessor: TPivotModel}&TRelatedModel)
@@ -989,8 +979,6 @@ class BelongsToMany extends Relation
 
         return $this->whereKey($id)->first($columns);
     }
-
-    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
 
     /**
      * Find multiple related models by their primary keys.
@@ -1046,10 +1034,6 @@ class BelongsToMany extends Relation
         return $result;
     }
 
-    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows.
-
-    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
-
     /**
      * Execute the query and get the first result.
      *
@@ -1079,8 +1063,6 @@ class BelongsToMany extends Relation
 
         throw (new ModelNotFoundException)->setModel($this->related::class);
     }
-
-    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
 
     /**
      * Get the results of the relationship.
@@ -1436,8 +1418,7 @@ class BelongsToMany extends Relation
         foreach ($models as $model) {
             $attributes = $this->migratePivotAttributes($model);
 
-            // Unlike Laravel, the rows of one result that name the same columns share the first row's pivot:
-            // a copy of it with the row's own values is what building another one would produce.
+            // Reuse pivot setup only for rows with the same columns as the prototype.
             if ($prototype !== null && array_keys($attributes) === $prototypeKeys) {
                 if ($prototypeAttributes !== null) {
                     $attributes = array_replace($prototypeAttributes, $attributes);
@@ -1522,8 +1503,7 @@ class BelongsToMany extends Relation
             return $this->related->touches($this->guessInverseRelation());
         }
 
-        // Unlike Laravel, the other side is found among the relations the related model touches,
-        // whatever its name, where a guess from the parent's class name misses any other name.
+        // Check the declared touches because the inverse can have any name.
         foreach ($this->related::modelMethods()->touches as $name => $type) {
             if (! is_a($type, self::class, true) && ! is_a(self::class, $type, true)) {
                 continue;
@@ -1660,9 +1640,7 @@ class BelongsToMany extends Relation
     }
 
     /**
-     * Create a Collection of new instances of the related models.
-     *
-     * Unlike Laravel, this returns an Eloquent collection, as createMany() does on the other relations.
+     * Create a collection of new instances of the related model.
      *
      * @param iterable<array-key, array<array-key, mixed>> $records
      * @param array<array-key, array<array-key, mixed>> $joinings

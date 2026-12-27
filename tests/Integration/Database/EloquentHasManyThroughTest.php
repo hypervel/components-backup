@@ -277,13 +277,6 @@ class EloquentHasManyThroughTest extends DatabaseTestCase
         $this->assertSame([$root->id], Category::whereHas($latest)->pluck('id')->all());
     }
 
-    // REMOVED: testFirstOrNewOnMissingRecord, testFirstOrNewAcceptsClosureValuesOnMissingRecord, testFirstOrNewWhenRecordExists,
-    // testFirstOrNewDoesNotInvokeClosureValuesWhenRecordExists, testFirstOrCreateWhenModelDoesntExist, testFirstOrCreateWhenModelExists,
-    // testFirstOrCreateWithColumnThatAlsoExistsOnIntermediateTable, testFirstOrCreateRegressionIssue, testCreateOrFirstWhenRecordDoesntExist,
-    // testCreateOrFirstWhenRecordExists, testCreateOrFirstWhenRecordExistsInTransaction, testCreateOrFirstRegressionIssue,
-    // testUpdateOrCreateAffectingWrongModelsRegression and testIncrementOrCreateIncrementsTheRelatedModel - a through relation
-    // cannot link the row it makes, so it has no firstOrNew() and no create form.
-
     #[TestWith(['firstOrNew'])]
     #[TestWith(['firstOrCreate'])]
     #[TestWith(['createOrFirst'])]

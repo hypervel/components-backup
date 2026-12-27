@@ -87,7 +87,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame($expectedModel, $result);
     }
 
-    // REMOVED: the findOrNew() and findOr() cases - Hypervel has neither; write find($id) ?? ...
     #[TestWith(['find'])]
     #[TestWith(['findOrFail'])]
     public function testFindMethodsUseModelPrimaryKey(string $method): void
@@ -117,8 +116,6 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $builder->findOrFail((new Stub)->forceFill(['id' => 1, 'other_id' => 2]), ['column']);
     }
-
-    // REMOVED: testFindSoleMethod - Hypervel has no findSole(); it is whereKey($id)->sole().
 
     public function testFindManyMethod(): void
     {
@@ -285,7 +282,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $builder->firstOrFail(['column']);
     }
 
-    // REMOVED: testFindWithMany and testFindWithManyUsingCollection - find() takes one key in Hypervel.
     #[TestWith(['find'])]
     #[TestWith(['findOrFail'])]
     public function testFindMethodsRejectAListOfKeys(string $method): void
@@ -1627,7 +1623,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame([7, 5, true, 4, true, 3, true, 2], $builder->getBindings());
     }
 
-    // Hypervel: there is no firstWhere(). where() followed by first() takes the same subquery.
     public function testFirstWhereAcceptsRelationSubquery(): void
     {
         $model = new ModelParentStub;
@@ -1655,11 +1650,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame('select * from "table" where ("foo" = ?)', $query->toSql());
         $this->assertEquals(['baz'], $query->getBindings());
     }
-
-    // REMOVED: testRealQueryHigherOrderOrWhereScopes, testRealQueryChainedHigherOrderOrWhereScopes,
-    // testRealQueryHigherOrderWhereNotScopes, testRealQueryChainedHigherOrderWhereNotScopes,
-    // testRealQueryHigherOrderOrWhereNotScopes and testRealQueryChainedHigherOrderOrWhereNotScopes - Hypervel
-    // has no higher-order builder proxies. The test below covers a local scope inside the closure that replaces them.
 
     public function testLocalScopesInsideWhereClosures(): void
     {
@@ -1794,8 +1784,6 @@ class DatabaseEloquentBuilderTest extends TestCase
             }
         }
     }
-
-    // REMOVED: testDeleteOverride - Hypervel has no onDelete(); delete() soft deletes whenever the model does.
 
     public function testWithCount(): void
     {
@@ -2914,8 +2902,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame([ModelCloseRelatedStub::class], $builder->getBindings());
     }
 
-    // REMOVED: SQL Server whereNotMorphedTo tests; SQL Server is not supported.
-
     public function testWhereMorphedToAlias(): void
     {
         $model = new ModelParentStub;
@@ -2983,8 +2969,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $model->whereNotMorphedTo('morph', ModelCloseRelatedStub::class);
     }
 
-    // REMOVED: testWhereMorphedToClassUsesIntegerAliasForBothPolarities - a morph alias is a non-empty string in Hypervel.
-
     public function testWhereKeyMethodWithInt(): void
     {
         $model = $this->getMockModel();
@@ -3011,8 +2995,6 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $builder->whereKey($int);
     }
-
-    // REMOVED: testWhereKeyMethodWithStringNull - whereKey() does not take null in Hypervel.
 
     public function testWhereKeyMethodWithArrayAndCollection(): void
     {
@@ -3111,8 +3093,6 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $builder->whereKeyNot($int);
     }
-
-    // REMOVED: testWhereKeyNotMethodWithStringNull - whereKeyNot() does not take null in Hypervel.
 
     public function testWhereKeyNotMethodWithInt(): void
     {
@@ -3346,9 +3326,6 @@ class DatabaseEloquentBuilderTest extends TestCase
         $this->assertSame('select * from "table" where ("tenant_id" = ? and "local_id" = ?) or ("tenant_id" = ? and "local_id" = ?) or not ("tenant_id" = ? and "local_id" = ?)', $query->toSql());
         $this->assertEquals([1, 1, 2, 2, 3, 3], $query->getBindings());
     }
-
-    // REMOVED: testExceptMethodWithModel - except() is not ported: whereKeyNot() takes the same models, and
-    // testWhereKeyNotMethodWithModel covers one model.
 
     public function testWhereKeyNotMethodWithCollectionOfModels(): void
     {
@@ -3820,8 +3797,6 @@ class DatabaseEloquentBuilderTest extends TestCase
 
         $this->assertEquals(2, $result);
     }
-
-    // REMOVED: testTouchWithCustomColumn and testTouchWithMultipleColumns - touch() takes no column. Use update(['column' => now()]).
 
     public function testTouchRejectsAColumnArgument(): void
     {

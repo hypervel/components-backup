@@ -175,9 +175,6 @@ class DatabaseCustomCastsTest extends DatabaseTestCase
         );
     }
 
-    // REMOVED: testDefaultCastsStillPersistNullAsJsonNullLiteral - Hypervel always stores null as SQL NULL,
-    // which the next test covers.
-
     public function testNullableClassCastsPersistRealNull(): void
     {
         $model = new TestEloquentModelWithCustomCastsNullable;

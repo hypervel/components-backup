@@ -129,8 +129,6 @@ class RelationConnectionsTest extends TestCase
         $this->assertNull($clients->find($owned->id));
         $this->assertSame($personal->id, $clients->findActive($personal->id)->id);
     }
-
-    // REMOVED: testTokenClientRelationKeepsItsForeignKeyWithACustomClientPrimaryKey covered a client model with a renamed primary key. A client's key is the id column ClientColumns declares.
 }
 
 class PassportConnectionUser extends User

@@ -350,8 +350,6 @@ interface Application extends CachesConfiguration, CachesRoutes, Container
     #[BootOnly(whenShared: true)]
     public function booted(callable $callback): void;
 
-    // Unlike Laravel, there is no abort() method: the abort() helper throws the exception itself.
-
     /**
      * Get the service providers that have been loaded.
      *

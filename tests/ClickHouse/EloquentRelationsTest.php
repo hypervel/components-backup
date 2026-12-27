@@ -55,7 +55,6 @@ class EloquentRelationsTest extends TestCase
 
     public static function unsupportedRelationHelpers(): iterable
     {
-        // REMOVED: the hasOneThrough and hasManyThrough cases - a through relation has no create form.
         foreach (['hasOne', 'hasMany', 'morphOne', 'morphMany', 'belongsToMany', 'morphToMany'] as $relation) {
             foreach (['firstOrCreate', 'createOrFirst', 'updateOrCreate'] as $method) {
                 yield $relation . ' ' . $method => [$relation, $method];

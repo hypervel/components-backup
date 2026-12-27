@@ -3,7 +3,6 @@
 use App\User;
 
 User::query()->withAttributes(['foo' => 'bar']);
-// REMOVED: the withAttributes('foo', 'bar') cases in this file - the name and value form is not supported.
 
 User::query()->withAttributes(['email' => 'taylor@example.com', 'name' => 'Taylor']);
 User::query()->where('name', 'Taylor')->withAttributes(['email' => 'taylor@example.com'])->create();

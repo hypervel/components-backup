@@ -30,8 +30,6 @@ class DatabaseEloquentBelongsToTest extends TestCase
 
     protected Model $related;
 
-    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
-
     public function testEagerConstraintsAreProperlyAdded(): void
     {
         $relation = $this->getRelationWithRealQuery();
@@ -228,9 +226,6 @@ class DatabaseEloquentBelongsToTest extends TestCase
         $this->assertTrue($child->relationLoaded('relation'));
         $this->assertNull($child->getRelation('relation'));
     }
-
-    // REMOVED: testAssociateMethodSetsForeignKeyOnModelById - associate() takes a model in Hypervel. A raw
-    // key is assigned to the foreign key column.
 
     public function testDefaultEagerConstraintsWhenIncrementing(): void
     {

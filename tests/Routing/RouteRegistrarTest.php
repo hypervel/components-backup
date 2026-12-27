@@ -156,9 +156,6 @@ class RouteRegistrarTest extends TestCase
         $this->assertEquals(['one'], $this->getRoute()->excludedMiddleware());
     }
 
-    // REMOVED: testGetRouteWithTrashed and testResourceWithTrashed - a route has no withTrashed() in Hypervel.
-    // The controller's query calls withTrashed().
-
     public function testFallbackRoute(): void
     {
         $route = $this->router->fallback(function () {
@@ -562,10 +559,6 @@ class RouteRegistrarTest extends TestCase
         });
     }
 
-    // REMOVED: testCanSetWithoutScopedBindings, testCanSetWithoutScopedBindingsOnGroup, testCanSetScopeBindings
-    // and testCanSetScopeBindingsOnGroup - Hypervel has no scoped bindings. A controller fetches a child
-    // through its parent's relation.
-
     public function testCanSetRouteMetadata(): void
     {
         $route = $this->router
@@ -838,8 +831,6 @@ class RouteRegistrarTest extends TestCase
         }
     }
 
-    // REMOVED: testCanRegisterResourceWithMissingOption - a route has no missing() callback in Hypervel.
-
     public function testCanAccessRegisteredResourceRoutesAsRouteCollection(): void
     {
         $resource = $this->router->middleware('resource-middleware')
@@ -903,8 +894,6 @@ class RouteRegistrarTest extends TestCase
         $this->assertTrue($this->router->getRoutes()->hasNamedRoute('tasks.show'));
         $this->assertFalse($this->router->getRoutes()->hasNamedRoute('users.tasks.show'));
     }
-
-    // REMOVED: testCanSetScopedOptionOnRegisteredResource - a resource has no scoped() option in Hypervel.
 
     public function testCanExcludeMethodsOnRegisteredApiResource(): void
     {

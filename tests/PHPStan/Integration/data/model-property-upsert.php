@@ -36,7 +36,7 @@ function upsertInvalidRowsWithIntKeys(array $rows): void
     User::query()->upsert($rows, 'email');
 }
 
-// Hypervel: PDO binds resource values as large objects.
+// PDO binds resources as large objects.
 /** @param resource $name */
 function upsertResourceValue($name): void
 {
@@ -47,7 +47,7 @@ User::query()->upsert(['2024' => 1], 'email');
 User::query()->upsert([['2024' => 1]], 'email');
 User::query()->upsert(['first' => ['email' => 'taylor@example.com']], 'email');
 
-// Hypervel: a list's keys are an integer range, which must not send the key type into endless recursion.
+// An integer range for a list's keys must not send key analysis into endless recursion.
 /** @param list<array{email: string, name: string}> $rows */
 function upsertRowsFromList(array $rows): void
 {
@@ -60,5 +60,5 @@ function upsertInvalidRowsFromList(array $rows): void
     User::query()->upsert($rows, 'email');
 }
 
-// Hypervel: a key that is not valid UTF-8 names no property, and must not stop the analysis.
+// Invalid UTF-8 names no property and must not halt analysis.
 User::query()->upsert(["\xff" => 1], 'email');

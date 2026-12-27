@@ -404,9 +404,6 @@ class PasskeyRegistrationTest extends TestCase
         Event::assertDispatched(PasskeyDeleted::class, fn (PasskeyDeleted $event): bool => $event->passkey instanceof ConfiguredPasskey);
     }
 
-    // REMOVED: testItResolvesPasskeyRouteBindingsWhenPackageRoutesAreIgnored - Hypervel has no route model
-    // binding; the controller queries for the passkey.
-
     public function testDeletingAPasskeyUsesTheAuthenticatedUsersMorphIdentity(): void
     {
         Relation::morphMap(['passkey-user' => User::class]);
@@ -501,11 +498,6 @@ class PasskeyRegistrationTest extends TestCase
             'id' => $passkey->getKey(),
         ]);
     }
-
-    // REMOVED: testPasskeyBindingReturnsNotFoundWithoutAnAuthenticatedUser,
-    // testPasskeyBindingReturnsNotFoundForANonStatefulGuard and
-    // testPasskeyBindingDoesNotHideGuardConfigurationFailures - Hypervel has no route model binding. The
-    // controller reads the user from Passkeys::guard() and queries that user's passkeys.
 
     public function testItRequiresPasswordConfirmationToDeleteAPasskey(): void
     {

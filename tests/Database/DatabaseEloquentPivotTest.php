@@ -137,8 +137,6 @@ class DatabaseEloquentPivotTest extends TestCase
         $this->assertFalse($pivot->exists);
     }
 
-    // REMOVED: testModelDeleteWrappersReturnAffectedRowCountForPivots and testPrunableReturnsAffectedRowCountForPivots - delete(), forceDelete() and prune() return nothing, and deleteOrFail() is not supported.
-
     public function testPivotModelTableNameIsSingular(): void
     {
         $pivot = new Pivot;

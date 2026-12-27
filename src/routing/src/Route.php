@@ -832,9 +832,7 @@ class Route
     }
 
     /**
-     * Get the parameters that are listed in the route / controller signature.
-     *
-     * Unlike Laravel, this takes no conditions: the subclass filter only served route model binding.
+     * Get the parameters in the route or controller signature.
      *
      * @return array<int, ReflectionParameter>
      */
@@ -842,9 +840,6 @@ class Route
     {
         return RouteSignatureParameters::fromAction($this->action);
     }
-
-    // Unlike Laravel, there is no route model binding, so a route has no binding fields, no withTrashed(),
-    // no scoped bindings and no missing() callback. A controller takes the route value and queries.
 
     /**
      * Set a default value for the route.
@@ -1012,10 +1007,7 @@ class Route
     }
 
     /**
-     * Ensure a domain or URI does not use the field form of a parameter, such as {post:slug}.
-     *
-     * Unlike Laravel, the form is rejected: it named the column for route model binding, which does not
-     * exist. Left alone, the placeholder would not match a parameter at all.
+     * Reject field syntax such as {post:slug} before it silently fails to match a parameter.
      *
      * @throws LogicException
      */

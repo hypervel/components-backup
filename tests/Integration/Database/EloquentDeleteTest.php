@@ -142,8 +142,6 @@ class EloquentDeleteTest extends DatabaseTestCase
 
         unset($_SERVER['(-_-)']);
     }
-
-    // REMOVED: testDestroy - destroy() is not supported.
 }
 
 class Comment extends Model

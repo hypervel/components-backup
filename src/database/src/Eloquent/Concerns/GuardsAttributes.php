@@ -44,8 +44,6 @@ trait GuardsAttributes
      */
     protected static array $guardableColumns = [];
 
-    // $fillable and $guarded replace Laravel's initializeGuardsAttributes(), including on pivots.
-
     /**
      * Get the fillable attributes for the model.
      *
@@ -268,8 +266,7 @@ trait GuardsAttributes
             foreach ($guarded as $guardedKey) {
                 // Compare both the raw key (for backward compatibility with exact matches)
                 // and the normalized key (to prevent bypass via delimiter/case variations).
-                // Unlike Laravel, the keys are compared as strings instead of compiled into patterns,
-                // since a long request key can exceed the regex size limit.
+                // Compare keys as strings because a long request key can exceed the regex size limit.
                 // Only a setter resolves alternate spellings to the guarded attribute; without one,
                 // the key is stored as given, so a distinct column such as "username" stays fillable.
                 if (strcasecmp($key, $guardedKey) === 0
@@ -310,9 +307,6 @@ trait GuardsAttributes
 
         return in_array($key, static::$guardableColumns[$this::class], true);
     }
-
-    // Unlike Laravel, there is no totallyGuarded(): fill() rejects every attribute that is not fillable,
-    // so it no longer needs to know whether the model guards everything.
 
     /**
      * Get the fillable attributes of a given array.

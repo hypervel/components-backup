@@ -177,8 +177,7 @@ class DataCollectionEloquentCastTest extends TestCase
             ],
         ]);
 
-        // Eloquent's JSON codec encodes the stored value, so the collection's pretty-printing toJson() doesn't apply
-        // (DIFFERENCES.md).
+        // The model's JSON codec controls storage, so the collection's toJson() formatting does not apply.
         $this->assertDatabaseHas(DummyModelWithCustomCollectionCasts::class, [
             'data_collection' => json_encode([
                 ['string' => 'Hello'],
@@ -510,8 +509,6 @@ class DataCollectionEloquentCastTest extends TestCase
         $this->assertInstanceOf(DataCollection::class, $model->default_items);
         $this->assertSame([], $model->default_items->items());
     }
-
-    // REMOVED: testCollectionCastUsesTheConfiguredEloquentJsonCodec - Json::encodeUsing() and decodeUsing() are not supported.
 
     public function testCollectionCastRejectsAnEncodingFailure(): void
     {

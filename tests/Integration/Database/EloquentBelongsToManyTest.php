@@ -560,8 +560,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertCount(2, $post->tags()->findMany(new Collection([$tag->id, $tag2->id])));
     }
 
-    // REMOVED: testFindSoleMethod - Hypervel has no findSole(); it is whereKey($id)->sole().
-
     #[TestWith([false])]
     #[TestWith([true])]
     public function testFindOrFailMethod(bool $model): void
@@ -615,12 +613,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         $post->tags()->findManyOrFail(new Collection([10, 11]));
     }
-
-    // REMOVED: testFindOrNewMethod, testFindOrMethod, testFindOrMethodWithMany and
-    // testFindOrMethodWithManyUsingCollection - Hypervel has no findOrNew() or findOr(); write find($id) ?? ...
-
-    // REMOVED: testFirstOrNewMethod - a model made through this relation would not be attached, so it has
-    // no firstOrNew(). testUpdateOrCreateMethod covers the lookup attribute that is not fillable.
 
     // public function testFirstOrNewUnrelatedExisting()
     // {
@@ -775,8 +767,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         });
     }
 
-    // REMOVED: testFirstOrNewMethodWithValues - this relation has no firstOrNew().
-
     public function testFirstOrCreateMethodWithValues(): void
     {
         $post = Post::create(['title' => Str::random()]);
@@ -820,7 +810,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $post->tags()->updateOrCreate(['id' => $tag->id], ['name' => 'wavez']);
         $this->assertSame('wavez', $tag->fresh()->name);
 
-        // Unlike Laravel, a lookup attribute that is not fillable is not dropped when no row matches.
         $this->expectException(MassAssignmentException::class);
 
         $post->tags()->updateOrCreate(['id' => 666], ['name' => 'wavez']);
@@ -839,8 +828,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame('wavez', $postTag->name);
         $this->assertTrue($tag->is($post->tags()->first()));
     }
-
-    // REMOVED: testIncrementOrCreateMethod and testIncrementOrCreateMethodWithExtra - Hypervel has no incrementOrCreate().
 
     public function testUpdateOrCreateMethodCreate(): void
     {
@@ -963,7 +950,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
 
         DB::enableQueryLog();
 
-        // Unlike Laravel, sync() does not accept null: it would detach every row when detaching is on.
+        // Treating null as an empty list would detach every row.
         foreach ([collect(), []] as $value) {
             $result = $post->tags()->sync($value, false);
 
@@ -1300,7 +1287,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertTrue($tags->find($tag2->id) !== null);
     }
 
-    // Hypervel: there is no firstWhere() on a relationship. where() followed by first() returns the same model.
     public function testFirstWhere(): void
     {
         $tag = Tag::create(['name' => 'foo'])->fresh();
@@ -1518,9 +1504,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         }
     }
 
-    // REMOVED: testCanUpdateExistingPivotUsingArrayableOfIds - updateExistingPivot() takes one ID. A list
-    // updated every row on a plain pivot and only the first on a custom pivot class.
-
     public function testCanUpdateExistingPivotUsingModel(): void
     {
         $tag = Tag::create(['name' => Str::random()]);
@@ -1551,7 +1534,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany([$tag])->modelKeys());
         $this->assertSame([$tag->id], Tag::query()->findMany([$tag])->modelKeys());
         $this->assertSame($tag->id, $post->tagsWithCustomRelatedKey()->findOrFail($tag)->id);
-        // REMOVED: the findSole() and findOr() assertions - Hypervel has neither method.
 
         foreach ([[$tag], new Collection([$tag]), collect([$tag])] as $models) {
             $this->assertSame([$tag->id], $post->tagsWithCustomRelatedKey()->findMany($models)->modelKeys());
@@ -1630,8 +1612,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $this->assertEquals($relationTag2->getAttributes(), $tag3->getAttributes());
     }
 
-    // REMOVED: testFirstOrMethod - Hypervel has no firstOr(); write first() ?? ...
-
     public function testUpdateOrCreateQueryBuilderIsolation(): void
     {
         $user = User::create(['name' => Str::random()]);
@@ -1667,12 +1647,6 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
             $instance->toArray(),
         );
     }
-
-    // REMOVED: testChaperoneGuessesOnlyExistingRelations, testChaperoneOnSelfReferencingRelationGuessesFromPivotKeys,
-    // testChaperoneExplicitDeclaringNameTakesPrecedenceOverKeyGuess, the guessed case of
-    // testChaperoneKeepsRelatedInverseWhenEagerLoading, testChaperoneWithoutCustomPivotIsNoop and
-    // testChaperoneWithoutCustomPivotStillReturnsResults - chaperone() is inverse() in Hypervel, which does not
-    // guess the pivot's relationships and throws without a using() class. The tests below name each relationship.
 
     public function testInverseSetsDeclaringAndRelatedOnPivot(): void
     {

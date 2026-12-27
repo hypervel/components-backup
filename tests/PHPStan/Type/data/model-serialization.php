@@ -33,7 +33,7 @@ class SerializationModel extends Model
     }
 }
 
-// Unlike upstream, ids read int throughout: the test connection is SQLite, which does not enforce unsigned.
+// SQLite does not enforce unsigned IDs.
 function serialization(SerializationModel $model): void
 {
     // The users table has too many columns to spell out the whole array, so each kind of key is read.
@@ -93,8 +93,7 @@ class CastSerializationModel extends Model
 }
 
 /**
- * Unlike upstream, this reads a known table, limited to its appends: a model whose table is
- * unknown keeps the declared type (see UnknownTableSerializationModel).
+ * Use a known table to isolate appends. An unknown table keeps the declared type.
  */
 class AppendedSerializationModel extends Model
 {
@@ -158,7 +157,6 @@ class OverriddenToArrayModel extends SerializationModel
 class OverriddenDateModel extends SerializationModel
 {
     /**
-     * Unlike upstream, the override returns a narrower string: Hypervel declares serializeDate() as returning string.
      *
      * @return 'date'
      */
@@ -407,7 +405,7 @@ function visibilitySerialization(
     InheritedVisibilitySerializationModel $inherited,
     ReplacedVisibilitySerializationModel $replaced,
 ): void {
-    // Unlike upstream, ids read int: the test connection is SQLite, which does not enforce unsigned.
+    // SQLite does not enforce unsigned integers.
     assertType('int', $model->attributesToArray()['id']);
     assertType('string', $model->attributesToArray()['label']);
     assertType('mixed', $model->attributesToArray()['name']);

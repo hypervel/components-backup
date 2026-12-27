@@ -48,8 +48,7 @@ use function strtolower;
 use function substr;
 
 /**
- * Unlike Laravel, this declares no `@mixin Builder`: Builder is its only user, and the bare mixin made
- * PHPStan accept on every builder whatever the builder of an unknown model accepts.
+ * A bare `@mixin Builder` would hide model-specific errors from PHPStan.
  *
  * @template TModel of Model
  */
@@ -742,8 +741,7 @@ trait QueriesRelationships
                 ) ?? throw new RuntimeException(preg_last_error_msg())
             );
 
-            // Unlike Laravel, the value cannot take a name the model already has: it would be read in
-            // place of the column or the relation, or never be read because the accessor answers.
+            // A conflicting name would shadow a column or relation, or be hidden by an accessor.
             $taken = match (true) {
                 isset(($this->model::columnMap()->kinds ?? [])[$alias]) => 'a column',
                 $this->model->hasAttributeMutator($alias), $this->model->hasGetMutator($alias) => 'an accessor',

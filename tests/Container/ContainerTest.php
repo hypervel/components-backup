@@ -265,8 +265,6 @@ class ContainerTest extends TestCase
         $this->assertSame(['class' => true], (new ReflectionProperty($container, 'scopedInstances'))->getValue($container));
     }
 
-    // REMOVED: Scoped re-registration after offsetUnset; arbitrary binding removal is unsupported.
-
     public function testScopedClosureResets(): void
     {
         $container = new Container;
@@ -346,8 +344,6 @@ class ContainerTest extends TestCase
         $c = $container->make('something');
         $this->assertSame($c, $container);
     }
-
-    // REMOVED: Container ArrayAccess is intentionally unsupported; use named container methods.
 
     public function testAliases(): void
     {
@@ -592,9 +588,6 @@ class ContainerTest extends TestCase
         $this->assertFalse($container->bound(ContainerConcreteStub::class));
     }
 
-    // REMOVED: Instance-forgetting coverage is consolidated in testForgetInstanceForgetsInstance.
-
-    // Upstream: testBoundInstanceAndAliasCheckViaArrayAccess; Hypervel uses named binding checks.
     public function testBoundInstanceAndAliasCheck(): void
     {
         $container = new Container;
@@ -1443,8 +1436,6 @@ class ContainerTest extends TestCase
         $container->bind('Taylor', stdClass::class);
         $this->assertInstanceOf(stdClass::class, $container->get('Taylor'));
     }
-
-    // REMOVED: Container ArrayAccess is intentionally unsupported; use named container methods.
 
     public function testUnknownEntryThrowsException(): void
     {

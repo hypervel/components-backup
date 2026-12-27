@@ -814,9 +814,6 @@ class ResourceTest extends TestCase
         ]);
     }
 
-    // REMOVED: testResourceIsUrlRoutable and testNamedRoutesAreUrlRoutable - Hypervel has no UrlRoutable; a URL
-    // takes the value, as in route('post.show', $post->id).
-
     public function testResourcesMayBeSerializable(): void
     {
         Route::get('/', function () {

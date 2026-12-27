@@ -464,7 +464,6 @@ class View implements ArrayAccess, Htmlable, Stringable, ViewContract
             return $this->macroCall($method, $parameters);
         }
 
-        // Unlike Laravel, withFoo() does not bind a "foo" parameter: a misspelled method would bind a new name.
         if (str_starts_with($method, 'with')) {
             throw new BadMethodCallException(sprintf(
                 'Method %s::%s() does not exist. Dynamic with methods are not supported in Hypervel. Use with() with the parameter name instead.',

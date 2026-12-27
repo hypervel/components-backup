@@ -497,7 +497,6 @@ class UrlGenerator implements UrlGeneratorContract
             ? rtrim($request->getSchemeAndHttpHost() . $request->getBaseUrl() . $request->getPathInfo(), '/')
             : '/' . trim($request->getPathInfo(), '/');
 
-        // REMOVED: Vapor's VAPOR_RAW_QUERY_STRING override; Swoole supplies the raw QUERY_STRING.
         // Keep this explode() to avoid an extra Stringable allocation per call.
         $queryString = (new Collection(explode('&', (string) $request->server->get('QUERY_STRING'))))
             ->reject(function ($parameter) use ($ignoreQuery) {
@@ -545,7 +544,6 @@ class UrlGenerator implements UrlGeneratorContract
         if ($expires === null) {
             // Read the raw query verified by hasCorrectSignature(), avoiding a parse/sort/rebuild before parsing again.
             // Parsing the parameters together would stop at "max_input_vars" and miss an expiration after it.
-            // REMOVED: Vapor's VAPOR_RAW_QUERY_STRING override; Swoole supplies the raw QUERY_STRING.
             foreach (explode('&', (string) $request->server->get('QUERY_STRING')) as $parameter) {
                 $query = HeaderUtils::parseQuery($parameter);
 
@@ -639,8 +637,6 @@ class UrlGenerator implements UrlGeneratorContract
 
     /**
      * Format the array of URL parameters.
-     *
-     * Unlike Laravel, a model is not a URL parameter: there is no route key, so the caller passes the value.
      *
      * @return array<array-key, mixed>
      *
@@ -914,9 +910,6 @@ class UrlGenerator implements UrlGeneratorContract
     {
         return CoroutineContext::get(self::FORCED_ROOT_CONTEXT_KEY);
     }
-
-    // Laravel's deprecated forceRootUrl() alias is intentionally not ported.
-    // Use the request-isolated useOrigin() method instead.
 
     /**
      * Set the asset URL origin for the current coroutine.

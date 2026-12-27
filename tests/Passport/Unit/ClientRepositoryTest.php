@@ -75,10 +75,6 @@ class ClientRepositoryTest extends TestCase
         $this->assertSame($client, (new ClientRepository)->find($id));
     }
 
-    // REMOVED: Disabling client UUIDs was a pre-13 schema compatibility option.
-
-    // REMOVED: testCustomUniqueIdClientIdsAreValidatedByTheModel covered a client model with a ULID key. A client's key is the UUID column ClientColumns declares.
-
     public function testStoredClientIdsAreNotPassedToTheResolver(): void
     {
         Passport::resolveClientsUsing(fn () => throw new RuntimeException('Unexpected resolver call.'));

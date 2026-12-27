@@ -55,11 +55,6 @@ class ImplicitModelRouteBindingTest extends TestCase
         });
     }
 
-    // REMOVED: every upstream test in this file - Hypervel has no route model binding, scoped bindings,
-    // withTrashed() on a route or {parameter:field}. The tests below cover what replaces them. The values a
-    // typed parameter accepts and the rejected model parameter are in RouteActionParametersTest, and the
-    // rejected binding field is in RoutingRouteTest.
-
     public function testAnActionQueriesForTheModelItsRouteNames(): void
     {
         $user = ImplicitBindingUser::create(['name' => 'Dries']);

@@ -87,10 +87,6 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         }
     }
 
-    // REMOVED: testMorphOneGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded and
-    // testMorphOneGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded - Hypervel does not guess the
-    // inverse relationship. inverse() requires its name.
-
     public function testMorphOneInverseRelationIsProperlySetToParentWhenMaking(): void
     {
         $post = MorphOneInversePostModel::create();
@@ -110,8 +106,6 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         $this->assertTrue($image->relationLoaded('imageable'));
         $this->assertSame($post, $image->imageable);
     }
-
-    // REMOVED: testMorphOneInverseRelationIsProperlySetToParentWhenCreatingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenForceCreating(): void
     {
@@ -134,8 +128,6 @@ class DatabaseEloquentInverseRelationMorphOneTest extends TestCase
         $this->assertTrue($image->relationLoaded('imageable'));
         $this->assertSame($post, $image->imageable);
     }
-
-    // REMOVED: testMorphOneInverseRelationIsProperlySetToParentWhenSavingQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphOneInverseRelationIsProperlySetToParentWhenUpdating(): void
     {

@@ -59,10 +59,10 @@ use function strlen;
 use function strtolower;
 
 /**
- * Report a call to a Laravel method or helper function that Hypervel removed, with what to use instead.
+ * Suggest a replacement for an unsupported method or helper.
  *
- * PHPStan reports such a call as undefined, which does not say what replaces it. A method the class does
- * have, such as a macro or a scope of the same name, is never reported, and neither is a function that exists.
+ * PHPStan's undefined symbol error cannot name the replacement. Skip calls
+ * that resolve to a real method, macro, scope or function.
  *
  * @implements Rule<CallLike>
  */
@@ -379,7 +379,7 @@ class RemovedMethodRule implements Rule
         }
 
         foreach (self::DYNAMIC_METHODS as [$receivers, $prefixes, $replacement]) {
-            // Laravel read the rest of the name as a column or relationship, so it starts with a capital.
+            // The column or relationship suffix starts with a capital.
             $matches = array_any($prefixes, static fn (string $prefix): bool => str_starts_with($method, $prefix)
                 && ctype_upper($method[strlen($prefix)] ?? ''));
 

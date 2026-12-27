@@ -19,8 +19,6 @@ class Conversation extends Model
 {
     use HasConversationPartition;
 
-    // Upstream reads the table name from ai.conversations.tables. Hypervel's package tables have
-    // fixed names: an application that renames one extends the model (see DIFFERENCES.md).
     protected ?string $table = 'agent_conversations';
 
     /**

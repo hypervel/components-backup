@@ -43,7 +43,7 @@ function ordinaryRelationships(string $relation, string $unknown, User $user): v
     });
 
     User::query()->whereHas($unknown, function (Builder $query) {
-        // Unlike upstream, which uses the declaring model, an unknown relation queries an unknown model.
+        // An unresolved relation queries an unknown model.
         assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Database\Eloquent\Model>', $query);
     });
 
@@ -229,10 +229,6 @@ function eagerRelationships(User $user, string $relation, string $unknown): void
     assertType('App\PostBuilder<App\Post>', Post::query()->withWhereHas('comments', null));
 }
 
-// REMOVED: relationShortcuts() and morphRelationShortcuts() typed the callbacks of whereRelation(),
-// whereMorphRelation() and their siblings. Those methods are not supported.
-// REMOVED: directEagerCallbacks() typed the callback of with('accounts', function ($query) {}). The name and
-// callback pair is not supported, and eager-loading-callbacks.php covers the array form.
 function eagerCallbacksNarrowTheirDeclaredType(): void
 {
     User::query()->with(['accounts' => function (Relation $query) {

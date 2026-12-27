@@ -11,8 +11,6 @@ use Hypervel\Broadcasting\PendingBroadcast;
 use Hypervel\Cache\CacheManager;
 use Hypervel\Container\Container;
 use Hypervel\Context\RequestContext;
-use Hypervel\Contracts\Support\Responsable;
-use Hypervel\Http\Exceptions\HttpResponseException;
 use Hypervel\Http\Request;
 use Hypervel\Log\LogManager;
 use Hypervel\Support\Carbon;
@@ -335,11 +333,6 @@ class FoundationHelpersTest extends TestCase
         $this->assertIsArray($result);
         $this->assertEmpty($result);
     }
-
-    // REMOVED: Mix helper tests; Hypervel uses Vite instead of Laravel Mix.
-
-    // REMOVED: abort() with a Symfony response or a Responsable as its code - Hypervel's takes an error
-    // status only. A ready-made response is thrown with HttpResponseException.
 
     public function testAbortReceivesCodeAsInteger(): void
     {

@@ -115,8 +115,6 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
         ]);
     }
 
-    // REMOVED: testJsonAttributeIsCastable - a JSON path cannot be written on a model.
-
     public function testObjectIsCastable(): void
     {
         $object = new stdClass;
@@ -172,7 +170,7 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
             ->times(2)
             ->with('{"key1":"value1"}')
             ->returns('encrypted-secret-collection-string-1');
-        // One fewer than Laravel: a save without touched relations does not merge the cached casts to look for changes.
+        // Saves without touched relations skip merging cached casts to check for changes.
         $this->encrypter->expects('encryptString')
             ->times(8)
             ->with('{"key1":"value1","key2":"value2"}')
@@ -222,7 +220,7 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
             ->times(2)
             ->with('[{"key1":"value1"}]')
             ->returns('encrypted-secret-collection-string-1');
-        // One fewer than Laravel: a save without touched relations does not merge the cached casts to look for changes.
+        // Saves without touched relations skip merging cached casts to check for changes.
         $this->encrypter->expects('encryptString')
             ->times(10)
             ->with('[{"key1":"value1"},{"key2":"value2"}]')
@@ -276,7 +274,7 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
         $this->encrypter->expects('decryptString')
             ->with('encrypted-secret-array-string-1')
             ->returns('{"key1":"value1"}');
-        // One fewer than Laravel: a save without touched relations does not merge the cached casts to look for changes.
+        // Saves without touched relations skip merging cached casts to check for changes.
         $this->encrypter->expects('encryptString')
             ->times(8)
             ->with('{"key1":"value1","key2":"value2"}')
@@ -319,10 +317,6 @@ class EloquentModelEncryptedCastingTest extends DatabaseTestCase
 
         $this->assertNull($subject->fresh()->secret_array);
     }
-
-    // REMOVED: testAsEncryptedArrayObjectJsonAttributeIsCastable - a JSON path cannot be written on a model.
-
-    // REMOVED: testAsEncryptedCollectionJsonAttributeIsCastable - a JSON path cannot be written on a model.
 
     #[DataProvider('encryptedCastModels')]
     public function testChangedEncryptedArrayObjectMatchesStoredValueAtUpdatedEvent(string $model): void

@@ -768,8 +768,6 @@ class Application extends Container implements ApplicationContract
         return $this->instance('config_loaded_from_cache', is_file($this->getCachedConfigPath()));
     }
 
-    // Laravel's deferred-provider services.php manifest and getCachedServicesPath() are omitted.
-
     /**
      * Get the path to the configuration cache file.
      */
@@ -873,7 +871,7 @@ class Application extends Container implements ApplicationContract
     public function environment(UnitEnum|array|string ...$environments): bool|string
     {
         if ($environments !== []) {
-            // Hypervel: a named environments: argument is keyed by name, so read the first value, not key 0.
+            // A named environments argument has a string key.
             $first = $environments[array_key_first($environments)];
             $patterns = is_array($first) ? $first : $environments;
 
@@ -992,8 +990,6 @@ class Application extends Container implements ApplicationContract
     {
         return $this->maintenanceMode()->active();
     }
-
-    // Laravel's handleRequest() is omitted; the Swoole HTTP server handles requests through the kernel.
 
     /**
      * Handle the incoming Artisan command.
@@ -1246,8 +1242,6 @@ class Application extends Container implements ApplicationContract
         $this->loadedProviders[$class] = true;
     }
 
-    // Laravel's deferred-provider methods are omitted; providers register once at worker startup.
-
     /**
      * Determine if the application has booted.
      */
@@ -1265,9 +1259,8 @@ class Application extends Container implements ApplicationContract
             return;
         }
 
-        // Constructing the HTTP kernel writes its middleware groups and aliases onto
-        // the router, replacing existing entries, so it must happen before providers
-        // boot and change them. Laravel builds the kernel before bootstrapping too.
+        // Build the HTTP kernel before providers edit the router. Its constructor
+        // replaces middleware groups and aliases.
         if ($this->bound(HttpKernelContract::class)) {
             $this->make(HttpKernelContract::class);
         }
@@ -1390,8 +1383,6 @@ class Application extends Container implements ApplicationContract
         }
     }
 
-    // Unlike Laravel, there is no abort() method: the abort() helper throws the exception itself.
-
     /**
      * Get the service providers that have been loaded.
      */
@@ -1474,17 +1465,8 @@ class Application extends Container implements ApplicationContract
     /**
      * Register the core class aliases in the container.
      *
-     * Keys are canonical string binding names (matching Laravel). Values are
-     * class/interface aliases that resolve to the same binding. When code calls
-     * make(SomeClass::class), getAlias() maps it to the string key, which
-     * finds the service provider's binding.
-     *
-     * IMPORTANT: When a service has a string binding (via singleton/bind in a
-     * service provider), its concrete and contract classes MUST be listed here
-     * as aliases. Hypervel's container auto-singletons unbound concrete classes
-     * — if a class isn't aliased to its string key, make(Class::class) bypasses
-     * the string binding and creates a separate cached instance, resulting in
-     * two instances of the same service in the container.
+     * Map both the concrete class and its contracts to the provider's string key.
+     * An unaliased concrete class resolves to a separate cached instance.
      */
     protected function registerCoreContainerAliases(): void
     {

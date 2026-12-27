@@ -155,9 +155,6 @@ class RouteCachingTest extends TestCase
         $this->assertNull($this->getProtectedProperty($route, 'callable'));
     }
 
-    // REMOVED: testSerializedMissingHandlerIsCachedAcrossCalls, testMissingSetterInvalidatesMissingCache and
-    // testSetActionInvalidatesMissingCache - a route has no missing() callback in Hypervel.
-
     public function testPrepareForSerializationClearsAllCaches(): void
     {
         $dispatcher = Double::for(CallableDispatcherContract::class)->strict();

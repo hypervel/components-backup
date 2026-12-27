@@ -153,13 +153,6 @@ class DatabaseEloquentInverseRelationTest extends TestCase
         }
     }
 
-    // REMOVED: testProvidesPossibleInverseRelationBasedOnParent, testProvidesPossibleInverseRelationBasedOnForeignKey,
-    // testProvidesPossibleRecursiveRelationsIfRelatedIsTheSameClassAsParent, testGuessesInverseRelationBasedOnParent,
-    // testGuessesPossibleInverseRelationBasedOnForeignKey, testGuessesRecursiveInverseRelationsIfRelatedIsSameClassAsParent,
-    // testSetsGuessedInverseRelationBasedOnParent, testSetsRecursiveInverseRelationsIfRelatedIsSameClassAsParent and
-    // testSetsGuessedInverseRelationBasedOnForeignKey - Hypervel does not guess the inverse relationship. inverse()
-    // requires its name.
-
     public function testOnlyHydratesInverseRelationOnModels(): void
     {
         $builder = (new Builder((new SQLiteConnection(new PDO('sqlite::memory:')))->query()))->setModel(new HasInverseRelationRelatedStub);

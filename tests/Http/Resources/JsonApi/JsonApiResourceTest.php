@@ -103,8 +103,6 @@ class JsonApiResourceTest extends TestCase
         ];
     }
 
-    // REMOVED: testIntegerMorphAliasNamesTheResourceType - a morph alias is a non-empty string in Hypervel.
-
     public function testCustomResourceIdentifierIsPreservedWithoutAFallbackKey(): void
     {
         $resource = new JsonApiResourceWithCustomIdentifier(new JsonApiResourceTestModel);

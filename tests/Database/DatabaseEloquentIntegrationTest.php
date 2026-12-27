@@ -639,8 +639,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertFalse($model->relationLoaded('friends'));
     }
 
-    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
-
     public function testHasManyCreatingMethodsFillTheForeignKey(): void
     {
         $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
@@ -668,7 +666,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
         $existing = $user->posts()->create(['name' => 'existing']);
 
-        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
         $this->assertTrue($user->posts()->firstOrNew(['name' => 'existing'])->is($existing));
         $new = $user->posts()->firstOrNew(['name' => 'new'], ['user_id' => 1]);
         $this->assertFalse($new->exists);
@@ -738,7 +735,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $user = User::create(['id' => 7, 'email' => 'taylorotwell@gmail.com']);
         $existing = $user->photos()->create(['name' => 'existing']);
 
-        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? $relation->make().
         $this->assertTrue($user->photos()->firstOrNew(['name' => 'existing'])->is($existing));
         $this->assertTrue($user->photos()->firstOrCreate(['name' => 'existing'])->is($existing));
         $this->assertTrue($user->photos()->updateOrCreate(['name' => 'existing'], ['name' => 'updated'])->is($existing));
@@ -762,9 +758,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
             $this->assertSame(User::class, $created->imageable_type);
         }
     }
-
-    // REMOVED: testFindOrReturnsTheModelOrTheCallbackResult and testFindOrWithManyIdentifiersReturnsACollection -
-    // Hypervel has no findOr(); write find($id) ?? ...
 
     public function testFindManyOrFailWithACollectionOfModelsReturnsTheModels(): void
     {
@@ -809,8 +802,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
         $this->assertSame([1, 2], User::findManyOrFail($ids())->modelKeys());
     }
-
-    // REMOVED: testDestroyAcceptsVariousIdentifierShapes, testDestroyWithNoIdentifiersDeletesNothing and testDestroyDoesNotReadAMalformedIdentifierAsAnInteger - destroy() is not supported.
 
     public function testOnWriteConnectionFindsRecordsTheReplicaHasNotSeenYet(): void
     {
@@ -887,8 +878,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame('test', $counter->fresh()->name);
         $this->assertSame(7, $counter->fresh()->foo);
     }
-
-    // REMOVED: testIncrementEachOnANonExistingModelUpdatesEveryRow - a write on a model that is not stored throws.
 
     #[DataProvider('writesOnAModelThatIsNotStored')]
     public function testAWriteOnAModelThatIsNotStoredThrows(string $method, Closure $write): void
@@ -1743,10 +1732,8 @@ class DatabaseEloquentIntegrationTest extends TestCase
     public function testCheckAndCreateMethodsOnMultiConnections(): void
     {
         User::create(['id' => 1, 'email' => 'taylorotwell@gmail.com']);
-        // Upstream passes insert()'s result to find(), which reads true as the key 1. A bool is not a key here.
         User::on('second_connection')->insert(['id' => 2, 'email' => 'themsaid@gmail.com']);
 
-        // REMOVED: the findOrNew() assertions - Hypervel has no findOrNew(); write find($id) ?? ...
         $user1 = User::on('second_connection')->firstOrNew(['email' => 'taylorotwell@gmail.com']);
         $user2 = User::on('second_connection')->firstOrNew(['email' => 'themsaid@gmail.com']);
         $this->assertFalse($user1->exists);
@@ -1764,7 +1751,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
 
     public function testCreatingModelWithEmptyAttributes(): void
     {
-        // Unlike Laravel, this does not return a model that was never stored.
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(
             'Cannot insert a [' . NonIncrementing::class . '] model without attributes: its key does not increment.'
@@ -2340,7 +2326,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
                 $this->fail('Expected ModelNotFoundException was not thrown.');
             } catch (ModelNotFoundException $exception) {
                 $this->assertSame(User::class, $exception->getModel());
-                // Unlike Laravel, the exception names only the keys that were not found.
                 $this->assertSame([5], $exception->getIds());
             }
         }
@@ -2360,9 +2345,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertSame('taylorotwell@gmail.com', $user->email);
         $this->assertSame('First Post', $post->name);
     }
-
-    // REMOVED: testIssetLoadsInRelationshipIfItIsntLoadedAlready - checking a relation never queries in Hypervel.
-    // EloquentStrictLoadingTest covers isset() on a relation that is not loaded.
 
     public function testOneToManyRelationship(): void
     {
@@ -3046,8 +3028,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $this->assertNull($photo->imageable()->getResults());
     }
 
-    // REMOVED: testSaveOrFail and testSaveOrFailWithDuplicatedEntry - saveOrFail() is not supported. save() throws when the write fails.
-
     public function testSavingJSONFields(): void
     {
         $model = WithJSON::create(['json' => ['x' => 0]]);
@@ -3102,8 +3082,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
             $this->assertSame('taylor@laravel.com', $user->email);
         });
     }
-
-    // REMOVED: testNestedTransactionsUsingSaveOrFailWillSucceed and testNestedTransactionsUsingSaveOrFailWillFails - saveOrFail() is not supported.
 
     public function testToArrayIncludesDefaultFormattedTimestamps(): void
     {
@@ -3429,8 +3407,6 @@ class DatabaseEloquentIntegrationTest extends TestCase
         $date = $model->getAttribute('updated_at');
         $this->assertSame('2017-11-14 08:23:19.734', $date->format('Y-m-d H:i:s.v'), 'the date should contains the precision');
         $this->assertSame('2017-11-14 08:23:19.000', $model->fromDateTime($date), 'the format should trims it');
-        // No longer throwing exception since Laravel 7,
-        // but Date::hasFormat() can be used instead to check date formatting:
         $this->assertTrue(CarbonImmutable::hasFormat('2017-11-14 08:23:19.000', $model->getDateFormat()));
         $this->assertFalse(CarbonImmutable::hasFormat('2017-11-14 08:23:19.734', $model->getDateFormat()));
     }

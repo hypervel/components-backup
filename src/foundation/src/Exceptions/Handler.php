@@ -193,9 +193,7 @@ class Handler implements ExceptionHandlerContract
     protected array $levels = [];
 
     /**
-     * A list of the internal exception types that should not be reported.
-     *
-     * Unlike Laravel, the record-not-found exceptions are not listed: see prepareException().
+     * Internal exception types that should not be reported.
      *
      * @var array<int, class-string>
      */
@@ -714,8 +712,6 @@ class Handler implements ExceptionHandlerContract
                 return ! $throttle($e);
             }
 
-            // The package hashes the complete policy identity, so Laravel's
-            // protected hashThrottleKeys opt-out is intentionally omitted.
             $key = $throttle->key ?: 'hypervel:foundation:exceptions:' . $e::class;
 
             return ! $this->container->make(RateLimiter::class)->attempt(
@@ -999,11 +995,10 @@ class Handler implements ExceptionHandlerContract
     }
 
     /**
-     * Prepare exception for rendering.
+     * Prepare an exception for rendering.
      *
-     * Unlike Laravel, ModelNotFoundException, RecordNotFoundException and RecordsNotFoundException are not
-     * turned into a 404. findOrFail(), firstOrFail() and sole() say that the row must exist, so a miss is
-     * a reported error. A request for a row that might not exist writes find($id) ?? abort(404).
+     * A failed findOrFail(), firstOrFail() or sole() signals a missing required row
+     * and must be reported. For a requested row that may be absent, use find($id) ?? abort(404).
      */
     protected function prepareException(Throwable $e): Throwable
     {
@@ -1122,8 +1117,8 @@ class Handler implements ExceptionHandlerContract
     /**
      * Get the input to flash to the session for a validation redirect.
      *
-     * Unlike upstream, a "dontFlash" name without a dot is removed at any depth,
-     * so a nested field such as "account[password]" is not flashed either.
+     * A "dontFlash" name without a dot matches at any depth, including nested
+     * fields such as "account[password]".
      *
      * @param array<array-key, mixed> $input
      * @return array<array-key, mixed>

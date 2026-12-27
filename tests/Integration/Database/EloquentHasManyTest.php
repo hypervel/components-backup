@@ -90,8 +90,6 @@ class EloquentHasManyTest extends DatabaseTestCase
         $this->assertCount(1, $user->posts()->get());
     }
 
-    // REMOVED: testIncrementOrCreate - Hypervel has no incrementOrCreate().
-
     public function testCreateOrFirst(): void
     {
         $user = EloquentHasManyTestUser::create();

@@ -90,9 +90,6 @@ class EloquentPivotTest extends DatabaseTestCase
         $this->assertSame('inactive', $user->inactiveSubscriptions()->getResults()->first()->pivot->status);
     }
 
-    // REMOVED: testPivotValueExpressionsAllowHydratingMatchingRows - withPivotValue() takes pivot column names in
-    // Hypervel. An expression only filters rows, which wherePivot() does.
-
     #[DataProvider('compoundKeyColumns')]
     public function testCompoundPivotSelectionRejectsMissingKeys(string $missingColumn): void
     {

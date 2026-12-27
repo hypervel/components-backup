@@ -50,9 +50,6 @@ class EloquentBelongsToTest extends DatabaseTestCase
         $this->assertEquals($child->id, $parent->parent->id);
     }
 
-    // REMOVED: testAssociateWithId and testAssociateWithIdUnsetsLoadedRelation - associate() takes a model in
-    // Hypervel. A raw key is assigned to the foreign key column.
-
     public function testParentIsNotNull(): void
     {
         $child = User::whereHas('parent')->first();

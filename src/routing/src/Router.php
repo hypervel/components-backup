@@ -972,7 +972,6 @@ class Router implements RegistrarContract
         if ($response instanceof PsrResponseInterface) {
             $response = (new HttpFoundationFactory)->createResponse($response);
         } elseif (! $response instanceof SymfonyResponse) {
-            // Unlike Laravel, a response that is already a Symfony response skips the type tests below.
             if ($response instanceof Model && $response->wasRecentlyCreated) {
                 $response = new JsonResponse($response, 201);
             } elseif ($response instanceof Stringable) {
@@ -995,9 +994,6 @@ class Router implements RegistrarContract
 
         return $response->prepare($request);
     }
-
-    // Unlike Laravel, there is no route model binding: no substituteBindings(), bind(), model() or
-    // substituteImplicitBindingsUsing(). A controller takes the route value and runs its own query.
 
     /**
      * Substitute the backed enum bindings for the given route.

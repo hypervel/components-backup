@@ -57,11 +57,6 @@ class RouteTest extends TestCase
         $this->assertSame($sibling, $resolver->resolve($sibling));
     }
 
-    // REMOVED: the binding field and UrlRoutable parts of testBindingAwareDefaultsNormalizeRoutableAndEnumValues,
-    // testBindingAwareDefaultsRejectPlainKeysAndUnsupportedValues and
-    // testUnboundDefaultsNormalizeEnumsAndRoutableKeys - Hypervel has no route model binding, so a URL
-    // default is a value keyed by the parameter name.
-
     public function testDefaultsIgnoreUnsupportedValues(): void
     {
         $route = new Route(

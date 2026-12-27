@@ -119,9 +119,6 @@ trait InteractsWithPivotTable
         return $this->getPivotConnection()->transaction(fn () => $this->toggle($ids, $touch));
     }
 
-    // Unlike Laravel, there is no syncWithoutDetaching() or syncWithoutDetachingOrFail(): pass
-    // detaching: false to sync() or syncOrFail().
-
     /**
      * Sync the intermediate tables with a list of IDs or collection of models.
      *
@@ -145,8 +142,7 @@ trait InteractsWithPivotTable
         // First we need to attach any of the associated models that are not currently
         // in this joining table. We'll spin through the given IDs, checking to see
         // if they exist in the array of current ones, and if not we will insert.
-        // Unlike Laravel, the keys of ordinary pivots are read without building pivot models.
-        // A timestamp key and a custom pivot still go through the model's conversions.
+        // Only timestamp keys and custom pivots need the pivot model's conversions.
         $current = $this->createsDefaultPivots()
             && ! in_array($this->relatedPivotKey, $this->pivotTimestamps ?? [
                 $this->parent->getCreatedAtColumn(), $this->parent->getUpdatedAtColumn(),
@@ -348,10 +344,7 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Update an existing pivot record on the table.
-     *
-     * Unlike Laravel, this takes one ID. A collection passed here updated every row on a plain pivot and
-     * only the first on a custom pivot class.
+     * Update one existing pivot record.
      *
      * @param array<array-key, mixed> $attributes
      *
@@ -592,10 +585,7 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Detach models from the relationship.
-     *
-     * Unlike Laravel, the IDs are required, so a variable that is unexpectedly null cannot remove every row.
-     * Use detachAll() to detach every model.
+     * Detach the specified models. Use detachAll() to detach every model.
      *
      * @param DateTimeInterface|float|int|iterable<array-key, mixed>|Model|string|Stringable|UnitEnum $ids
      */
@@ -675,10 +665,7 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Ensure the parent has the key its pivot rows are written under.
-     *
-     * Unlike Laravel, a pivot write through a parent that is not stored throws. It used to insert a
-     * null key, or match no row and report nothing.
+     * Require a stored parent so the pivot write has a valid foreign key.
      *
      * @throws InvalidArgumentException
      */
@@ -896,10 +883,7 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Get all of the IDs from the given models, list of IDs or single ID.
-     *
-     * Unlike Laravel, a model without the related key, a null and a bool are rejected: each was written
-     * to the pivot table or matched no row without a word. A list is any iterable, as in findMany().
+     * Get related keys from a single ID, a model or an iterable of either.
      *
      * @param DateTimeInterface|float|int|iterable<array-key, mixed>|Model|string|Stringable|UnitEnum $value
      * @return array<array-key, mixed>
@@ -928,7 +912,7 @@ trait InteractsWithPivotTable
             return $ids;
         }
 
-        // Unlike Laravel, a single enum or date stays one ID instead of becoming an array of its properties.
+        // An array cast would split an enum or date into its properties.
         return [$value];
     }
 
@@ -962,7 +946,7 @@ trait InteractsWithPivotTable
      */
     protected function castKey(mixed $key): mixed
     {
-        // Unlike Laravel, the primary key's type isn't assumed for another related column.
+        // A related column can have a different type from the primary key.
         return Model::normalizeKeyValue($key, $this->related->getColumnKeyType($this->relatedKey));
     }
 

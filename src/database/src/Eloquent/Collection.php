@@ -67,10 +67,7 @@ class Collection extends BaseCollection implements QueueableCollection
     protected static array $defaultSerialization = [];
 
     /**
-     * Find a model in the collection by key.
-     *
-     * Unlike Laravel, this takes one key and no default: a list of keys goes to findMany(), and a
-     * fallback is written as find($key) ?? $fallback.
+     * Find a model by one key. Use findMany() for a list.
      *
      * @return null|TModel
      *
@@ -414,8 +411,7 @@ class Collection extends BaseCollection implements QueueableCollection
                 return;
             }
 
-            // Unlike Laravel, the values are not filled: a model that declares its columns rejects a
-            // name that is not one, and these are the database's own values, as a query's are.
+            // Hydrate database values directly. They can include columns that fill() rejects.
             $item->setQueryComputedAttributes(Arr::only($aggregateModel->getAttributes(), $attributes), $casts);
         });
 
@@ -632,10 +628,9 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Determine if the collection contains a model, or a model passing a truth test.
+     * Determine if the collection contains a model or a model passing a truth test.
      *
-     * Unlike Laravel, this takes a model or a closure. The base collection reads a lone argument as a value,
-     * so a model key is looked up with find($key) !== null, and an attribute is compared in a closure.
+     * Use find() for a key lookup.
      *
      * @param (Closure(TModel, TKey): bool)|TModel $key
      * @param null $operator
@@ -713,9 +708,7 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Reject the call: the base collection appends the items, where Laravel keeps one model per key here.
-     *
-     * Removing the override would let $users->merge($others) silently keep both copies of a model.
+     * The inherited merge() would silently keep both copies of a model.
      *
      * @param mixed $items
      *
@@ -884,9 +877,7 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Reject the call: the base collection selects by collection key, where Laravel selects by model key here.
-     *
-     * Removing the override would let $users->only([1, 2]) silently select by position.
+     * The inherited only() would select by collection position instead of primary key.
      *
      * @param mixed $keys
      *
@@ -900,7 +891,7 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Reject the call: the base collection drops by collection key, where Laravel drops by model key here.
+     * The inherited except() would drop models by collection key instead of primary key.
      *
      * @param mixed $keys
      *
@@ -912,9 +903,6 @@ class Collection extends BaseCollection implements QueueableCollection
     {
         throw new LogicException('except() is not supported on an Eloquent collection. Use reject() to drop models by key, or toBase()->except() to drop by collection key.');
     }
-
-    // Unlike Laravel, there are no makeHidden(), makeVisible(), setHidden(), setVisible(), mergeHidden() or
-    // mergeVisible() methods: a model cannot change what it hides. Use an API resource.
 
     /**
      * Append an attribute across the entire collection.
@@ -958,9 +946,7 @@ class Collection extends BaseCollection implements QueueableCollection
     #[Override]
     public function toArray(): array
     {
-        // Unlike Laravel, the models are converted within one serialization pass, so they share its work,
-        // and together where serializeModels() can, which saves each model its own toArray() call.
-        // One model has nothing to share a pass with. Its child collections start their own.
+        // A single model has no serialization work to share. Its child collections start their own passes.
         return count($this->items) < 2
             ? parent::toArray()
             : SerializationPass::run(fn (SerializationPass $pass): array => $this->serializeModels($pass) ?? parent::toArray());
@@ -974,7 +960,6 @@ class Collection extends BaseCollection implements QueueableCollection
     #[Override]
     public function jsonSerialize(): array
     {
-        // Unlike Laravel, this runs within a serialization pass, as toArray() does.
         return count($this->items) < 2
             ? parent::jsonSerialize()
             : SerializationPass::run(fn (SerializationPass $pass): array => $this->serializeModels($pass) ?? parent::jsonSerialize());
@@ -987,8 +972,8 @@ class Collection extends BaseCollection implements QueueableCollection
      */
     protected function serializeModels(SerializationPass $pass): ?array
     {
-        // A collection converted while related models are converted ahead of their parents keeps Laravel's path,
-        // and so does a collection class with its own all(), which that path reads the models through.
+        // Fall back to per-model conversion during related-model traversal or when
+        // reading the items directly would bypass a custom all().
         if ($pass->convertsRelatedModels
             || ! (static::$defaultSerialization[static::class] ??= ! is_subclass_of((new ReflectionMethod(static::class, 'all'))->class, self::class))) {
             return null;
@@ -999,8 +984,6 @@ class Collection extends BaseCollection implements QueueableCollection
 
     /**
      * Get a dictionary keyed by primary keys.
-     *
-     * Unlike Laravel, there is no $items argument: it built the dictionary of another list and ignored this one.
      *
      * @return array<array-key, TModel>
      *
@@ -1036,9 +1019,7 @@ class Collection extends BaseCollection implements QueueableCollection
     }
 
     /**
-     * Get the dictionary key of a model.
-     *
-     * Unlike Laravel, a model without a key value is rejected: skipping it would drop it from the result.
+     * Require a primary key so no model silently disappears from the dictionary.
      *
      * @throws InvalidArgumentException
      * @throws LogicException
@@ -1183,7 +1164,7 @@ class Collection extends BaseCollection implements QueueableCollection
             return $this->toBase()->duplicates($callback, $strict);
         }
 
-        // Unlike Laravel's Model::is() comparison, match unique() by primary key alone.
+        // Match unique() by comparing primary keys alone.
         $seen = [];
         $duplicates = [];
 

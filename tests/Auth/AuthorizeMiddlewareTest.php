@@ -146,9 +146,6 @@ class AuthorizeMiddlewareTest extends TestCase
         $this->assertSame('success', $response->content());
     }
 
-    // REMOVED: The middleware no longer takes quoted strings, the null literal or route parameter names
-    // after the ability, so the tests of each form are replaced by the rejection test below.
-
     #[TestWith(['"some string"'])]
     #[TestWith(['null'])]
     #[TestWith(['post'])]

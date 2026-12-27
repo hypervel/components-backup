@@ -8,10 +8,6 @@ import {
     show,
 } from "./.generated/actions/Hypervel/Tests/Wayfinder/Fixtures/Controllers/TypedParameterController";
 
-// REMOVED: the model binding key forms, such as show.url({ id: 1 }) and { user: { active: false } } -
-// Hypervel has no route model binding. A parameter takes the route value, typed from the action parameter
-// of the same name.
-
 test("takes the route value in every argument shape", () => {
     expect(show.url(1)).toBe("/users/1");
     expect(show.url({ user: 1 })).toBe("/users/1");

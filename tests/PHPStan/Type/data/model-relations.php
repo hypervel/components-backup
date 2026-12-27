@@ -32,7 +32,7 @@ function test(
 ): void {
     assertType('App\Account', $appUser->accounts()->firstOrCreate([]));
     assertType('App\Account', $appUser->accounts()->createOrFirst([]));
-    // Unlike upstream, only models loaded through the relation's own query are typed with their pivot.
+    // Only the relation's own query loads the pivot.
     assertType('App\Post', $appUser->posts()->create());
     assertType('App\Account', $appUser->accounts()->create());
     assertType('App\Account', $appUser->syncableRelation()->create());
@@ -40,7 +40,6 @@ function test(
     assertType('int', $appUser->accounts()->decrement('id'));
     assertType('int', $appUser->accounts()->increment('id', 5));
     assertType('int', $appUser->accounts()->decrement('id', 5));
-    // Unlike upstream, the paginator names its collection class.
     assertType('Hypervel\Pagination\LengthAwarePaginator<int, App\Account, App\AccountCollection<int, App\Account>>', $appUser->accounts()->paginate(5));
     assertType(
         'Hypervel\Database\Eloquent\Relations\MorphTo<Hypervel\Database\Eloquent\Model, App\Address>',
@@ -57,14 +56,12 @@ function test(
     assertType('App\AccountCollection<int, App\Account>', $group->accounts()->where('active', 1)->get());
     assertType('App\Account', $appUser->accounts()->make());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findMany([1, 2, 3]));
-    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $appUser->roles()->findManyOrFail([1]));
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $appUser->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $appUser->roles()->find(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $appUser->roles()->first());
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->where('name', 'bar'));
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>', (new User())->accounts()->whereIn('id', [1, 2, 3]));
-    // REMOVED: dynamic where assertion - dynamic where methods are not supported in Hypervel.
     assertType('App\Account', $appUser->accounts()->create());
     assertType('App\Account|null', (new User())->accounts()->where('name', 'bar')->first());
     assertType('App\User', User::with('accounts')->whereHas('accounts')->firstOrFail());
@@ -73,7 +70,6 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\HasMany<App\User, App\User>', $appUser->children());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', $appUser->__children);
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\User, App\User>', $appUser->parent());
-    // REMOVED: the firstWhere() cases in this file - Hypervel has no firstWhere() on a query or relationship.
     assertType('App\Account|null', $appUser->accounts->first());
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $appUser->group()->withTrashed());
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $appUser->group()->onlyTrashed());
@@ -108,7 +104,6 @@ function test(
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $users->getQuery());
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $users->getRelationExistenceCountQuery(User::query(), Post::query()));
     assertType('App\PostBuilder<App\Post>', $appUser->posts()->getRelationExistenceCountQuery(Post::query(), User::query()));
-    // REMOVED: the make() case - a many-to-many relation does not forward a write it cannot link to the parent.
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\Account>|Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>', $union->group());
     assertType("Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Post, App\Account, Hypervel\Database\Eloquent\Relations\Pivot, 'pivot'>|Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Post, App\User, Hypervel\Database\Eloquent\Relations\Pivot, 'pivot'>", $union->posts());
 
@@ -136,7 +131,6 @@ function test(
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel);
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->makeMany([['name' => 'Main']]));
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->createMany([['name' => 'Main']]));
-    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('App\Account', $user->accountsCamel()->make());
     assertType('App\Account', $user->accountsCamel()->create());
     assertType('App\Account', $user->accountsCamel()->save(new Account()));
@@ -145,12 +139,10 @@ function test(
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles);
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findMany([1, 2, 3]));
-    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->findManyOrFail([1]));
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->findOrFail(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->find(1));
     assertType('(App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot})|null', $user->roles()->first());
-    // REMOVED: the firstOrNew() case - the model it makes would not be attached, so this relation does not have it.
     assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $user->roles()->firstOrFail());
     assertType('App\Role', $user->roles()->firstOrCreate());
     assertType('App\Role', $user->roles()->create());
@@ -172,18 +164,15 @@ function test(
     assertType('App\Car|null', $user->car()->getResults());
     assertType('App\Car|null', $user->car);
     assertType('Hypervel\Database\Eloquent\Collection<int, App\Car>', $user->car()->findMany([1]));
-    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
     assertType('App\Car|null', $user->car()->find(1));
     assertType('App\Car|null', $user->car()->first());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazy());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->lazyById());
     assertType('Hypervel\Support\LazyCollection<int, App\Car>', $user->car()->cursor());
-    // REMOVED: the through('mechanic') case - through() takes a relationship, not its name.
-    // Hypervel: through{Relation}() and has{Relation}() are not supported.
     assertType('*ERROR*', $user->throughMechanic());
     assertType('*ERROR*', $user->through($user->mechanic())->hasParts());
 
-    // Hypervel: a relation resolveRelationUsing() registers is typed by its resolver's declared return.
+    // Dynamic relations use the resolver's declared return type.
     assertType('Hypervel\Database\Eloquent\Relations\HasMany', $user->dynamicAccounts());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Database\Eloquent\Model>', $user->dynamicAccounts);
     assertType('int<0, max>', $user->dynamicAccounts_count);
@@ -198,10 +187,8 @@ function test(
     assertType('Hypervel\Database\Eloquent\Relations\BelongsTo<App\User, App\Post>', $post->user());
     assertType('App\User|null', $post->user()->getResults());
     assertType('App\User|null', $post->user);
-    // REMOVED: the make() and create() cases - a relation does not forward a write it cannot link to the parent.
     assertType('App\Post', $post->user()->associate(new User()));
     assertType('App\Post', $post->user()->dissociate());
-    // REMOVED: disassociate() - Hypervel keeps only dissociate().
     assertType('App\Post', $post->user()->getChild());
 
     assertType('Hypervel\Database\Eloquent\Relations\MorphOne<App\Image, App\Post>', $post->image());
@@ -259,9 +246,6 @@ class RelationCreateExample extends Model
     {
         return $this->relation()->create([]);
     }
-
-    // REMOVED: throughForms() typed through('relation') and has('relation'). through() takes a relationship and
-    // has() a closure, not the names of relationship methods.
 }
 
 class ModelWithoutPropertyAnnotation extends Model
@@ -431,7 +415,7 @@ function chunkCallbacks(User $user): void
 
 function untypedRelation(Shelf $shelf): void
 {
-    // Hypervel: a method without a declared return type may be a relation of unknown type.
+    // A missing return type can hide a relation.
     assertType('mixed', $shelf->labels);
     assertType('int<0, max>', $shelf->labels_count);
     // The relation object is not what the property loads: a belongs-to relation can load null.

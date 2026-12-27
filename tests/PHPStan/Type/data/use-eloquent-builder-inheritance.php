@@ -118,7 +118,7 @@ class InvalidBuilderChild extends InvalidBuilderParent
 }
 
 /**
- * Hypervel: an override that reads the attribute, as Nested Set's HasNode does, builds the class it names.
+ * An override that reads the attribute builds the class it names.
  */
 trait BuildsFromAttribute
 {

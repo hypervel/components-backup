@@ -147,7 +147,7 @@ class Container implements ContainerContract
     /**
      * Resolved worker-shared instances, keyed by the name they were requested under.
      *
-     * Unlike Laravel, make() and get() return these without entering resolve(), for speed. An entry
+     * make() and get() return these without entering resolve(). An entry
      * is recorded only where resolve() returns an existing instance, and anything that can change what
      * a name resolves to clears them all. A null entry is a name that has to go through resolve() every time.
      * Known cost: a lookup this map cannot serve, such as a scoped or bound service, pays for one failed check.
@@ -1312,7 +1312,7 @@ class Container implements ContainerContract
                 return BoundMethod::call($this, $callback, $parameters, null, $reflection);
             }
 
-            // Unlike Laravel, use the called class for inherited methods.
+            // Inherited methods use the called class's contextual bindings.
             $className = $reflection->getClosureCalledClass()?->name;
         } else {
             $className = $this->getClassForCallable($callback);
@@ -1322,8 +1322,7 @@ class Container implements ContainerContract
             return BoundMethod::call($this, $callback, $parameters, $defaultMethod, $reflection);
         }
 
-        // Compare the active frame, not Laravel's whole-stack membership: A -> B -> A
-        // must restore A's contextual bindings while the inner call runs.
+        // In A → B → A the inner call needs A's bindings again, even though A is already on the stack.
         $resolutionState = $this->getOrCreateResolutionState();
         if (end($resolutionState->buildStack) === $className) {
             return BoundMethod::call($this, $callback, $parameters, $defaultMethod, $reflection);
@@ -2411,7 +2410,7 @@ class Container implements ContainerContract
             array_pop($resolutionState->buildStack);
         }
 
-        // Arguments go through the native invoker so scalars convert as they do in Laravel.
+        // The native invoker handles scalar coercion for string route parameters.
         /** @var class-string $concrete */
         $instance = $instances === []
             ? new $concrete
@@ -2553,9 +2552,6 @@ class Container implements ContainerContract
 
         return $results;
     }
-
-    // REMOVED: Override resolveRecipeParameters() instead of Laravel's per-parameter
-    // override helpers, which repeat coroutine-state reads for every dependency.
 
     /**
      * Resolve a non-class hinted primitive dependency.

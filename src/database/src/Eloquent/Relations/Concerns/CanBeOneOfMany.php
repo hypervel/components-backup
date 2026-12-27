@@ -68,10 +68,7 @@ trait CanBeOneOfMany
     abstract public function addOneOfManyJoinSubQueryConstraints(JoinClause $join): void;
 
     /**
-     * Indicate that the relation is a single result of a larger one-to-many relationship.
-     *
-     * Unlike Laravel, the column is required, since a default of "id" is wrong for a model with another
-     * key, and the constraint has its own parameter where Laravel takes it in place of the aggregate.
+     * Select one related row by aggregating the given columns.
      *
      * @param array<string, string>|string $column a column, or a map of columns to their aggregates
      * @param null|(Closure(Builder<*>): mixed) $constraint

@@ -162,8 +162,6 @@ class DatabaseEloquentMorphOneOfManyTest extends TestCase
         $this->assertSame($exists->first()->current_state->state, $currentState->state);
     }
 
-    // REMOVED: testWithWhereRelation - withWhereRelation() is not supported in Hypervel. Pass a closure to withWhereHas().
-
     public function testWithExists(): void
     {
         $product = Product::create();

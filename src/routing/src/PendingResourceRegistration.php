@@ -248,9 +248,6 @@ class PendingResourceRegistration
         return $this;
     }
 
-    // Unlike Laravel, there is no missing(), scoped() or withTrashed(): they configured route model binding,
-    // which does not exist. The controller queries for the model and decides what a miss means.
-
     /**
      * Register the resource route.
      */

@@ -265,16 +265,11 @@ class Builder implements BuilderContract
     {
         $this->scopes[$identifier] = $scope;
 
-        // Unlike Laravel, a scope cannot add methods to the builder through an extend() method. Methods
-        // for a model's queries belong on its builder class, or in a builder macro.
-
         return $this;
     }
 
     /**
      * Remove a registered global scope.
-     *
-     * Unlike Laravel, a scope object is not accepted: only its class name was read.
      *
      * @param string $scope the scope's class name, or the name it was registered under
      * @return $this
@@ -338,8 +333,7 @@ class Builder implements BuilderContract
      *
      * Takes one key or model, a list of keys or models, or a subquery that selects keys.
      *
-     * Unlike Laravel, a key is never null or a bool, and a model given in place of its key has one: each
-     * ran a query no row can match, and whereKeyNot(null) matched nothing.
+     * Keys cannot be null or boolean. Each model must have a key.
      *
      * A value that cannot be a key matches no row on every database: text that is not a whole number for
      * an integer key, and a value the model's isValidUniqueId() rejects for a UUID or ULID key. Sent to
@@ -473,8 +467,6 @@ class Builder implements BuilderContract
         return $value instanceof BinaryParameter || $this->model->isValidUniqueId($value);
     }
 
-    // Unlike Laravel, there is no except(): it is a second name for whereKeyNot(), which takes the same models.
-
     /**
      * Add a basic where clause to the query.
      *
@@ -505,8 +497,6 @@ class Builder implements BuilderContract
 
         return $this;
     }
-
-    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
 
     /**
      * Add an "or where" clause to the query.
@@ -633,9 +623,7 @@ class Builder implements BuilderContract
      */
     public function hydrate(array $items): Collection
     {
-        // Unlike Laravel, the rows are hydrated by default from the query's own model and given the
-        // connection's writable name, so no model is built only to hand its settings on. A builder with
-        // its own newModelInstance() still has it called.
+        // Reuse the query's model unless the builder customizes how new instances are created.
         if (self::usesDefaultModelCreation()) {
             $instance = $this->model;
             $connection = $this->query->getConnection()->getWritableName();
@@ -644,8 +632,7 @@ class Builder implements BuilderContract
             $connection = null;
         }
 
-        // Unlike Laravel, we copy ordinary models from one prototype. Models with custom per-instance setup
-        // go through newFromBuilder() for every row.
+        // Only models without custom per-instance setup can share a prototype.
         if (count($items) > 1 && ($models = $instance->newManyFromBuilder($items, $connection)) !== null) {
             return $instance->newCollection($models);
         }
@@ -746,9 +733,7 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Find a model by its primary key.
-     *
-     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
+     * Find a model by one primary key. Use findMany() for a list.
      *
      * @param array<array-key, Expression|string>|string $columns
      * @return null|TModel
@@ -760,13 +745,8 @@ class Builder implements BuilderContract
         return $this->whereKey($id)->first($columns);
     }
 
-    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
-
     /**
-     * Find multiple models by their primary keys.
-     *
-     * Unlike Laravel, the list is any iterable of keys and models, not an Arrayable: a model, a request and
-     * many other classes are Arrayable without being lists.
+     * Find models by an iterable of keys or models.
      *
      * @param iterable<array-key, mixed> $ids
      * @param array<array-key, Expression|string>|string $columns
@@ -820,13 +800,10 @@ class Builder implements BuilderContract
         return $result;
     }
 
-    // Unlike Laravel, there is no findOrNew() or findOr(): write find($id) ?? ..., which the analyzer narrows.
-
     /**
-     * Get the keys that a list of keys and models stands for.
+     * Get the keys from a list of keys and models.
      *
-     * Unlike Laravel, a null or a bool in the list is rejected, as it is for a single key: an integer
-     * key lookup dropped a null without a word and read false as the key 0.
+     * Reject nulls and booleans before integer conversion can turn them into valid keys.
      *
      * @internal
      *
@@ -991,8 +968,6 @@ class Builder implements BuilderContract
         return $instance;
     }
 
-    // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment(), or upsert() for one query.
-
     /**
      * Execute the query and get the first result or throw an exception.
      *
@@ -1009,8 +984,6 @@ class Builder implements BuilderContract
 
         throw (new ModelNotFoundException)->setModel($this->model::class);
     }
-
-    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
 
     /**
      * Execute the query and get the first result if it's the sole matching record.
@@ -1234,11 +1207,8 @@ class Builder implements BuilderContract
 
         $items = $this->query->get($columns)->all();
 
-        // Unlike Laravel, the rows are hydrated on this builder: the model would forward the call to a
-        // new builder and base query made only for that. A model that declares hydrate() or overrides
-        // __call() is still asked. So is the model of a builder with its own newModelInstance() when
-        // the query has pending attributes: on this builder that method would fill them into a model,
-        // which a new builder never does.
+        // Hydrate here to avoid building a second query unless the model handles hydration
+        // itself or a custom newModelInstance() would apply this builder's pending attributes.
         return (! self::usesDefaultModelHydration($this->model::class)
             || ($this->pendingAttributes !== [] && ! self::usesDefaultModelCreation())
             ? $this->model->hydrate($items)
@@ -1255,9 +1225,8 @@ class Builder implements BuilderContract
      */
     protected function columnsForModels(Expression|array|string $columns): Expression|array|string
     {
-        // Unlike Laravel, a joined query that names no columns selects the model's table. With every
-        // table selected, a joined column replaces the model's column of the same name, its key
-        // included, and a save then writes another row.
+        // Selecting all joined columns can replace the model's key with another table's key
+        // and cause a later save to update the wrong row.
         return $this->query->joins && $this->query->columns === null && ($columns === ['*'] || $columns === '*')
             ? [$this->query->getDefaultSelectColumn()]
             : $columns;
@@ -1526,7 +1495,6 @@ class Builder implements BuilderContract
 
         $records = $query->cursor();
 
-        // Unlike Laravel, one generator hydrates and filters each row instead of chaining map() and reject().
         return new LazyCollection(function () use ($records, $instance) {
             $direct = null;
 
@@ -1800,8 +1768,7 @@ class Builder implements BuilderContract
      */
     public function touch(): int
     {
-        // Unlike Laravel, there is no column argument: it was a second spelling of update(). PHP ignores
-        // extra arguments, so an old call would touch the update timestamp instead.
+        // PHP ignores extra arguments, so a caller naming a column would touch the timestamp instead.
         if (func_num_args() > 0) {
             throw new InvalidArgumentException("touch() takes no arguments. Use update(['column' => now()]).");
         }
@@ -1919,9 +1886,7 @@ class Builder implements BuilderContract
 
         $qualifiedColumn = $alias . '.' . $column;
 
-        // Unlike Laravel, the qualified name is looked up as one key: a dotted lookup would
-        // read the timestamp out of an array value stored under the table's own name. A
-        // timestamp is only worked out when the caller gave none under either name.
+        // A dotted lookup could read the timestamp from an array stored under the table name.
         if (! array_key_exists($qualifiedColumn, $values)) {
             if (array_key_exists($column, $values)) {
                 $timestamp = $values[$column];
@@ -1935,7 +1900,6 @@ class Builder implements BuilderContract
                     || $this->model->hasAttributeSetMutator($column)
                     || (! $this->model::columnMap() && $this->model->hasCast($column))
                 ) {
-                    // Unlike Laravel, the mutator or cast is given the date itself, as it is when the model saves.
                     $timestamp = $this->model->newInstance()
                         ->forceFill([$column => $this->model->freshTimestamp()])
                         ->getAttributes()[$column] ?? $timestamp;
@@ -2167,7 +2131,6 @@ class Builder implements BuilderContract
         $this->ensureSoftDeletes(__FUNCTION__);
 
         return tap($this->withTrashed()->firstOrCreate($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -2208,7 +2171,6 @@ class Builder implements BuilderContract
         $this->ensureSoftDeletes(__FUNCTION__);
 
         return tap($this->withTrashed()->createOrFirst($attributes, $values), function ($instance) {
-            // Unlike Laravel, only a trashed row is restored, so a new or live row fires no restore events.
             if ($instance->trashed()) {
                 $instance->restore();
             }
@@ -2413,10 +2375,7 @@ class Builder implements BuilderContract
     }
 
     /**
-     * Specify relationships that should be eager loaded.
-     *
-     * Unlike Laravel, this takes one relationship name or one array: several names, or a name with its
-     * constraint, go in an array.
+     * Load one relationship by name or pass an array of names and constraints.
      *
      * @param array<array-key, array<array-key, mixed>|(callable(Relation<*, *, *>): mixed)|string>|string $relations
      * @return $this
@@ -2634,7 +2593,6 @@ class Builder implements BuilderContract
                 [$key, $value] = $this->parseNameAndAttributeSelectionConstraint($value);
             }
 
-            // Laravel pairs a relation's first constraint with an empty closure that then runs on every load.
             $name = $prefix . $key;
             $constraints = [$value];
 
@@ -2736,7 +2694,6 @@ class Builder implements BuilderContract
      */
     public function withAttributes(array $attributes, bool $asConditions = true): static
     {
-        // Unlike Laravel, there is no name-and-value form: withAttributes('status') set the attribute to null.
         if ($asConditions) {
             foreach ($attributes as $column => $value) {
                 $this->where($this->qualifyColumn((string) $column), $value);

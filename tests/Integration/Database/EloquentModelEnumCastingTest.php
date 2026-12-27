@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Integration\Database;
 use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEnumArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEnumCollection;
-use Hypervel\Database\Eloquent\Casts\Json;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Facades\DB;
@@ -196,8 +195,6 @@ class EloquentModelEnumCastingTest extends DatabaseTestCase
         $this->assertTrue($model->isDirty('string_status_array'));
         $this->assertSame('["done","pending"]', $model->getAttributes()['string_status_array']);
     }
-
-    // REMOVED: testUpdatingAJsonPathAfterReadingAnEnumArrayObjectPreservesOtherKeys - a JSON path cannot be written on a model.
 
     public function testModifiedEnumArrayObjectsAreStoredAsLists(): void
     {

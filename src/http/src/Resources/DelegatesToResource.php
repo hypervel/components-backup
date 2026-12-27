@@ -14,8 +14,6 @@ trait DelegatesToResource
         __call as macroCall;
     }
 
-    // Unlike Laravel, a resource is not UrlRoutable: there is no route model binding.
-
     /**
      * Determine if the given attribute exists.
      */

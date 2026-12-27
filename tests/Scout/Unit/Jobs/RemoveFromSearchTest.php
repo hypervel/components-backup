@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Scout\Unit\Jobs;
 
-use Hypervel\Contracts\Database\ModelIdentifier;
 use Hypervel\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Collection;
@@ -137,8 +136,6 @@ class RemoveFromSearchTest extends TestCase
         $this->assertSame('string', $restoredModel->getKeyType());
         $this->assertSame('first', $restoredModel->getAttribute('id'));
     }
-
-    // REMOVED: testMorphAliasesAreResolvedWhileRestoringModels - Hypervel has no ModelIdentifier::useMorphMap().
 
     public function testJobPropertiesAreSetFromConfig(): void
     {

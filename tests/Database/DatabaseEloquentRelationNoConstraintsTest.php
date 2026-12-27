@@ -102,9 +102,6 @@ class DatabaseEloquentRelationNoConstraintsTest extends TestCase
         $this->assertTrue($admin->is($resolvedUser));
     }
 
-    // Unlike upstream, the two tests below ask whether a model's relations are constrained. Hypervel has no
-    // withConstraintsForNestedRelation(): a relation of another model keeps its constraints by itself.
-
     public function testConstraintScopesAreIsolatedBetweenCoroutines(): void
     {
         $other = new NoConstraintsTestUser;

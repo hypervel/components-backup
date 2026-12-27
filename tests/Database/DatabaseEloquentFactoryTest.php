@@ -302,9 +302,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertCount(2, CollectedUser::all());
     }
 
-    // REMOVED: testCreateManyQuietlyReturnsTheModelCollectionWithoutEvents - a factory has no "Quietly"
-    // methods. Wrap the call in Model::withoutEvents().
-
     public function testBasicModelAttributesCanBeCreated(): void
     {
         $user = UserFactory::new()->raw();
@@ -328,9 +325,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertIsInt($post['user_id']);
         $this->assertSame('Test Title', $post['title']);
     }
-
-    // REMOVED: testLazyModelAttributesCanBeCreated - a factory has no lazy(). Write the closure that
-    // calls create().
 
     public function testMultipleModelAttributesCanBeCreated(): void
     {
@@ -1356,8 +1350,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertInstanceOf(UserFactory::class, User::factory());
     }
 
-    // REMOVED: testDynamicHasAndForMethods and testDynamicHasMethodsWithMultipleArrays - Hypervel has no dynamic hasPosts() or forUser() methods; use has() and for().
-
     public function testCanBeMacroable(): void
     {
         $factory = UserFactory::new();
@@ -1633,8 +1625,6 @@ class DatabaseEloquentFactoryTest extends TestCase
         $this->assertNull($comment->commentable()->getResults());
         $this->assertNull($comment->commentable()->getResults()?->id);
     }
-
-    // REMOVED: testCanDefaultToWithoutParents - Hypervel has no expandRelationshipsByDefault() switch; call withoutParents() on the factory.
 
     public function testFactoryModelNamesCorrect(): void
     {

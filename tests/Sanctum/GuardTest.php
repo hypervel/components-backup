@@ -964,8 +964,6 @@ class GuardTest extends DatabaseTestCase
         $this->assertNotNull($token->fresh()->last_used_at);
     }
 
-    // REMOVED: testCancelledLastUsedAtUpdateDoesNotFailAuthentication - a listener stops a save by throwing, so there is no canceled update to carry on from.
-
     public function testLastUsedAtIsNotTrackedWhenDisabled(): void
     {
         $this->app->make('config')->set('sanctum.last_used_at', false);

@@ -24,10 +24,6 @@ class DatabaseEloquentAttributedScopeCacheTest extends TestCase
         $this->assertTrue((new SecondAttributedScopeCacheModel)->hasNamedScope('active'));
     }
 
-    // REMOVED: the tests of the attributed scope cache (testCachedScopeMetadataIsConsulted,
-    // testExistingNonScopeAndPrivateMethodResultsAreCached, testCacheKeysAreIsolatedByModelClass and
-    // testMissingMethodNamesAreNotCached) - a class's attributed scopes are read once with its other methods.
-
     public function testLegacyScopesRespectVisibilityAndShareCaseInsensitiveCacheEntries(): void
     {
         $model = new AttributedScopeCacheModel;

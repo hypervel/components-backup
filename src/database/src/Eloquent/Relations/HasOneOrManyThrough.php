@@ -271,12 +271,6 @@ abstract class HasOneOrManyThrough extends Relation
         return $dictionary;
     }
 
-    // Unlike Laravel, there is no findOrNew(), firstOrNew(), firstOrCreate(), createOrFirst(), restoreOrCreate(),
-    // createOrRestore(), updateOrCreate() or incrementOrCreate() here: the row they make is not linked through
-    // the intermediate model. Write through the relation that owns the foreign key.
-
-    // Unlike Laravel, there is no firstWhere(): write where(...)->first().
-
     /**
      * Execute the query and get the first related model.
      *
@@ -307,12 +301,8 @@ abstract class HasOneOrManyThrough extends Relation
         throw (new ModelNotFoundException)->setModel($this->related::class);
     }
 
-    // Unlike Laravel, there is no firstOr(): write first() ?? ..., which the analyzer narrows.
-
     /**
-     * Find a related model by its primary key.
-     *
-     * Unlike Laravel, this takes one key, which is never null or a bool. A list of keys goes to findMany().
+     * Find a related model by one primary key. Use findMany() for a list.
      *
      * @param array<int, Expression|string> $columns
      * @return null|TRelatedModel
@@ -323,8 +313,6 @@ abstract class HasOneOrManyThrough extends Relation
 
         return $this->whereKey($id)->first($columns);
     }
-
-    // Unlike Laravel, there is no findSole(): it is whereKey($id)->sole().
 
     /**
      * Find multiple related models by their primary keys.
@@ -379,8 +367,6 @@ abstract class HasOneOrManyThrough extends Relation
 
         return $result;
     }
-
-    // Unlike Laravel, there is no findOr(): write find($id) ?? ..., which the analyzer narrows.
 
     /**
      * Execute the query as a "select" statement.
@@ -660,8 +646,7 @@ abstract class HasOneOrManyThrough extends Relation
     /**
      * Add the constraints for an internal relationship existence query.
      *
-     * Unlike Laravel, which inherits Relation's types, the parent query is the declaring model's: Relation's
-     * parent here is the intermediate model.
+     * The parent query belongs to the declaring model even though the relation's parent is the intermediate model.
      *
      * @param Builder<TRelatedModel> $query
      * @param Builder<TDeclaringModel> $parentQuery

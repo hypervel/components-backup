@@ -90,8 +90,6 @@ class LogActivityActionTest extends TestCase
         $this->assertCount(1, $article->getConnection()->getQueryLog());
     }
 
-    // REMOVED: testImmediateFalseSaveFailsClosed - save() returns nothing and throws when the write fails.
-
     public function testBuildsAFreshUnboundConfiguredAction(): void
     {
         config()->set('activity-log.actions.log_activity', ConfiguredLogActivityAction::class);

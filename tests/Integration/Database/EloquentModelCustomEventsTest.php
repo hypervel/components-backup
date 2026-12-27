@@ -47,8 +47,6 @@ class EloquentModelCustomEventsTest extends DatabaseTestCase
 
         $this->assertTrue($_SERVER['fired_event']);
     }
-
-    // REMOVED: testAddObservableEventFromTrait - a model cannot add observable event names.
 }
 
 class TestModel1 extends Model

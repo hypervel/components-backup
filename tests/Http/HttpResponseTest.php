@@ -409,8 +409,6 @@ class HttpResponseTest extends TestCase
         $this->assertNull($response->headers->get('zal'));
     }
 
-    // REMOVED: testMagicCall - dynamic with*() methods are not supported in Hypervel.
-
     public function testMagicCallException(): void
     {
         $this->expectExceptionObject(new BadMethodCallException('Call to undefined method Hypervel\Http\RedirectResponse::doesNotExist()'));

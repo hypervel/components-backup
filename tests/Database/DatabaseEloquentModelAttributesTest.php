@@ -62,8 +62,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         Model::clearBootedModels();
     }
 
-    // REMOVED: Table and primary key attributes. Model settings are inherited independently as properties.
-
     #[DataProvider('unsupportedModelSettings')]
     public function testUnsupportedModelSettingsNameTheirReplacement(Closure $create, string $replacement): void
     {
@@ -254,8 +252,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame(['first' => 2, 'second' => 1], DB::table('keyless_records')->pluck('visits', 'tenant')->all());
     }
 
-    // REMOVED: Primary key and incrementing attribute precedence.
-
     public function testPivotCanEnableIncrementing(): void
     {
         $model = new PivotWithIncrementing;
@@ -291,8 +287,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame('0', $model->getConnectionName());
     }
 
-    // REMOVED: Connection attribute precedence across model classes.
-
     public function testInheritedLocationPropertiesPreserveValuesAssignedDuringConstruction(): void
     {
         $initializedByTrait = new class extends ModelWithLocationProperties {
@@ -319,8 +313,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame('runtime_connection', $initializedByConstructor->getConnectionName());
     }
 
-    // REMOVED: Timestamp, date format and mass assignment attributes.
-
     public function testGuardedPropertyIsInherited(): void
     {
         $model = new ModelExtendingGuardedParent;
@@ -341,8 +333,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
         $this->assertSame(['id', 'secret'], $model->getGuarded());
     }
-
-    // REMOVED: Guarded and Unguarded attributes on pivots.
 
     public function testPivotStaysUnguarded(): void
     {
@@ -380,8 +370,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame(['runtime'], (new ModelWithPreParentGuardConfiguration)->getGuarded());
     }
 
-    // REMOVED: Visibility, appended attributes and relationship settings from class attributes.
-
     public function testMergeFillableWorksWithProperty(): void
     {
         $model = new ModelWithFillableProperty;
@@ -392,11 +380,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
         $this->assertSame(['name', 'email', 'phone'], $model->getFillable());
     }
-
-    // REMOVED: testMergeHiddenWorksWithProperty, testMergeHiddenWithEmptyArrayIsNoop,
-    // testMergeVisibleWithEmptyArrayIsNoop, testSetHiddenOverridesProperty and
-    // testTraitInitializerMergesVisibleWithProperty - a model cannot change what it hides in Hypervel,
-    // and there is no $visible list.
 
     public function testMergeFillableWithEmptyArrayIsNoop(): void
     {
@@ -430,8 +413,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
         $this->assertSame(['only_this'], $model->getFillable());
     }
-
-    // REMOVED: Timestamp attribute lookup when deciding whether to touch a model.
 
     public function testIsIgnoringTouchAfterModelIsConstructed(): void
     {
@@ -518,8 +499,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
 
         $this->assertEqualsCanonicalizing(['name', 'email', 'phone'], $model->getFillable());
     }
-
-    // REMOVED: Model configuration attributes on traits and their precedence over properties.
 
     public function testClassAttributesAreNotResolvedAgainAfterClearingBootedModels(): void
     {

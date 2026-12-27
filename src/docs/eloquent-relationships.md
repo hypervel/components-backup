@@ -1021,6 +1021,8 @@ class RoleUser extends Pivot
 }
 ```
 
+When overriding `newPivot`, pass database rows to `parent::newPivot` or `fromRawAttributes`. Filling a pivot with stored values can reformat timestamp keys and lose fractional seconds.
+
 > [!WARNING]
 > Pivot models may not use the `SoftDeletes` trait. If you need to soft delete pivot records consider converting your pivot model to an actual Eloquent model.
 
@@ -1668,7 +1670,7 @@ foreach ($user->posts as $post) {
 }
 ```
 
-Unlike Laravel, reading a relationship as a property never runs a query. You should load the relationship first using [eager loading](#eager-loading): the `with` method when retrieving the model, or the `load` and `loadMissing` methods on a model or collection you have already retrieved. Reading a relationship that has not been loaded throws a `Hypervel\Database\LazyLoadingViolationException` that names the model and the relationship.
+Reading a relationship as a property never runs a query. Load the relationship first using [eager loading](#eager-loading). Use `with` when retrieving the model, or the `load` and `loadMissing` methods on a model or collection you have already retrieved. Reading a relationship that has not been loaded throws a `Hypervel\Database\LazyLoadingViolationException` that names the model and the relationship.
 
 If you only need the related models once and do not need them kept on the parent model, you may call the relationship method and run its query:
 

@@ -938,10 +938,6 @@ class FoundationExceptionsHandlerTest extends TestCase
         $this->handler->report(new SuspiciousOperationException('Invalid method override "__CONSTRUCT"'));
     }
 
-    // REMOVED: testRecordsNotFoundReturns404WithoutReporting and testModelNotFoundReturns404WithoutReporting -
-    // Hypervel does not turn a record-not-found exception into a 404. A request for a row that might not
-    // exist writes find($id) ?? abort(404), so the exception means a row the code needs is missing.
-
     #[TestWith([new RecordsNotFoundException])]
     #[TestWith([new ModelNotFoundException('No query results for model [foo].')])]
     public function testARecordThatIsNotFoundIsAReportedServerError(Throwable $exception): void
@@ -1406,9 +1402,6 @@ class FoundationExceptionsHandlerTest extends TestCase
 
         $this->assertCount(100, $reported);
     }
-
-    // REMOVED: Laravel's hashThrottleKeys extension point; the canonical rate
-    // limiter always hashes the complete policy identity.
 
     public function testItDoesNotThrottleExceptionsWhenNullReturned(): void
     {

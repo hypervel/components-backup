@@ -30,8 +30,6 @@ trait HasTimestamps
      */
     public bool $timestamps = true;
 
-    // Subclasses can override $timestamps directly without Laravel's initializeHasTimestamps().
-
     /**
      * Update the model's update timestamp.
      *
@@ -40,8 +38,7 @@ trait HasTimestamps
      */
     public function touch(): void
     {
-        // Unlike Laravel, there is no column argument: it was a second spelling of assigning the column and
-        // saving. PHP ignores extra arguments, so an old call would touch the update timestamp instead.
+        // PHP ignores extra arguments, so a caller naming a column would touch the timestamp instead.
         if (func_num_args() > 0) {
             throw new InvalidArgumentException('touch() takes no arguments. Assign the column and call save().');
         }

@@ -61,8 +61,8 @@ if (! function_exists('data_has')) {
             } elseif ($target instanceof ArrayAccess && Arr::exists($target, $segment)) {
                 $target = $target[$segment];
             } elseif (is_object($target) && (isset($target->{$segment}) || array_key_exists($segment, get_object_vars($target)))) {
-                // isset() finds a property the object provides through __isset(), as data_get() does. Unlike
-                // upstream's property_exists(), get_object_vars() leaves out properties that cannot be read from here.
+                // isset() covers __isset(). get_object_vars() includes readable null properties
+                // without exposing private or protected ones.
                 $target = $target->{$segment};
             } else {
                 return false;
@@ -112,7 +112,6 @@ if (! function_exists('data_get')) {
             }
 
             if ($segment === '*') {
-                // Unlike upstream, wildcards also select stdClass properties, since they may target any key of an array or object.
                 if ($target instanceof Collection) {
                     $target = $target->all();
                 } elseif (! is_iterable($target) && ! $target instanceof stdClass) {
@@ -174,7 +173,7 @@ if (! function_exists('data_set')) {
         $segment = array_shift($segments) ?? '';
 
         if ($segment === '*') {
-            // Unlike upstream, wildcards also set stdClass properties instead of replacing the object with an array.
+            // Preserve the object when a wildcard updates its properties.
             if (! Arr::accessible($target) && ! $target instanceof stdClass) {
                 $target = [];
             }
@@ -265,7 +264,6 @@ if (! function_exists('data_forget')) {
         $segments = is_array($key) ? $key : explode('.', (string) $key);
         $segment = array_shift($segments) ?? '';
 
-        // Unlike upstream, wildcards also remove values from stdClass properties.
         if ($segment === '*' && (Arr::accessible($target) || $target instanceof stdClass)) {
             if ($segments) {
                 // ArrayAccess reads and iterators may copy arrays; write changes back while objects mutate in place.
@@ -309,7 +307,7 @@ if (! function_exists('data_forget')) {
                     $target->{$segment} = $inner;
                 }
             } elseif (! $segments) {
-                // Unlike upstream, this does not check isset(), so null properties are removed too.
+                // An isset() check would leave null properties in place.
                 unset($target->{$segment});
             }
         }

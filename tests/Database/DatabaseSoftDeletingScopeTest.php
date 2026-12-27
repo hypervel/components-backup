@@ -61,7 +61,7 @@ class DatabaseSoftDeletingScopeTest extends TestCase
     {
         $connection = $this->newConnection();
 
-        // Unlike Laravel, a builder without the scope soft deletes too, so only forceDelete() removes rows.
+        // Removing the scope changes which rows match. Only forceDelete() removes them permanently.
         $this->assertSame(1, $this->newBuilder($connection)->delete());
         $this->assertSame(2, $connection->table('users')->whereNotNull('deleted_at')->count());
 

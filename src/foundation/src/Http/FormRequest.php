@@ -35,9 +35,6 @@ use function sprintf;
 class FormRequest extends Request implements SelfBuilding, ValidatesWhenResolved
 {
     use HasCasts;
-
-    // Unlike Laravel, there is no InteractsWithModels trait: model(), modelOrFail() and models() guess the model
-    // class from the input key. Query for the model with the validated input.
     use ValidatesWhenResolvedTrait;
 
     /**

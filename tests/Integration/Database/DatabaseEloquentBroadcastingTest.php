@@ -44,10 +44,6 @@ class DatabaseEloquentBroadcastingTest extends DatabaseTestCase
         });
     }
 
-    // REMOVED: testUnsetBroadcastOptionsIgnoreModelAttributesAndKeepTheCommitPolicy - the $broadcastConnection,
-    // $broadcastQueue and $broadcastAfterCommit properties and the BroadcastsEventsAfterCommit trait are not
-    // supported in Hypervel. A model overrides the methods of the same names.
-
     public function testBroadcastOptionsComeFromTheModelsMethods(): void
     {
         $event = (new TestEloquentBroadcastUser)->newBroadcastableModelEvent('created');

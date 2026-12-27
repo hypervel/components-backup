@@ -192,8 +192,6 @@ class PruneOrphanedPasskeysTest extends TestCase
         ]);
     }
 
-    // REMOVED: testItIgnoresChunksWithNoScalarOwnerIds - a passkey declares its owner id as int|string, so an owner id of another type cannot be written or read.
-
     public function testItIgnoresOwnerGlobalScopesWhenCheckingForOrphans(): void
     {
         $user = ScopedPasskeyUser::query()->create([

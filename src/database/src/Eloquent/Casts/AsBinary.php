@@ -115,6 +115,4 @@ class AsBinary implements Castable
     {
         return self::class . ':' . self::BYTES;
     }
-
-    // Unlike Laravel, there is no of(): the formats are uuid(), ulid() and bytes().
 }

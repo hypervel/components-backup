@@ -36,7 +36,6 @@ use Hypervel\Database\Eloquent\Factories\Factory;
 use Hypervel\Database\Eloquent\Relations\Concerns\AsPivot;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Eloquent\Relations\Relation;
-use Hypervel\Database\LazyLoadingViolationException;
 use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Engine\Coroutine;
 use Hypervel\Support\Arr;
@@ -186,7 +185,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     ];
 
     /**
-     * Laravel's configuration attributes Hypervel does not read, and what replaces each.
+     * Unsupported configuration attributes and their replacements.
      *
      * @var array<string, string>
      */
@@ -208,7 +207,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     ];
 
     /**
-     * Laravel model properties Hypervel does not read, and what replaces each.
+     * Unsupported model properties and their replacements.
      *
      * @var array<string, string>
      */
@@ -352,9 +351,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      * @var array<class-string<self>, array<string, Closure|Scope<*>>>
      */
     protected static array $globalScopes = [];
-
-    // UseEloquentBuilder and CollectedBy replace Laravel's static $builder and $collectionClass, and its
-    // HasBuilder and HasCollection traits, which only repeat the attribute in a docblock.
 
     /**
      * Cache of resolved custom builder classes per model.
@@ -532,8 +528,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $class = static::class;
         $state = static::$initialStates[$class] ?? null;
 
-        // Unlike Laravel, a class whose construction gives every instance the same result records what
-        // the steps below change after booting and assigns that snapshot to later instances.
+        // Reuse post-boot state only when initialization produces the same result for every instance.
         if (is_array($state)) {
             $this->applyInitialState($state);
 
@@ -823,8 +818,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
                     ));
                 }
 
-                // Unlike Laravel, which ignores a builder class of another kind and fails on a wrong collection class
-                // only where a collection is first built.
                 if ($name === UseEloquentBuilder::class || $name === CollectedBy::class) {
                     /** @var CollectedBy|UseEloquentBuilder $association */
                     $association = $attribute->newInstance();
@@ -1011,22 +1004,10 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         return false;
     }
 
-    // Unlike Laravel, there is no shouldBeStrict(), preventLazyLoading(), automaticallyEagerLoadRelationships() or
-    // handleLazyLoadingViolationUsing(). Reading a relation that is not loaded always throws a
-    // LazyLoadingViolationException: load it with with(), load() or loadMissing().
-
-    // Unlike Laravel, there is no preventSilentlyDiscardingAttributes() or handleDiscardedAttributeViolationUsing().
-    // Filling an attribute that is not fillable always throws a MassAssignmentException: pass validated input,
-    // or use forceFill().
-
-    // Unlike Laravel, there is no preventAccessingMissingAttributes(), preventsAccessingMissingAttributes() or
-    // handleMissingAttributeViolationUsing(). Reading a missing attribute on a retrieved model always throws a
-    // MissingAttributeException: report it from the exception handler.
-
     /**
-     * Ensure a switch that applies to every model is called on the base model.
+     * Require the base model for operations that affect every model.
      *
-     * Unlike Laravel, User::withoutEvents() throws: it reads as muting one model and mutes them all.
+     * User::withoutEvents() would look local while muting all models.
      *
      * @throws LogicException
      */
@@ -1083,7 +1064,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $fillable = $this->fillableFromArray($attributes);
         $declared = (bool) (static::$columnMaps[static::class] ?? false);
 
-        // Unlike Laravel, an attribute that is not fillable is never left out without a word.
         if (count($attributes) !== count($fillable) && ($discarded = array_diff_key($attributes, $fillable)) !== []) {
             throw new MassAssignmentException(sprintf(
                 $declared
@@ -1168,8 +1148,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $model->setTable($this->getTable());
 
-        // Unlike Laravel, casts the new model already has are not merged into it and an empty array is not
-        // filled, for a class that inherits the methods those calls run: neither would change the model.
+        // Only inherited setup can skip merging identical casts and filling empty attributes.
         $defaultSetup = static::$defaultInstanceSetup[static::class] ??= static::inheritsModelMethods([
             'mergeCasts', 'ensureCastsAreStringValues', 'flushCastCaches', 'fill', 'fillableFromArray',
         ]);
@@ -1258,10 +1237,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
-     * Get a new factory instance for the model.
-     *
-     * Unlike Laravel, the model names its factory with #[UseFactory] on the class itself. Nothing is
-     * guessed from the model's name, and a subclass names its own factory.
+     * Get the factory named by #[UseFactory] on this class. Each subclass names its own.
      *
      * @template TParent of null|Model
      *
@@ -1574,8 +1550,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     protected function incrementOrDecrement(string $column, mixed $amount, array $extra, string $method): int
     {
-        // Unlike Laravel, a model that is not stored does not run the statement on every row of the table.
-        // That is also what a static call such as User::increment('votes') did.
+        // Without a stored row key the update could affect every row.
         $this->ensureStored($method, " Call query()->{$method}() to update the rows a query matches.");
 
         if (! array_key_exists($column, $this->attributes)) {
@@ -1636,9 +1611,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $this->fill($attributes)->save($touch);
     }
-
-    // Unlike Laravel, there is no saveOrFail(), updateOrFail() or deleteOrFail(). They only wrapped the
-    // write in a transaction, and save(), update() and delete() already throw when the write fails.
 
     /**
      * Increment each given column's value by the given amounts.
@@ -1766,17 +1738,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         }
     }
 
-    // Unlike Laravel, there is no push() or pushQuietly(): they saved every loaded relation in turn with
-    // no transaction, so a failure partway left some rows written. Save each model inside DB::transaction().
-
-    // Unlike Laravel, no method has a "Quietly" form. Each was a one-line wrapper, and the family was
-    // incomplete. Wrap the write, or several, in Model::withoutEvents().
-
     /**
-     * Save the model to the database.
-     *
-     * Unlike Laravel, this returns nothing: a save that does not throw was made. A listener
-     * stops a save by throwing, and can no longer do it by returning false.
+     * Save the model to the database. A listener can stop the write by throwing.
      *
      * @param bool $touch whether to touch the owning relations
      */
@@ -1908,8 +1871,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
             // Cached setters were merged while building the statement values. Read
             // the raw array here so nondeterministic setters are not run again.
-            // The framework's getDirtyForUpdate() returned getDirty(), the set Laravel records
-            // here, and with nothing refreshed the attributes have not changed since.
+            // With default update hooks and no refreshed columns, the original dirty set is still current.
             $this->syncChangesFrom(
                 $this->refreshes === [] && (static::$defaultUpdateChanges[static::class] ??= static::inheritsModelMethods(['getDirtyForUpdate', 'refreshSavedAttributes']))
                     ? $dirty
@@ -1982,9 +1944,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // Keyless models can be inserted, but these queries need a row identity.
         $keyName = $this->getKeyName();
 
-        // Unlike Laravel, a stored model is found only by the key it was fetched with: a key assigned to a
-        // model fetched without one would write another row. The current key identifies a model only
-        // inside the listeners of the insert that created it, which run before the originals are recorded.
+        // Use the fetched key. A key assigned after a partial select could identify another row.
+        // Insert listeners run before the original values are recorded, so they need the current key.
         if (isset($this->original[$keyName]) || ($this->exists && ! $this->wasRecentlyCreated)) {
             return $this->original[$keyName] ?? null;
         }
@@ -2054,7 +2015,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         // are. These attribute arrays must contain an "id" column previously placed
         // there by the developer as the manually determined key for these models.
         else {
-            // Unlike Laravel, this is not a save that quietly inserts nothing and still fires "saved".
             if ($attributes === []) {
                 throw new LogicException(sprintf('Cannot insert a [%s] model without attributes: its key does not increment.', static::class));
             }
@@ -2128,8 +2088,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             default => [$this->primaryKey === null ? '*' : $this->getKeyName()],
         };
 
-        // Keep array-valued attributes inside the model's single row. Unlike Laravel, call the
-        // Eloquent builder so custom builders that guard inserts, such as tenant builders, apply.
+        // Wrap the row so array-valued attributes stay intact. Use the model builder
+        // so custom insert constraints, such as tenant checks, still apply.
         $row = $query->insertOrIgnoreReturning([$attributes], $returning, $uniqueBy)->first();
 
         if ($row === null) {
@@ -2175,8 +2135,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             return false;
         }
 
-        // Keep array-valued attributes inside the model's single row. Unlike Laravel, call the
-        // Eloquent builder so custom builders that guard inserts, such as tenant builders, apply.
+        // Wrap the row so array-valued attributes stay intact. Use the model builder
+        // so custom insert constraints, such as tenant checks, still apply.
         $row = (array) $query->insertReturning([$attributes], [$keyName, ...$refreshes])->first();
 
         $this->setAttribute($keyName, $query->getQuery()->getProcessor()->normalizeInsertId($row[$keyName]));
@@ -2235,14 +2195,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $this->setRawAttributes(array_replace($this->attributes, (array) $row));
     }
 
-    // Unlike Laravel, there is no destroy() or forceDestroy(): they hid a query and one delete per row
-    // behind a loosely typed argument. Delete through a query, or fetch the models and delete each.
-
     /**
-     * Delete the model from the database.
-     *
-     * Unlike Laravel, this returns nothing, and a model that is not stored throws. A listener
-     * stops a delete by throwing, and can no longer do it by returning false.
+     * Delete a stored model. A listener can stop the delete by throwing.
      *
      * @throws LogicException
      */
@@ -2423,9 +2377,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     }
 
     /**
-     * Resolve the collection class name from the CollectedBy attribute.
-     *
-     * Unlike Laravel, the attribute is also read from the traits of the model and of each parent.
+     * Resolve CollectedBy on the model, its parents and their traits.
      *
      * @return null|class-string<Collection<*, *>>
      */
@@ -2519,12 +2471,9 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function toArray(): array
     {
-        // Unlike Laravel, a model with no loaded relations converts its attributes without the recursion guard, for
-        // speed: the guard is a large part of converting a plain model, and nothing leads back to such a model.
-        // When converting the attributes loads no relation either, there is nothing else to convert.
-        // Known difference: when an accessor loads a relation and a later one converts a model that holds this one,
-        // that nested copy has the loaded relation too, where the guard would cut it to its attributes.
-        // Known cost: a class that overrides one of the methods below fails this check on every model, then guards.
+        // Skip the recursion guard until there are relations to traverse. An accessor may load
+        // one while converting attributes, so check again before returning. A nested conversion
+        // started by a later accessor will also see that newly loaded relation.
         if ($this->relations === []
             && (static::$defaultRelationSerialization[static::class] ??= static::inheritsModelMethods([
                 ...self::RECURSION_GUARD_METHODS, 'relationsToArray', 'getArrayableRelations', 'getArrayableItems',
@@ -2608,9 +2557,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         $class = $first::class;
 
-        // Unlike Laravel, a collection converts its models in the loops below, for speed: a model then needs no
-        // toArray() call, no recursion guard and no lookup of its own for what the collection knows. A class
-        // that customizes a method this does without keeps converting each model on its own.
+        // Batch conversion skips per-model toArray() and recursion checks. Fall back
+        // when that would bypass a custom method.
         if (! (static::$defaultCollectionSerialization[$class] ??= $first::inheritsModelMethods([
             ...self::RECURSION_GUARD_METHODS, 'toArray', 'jsonSerialize', 'relationsToArray', 'getArrayableRelations',
             'getArrayableItems', 'getHidden',
@@ -2738,8 +2686,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
 
         return $json;
     }
-
-    // Unlike Laravel, there is no toPrettyJson(): write toJson(JSON_PRETTY_PRINT).
 
     /**
      * Convert the object into something JSON serializable.
@@ -3138,8 +3084,7 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         $class ??= static::class;
 
-        // Nested by class, unlike Laravel's joined string key, so a lookup builds no string.
-        // False marks a class without the attribute.
+        // Group by class to avoid building a string key. False caches a missing attribute.
         $instance = static::$classAttributes[$class][$attributeClass] ?? null;
 
         if ($instance === null) {
@@ -3627,10 +3572,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         return $this->getConnectionName();
     }
 
-    // Unlike Laravel, a model is not UrlRoutable: there is no route model binding, so no getRouteKey(),
-    // getRouteKeyName() or resolveRouteBinding(). A controller queries with the route value, and a URL
-    // takes the value, as in route('posts.show', $post->id).
-
     /**
      * Get the default foreign key name for the model.
      */
@@ -3654,9 +3595,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
     {
         return $this->perPage;
     }
-
-    // Unlike Laravel, there is no setPerPage(): the page size is a fact about the class.
-    // Pass a different size to paginate().
 
     /**
      * Determine if the model is soft deletable.
@@ -3817,9 +3755,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $this->setAttribute($key, $value);
     }
 
-    // Unlike Laravel, a model is not ArrayAccess: $model['name'] was a second way to read and write
-    // an attribute, and one the analyzer types less well. Use $model->name.
-
     /**
      * Determine if an attribute or relation exists on the model.
      */
@@ -3896,8 +3831,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
             return $resolver($this);
         }
 
-        // Unlike Laravel, throughFoo() is not read as through('foo'): a method's name carries no meaning.
-
         return $this->forwardCallTo($this->newQuery(), $method, $parameters);
     }
 
@@ -3915,9 +3848,6 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         return (new static)->{$method}(...$parameters);
     }
 
-    // Unlike Laravel, a model has no __toString(): used as a string it silently became its JSON,
-    // so "User: $user" wrote every visible attribute into a log line. Call toJson(), or use @json in a view.
-
     /**
      * Prepare the object for serialization.
      *
@@ -3933,10 +3863,8 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
         $this->attributeCastStoredValues = [];
         $this->flushCastCaches();
 
-        // Unlike Laravel, this names every stored property, including a subclass's private ones under
-        // PHP's own keys, without running property hooks. Virtual properties store nothing, so the
-        // array cast leaves them out. Protected names stay plain, as Laravel returns them, so
-        // overrides that filter parent::__sleep() by name keep working.
+        // Casting to an array skips virtual properties and hooks and preserves private keys.
+        // Keep protected names plain so subclasses can filter parent::__sleep() by name.
         return array_map(
             static fn (string $key): string => str_starts_with($key, "\0*\0") ? substr($key, 3) : $key,
             array_keys((array) $this),

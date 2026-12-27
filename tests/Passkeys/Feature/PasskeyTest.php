@@ -85,8 +85,6 @@ class PasskeyTest extends TestCase
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $passkey->authenticator_icon_dark);
         $this->assertArrayNotHasKey('authenticator_icon_light', $passkey->toArray());
     }
-
-    // REMOVED: testItIncludesAuthenticatorIconsInSerializationWhenExplicitlyAppended - a model's appended accessors are fixed by #[Appended]. A resource reads the icons where a response needs them.
 }
 
 class UserWithCustomPrimaryKey extends Authenticatable implements PasskeyUser

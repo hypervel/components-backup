@@ -53,9 +53,6 @@ class AccessToken implements ScopeAuthorizable, Arrayable, Jsonable, JsonSeriali
         return new static($request->getAttributes());
     }
 
-    // Unlike upstream, unknown properties and methods are not forwarded to the stored token, since that let
-    // a property read run a query. The validated claims have methods, and token() returns the stored token.
-
     /**
      * Get the ID of the access token.
      */

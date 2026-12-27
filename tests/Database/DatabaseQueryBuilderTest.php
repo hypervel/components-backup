@@ -1181,8 +1181,6 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertEquals([0 => '2022-04-20', 1 => '2022-04-20'], $builder->getBindings());
     }
 
-    // REMOVED: Relative-date SQL Server tests; this driver is not supported.
-
     public function testWhereBinaryClauseMariaDb(): void
     {
         $builder = $this->getMariaDbBuilder();
@@ -1511,8 +1509,6 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertSame('select * from "users" where "foo" is not distinct from ?', $builder->toSql());
         $this->assertSame(['bar'], $builder->getBindings());
     }
-
-    // REMOVED: SQL Server null-safe equality tests; SQL Server is not supported.
 
     public function testWhereNullSafeEqualsWithJsonBooleansMySql(): void
     {
@@ -2951,8 +2947,6 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertSame('select * from "users" order by case when "status" = ? then 0 when "status" = ? then 1 else 2 end', $builder->toSql());
         $this->assertEquals(['active', 'pending'], $builder->getBindings());
     }
-
-    // REMOVED: inOrderOf SQL Server test; this driver is not supported.
 
     public function testInOrderOfWithIntegerValues(): void
     {
@@ -5463,8 +5457,6 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertSame(2, $connection->table('users')->find(1, new Raw('id + 1 as value'))->value);
     }
 
-    // REMOVED: testFindOrReturnsFirstResultByID - Hypervel has no findOr(); write find($id) ?? ...
-
     public function testFirstMethodReturnsFirstResult(): void
     {
         $builder = $this->getBuilder();
@@ -7015,7 +7007,6 @@ class DatabaseQueryBuilderTest extends TestCase
         $result = $builder->from('users')->where('email', '=', 'foo')->delete();
         $this->assertEquals(1, $result);
 
-        // Hypervel's delete() takes no ID: the upstream delete(1) calls in this file are written as a where clause.
         $builder = $this->getBuilder();
         $builder->getConnection()->expects('delete')->with('delete from "users" where "users"."id" = ?', [1])->returns(1);
         $result = $builder->from('users')->where('users.id', '=', 1)->delete();
@@ -7917,8 +7908,6 @@ SQL, ['"John"'])->returns(1);
         $builder->select('*')->from('users')->where('foo', '<=>', null);
         $this->assertSame('select * from "users" where "foo" is null', $builder->toSql());
     }
-
-    // REMOVED: testDynamicWhere and testDynamicWhereIsNotGreedy - dynamic where methods are not supported in Hypervel.
 
     public function testCallRejectsDynamicWhere(): void
     {

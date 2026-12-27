@@ -63,8 +63,6 @@ class DatabaseEloquentJsonCastTest extends TestCase
         $this->assertSame(0.30000000000000004, Json::decode(0.1 + 0.2));
     }
 
-    // REMOVED: testCustomDecoderReceivesTheStoredValueUnchanged - Json::decodeUsing() is not supported.
-
     public function testEveryFirstPartyJsonClassCastRejectsAnEncodingFailureWithModelContext(): void
     {
         $model = new JsonCastModel;
@@ -101,8 +99,6 @@ class DatabaseEloquentJsonCastTest extends TestCase
         $this->assertNull(AsEncryptedCollection::castUsing([])->get($model, 'value', null, ['value' => $encryptedNull]));
         $this->assertNull(AsFluent::castUsing([])->get($model, 'value', 'null', ['value' => 'null']));
     }
-
-    // REMOVED: testFluentCastAcceptsAnObjectFromACustomDecoder - Json::decodeUsing() is not supported.
 
     public function testEnumArrayObjectCastPreservesArrayableEnumInstances(): void
     {

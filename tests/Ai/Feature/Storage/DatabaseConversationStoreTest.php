@@ -104,7 +104,6 @@ class DatabaseConversationStoreTest extends TestCase
         $this->assertTrue(DB::table('agent_conversations')->where('id', $conversationId)->where('title', 'Hello')->exists());
     }
 
-    // Upstream renames the tables through ai.conversations.tables, which Hypervel does not support.
     #[WithConfig('ai.conversations.models.conversation', CustomTableConversation::class)]
     #[WithConfig('ai.conversations.models.message', CustomTableConversationMessage::class)]
     public function testItWritesToTheTablesOfTheConfiguredModels(): void
@@ -2172,7 +2171,7 @@ class DatabaseConversationStoreTest extends TestCase
             }
 
             /**
-             * Preserve an insert-first override written against the upstream store.
+             * Exercise an insert-first store override.
              */
             public function storeUserMessage(string $conversationId, ?string $participantType, string|int|null $participantId, string $agent, UserMessage $message): string
             {

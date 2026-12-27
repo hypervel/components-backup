@@ -257,10 +257,6 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $this->assertFalse($user->isForceDeleting());
     }
 
-    // REMOVED: testForceDeleteWrappersPreserveIntegerDeleteResult - delete() and forceDelete() return nothing.
-
-    // REMOVED: testForceDestroyFullyDeletesRecord, testForceDestroyDeletesAlreadyDeletedRecord, testForceDestroyDeletesMultipleRecords, testForceDestroyDeletesRecordsFromCollection and testForceDestroyDeletesRecordsFromEloquentCollection - forceDestroy() is not supported.
-
     public function testDeleteSetsTheDeletedAtAndUpdatedAtColumnsAndLeavesTheModelClean(): void
     {
         CarbonImmutable::setTestNow($now = CarbonImmutable::parse('2023-01-02 03:04:05'));
@@ -433,8 +429,6 @@ class DatabaseEloquentSoftDeletesIntegrationTest extends TestCase
         $result = User::withTrashed()->firstOrNew(['email' => 'taylorotwell@gmail.com']);
         $this->assertEquals(1, $result->id);
     }
-
-    // REMOVED: testFindOrNew - Hypervel has no findOrNew(); write find($id) ?? ...
 
     public function testFirstOrCreate(): void
     {

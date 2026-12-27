@@ -32,18 +32,14 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('Database\Factories\UserFactory', User::factory());
     assertType('Database\Factories\UserFactory', User::factory()->new());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->createMany([]));
-    // REMOVED: the createOne(), createOneQuietly(), makeOne() and times() cases, and the count argument of
-    // factory() - Hypervel has none of them.
 
     assertType('App\User', User::factory()->create());
-    // REMOVED: the "Quietly" cases - Hypervel has no "Quietly" methods. Wrap the write in Model::withoutEvents().
     assertType('App\User', User::factory()->make());
 
     assertType('App\User', User::factory()->configure()->create());
     assertType('App\User', User::factory()->configure()->make());
 
-    // Hypervel: a count does not change what a method returns. The single methods return a model and the
-    // "many" methods return a collection.
+    // A count does not change the single methods' return types.
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count(2)->createMany());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count(2)->makeMany());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::factory()->count($foo)->createMany());
@@ -53,7 +49,6 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('App\User', User::factory()->state(['foo'])->create());
     assertType('App\User', UserFactory::new()->create());
 
-    // REMOVED: the dynamic hasPosts() and forParent() cases - Hypervel has no dynamic factory methods.
     assertType('Database\Factories\UserFactory', User::factory()->has(Post::factory()->count(3)));
     assertType('Database\Factories\UserFactory', User::factory()->for(User::factory(), 'parent'));
 
@@ -87,7 +82,6 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('Database\Factories\Shapes\CircleFactory', Circle::factory());
     assertType('App\Shapes\Circle', Circle::factory()->create());
     assertType('Database\Factories\Shapes\ShapeFactory', Square::factory());
-    // Hypervel: a generic factory keeps its template arguments.
     assertType('Database\Factories\Shapes\PolygonFactory<App\Shapes\Polygon>', Polygon::factory());
     assertType('Database\Factories\Shapes\HexagonFactory', Hexagon::factory());
     assertType('Database\Factories\Shapes\EllipseFactory', Ellipse::factory());
@@ -102,21 +96,18 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     }
     assertType('App\User', $factory->create());
 
-    // Hypervel: a class-string receiver names its model.
     assertType('Database\Factories\UserFactory', $userClass::factory());
 
     assertType('ModelFactories\GadgetFactory', Gadget::factory());
     assertType('ModelFactories\Gadget', Gadget::factory()->create());
     assertType('ModelFactories\WidgetFactory', Widget::factory());
     assertType('Hypervel\Database\Eloquent\Factories\Factory', $tagOrGizmo::factory());
-    // Hypervel: every model has factory(), so a receiver union keeps each model's factory. One that names none
-    // keeps the declared return.
+    // Models without a selected factory keep the declared return type.
     assertType('Database\Factories\UserFactory|Hypervel\Database\Eloquent\Factories\Factory<App\Account>', $userOrAccount::factory());
 
     assertType('mixed', Gadget::factory()->payload());
 
-    // Hypervel: a factory that declares its own templates keeps its generic type, so merged factories keep
-    // each model, and a selected one keeps its class and default model.
+    // Generic factories keep their templates when their types are combined.
     assertType('ModelFactories\GenericFactory<ModelFactories\Sprocket>', Sprocket::factory());
     assertType('ModelFactories\Sprocket', Sprocket::factory()->make());
     $genericFactory = Sprocket::factory();
@@ -127,7 +118,6 @@ function test(?int $foo, bool $many, UserFactory $plainFactory, string $userClas
     assertType('ModelFactories\Lever', Lever::factory()->polished()->make());
     assertType('ModelFactories\Lever', LeverFactory::new()->make());
 
-    // Hypervel: factory() is a Model method that reads UseFactory from the called model alone.
     assertType('ModelFactories\PulleyFactory', Pulley::factory());
     assertType('ModelFactories\Pulley', Pulley::factory()->make());
     assertType('Hypervel\Database\Eloquent\Factories\Factory<ModelFactories\BigPulley>', BigPulley::factory());
@@ -239,7 +229,7 @@ class ImageFactory extends Factory
     }
 }
 
-// Hypervel: no @use generic, so the attribute decides.
+// Without @use the attribute determines the factory.
 #[UseFactory(GadgetFactory::class)]
 class Gadget extends Model
 {
@@ -262,7 +252,7 @@ class GadgetFactory extends Factory
     }
 }
 
-// Hypervel: a newFactory() override takes precedence over the attribute.
+// newFactory() overrides the attribute.
 #[UseFactory(GadgetFactory::class)]
 class Widget extends Model
 {
@@ -288,7 +278,6 @@ class WidgetFactory extends Factory
     }
 }
 
-// Hypervel: no factory is known, so factory() keeps its declaration.
 class Gizmo extends Model
 {
     use HasFactory;

@@ -98,10 +98,6 @@ function eagerCallbacks(): void
     User::withWhereHas('posts', fn (PostBuilder|Relation $query) => $query->whereKey(1));
     User::withWhereHas('posts:id');
     User::withWhereHas('accounts', function (Builder|\Hypervel\Database\Eloquent\Relations\HasMany $query) {});
-    // REMOVED: with('accounts', fn (Relation $query) => ...) - the name and callback pair is not supported.
-    // REMOVED: with('accounts', 'posts') - several names go in one array.
-    // REMOVED: the whereRelation(), whereMorphRelation() and withWhereRelation() cases, with their siblings -
-    // those methods are not supported. A closure passed to whereHas() or whereHasMorph() is checked above and below.
 }
 
 /**

@@ -118,8 +118,6 @@ class DatabaseEloquentMorphToTest extends TestCase
         ], $relation->getDictionary());
     }
 
-    // REMOVED: the withDefault() tests - Hypervel does not support default models; a missing related model is null.
-
     public function testMorphToWithZeroMorphType(): void
     {
         $parent = $this->getMockBuilder(ModelStub::class)->onlyMethods(['getAttributeFromArray', 'morphEagerTo', 'morphInstanceTo'])->getMock();
@@ -152,8 +150,6 @@ class DatabaseEloquentMorphToTest extends TestCase
         $this->assertSame(RelatedStub::class, $parent->getAttribute('morph_type'));
         $this->assertSame($associate, $parent->getRelation('relation'));
     }
-
-    // REMOVED: testAssociateMethodIgnoresNullValue - associate() does not take null in Hypervel. Use dissociate().
 
     public function testAssociateMethodUsesConfiguredOwnerKeyWithZeroValue(): void
     {

@@ -55,8 +55,6 @@ function test(): void
     assertType('App\NonGenericCollection', ModelWithNonGenericCollection::findManyOrFail([1, 2]));
     assertType('App\OnlyValueGenericCollection<App\ModelWithOnlyValueGenericCollection>', ModelWithOnlyValueGenericCollection::findManyOrFail([1, 2]));
 
-    // REMOVED: the findOr(), firstOr(), findOrNew() and findSole() cases - Hypervel has none of these methods.
-
     assertType('App\AccountCollection<int, App\Account>', Account::query()->get());
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User>', User::query()->get());
     assertType('App\NonGenericCollection', ModelWithNonGenericCollection::query()->get());
@@ -95,7 +93,6 @@ function test(): void
     assertType('App\NonGenericCollection', (new User)->modelsWithNonGenericCollection);
     assertType('App\OnlyValueGenericCollection<App\ModelWithOnlyValueGenericCollection>', (new User)->modelsWithOnlyValueGenericCollection);
 
-    // Hypervel: BelongsToMany results carry their pivot, as single results do.
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', (new User)->roles()->findMany([1, 2]));
     assertType('Hypervel\Database\Eloquent\Collection<int, App\User&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', (new Role)->users()->findMany([1, 2]));
 
@@ -134,8 +131,7 @@ function testToQuery($posts, $teams, $users, $union, $ownModelQuery, $unknown): 
     assertType('App\ChildTeamBuilder', $teams->toQuery());
     assertType('Hypervel\Database\Eloquent\Builder<App\User>', $users->toQuery());
     assertType('App\ChildTeamBuilder|App\PostBuilder<App\Post>', $union->toQuery());
-    // Hypervel: toQuery() runs the model's newModelQuery(), including an override, and an unknown model has an
-    // unknown builder.
+    // toQuery() honors newModelQuery() overrides.
     assertType('CustomEloquentBuilder\OwnModelQueryBuilder<CustomEloquentBuilder\ModelWithOwnModelQuery>', $ownModelQuery->toQuery());
     assertType('Hypervel\Database\Eloquent\Builder<*>', $unknown->toQuery());
 }

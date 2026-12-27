@@ -69,8 +69,6 @@ trait Searchable
      */
     public static function bootSearchable(): void
     {
-        // Unlike Laravel, the searchable macros are not registered here: the service provider registers
-        // them once at boot, since they are the same for every model and last for the worker's lifetime.
         static::whenBooted(function (): void {
             static::observe(ModelObserver::class);
         });
@@ -435,7 +433,6 @@ trait Searchable
      */
     public function resolveSearchableAsFromAttribute(): ?string
     {
-        // Unlike upstream, a cached presence check skips reflection for models without the attribute.
         if (! ClassMetadataCache::hasClassAttribute(static::class, SearchableAs::class, ascend: true)) {
             return null;
         }

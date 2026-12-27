@@ -191,9 +191,6 @@ class DatabaseServiceProviderTest extends TestCase
         }
     }
 
-    // REMOVED: testQueueEntityResolverIsRegistered - Hypervel has no queueable entity resolver. Nothing resolves
-    // one: SerializesAndRestoresModelIdentifiers restores queued models.
-
     public function testRegisterClearsModelBootStateBeforeApplicationModelsBoot(): void
     {
         new DatabaseServiceProviderBootedModel;

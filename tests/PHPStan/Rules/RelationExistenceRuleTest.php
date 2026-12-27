@@ -18,8 +18,6 @@ class RelationExistenceRuleTest extends RuleTestCase
 
     public function testRule(): void
     {
-        // REMOVED: the has(), orHas(), doesntHave() and orDoesntHave() cases of the fixture - Hypervel has only
-        // the whereHas() forms.
         $this->analyse([__DIR__ . '/data/relation-existence-rule.php'], [
             [
                 'Relation \'foo\' is not found in App\User model.',
@@ -221,14 +219,14 @@ class RelationExistenceRuleTest extends RuleTestCase
             ["Relation 'transactions:id' is not found in App\\Account model.", 20],
             ["Relation 'accounts:id' is not found in App\\User model.", 21],
             ["Relation 'transactions:id' is not found in App\\Account model.", 22],
+            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 23],
+            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 24],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 25],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 26],
             ["Relation 'accounts:id,user_id' is not found in App\\User model.", 27],
-            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 28],
-            ["Relation 'accounts:id,user_id' is not found in App\\User model.", 29],
-            ["Relation 'transactions:id' is not found in App\\Account model.", 30],
-            // Hypervel: withWhereHas() parses the column selection with a callback too, so lines 31 and 32 are valid.
-            ["Relation 'accounts:id' is not found in App\\User model.", 33],
+            ["Relation 'transactions:id' is not found in App\\Account model.", 28],
+            // withWhereHas() parses column selections even when given a callback.
+            ["Relation 'accounts:id' is not found in App\\User model.", 31],
         ]);
     }
 

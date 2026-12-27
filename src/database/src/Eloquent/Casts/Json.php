@@ -13,9 +13,6 @@ class Json
 {
     private const int MAXIMUM_NESTING_DEPTH = 512;
 
-    // Unlike Laravel, there is no encodeUsing() or decodeUsing(): a process-wide hook changes how every
-    // JSON cast in the worker stores and reads its value. A column that needs its own encoding uses a cast class.
-
     /**
      * Encode the given value.
      */

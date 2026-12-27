@@ -50,7 +50,7 @@ class AsArrayObject implements Castable
              */
             public function set(Model $model, string $key, mixed $value, array $attributes): array
             {
-                // Unlike Laravel, null is always stored as SQL NULL: the JSON text 'null' is a value whereNull() does not match.
+                // whereNull() matches SQL NULL but misses the JSON text 'null'.
                 if (is_null($value)) {
                     return [$key => null];
                 }
@@ -87,6 +87,4 @@ class AsArrayObject implements Castable
             }
         };
     }
-
-    // Laravel's nullable() is not ported: null is always stored as SQL NULL.
 }

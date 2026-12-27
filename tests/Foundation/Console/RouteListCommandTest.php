@@ -288,8 +288,6 @@ class RouteListCommandTest extends TestCase
         $this->assertStringContainsString('RouteListCommandTest.php:', $routes[0]['path']);
     }
 
-    // REMOVED: testScopedResourceRoutesOnlyShowCustomBindingFields - a route parameter has no binding field.
-
     public function testJsonOutputIsEmptyArrayWhenNoRoutesMatch(): void
     {
         $this->consoleApp->call('route:list', ['--json' => true, '--path' => 'missing']);

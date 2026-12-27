@@ -205,11 +205,6 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
         $this->assertSame(1, $this->rows('replicated'));
     }
 
-    // REMOVED: testIncrementOrCreateMethodIncrementsExistingRecord, testIncrementOrCreateMethodCreatesNewRecord,
-    // testIncrementOrCreateMethodIncrementParametersArePassed, testIncrementOrCreateMethodExtraParametersArePassedWhenCreating
-    // and testIncrementOrCreateMethodRetrievesRecordCreatedJustNow - Hypervel has no incrementOrCreate().
-
-    // REMOVED: Laravel's closure and invocation count cases. A concurrent insert can invoke the closure twice.
     public function testUpdateOrCreateRejectsLazyValues(): void
     {
         $this->expectException(TypeError::class);

@@ -94,12 +94,6 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
         }
     }
 
-    // REMOVED: testMorphManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded,
-    // testMorphManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded,
-    // testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenLazyLoaded and
-    // testMorphLatestOfManyGuessedInverseRelationIsProperlySetToParentWhenEagerLoaded - Hypervel does not guess
-    // the inverse relationship. inverse() requires its name.
-
     public function testMorphLatestOfManyInverseRelationIsProperlySetToParentWhenLazyLoaded(): void
     {
         MorphManyInversePostModel::factory()->count(3)->withComments()->createMany();
@@ -177,8 +171,6 @@ class DatabaseEloquentInverseRelationMorphManyTest extends TestCase
             $this->assertSame($post, $comment->commentable);
         }
     }
-
-    // REMOVED: testMorphManyInverseRelationIsProperlySetToParentWhenCreatingManyQuietly - a relation has no "Quietly" methods. Wrap the call in Model::withoutEvents().
 
     public function testMorphManyInverseRelationIsProperlySetToParentWhenSavingMany(): void
     {

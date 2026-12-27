@@ -84,8 +84,7 @@ class AsVector implements Castable
                     return [$key => null];
                 }
 
-                // Unlike Laravel, an Arrayable is not accepted and items are not converted with floatval(),
-                // which turned any value into a number. Call toArray() on a collection first.
+                // Validate each item before conversion. floatval() silently accepts non-numeric inputs.
                 $isVector = is_array($value);
 
                 foreach ($isVector ? $value : [] as $item) {

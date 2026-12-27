@@ -57,7 +57,6 @@ class DatabaseServiceProvider extends ServiceProvider
 
         $this->registerConnectionServices();
         $this->registerFakerGenerator();
-        // Unlike Laravel, no queueable entity resolver is bound: SerializesAndRestoresModelIdentifiers restores queued models.
 
         $this->app->singleton('db.resolver', fn ($app) => $app->make(ConnectionResolver::class));
 

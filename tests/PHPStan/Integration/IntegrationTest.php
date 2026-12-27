@@ -43,8 +43,6 @@ class IntegrationTest extends PHPStanTestCase
 
         yield [__DIR__ . '/data/bug-2074.php'];
 
-        // Hypervel: the request body parameters are natively typed as Laravel documents them, so null and other
-        // objects throw a TypeError instead of reaching Guzzle.
         yield [
             __DIR__ . '/data/bug-2426.php',
             [
@@ -58,8 +56,7 @@ class IntegrationTest extends PHPStanTestCase
 
         yield [__DIR__ . '/data/bug-2431.php'];
 
-        // Hypervel: User's public email() accessor, whose Attribute has no generic types, reads as mixed, because
-        // Eloquent calls it. Upstream ignores it.
+        // User::email() has no generic Attribute types, so reads are mixed.
         yield 'bug-2516' => [
             __DIR__ . '/data/bug-2516.php',
             [
@@ -67,7 +64,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a model that cannot be instantiated has no known schema, so its properties are not reported missing.
+        // A model that cannot be instantiated has no known schema.
         yield 'bug-2545' => [
             __DIR__ . '/data/bug-2545.php',
             [
@@ -77,7 +74,6 @@ class IntegrationTest extends PHPStanTestCase
 
         yield 'bug-2582' => [__DIR__ . '/data/bug-2582.php'];
 
-        // Hypervel: a date attribute accepts what HasAttributes::fromDateTime() converts, and mutable dates are reported.
         yield 'bug-1744' => [
             __DIR__ . '/data/bug-1744.php',
             [
@@ -102,7 +98,7 @@ class IntegrationTest extends PHPStanTestCase
 
         yield 'relation-cursor-paginate' => [__DIR__ . '/data/relation-cursor-paginate.php'];
 
-        // Hypervel: Model::newEloquentBuilder() types $query natively, so an untyped override has no PHPDoc type to inherit.
+        // An untyped override cannot inherit a native parameter type through PHPDoc.
         yield [
             __DIR__ . '/data/custom-builder-return-this.php',
             [
@@ -112,8 +108,7 @@ class IntegrationTest extends PHPStanTestCase
 
         yield 'framework-docblock-types' => [__DIR__ . '/data/framework-docblock-types.php'];
 
-        // Hypervel: eager-loading constraints accept any callable, as Builder::combineConstraints() calls them, and
-        // each key's callback is checked against that key's own relation instead of a union of the keys' relations.
+        // Each constraint must accept the relation named by its own key.
         yield 'model-with-relations' => [
             __DIR__ . '/data/model-with-relations.php',
             [
@@ -127,22 +122,19 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: each key's callback is checked against that key's own relation, and eager-loading constraints
-        // accept any callable.
         yield 'eager-loading-callbacks' => [
             __DIR__ . '/data/eager-loading-callbacks.php',
             [
-                32 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Builder<App\User>::with() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
-                33 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Builder<App\User>::withOnly() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(int): void} given.'],
-                34 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Model::load() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
-                35 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Model::loadMissing() expects array{group: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>): mixed)|string}|string, array{group: Closure(Hypervel\Database\Eloquent\Relations\HasMany): void} given.'],
-                36 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::load() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
-                37 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::loadMissing() expects array{group: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>): mixed)|string}|string, array{group: Closure(Hypervel\Database\Eloquent\Relations\HasMany): void} given.'],
-                38 => ['Relation \'missing\' is not found in App\User model.'],
+                29 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Builder<App\User>::with() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
+                30 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Builder<App\User>::withOnly() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(int): void} given.'],
+                31 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Model::load() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
+                32 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Model::loadMissing() expects array{group: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>): mixed)|string}|string, array{group: Closure(Hypervel\Database\Eloquent\Relations\HasMany): void} given.'],
+                33 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::load() expects array{accounts: array|(callable(Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|string}|string, array{accounts: Closure(Hypervel\Database\Eloquent\Relations\BelongsTo): void} given.'],
+                34 => ['Parameter #1 $relations of method Hypervel\Database\Eloquent\Collection<int,App\User>::loadMissing() expects array{group: array|(callable(Hypervel\Database\Eloquent\Relations\BelongsTo<App\Group, App\User>): mixed)|string}|string, array{group: Closure(Hypervel\Database\Eloquent\Relations\HasMany): void} given.'],
+                35 => ['Relation \'missing\' is not found in App\User model.'],
             ],
         ];
 
-        // Hypervel: per-key aggregate and morph map callbacks, and callbacks that may receive either of two relations.
         yield 'eager-load-maps' => [
             __DIR__ . '/data/eager-load-maps.php',
             [
@@ -161,8 +153,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a where column may also be a builder or relation subquery, as the query builder runs it.
-        // REMOVED: the firstWhere() lines of the fixture - Hypervel has no firstWhere() on a query or relationship.
+        // A where column can also be a builder or relation subquery.
         yield 'eloquent-where' => [
             __DIR__ . '/data/eloquent-where.php',
             [
@@ -187,7 +178,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: forwarded calls name the model.
         yield [
             __DIR__ . '/data/relationship-query-callbacks.php',
             [
@@ -196,14 +186,12 @@ class IntegrationTest extends PHPStanTestCase
                 75 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\User>, string): mixed)|null, Closure(App\PostBuilder): void given.'],
                 95 => ['Parameter #2 $callback of static method App\User::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder): void given.'],
                 96 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::withWhereHas() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Account>|Hypervel\Database\Eloquent\Relations\HasMany<App\Account, App\User>): mixed)|null, Closure(Hypervel\Database\Eloquent\Relations\Relation): void given.'],
-                115 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
-                122 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
-                123 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Role>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
+                111 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
+                118 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(App\PostBuilder<App\Post>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\User>): void given.'],
+                119 => ['Parameter #3 $callback of static method App\Comment::whereHasMorph() expects (Closure(Hypervel\Database\Eloquent\Builder<App\Role>, string): mixed)|null, Closure(Hypervel\Database\Eloquent\Builder<App\Group>): void given.'],
             ],
         ];
 
-        // Hypervel: User's public email() accessor reads as mixed; date attributes read as CarbonImmutable; SQLite
-        // has no unsigned columns; AsEnumCollection also stores the enum's backing values; mutable dates are reported.
         yield [
             __DIR__ . '/data/model-properties.php',
             [
@@ -220,8 +208,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: enum casts accept the values Eloquent resolves to a case, a caster's set() decides whether
-        // it accepts null, and an attribute without a known column may be set to null.
+        // A caster's set() determines whether a null assignment is valid.
         yield 'model-cast-writes' => [
             __DIR__ . '/data/model-cast-writes.php',
             [
@@ -249,9 +236,6 @@ class IntegrationTest extends PHPStanTestCase
                 137 => ['Property DeclaredColumnsWrites\Sensor::$humidity (float|int|null) does not accept string.'],
             ],
         ];
-
-        // Hypervel: also covers a trashed() value that is not a date, and the dynamic and removed single and
-        // many forms, which are unknown methods or arguments.
         yield [
             __DIR__ . '/data/model-factories.php',
             [
@@ -330,7 +314,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: retry() passes its callbacks any Throwable, as Laravel's does.
         yield [
             __DIR__ . '/data/helpers.php',
             [
@@ -340,9 +323,6 @@ class IntegrationTest extends PHPStanTestCase
         ];
         yield [__DIR__ . '/data/facades.php'];
 
-        // Hypervel: in the model-property entries, calls forwarded through a model or relation name it as the
-        // declaring class. Here, a where column may also be a subquery, a key that is not a literal may name a
-        // property, and get() takes the array or string Laravel documents.
         yield [
             __DIR__ . '/data/model-property-builder.php',
             [
@@ -365,8 +345,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // REMOVED: the 'find-sole-find-or' case - Hypervel has no findSole() or findOr().
-
         yield 'chunk-by-id' => [
             __DIR__ . '/data/model-property-chunk-by-id.php',
             [
@@ -387,7 +365,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a single row may also bind resources.
+        // A single row may also bind resources.
         yield 'upsert' => [
             __DIR__ . '/data/model-property-upsert.php',
             [
@@ -412,8 +390,8 @@ class IntegrationTest extends PHPStanTestCase
             __DIR__ . '/data/model-property-with-attributes.php',
             [
                 5 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Builder<App\User>::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
-                11 => ['Parameter #1 $attributes of static method App\User::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
-                15 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::withAttributes() expects array<model property of App\Account, mixed>, array<string, string> given.'],
+                10 => ['Parameter #1 $attributes of static method App\User::withAttributes() expects array<model property of App\User, mixed>, array<string, string> given.'],
+                14 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::withAttributes() expects array<model property of App\Account, mixed>, array<string, string> given.'],
             ],
         ];
 
@@ -452,7 +430,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: properties that only some union alternatives have may exist.
+        // A property can exist on only some members of a union.
         yield [
             __DIR__ . '/data/model-property-model.php',
             [
@@ -479,7 +457,6 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: createMany() checks the attributes too.
         yield [
             __DIR__ . '/data/model-property-model-factory.php',
             [
@@ -491,8 +468,8 @@ class IntegrationTest extends PHPStanTestCase
         yield 'belongs-to-many' => [
             __DIR__ . '/data/model-property-belongs-to-many.php',
             [
-                5 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createMany() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
-                8 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
+                4 => ['Parameter #1 $records of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::createMany() expects iterable<(int|string), array<model property of App\Role, mixed>>, array<int, array<string, string>> given.'],
+                7 => ['Parameter #1 $attributes of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::forceCreate() expects array<model property of App\Role, mixed>, array<string, string> given.'],
             ],
         ];
 
@@ -569,7 +546,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: each accessor direction follows Eloquent's precedence, falling back to the attribute's column and casts.
+        // Read and write accessors resolve independently before falling back to the column and casts.
         yield [
             __DIR__ . '/data/model-accessors.php',
             [
@@ -580,7 +557,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a stubbed repository keeps its source offset types instead of ArrayAccess's.
+        // Repository stubs preserve the declared offset types.
         yield [
             __DIR__ . '/data/repository-offsets.php',
             [
@@ -591,7 +568,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a key that is not a literal may name a property, including in a non-empty array.
+        // A non-literal key can still name a property.
         yield [
             __DIR__ . '/data/model-property-dynamic-keys.php',
             [
@@ -599,11 +576,9 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: a builder-of parameter of an unknown relation model accepts any builder.
         yield [__DIR__ . '/data/unknown-relation-model.php'];
 
-        // Hypervel: Builder::__callStatic() registers macros and mixins and runs only the builder's global macros,
-        // while a model forwards static calls through an instance.
+        // Static builder calls can reach only global macros. Model calls go through an instance.
         yield [
             __DIR__ . '/data/builder-static-calls.php',
             [
@@ -612,8 +587,7 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: Model::__call() cannot reach a protected builder method, so the builder's __call() runs a
-        // scope of that name, and throws without one.
+        // A protected builder method is inaccessible to Model::__call(), so the builder can resolve a scope.
         yield [
             __DIR__ . '/data/model-protected-builder-methods.php',
             [
@@ -622,10 +596,10 @@ class IntegrationTest extends PHPStanTestCase
             ],
         ];
 
-        // Hypervel: optional() passes its callback only values that are not null.
+        // The callback only receives non-null values.
         yield [__DIR__ . '/data/optional-callbacks.php'];
 
-        // Hypervel: a higher-order proxy runs outside the item's class, so it reaches only public members.
+        // A higher-order proxy can only access public members.
         yield [
             __DIR__ . '/data/proxied-members.php',
             [
@@ -668,9 +642,6 @@ class IntegrationTest extends PHPStanTestCase
 
     /**
      * Assert that the file reports exactly the expected errors.
-     *
-     * Upstream only checks that each reported error is expected, so an expected
-     * error that is no longer reported would pass.
      *
      * @param array<int, array<int, string>> $expectedErrors
      * @param Error[] $errors

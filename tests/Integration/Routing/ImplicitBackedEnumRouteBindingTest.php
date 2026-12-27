@@ -71,8 +71,6 @@ PHP);
             return $category->value;
         })->middleware('web');
 
-        // REMOVED: The route that resolved an enum through Route::bind() - explicit bindings are not supported.
-
         $response = $this->post('/categories/fruits');
         $response->assertSee('fruits');
 

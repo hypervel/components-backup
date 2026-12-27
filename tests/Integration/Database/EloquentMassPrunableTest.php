@@ -41,9 +41,6 @@ class EloquentMassPrunableTest extends DatabaseTestCase
         });
     }
 
-    // REMOVED: testPrunableMethodMustBeImplemented. prunable() is abstract, so a model without it
-    // does not compile.
-
     public function testPrunesRecords(): void
     {
         Event::fake();

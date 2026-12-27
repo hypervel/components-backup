@@ -510,8 +510,6 @@ class RoutingRouteTest extends TestCase
         $this->assertNull($closureRoute->getControllerClass());
     }
 
-    // REMOVED: testResolvingBindingParameters - a route has no binding fields in Hypervel.
-
     #[TestWith(['uri'])]
     #[TestWith(['prefix'])]
     #[TestWith(['domain'])]
@@ -1130,9 +1128,6 @@ class RoutingRouteTest extends TestCase
         $this->assertTrue($route->matches($request));
     }
 
-    // REMOVED: testRoutePrefixParameterParsing - a route has no binding fields in Hypervel, so there is no
-    // field to parse out of a prefix. testAParameterWithABindingFieldIsRejected covers the rejection.
-
     public function testDotDoesNotMatchEverything(): void
     {
         $route = new Route('GET', 'images/{id}.{ext}', function () {
@@ -1150,9 +1145,6 @@ class RoutingRouteTest extends TestCase
         $this->assertSame('12', $route->parameter('id'));
         $this->assertSame('png', $route->parameter('ext'));
     }
-
-    // REMOVED: testRouteBinding, testRouteClassBinding, testRouteClassMethodBinding and testRouteCallableBinding -
-    // Hypervel has no Route::bind().
 
     #[TestWith([false])]
     #[TestWith([true])]
@@ -1203,10 +1195,6 @@ class RoutingRouteTest extends TestCase
             Placeholder3::class,
         ], $router->gatherRouteMiddleware($route));
     }
-
-    // REMOVED: testModelBinding, testModelBindingWithNullReturn, testModelBindingWithCustomNullReturn,
-    // testModelBindingWithBindingClosure, testModelBindingWithCompoundParameterNameAndRouteBinding and
-    // testModelBindingThroughIOC - Hypervel has no Route::model().
 
     public function testResourceRouteValueWithCompoundParameterName(): void
     {
@@ -1944,18 +1932,6 @@ class RoutingRouteTest extends TestCase
         $this->assertEquals(Response::class, $_SERVER['route.test.controller.middleware.class']);
     }
 
-    // REMOVED: testImplicitBindings, testImplicitBindingsWithClosure,
-    // testCustomImplicitBindingCallbackRunsForRouteWithoutParameters, testImplicitBindingsWithInvokableCallback,
-    // testImplicitBindingsWhereScopedBindingsArePrevented, testParentChildImplicitBindings,
-    // testParentChildImplicitBindingsWhereOnlySomeParametersAreScoped,
-    // testApiResourceScopingWhenChildDoesNotBelongToParent, testParentChildImplicitBindingsProperlyCamelCased,
-    // testImplicitBindingsWithOptionalParameterWithExistingKeyInUri,
-    // testImplicitBindingsWithMissingModelHandledByMissing, its group level form,
-    // testImplicitBindingsWithOptionalParameterWithNoKeyInUri,
-    // testImplicitBindingsWithOptionalParameterWithNonExistingKeyInUri and testImplicitBindingThroughIOC -
-    // Hypervel has no route model binding. A controller takes the route value and queries for its model, and
-    // a model-typed action parameter is rejected (see ImplicitModelRouteBindingTest). Only backed enums are bound.
-
     public function testOptionalBackedEnumsReturnNullWhenMissing(): void
     {
         $router = $this->getRouter();
@@ -2268,9 +2244,6 @@ class RoutingRouteTest extends TestCase
         $this->assertSame($request, $prepared[0]->request);
         $this->assertSame($response, $prepared[0]->response);
     }
-
-    // REMOVED: testSerializedMissingCallbacksAllowOnlySerializableClosureClasses - a route has no missing()
-    // callback in Hypervel.
 
     public function testSerializedRouteActionsStillRun(): void
     {

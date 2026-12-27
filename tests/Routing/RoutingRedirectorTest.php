@@ -250,8 +250,6 @@ class RoutingRedirectorTest extends TestCase
         $this->assertSame('http://foo.com/bar', $response->getTargetUrl());
     }
 
-    // REMOVED: testRouteAcceptsUrlRoutableParameters - Hypervel has no UrlRoutable; a URL takes the value.
-
     public function testSignedRoute(): void
     {
         $this->url->expects('signedRoute')->with('home', [], null)->returns('http://foo.com/bar?signature=secret');

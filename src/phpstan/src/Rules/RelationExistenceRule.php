@@ -96,13 +96,11 @@ class RelationExistenceRule implements Rule
             return [];
         }
 
-        // Unlike Laravel, the loading methods take one name or one array, so the relations are one argument.
         $relations = array_find(
             $args,
             static fn (Arg $arg): bool => $arg->name !== null && in_array($arg->name->toString(), ['relation', 'relations'], true),
         ) ?? $args[0];
 
-        // Unlike upstream, a class-string receiver, as in $modelClass::with(), is checked as its model.
         $type = $this->modelRuleHelper->callerType($node, $scope);
         $collection = (new ObjectType(Collection::class))->isSuperTypeOf($type)->yes();
 
@@ -112,7 +110,7 @@ class RelationExistenceRule implements Rule
             return [];
         }
 
-        // Unlike upstream, withWhereHas() selects columns too: Hypervel's parses them with a callback as well.
+        // withWhereHas() can select columns even when a callback is provided.
         return $this->relationExistenceHelper->check($scope->getType($relations->value), $type, $node, $scope, $aggregate, ! $verbatim, ! $morph);
     }
 }

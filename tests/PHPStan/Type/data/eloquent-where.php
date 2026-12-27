@@ -32,7 +32,6 @@ function callbacks(User $user, string|null $operator, mixed $unknown): void
         assertType('Hypervel\Database\Query\Builder', $query);
     }, '=', null);
 
-    // REMOVED: the firstWhere() cases - Hypervel has no firstWhere() on a query or relationship.
     User::query()->whereNot(function ($query) {
         assertType('Hypervel\Database\Eloquent\Builder<App\User>', $query);
     });
@@ -124,7 +123,7 @@ function callbacks(User $user, string|null $operator, mixed $unknown): void
 
 function dynamicWheres(User $user): void
 {
-    // Hypervel: dynamic where methods are not supported, whether or not they name a real column.
+    // Dynamic methods fail even when the column exists.
     assertType('*ERROR*', User::query()->whereNameAndEmail('Taylor', 'taylor@example.com'));
     assertType('*ERROR*', $user->accounts()->whereName('Taylor'));
 }
