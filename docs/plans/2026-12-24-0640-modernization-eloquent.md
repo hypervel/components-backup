@@ -417,9 +417,16 @@ A slice is a substantial piece of work. Group smaller changes together unless th
 
 Follow the monorepo’s `_tmp/agents/pr-publishing-next.md`. Keep the plans off the PR branches. After each merge, merge `next` back into `declared-columns` to retain review fixes. Use the remaining diff to check what is still unpublished. Before the first push, tell the reviewer which files differ from the reference and why. Get signoff on new code and adaptations.
 
-After schema inspection, dedicate one PR to minimum versions for MySQL, MariaDB, PostgreSQL and SQLite. Compare [Prisma ORM’s current minimums](https://www.prisma.io/docs/orm/supported-versions) with each database’s support lifecycle, the features Hypervel needs and what older versions force us to emulate. MySQL 5.7, for example, requires rebuilding a column to rename it, which can silently change emoji and floating-point defaults. Agree on all four minimums with the owner before implementation. Then remove obsolete compatibility paths across all four drivers and their callers, update documentation and CI, and test the minimums while retaining socket coverage.
+Set the database minimums in one PR. Explain each choice and its costs in the PR body. Cover Aurora MySQL 3 and PlanetScale endpoints advertising MySQL 8.0, maintained MariaDB 10.11 and 11.4 and PostgreSQL 15 and 16, and PHP linked to stock SQLite on Ubuntu 22.04 or RHEL 9.
 
-Include two connection fixes in the database PR. Switch Workflow and Webhooks to the shared APIs when it merges.
+- MySQL 8.4 LTS gives us native column renames without reconstructing lossy defaults, window functions and modern union support on a maintained release.
+- MariaDB 11.8.2 is the first stable release with both vector search and limits on joined deletes.
+- PostgreSQL 17 lets tenancy check role membership and the `MAINTAIN` privilege without a version query or conditional SQL.
+- SQLite 3.40.1 with JSON supports `RETURNING`, native column drops and right joins on stock Debian 12.
+
+Define each minimum once on its connector. Check the version PDO reports at physical connection time without extra SQL. Doctor and `RequiresDatabase` use the same check through the connection. Remove the `version` override. MySQL proxies including Vitess and PlanetScale must advertise a supported MySQL version and support `SKIP LOCKED`. Keep Vitess workload selection. Remove obsolete compatibility paths in all four drivers and their callers, retaining checks for features newer than the minimum. Update documentation and CI, test the minimums and keep socket coverage. Drop the pre-5.7.11 dump client branch. Document matching client tools without another version check.
+
+Include two connection fixes in the database PR. Switch Workflow and Webhooks to the shared APIs when it merges. Update the monorepo’s `dev/compose.yml` to MariaDB 11.8 and flag the existing volume for an explicit upgrade. Leave its data untouched.
 
 - Make `ConnectionFactory::endpoints()` public API. Remove `@internal`, accept raw settings and the connection name, and return both roles even for unsplit connections. Callers must see every candidate after URL overrides without repeating parsing and fallback rules. Preserve custom driver behavior and reject incomplete PDO splits. Doctor’s reachability check and PHPStan’s connection resolver use `hasReadConfig()` on parsed settings to avoid probing or analyzing unsplit connections twice.
 - Share SQLite database identity in `SQLiteDatabase` so Tenancy can check co-location and Webhooks can avoid locking its own database. Match disk URIs to ordinary paths as the connector opens them. Distinguish private memory by connection and shared memory by decoded name, independent of the order of URI options.
