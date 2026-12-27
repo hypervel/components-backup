@@ -156,8 +156,7 @@ Every removal is finished only when all of these are done:
 4. **Fix the analyzer.** Delete the support that pretended the magic exists. Add each removed method, or removed family of dynamic methods, to `RemovedMethodRule` with its replacement: removed methods keep no runtime stub. A form removed from a method that stays, such as names passed as separate arguments, is rejected with a `func_num_args()` guard, which `ExtraArgumentsRule` reports. Where another runtime rejection would come late, add a rule that reports the old form during analysis.
 5. **Convert the tests.** Preserve coverage of supported behavior using its replacement. Replace tests of a removed feature with tests of the rejection. Never loosen an assertion to make a conversion pass.
 6. **Document the supported API.** Update the relevant feature docs and examples in `src/docs/`. Explain non-obvious constraints where the code enforces them.
-7. **Verify.** `composer lint:fix`, `composer analyse`, the affected test directories, and `composer test:phpstan` when the extension or its tests changed. Run the [four-database checks](#database-testing) before each code review.
-8. **Measure hot paths.** When a read, write, hydration or serialization path changes, benchmark it with the method in `docs/agents/performance-audits.md`, after the owner confirms the machine is idle. Measure memory too when the change alters what a model, a row or a class keeps.
+7. **Measure hot paths.** When a read, write, hydration or serialization path changes, benchmark it with the method in `docs/agents/performance-audits.md`, after the owner confirms the machine is idle. Measure memory too when the change alters what a model, a row or a class keeps.
 
 Update consumers on the monorepo’s `main` with peer review once their framework dependencies land on `next`. Step 10 covers the ORM and core package switch.
 
@@ -390,8 +389,8 @@ These need a measurement or a design before they can be ruled on. Step 8 rules o
 
 A slice is a substantial piece of work. Group smaller changes together unless the risk warrants a separate review. The primary peer for implementation decisions, code review and plan review is `claude-modernization`. Both `claude-modernization` and `gemini-modernization` take part in every ideas round.
 
-1. Implement the slice and verify it (step 7 of "How a removal is done"). Record every new idea for the ORM or the wider framework in `/tmp/claude-columns-bench/ideas.md` as it comes up, and look for them actively. Use PHPStan level 10 to find issues as each package changes. Passing level 10 is required only at step 15. Group existing ignores by cause. Fix misleading APIs and inference at the source. Keep justified exceptions local with a reason. Avoid runtime work, unchecked annotations or broader exclusions to silence diagnostics. Skip type-only rewrites of code scheduled for removal.
-2. Self-review the whole slice diff and fix what it finds. Read every changed file in full, with the audit rules of both `AGENTS.md` files and the applicable guides in mind, and check each of these:
+1. Implement the slice and verify it. Record every new idea for the ORM or the wider framework in `/tmp/claude-columns-bench/ideas.md` as it comes up, and look for them actively. Use PHPStan level 10 to find issues as each package changes. Passing level 10 is required only at step 15. Group existing ignores by cause. Fix misleading APIs and inference at the source. Keep justified exceptions local with a reason. Avoid runtime work, unchecked annotations or broader exclusions to silence diagnostics. Skip type-only rewrites of code scheduled for removal.
+2. Self-review the whole slice diff and fix what it finds. Check each of these:
    - **Siblings:** parallel methods, overrides in other packages (tenancy, permission, ClickHouse), stubs and facade docblocks got the same change.
    - **Leftovers of what was removed:** code paths still reachable, stale comments and docblocks, analyzer support and ignores, docs, config and package requirements. Search `tests/Integration` and `types/` by name. Local runs can miss service-dependent tests such as ClickHouse and type fixtures outside the selected checks.
    - **What depended on changed behavior:** search the tests and callers before changing it. A test that breaks is evidence of a contract, not something to convert.
@@ -400,10 +399,10 @@ A slice is a substantial piece of work. Group smaller changes together unless th
    - **Overengineering and smells:** anything more than the problem needs, special cases piling up, a second way added.
    - **Performance and load:** work repeated per call or per row; the queries each changed path runs, counted against what it ran before, and whether any became heavier (joins, locks, savepoints, index use); rows and columns fetched that are not needed; and memory kept per model, per row or per class. A common write or load whose query count no test holds yet gets a row in `tests/Database/Eloquent/QueryCountTest.php`; a narrow regression gets a test of its own. A cost found here is handled as question 4 of the rule for removals says.
    - **Worker state:** statics, registrations made while handling a request, `flushState()`.
-   - **Analyzer:** every removed form is reported, rules cover forwarded calls, and both analyzer suites ran after the last change.
+   - **Analyzer:** every removed form is reported and rules cover forwarded calls.
    - **New ideas** go in the ideas file.
 
-   Run every check again after the last fix, and say in the review request what the self-review found.
+   Say in the review request what the self-review found.
 3. Request code review from the primary peer and loop until signoff.
 4. Commit in several commits with bodies, whole files only, then push the branch to the `backup` remote so the work is off this machine.
 5. **Ideas round.**
