@@ -425,7 +425,7 @@ A slice is a substantial piece of work. Group smaller changes together unless th
 
 Follow the monorepo’s `_tmp/agents/pr-publishing-next.md`. Keep the plans off the PR branches. After each merge, merge `next` back into `declared-columns` to retain review fixes. Use the remaining diff to check what is still unpublished. Before the first push, tell the reviewer which files differ from the reference and why. Get signoff on new code and adaptations.
 
-Use the connector minimums and shared endpoint rules on `next`. Workflow retains only validated writer lock timeouts in milliseconds, the longest for checkpoint budgets and distinct values for deployment checks. Webhooks compares each selected SQLite endpoint using the framework’s database identity. The development MariaDB volume needs an explicit upgrade before use with 11.8. Leave its data untouched.
+Use the connector minimums and shared endpoint rules on `next`. Workflow retains only validated writer lock timeouts in milliseconds, the longest for checkpoint budgets and distinct values for deployment checks. Webhooks compares each selected SQLite endpoint using the framework’s database identity. Services and volumes defined by the monorepo’s `dev/compose.yml` are disposable. Recreate them as needed when changing versions.
 
 Publish the remaining groups in order, each with its callers, analysis, tests and docs. Combine neighbors if a split requires temporary APIs or repeated rewrites.
 
