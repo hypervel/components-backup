@@ -19,9 +19,6 @@ class Authenticated implements ExecutionScopedAttribute
 
     /**
      * Create a new class instance.
-     *
-     * Property paths use data_get() and may invoke object accessors or lazy-load
-     * Eloquent relationships.
      */
     public function __construct(
         public UnitEnum|string|null $guard = null,
