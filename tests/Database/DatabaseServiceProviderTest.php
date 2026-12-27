@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Database;
 
 use Hypervel\Container\Container;
+use Hypervel\Contracts\Container\BindingResolutionException;
 use Hypervel\Contracts\Database\ConcurrencyErrorDetector as ConcurrencyErrorDetectorContract;
 use Hypervel\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract;
 use Hypervel\Core\Events\BeforeServerFork;
 use Hypervel\Core\Events\BeforeWorkerStart;
 use Hypervel\Core\Events\TaskTerminated;
 use Hypervel\Database\ConcurrencyErrorDetector;
+use Hypervel\Database\Connection;
+use Hypervel\Database\ConnectionInterface;
+use Hypervel\Database\ConnectionResolverInterface;
 use Hypervel\Database\DatabaseServiceProvider;
 use Hypervel\Database\DetectsConcurrencyErrors;
 use Hypervel\Database\DetectsLostConnections;
@@ -60,6 +64,24 @@ class DatabaseServiceProviderTest extends TestCase
         $this->expectExceptionMessageIsOrContains('database.migrations.table');
 
         $this->app->make('migration.repository');
+    }
+
+    public function testConnectionsMustBeResolvedAtThePointOfUse(): void
+    {
+        $this->assertFalse($this->app->bound('db.connection'));
+        $resolver = $this->app->make(ConnectionResolverInterface::class);
+        $connection = $resolver->connection();
+
+        foreach ([DatabaseConnectionConsumer::class, DatabaseConnectionContractConsumer::class] as $consumer) {
+            try {
+                $this->app->make($consumer);
+                $this->fail("The container supplied an implicit connection to [{$consumer}].");
+            } catch (BindingResolutionException $exception) {
+                $this->assertStringContainsString('ConnectionResolverInterface', $exception->getMessage());
+            }
+
+            $this->assertSame($connection, $this->app->make($consumer, ['connection' => $connection])->connection);
+        }
     }
 
     public function testConcurrencyErrorDetectorIsRegistered(): void
@@ -220,6 +242,26 @@ class DatabaseServiceProviderTest extends TestCase
         (new DatabaseServiceProvider($this->app))->boot();
 
         return $events;
+    }
+}
+
+class DatabaseConnectionConsumer
+{
+    /**
+     * Accept an explicit connection.
+     */
+    public function __construct(public Connection $connection)
+    {
+    }
+}
+
+class DatabaseConnectionContractConsumer
+{
+    /**
+     * Accept an explicit connection through its contract.
+     */
+    public function __construct(public ConnectionInterface $connection)
+    {
     }
 }
 

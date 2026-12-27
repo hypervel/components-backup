@@ -206,7 +206,7 @@ To see how read / write connections should be configured, let's look at this exa
     'read' => [
         'host' => [
             '192.168.1.1',
-            '196.168.1.2',
+            '192.168.1.2',
         ],
     ],
     'write' => [
@@ -246,7 +246,7 @@ To see how read / write connections should be configured, let's look at this exa
 
 Note that three keys have been added to the configuration array: `read`, `write` and `sticky`. The `read` and `write` keys have array values containing a single key: `host`. The rest of the database options for the `read` and `write` connections will be merged from the main `mysql` configuration array.
 
-You only need to place items in the `read` and `write` arrays if you wish to override the values from the main `mysql` array. So, in this case, `192.168.1.1` will be used as the host for the "read" connection, while `192.168.1.3` will be used for the "write" connection. The database credentials, prefix, character set, pool configuration, and all other options in the main `mysql` array will be shared across both connections. When multiple values exist in the `host` configuration array, a database host will be randomly chosen when a new connection is established.
+The `read` and `write` arrays inherit the main `mysql` settings unless you override them. In this example, Hypervel tries `192.168.1.1` and `192.168.1.2` in random order when opening a read connection. Writes go to `192.168.1.3`.
 
 The `read` and `write` arrays may also define their own `url`. The URL is parsed after the main connection options are merged and overrides the matching values for that connection.
 
@@ -569,7 +569,7 @@ use App\Database\ApplicationNameConfigurator;
 use Hypervel\Database\PdoConnection;
 
 PdoConnection::configureSessionUsing(
-    $this->app->make(ApplicationNameConfigurator::class)
+    new ApplicationNameConfigurator($this->app->make('config')->string('app.name'))
 );
 ```
 
@@ -982,6 +982,8 @@ Please refer to the MySQL manual for [a list of all statements](https://dev.mysq
 
 <a name="using-multiple-database-connections"></a>
 ### Using Multiple Database Connections
+
+To use a connection in a service, inject `Hypervel\Database\ConnectionResolverInterface` and call `$this->resolver->connection()` when you run the query. The default connection can change during a request. The container does not inject `Connection` or `ConnectionInterface` automatically, since a shared service would keep the first caller's connection.
 
 If your application defines multiple connections in your `config/database.php` configuration file, you may access each connection via the `connection` method provided by the `DB` facade. The connection name passed to the `connection` method should correspond to one of the connections listed in your `config/database.php` configuration file:
 
