@@ -139,9 +139,9 @@ Report whole numbers, fixed decimals, booleans and character literals only on ma
 
 Declare the driver or URL on each named PDO connection. Require both `read` and `write` or neither so a writer override cannot be silently ignored. An empty array inherits the base settings. Resolve all endpoints once in the connection factory before selection. Use the same effective settings for pooling, Doctor, PHPStan and tenant checks.
 
-One named PDO connection uses one SQL dialect, including `::read` and `::write`. A MySQL timeout hint sent to a MariaDB reader is silently ignored. Reject an endpoint that changes the driver through its settings or URL. Name both drivers and direct callers to separate named connections. `DB::extend` applies to the whole connection and controls its own routing.
+One named PDO connection uses one SQL dialect, including `::read` and `::write`. A MySQL timeout hint sent to a MariaDB reader is silently ignored. Reject an endpoint that changes the driver through its settings or URL. Name both drivers and direct callers to separate named connections. Custom drivers own their routing. See [driver registration](#database-drivers).
 
-Versions may differ. Check the driver against the database type advertised in each MySQL or MariaDB handshake, regardless of version overrides. A proxy must advertise the backend’s database type because the connector sees only the greeting. Use the configured dialect without repeated server detection.
+Versions may differ. Check the driver against the database type advertised in each MySQL or MariaDB handshake and enforce the [minimum versions](#publishing-to-next). A proxy must advertise the backend’s database type because the connector sees only the greeting. Use the configured dialect without repeated server detection.
 
 ## How a removal is done
 
@@ -340,9 +340,17 @@ Fix the test infrastructure before continuing the model conversions. Update the 
 ## Relations and model hooks
 
 - With explicit relation arguments, investigate separating `MorphTo` from `BelongsTo`. A polymorphic target has no single table or owner key until its type is known. Share common behavior without letting a filter omit the type.
-- In `whereBelongsTo()` and `whereAttachedTo()`, reject unrelated models whose keys happen to match. Check each model while extracting keys, without another pass or query. Start from the relation's table before any self-join alias and its query's resolved connection. A hydrated model can name the default connection while the relation model leaves it implicit. Settle key compatibility and binding against the target column using alternate keys, subclasses, same-table models with different keys, connection roles and mixed collections.
+- Use one target check for `whereBelongsTo()`, `whereAttachedTo()`, `associate()`, relation saves and pivot model inputs. An unrelated model can identify a different row with the same key. Compare the table before self-join aliasing, compatible keys and effective connection, including role. Check each model during key extraction or before mutating or saving it, with no extra query or pass. Bind extracted keys against the target column. Cover alternate keys, mixed collections and same-table models with different keys.
+  - When saving or caching the object, require the relation’s model type, allowing subclasses. Keep polymorphic targets type-aware. Reject a mismatched connection even for a new caller-supplied model. It can already carry foreign keys from its default database. Point to the relation’s `make()` or `create()` to select the connection before filling it.
 - Once the relation types are settled, extend `RelationExistenceRule` and its helper to report definite mistakes such as `whereBelongsTo()` or a direct aggregate on a `MorphTo`. Suggest `whereMorphedTo()` for the filter. Check named arguments and OR forms. Leave ambiguous cases to runtime.
 - When simplifying boot, investigate reading scopes and observers in one parent-first walk through classes and nested traits. Reuse declaration checks if that preserves registration order and deduplication without another cache. Keep subclasses of `ScopedBy`, exact matches for `ObservedBy` and observer registration after `booted()`. Analysis must still work without booting models.
+
+## Database drivers
+
+With [typed config](2026-12-24-0640-modernization-outside-database.md#later-plans), replace `DB::extend()` callbacks with one boot registration keyed by driver. A connection named `clickhouse` can currently select that resolver even when its driver is MySQL. Use a narrow driver contract to create connections. Keep shared behavior on `Connection`. Check named overrides, PDO resolvers, pools, CLI and non-PDO drivers before migrating callers.
+
+- Represent the connection name, selected role, split and effective endpoints together. Reuse `ConnectionName` so a check on `::read` cannot silently inspect the writer. Convert consumers once. Preserve ClickHouse’s read fallback and explicit reader routing.
+- Put fixed statement binding limits on the driver. Remove the per-handle cache and resets in `PdoConnection` after checking custom drivers for actual handle-dependent limits.
 
 ## Nested set types
 
@@ -426,22 +434,26 @@ Set the database minimums in one PR. Explain each choice and its costs in the PR
 
 Define each minimum once on its connector. Check the version PDO reports at physical connection time without extra SQL. Doctor and `RequiresDatabase` use the same check through the connection. Remove the `version` override. MySQL proxies including Vitess and PlanetScale must advertise a supported MySQL version and support `SKIP LOCKED`. Keep Vitess workload selection. Remove obsolete compatibility paths in all four drivers and their callers, retaining checks for features newer than the minimum. Update documentation and CI, test the minimums and keep socket coverage. Drop the pre-5.7.11 dump client branch. Document matching client tools without another version check.
 
-Include two connection fixes in the database PR. Switch Workflow and Webhooks to the shared APIs when it merges. Update the monorepo’s `dev/compose.yml` to MariaDB 11.8 and flag the existing volume for an explicit upgrade. Leave its data untouched.
+Include the following changes in the database PR. Switch Workflow and Webhooks to the shared APIs when it merges. Remove Workflow’s per-writer lock-timeout driver filter once all candidates are known to use the same driver. Update the monorepo’s `dev/compose.yml` to MariaDB 11.8 and flag the existing volume for an explicit upgrade. Leave its data untouched.
 
 - Make `ConnectionFactory::endpoints()` public API. Remove `@internal`, accept raw settings and the connection name, and return both roles even for unsplit connections. Callers must see every candidate after URL overrides without repeating parsing and fallback rules. Preserve custom driver behavior and reject incomplete PDO splits. Doctor’s reachability check and PHPStan’s connection resolver use `hasReadConfig()` on parsed settings to avoid probing or analyzing unsplit connections twice.
+  - Name the connection in driver and split errors when known. For a built-in split, require exactly one of `db --read` or `db --write`. Without a role the base host can be a third server. Validate the full split through the factory, then use the first endpoint and first host for the selected role. Remove the CLI merge. Preserve unsplit defaults and custom clients.
+  - Doctor checks all ordinary SQLite files for the selected role in order. Offer its existing fix for the first missing one so a random choice cannot hide it.
+- Reject `useIndex()`, `forceIndex()` and `ignoreIndex()` on ordered or limited MySQL deletes without joins. MySQL’s hinted form cannot express that combination. Dropping the hint can widen locks. Keep MariaDB’s native support.
 - Share SQLite database identity in `SQLiteDatabase` so Tenancy can check co-location and Webhooks can avoid locking its own database. Match disk URIs to ordinary paths as the connector opens them. Distinguish private memory by connection and shared memory by decoded name, independent of the order of URI options.
 
 Publish the remaining groups in order, each with its callers, analysis, tests and docs. Combine neighbors if a split requires temporary APIs or repeated rewrites.
 
-- Worker and request state, including connection resolution, URL fallback, authentication, sessions, cookies, redirects, process recordings and model tags.
-- Explicit model access, relation loading, fills, visibility and removal of dynamic shortcuts.
-- Query and collection APIs, keys, joins, row identity and polymorphic lookups.
-- Request row lookups, 404 handling, route parameters and Wayfinder.
-- Model and relation writes, events, transaction attempts and pivot filters.
+- Worker and request state, including connection resolution, URL fallback, authentication, sessions, cookies, redirects, process recordings and model tags. Document that `FormRequest::getRedirectUrl()` returns null by default so the exception handler chooses the destination.
+  - Reproduce overlapping sends on a named mailer with pooling disabled. A worker can share one mutable SMTP stream across requests. Require pooling for named stateful transports, including failover and round robin. Direct inspection uses an on-demand `Mail::build()`. Leave log and array transports alone.
+- Explicit model access, relation loading, fills, visibility and removal of dynamic shortcuts. Document `Model::isSoftDeletable()`.
+- Query and collection APIs, keys, joins, row identity and polymorphic lookups. Include the [relation filter checks](#relations-and-model-hooks). In `withJoined()`, deduplicate PostgreSQL binary owners by bytes via `BinaryParameter::fromStream()`, preserving hydration. Verify that two parents sharing an owner produce one retrieved event and one owner in query callbacks.
+- Request row lookups, 404 handling, route parameters and Wayfinder. Document that custom Telescope `EntriesRepository::find()` implementations return null on a miss.
+- Model and relation writes, events, transaction attempts and pivot filters. Apply the [shared target check](#relations-and-model-hooks) before writes.
 - Model boot, methods, scopes, morph maps, factories, collections and builders.
-- Declared columns, enforcement, casts, hydration, generation, schema checks, Scout and Sanctum. The map reads model methods and the write paths apply defaults. Write the feature docs first, including `#[Appended]` and `#[Touches]`.
+- Declared columns, enforcement, casts, hydration, generation, schema checks, Scout and Sanctum. The map reads model methods and the write paths apply defaults. Write the feature docs first, including `#[Appended]`, `#[Touches]` and custom binary formats using `#[Binary]` with an accessor.
 - Passkeys, Saloon, notifications, activity log and AI models.
-- Passport and OpenID Connect, including MCP callers.
+- Passport and OpenID Connect, including MCP callers. Document UUID client keys.
 
 ## Status
 
