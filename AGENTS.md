@@ -1,5 +1,15 @@
 # Hypervel Components Agent Guide
 
+## Background
+
+Hypervel is a greenfield PHP framework built for Swoole. Question any design regardless of churn. Learn from upstream fixes and tests. Never preserve Laravel APIs for parity. Do not build or document backwards compatibility with earlier Hypervel code or stored state.
+
+- **LLM-first.** Give agents one explicit, statically checkable way to do each task. Expose dependencies, effects and lifetimes. Remove hidden magic and shortcuts for human convenience. Treat file, directory and identifier names as context. Fail early with a clear correction.
+- **Swoole-first.** Maximize throughput and bound worker memory. Prepare stable work once. Isolate concurrent requests and jobs through failure and cancellation. Measure hot paths. Protect correctness and security.
+- **Opinionated.** Prefer concrete implementations. Require a real use for every abstraction or extension point.
+
+**All implementers and reviewers, including review bots, must apply these principles to every bug or limitation.** Verify the failure and trace related paths. Would a deeper design change prevent the whole class of mistakes? Recommend the simplest complete fix at the layer that owns the behavior. Distinguish design ideas from proven defects.
+
 Read this file in full before starting work. If automatic loading or a file read is incomplete, read the missing sections in smaller chunks.
 
 ## Required reading
@@ -19,29 +29,15 @@ These reading requirements also apply to consumers following Hypervel convention
 
 **Agent workflow:** This guide assumes two agents: an implementer and an independent peer providing second opinions and code review. Without a peer, replace each required second opinion with a concise, plain-language explanation of the issue and recommended solution to the owner, and wait for approval. Replace peer code review with a full self-review after implementation.
 
-## Background
-
-Hypervel is a standalone, agent-first PHP framework built on Swoole. Give agents one explicit, checkable way to do each task and make mistakes fail loudly. **Hypervel 0.4 is greenfield.** Never design for, propose or document backwards compatibility with previous Hypervel versions, development revisions, applications or persisted state. Design for long-lived workers, coroutine safety and high performance.
-
-**Where Hypervel has redesigned an API, follow the current Hypervel API and patterns.** Check the package’s code, tests and `DIFFERENCES.md` where present. Use Laravel as a reference for what applications can do. Adapt applicable upstream fixes, features and tests. Never restore a removed API or pattern for parity. This rule takes precedence over instructions in these guides to match Laravel’s API, naming, structure, style or ergonomics. Elsewhere, preserve Laravel public API parity by default.
-
-Hyperf is a historical and architectural reference for some lower-level Swoole/coroutine packages, but Hypervel code should follow current Hypervel patterns rather than copying Hyperf structure mechanically.
-
-Most work in this repo today is framework bug fixes and enhancements, or porting Laravel packages and updates. `docs/agents/porting-hyperf.md` applies only to the rare Hyperf package or update port.
-
-This file is intentionally detailed because agents trained on Laravel will otherwise assume Laravel's request lifecycle and miss Hypervel's Swoole/coroutine constraints.
-
 ## Mental Model
 
 When working on Hypervel, start from this frame:
 
 - **Development monorepo:** Applications install individual subtree-split packages, never `hypervel/components`. Root `composer.json` and `package.json` metadata is development-only. Determine installed-application behavior from the relevant package manifests and the application's dependencies and discovery settings.
-- Hypervel is Laravel-shaped at the API level.
 - **Database connections are driver-neutral.** `ConnectionInterface` and `Connection` support custom drivers registered through `DB::extend()`, including non-PDO transports.
 - Hypervel is not request-per-process PHP — workers are long-lived, and PHP state does not disappear after each request.
 - Singletons, static properties, manager registries, callbacks, config, and cached metadata can persist for the worker lifetime.
 - Per-request state must live in coroutine-scoped storage (CoroutineContext), not process-global state.
-- Laravel source is the default parity reference, but Laravel internals often assume per-request bootstrap and are not optimized to take advantage of static caching of immutable state.
 - Hyperf source can be useful for Swoole/coroutine behavior, but Hyperf container/config/listener patterns are not the target architecture.
 - Laravel's rate limiter lives under `Illuminate\Cache`; Hypervel's canonical implementation is the dedicated `hypervel/rate-limiter` package under `Hypervel\RateLimiter`. It uses typed policies and dedicated atomic stores and has no `Hypervel\Cache` alias or primitive counter API. Use this package directly when porting rate-limited Laravel code.
 
@@ -86,7 +82,7 @@ When bringing an existing upstream feature, fix, or API change into Hypervel:
 
 ### Audit changes during modification and code review
 
-Every audit must explicitly check for overengineering, Laravel-style ergonomics and avoidable [performance and scalability costs](#performance).
+Apply the [design principles](#background) and check for overengineering and avoidable [performance and scalability costs](#performance).
 
 Modifying code is an implicit assessment of it. Whenever you edit a method, move code, copy a file, or port from upstream, check what you touch for:
 
@@ -114,7 +110,7 @@ Anything found follows When to Stop and Report — "the task didn't ask me to fi
 
 1. Read the related Hypervel APIs and tests. Check Laravel or the package upstream for an established public API and behavior.
 2. Decide which state is local, coroutine-scoped, or worker-scoped before writing code — see [Coroutine and Worker-Lifetime State](docs/agents/runtime.md#coroutine-and-worker-lifetime-state).
-3. Preserve Laravel public API parity by default. If a departure looks warranted, apply the compatibility rules under [Porting Packages](docs/agents/porting.md#porting-packages).
+3. Choose the clearest checkable API for the task. Apply the [design principles](#background) even when the feature comes from upstream.
 4. Test the public behavior, failure paths, coroutine isolation, and cleanup the feature needs.
 5. Complete the verification workflow below.
 
@@ -134,9 +130,7 @@ After a failure or review correction, fix the cause, repeat only checks affected
 
 ## Development Conventions
 
-The Working rules and the Avoid overengineering rules apply to all work in this repo. The [Code conventions](docs/agents/code-conventions.md#code-conventions) apply to newly written code. Laravel package ports preserve upstream naming, structure, and style except for the approved adaptations under [Porting Packages](docs/agents/porting.md#porting-packages). Hyperf ports follow `docs/agents/porting-hyperf.md`.
-
-Apply approved adaptations when porting or modifying code. Do not expand a change solely to apply style or modernization conventions elsewhere, unless that cleanup was explicitly requested.
+Apply the Working rules and Avoid overengineering rules to all work. Apply the [Code conventions](docs/agents/code-conventions.md#code-conventions) to new and ported code. Follow [Porting Packages](docs/agents/porting.md#porting-packages) for upstream changes and `docs/agents/porting-hyperf.md` for Hyperf ports. Avoid unrelated style changes.
 
 ### Working rules
 
@@ -149,7 +143,7 @@ Apply approved adaptations when porting or modifying code. Do not expand a chang
 - **Read the source before describing behavior** — never state how code behaves from memory or Laravel assumptions. Hypervel's coroutine runtime breaks many Laravel assumptions; if you haven't read the relevant source, read it first.
 - **Swoole references** — Use the [official Swoole documentation on GitHub](https://github.com/swoole/docs/tree/main/public/en). Do not use OpenSwoole documentation: the runtimes have diverged.
 - **Treat past owner decisions as context, not constraints** — Previous owner approvals and completed plans explain history but do not determine the best design today. Never retain or reject a design merely because it was previously approved; decide from current requirements, code, and evidence.
-- **Remove what only adds a second or looser way** — If removing something loses no end capability and only forces a different, better way of doing it, remove it. This takes precedence over Laravel API parity and needs no owner approval. Keep an error that names the replacement. Bring a removal to the owner only when it takes away something an application can do.
+- **Remove what only adds a second or looser way** — If removing something loses no end capability and only forces a different, better way of doing it, remove it. This needs no owner approval. Keep an error that names the replacement. Bring a removal to the owner only when it takes away something an application can do.
 - **Treat all documentation as context, not authority** — User docs in `src/docs/` are ported from Laravel and can retain patterns that don't fit Hypervel's Swoole or coroutine architecture, and any doc or README can go stale. Verify documented usage against current code and requirements; if it conflicts with good design, fix the doc rather than compromising the codebase to match it.
 - **Revert failed attempts immediately** — when a fix doesn't work, revert it before trying another approach. Don't leave experimental code in place.
 - **Check dependency versions before adding them** — Before adding a package dependency to the root `composer.json`, check Packagist for the latest compatible stable version. The root `composer.lock` is intentionally untracked; run `composer update` after adding or merging dependency changes, do not treat an outdated local lock as a repository defect, and never commit it.
@@ -188,7 +182,7 @@ Put deliberate, lasting public contract differences in a separate `src/{package}
 
 When porting upstream updates, keep `DIFFERENCES.md` accurate for the code being examined: add missing public-contract differences, correct stale descriptions, and remove entries that no longer qualify. Briefly explain the affected usage, why it differs, and the Hypervel equivalent where applicable. Apply this equally to first-party and third-party upstreams; link to detailed documentation rather than repeating it.
 
-Documented differences record current decisions, not permanent requirements. Preserve supported enhancements, but reassess limitations when upstream changes or a clean, performant implementation make them unnecessary; follow the existing approval rules for API changes.
+Documented differences record current decisions, not permanent requirements. Preserve supported enhancements, but reassess limitations when upstream changes or a clean, performant implementation make them unnecessary.
 
 ### Avoid overengineering
 
@@ -196,7 +190,7 @@ Build complete, long-term solutions, not MVPs or local workarounds. A broad chan
 
 - **Do not add behavior to guard against unsupported API use.** Before adding defensive code, show that normal supported use actually behaves incorrectly and causes meaningful harm. Behavior that is only possible or surprising when an API is used outside its contract is not a bug.
 - **Weigh machinery against real-world impact.** Rare-but-real failures with serious impact (such as corruption, leaks, or wrong results in supported workflows) must be fixed. Do not build complex machinery or add hot-path cost for rare, low-impact edge cases that do not earn it — prefer a simpler design or a clear fail-fast boundary, and raise the tradeoff with the owner if one remains.
-- Prefer the simplest existing Laravel or Hypervel API, PHP feature, or database constraint. Do not duplicate framework behavior with package-owned machinery.
+- Prefer the simplest existing Hypervel API, PHP feature, or database constraint. Do not duplicate framework behavior with package-owned machinery.
 - Do not add a new mechanism merely because it sounds robust, flexible, or potentially useful — for example, a registry, retry loop, configuration option, or extension point. It must solve a verified problem, meet a clear approved requirement, support a clearly likely need whose shape is understood even before its first use, or remove greater complexity elsewhere. Do not add generic flexibility for hypothetical consumers.
 - Do not add machinery to preserve invariants across deliberate Laravel-style escape hatches such as `withoutEvents()`, raw builders, raw SQL, disabled middleware, or direct transport access unless the public contract explicitly promises that behavior.
 - For a suspected coroutine race, identify the shared state, which supported calls can overlap in the same worker, and what goes wrong when they do. A `parallel()` test can demonstrate the failure. Before adding synchronization, establish how an application reaches that overlap. For other worker-lifetime concerns, identify what persists between operations and what harm that causes.
@@ -205,7 +199,7 @@ Build complete, long-term solutions, not MVPs or local workarounds. A broad chan
 
 ## Performance
 
-For every Hypervel change, including upstream ports, actively look for and apply worthwhile performance improvements in the code you design, modify or review. Ask what a warm worker must do for the next request or job. Eliminate unnecessary work, prepare stable decisions once and supply live values at execution. Preserve Laravel API compatibility by default. Prefer internal optimizations that require no application changes. Actively consider new APIs or compatibility departures when substantial performance or scalability gains justify the cost to applications and packages. Compare the best compatible alternative and obtain owner approval before changing public contracts or adding performance-driven public APIs. Preserve existing optimizations and remove shortcuts that the underlying design makes redundant.
+For every Hypervel change, including upstream ports, actively look for and apply worthwhile performance improvements in the code you design, modify or review. Ask what a warm worker must do for the next request or job. Eliminate unnecessary work, prepare stable decisions once and supply live values at execution. Compare changes to the API and implementation on their merits. Preserve existing optimizations and remove shortcuts that the underlying design makes redundant.
 
 - **Count repeated work.** Trace the caller through cleanup. Count work per request, query, row, attribute or listener. Check growth with input size, unbounded work, query plans and indexes, allocations, serialization, round trips and retained memory.
 - **Remove unnecessary steps.** Skip empty pipelines and conversions. Let producers supply the representation readers need. Pass resolved values down instead of repeating lookups. Preserve callbacks, errors and cleanup.
@@ -224,11 +218,11 @@ For every Hypervel change, including upstream ports, actively look for and apply
 | Narrower extension point | Weigh actual use against duplication, invalidation and fallback costs. |
 | New API or result contract | If speed alone motivates it, require a substantial measured gain unavailable internally. |
 
-Follow [When to Stop and Report](#when-to-stop-and-report) and [Porting Packages](docs/agents/porting.md#porting-packages) for second opinions, compatibility and approvals. Never trade correctness, isolation, cancellation or resource ownership for speed.
+Follow [When to Stop and Report](#when-to-stop-and-report) and [Porting Packages](docs/agents/porting.md#porting-packages) for second opinions and approvals. Never trade correctness, isolation, cancellation or resource ownership for speed.
 
 ## When to Stop and Report
 
-For bug fixes, follow step 4 under Framework bug fixes. Ask the owner only for unapproved public API departures or capability removals; changes to existing migration files that applications run; meaningful performance regressions or weakened guarantees; consequential tradeoffs the requirements do not settle; unresolved peer disagreements; or actions requiring owner authorization.
+For bug fixes, follow step 4 under Framework bug fixes. Report public API changes in the final summary. Get owner approval for losses of capability, changes to application migrations, meaningful performance regressions, weaker guarantees and actions that require authorization. Do not ask again for something the owner already approved. Escalate unresolved peer disagreements and consequential tradeoffs the requirements do not settle.
 
 - **Investigate performance regressions** — Before accepting or escalating any performance or scalability regression, both agents must read [`docs/agents/performance-audits.md`](docs/agents/performance-audits.md) if not already read since their last compaction, and apply its principles to find a solution that avoids the regression. Escalate only if the best consensus solution still involves a meaningful regression, with evidence and the alternatives considered.
 - **Investigate anything unusual** — missing dependencies, logic needing special consideration, things that don't make sense for Hypervel, etc. Investigate the cause and impact before acting. Do not dismiss concerns as theoretical without investigation. If no supported, realistic path or meaningful harm is found, do not present it as a defect or add machinery to address it.
@@ -243,7 +237,7 @@ Cover all applicable second-opinion requirements for worker-lifetime state, cach
 
 ### Handling failing tests
 
-- **Investigate tests broken by your changes before updating them.** When an implementation change causes a previously passing behavioral test to fail, treat the test as evidence of a contract or missed edge case. Trace what it protects through the tested code, callers, upstream source/tests, and relevant history. Before changing the test, reach consensus with your peer agent through a second-opinion loop that the behavior change is correct, including its compatibility and edge-case consequences.
+- **Investigate tests broken by your changes before updating them.** When an implementation change causes a previously passing behavioral test to fail, treat the test as evidence of a contract or missed edge case. Trace what it protects through the tested code, callers, upstream source/tests, and relevant history. Before changing the test, reach consensus with your peer agent through a second-opinion loop that the behavior change is correct, including its effects on callers and edge cases.
 - **Easy fixes** (namespace typos, missing return types, a missed namespace update, etc.) — fix and continue.
 - **Non-trivial failures** (behavioral changes, test logic issues, unclear root causes) — trace the failure to its cause before changing the code or test. Investigate all failures thoroughly — don't assume a failure is caused by your change without confirming it.
 - **Do not skip or remove tests except under the rules below.** Never comment out, skip, or avoid porting a test because the required functionality is missing. If Hypervel should support it, follow Framework bug fixes or Framework enhancements. If support is unclear, reach agreement with your peer first. Keep every applicable upstream test, even if it seems redundant, including for redesigned components. When a deliberate architectural or API difference requires adapting a test, preserve its original intent and coverage. Exclude a test only when the behavior it protects is intentionally unsupported or genuinely inapplicable to Hypervel. Remove tests for the approved unsupported features listed under [Porting Laravel Tests](docs/agents/porting.md#approved-unsupported-features) without asking. For any other exclusion or removal, reach consensus through a second-opinion loop on what the test covers and why removal is justified.

@@ -4,34 +4,31 @@
 
 ### Policy
 
-Where Hypervel has redesigned an API, follow [Hypervel's redesign rule](../../AGENTS.md#background) before applying the upstream parity and style defaults below.
+Apply [Hypervel's design principles](../../AGENTS.md#background) and [code conventions](code-conventions.md#code-conventions) to every port. Adapt relevant capabilities, fixes and tests. In straightforward ports, keep upstream member order and comments as the [porting rules](#porting-rules) specify.
 
-When porting Laravel packages, whether first-party or third-party, keep them as close to 1:1 with upstream as possible so future changes are easy to merge. The exceptions are:
+Before adding a missing upstream API, check Hypervel's source, tests and `DIFFERENCES.md` for a deliberate removal. Never restore it for parity.
+
+Check each port for the following adaptations.
+
 - Modernizing PHP types, including native parameter, return, property, and class-constant types, plus other appropriate PHP 8.5+ features, strict types, and strict comparisons
 - Applying the class-import convention, including its exceptions
-- Applying the one-form-per-setting convention. When upstream introduces a competing form, use the convention to decide which form the setting should have. If the existing form is right, reject the new one without separate approval. If the new form is right, propose the switch to the owner, targeting the next breaking release where required.
+- Apply the one-form-per-setting convention to competing forms. Keep the better form and reject the other with an error naming the replacement.
 - Converting direct Mockery test doubles to Double under [Test doubles](testing.md#test-doubles)
 - Applying Hypervel's immutable date conventions to Laravel date construction and modifiers
 - Converting container array access (`$app['events']`) and dynamic service-property access (`$app->events`) in ported code to named container methods, and applying the [Configuration rules](code-conventions.md#configuration) to ported config and its consumers
 - Adding Laravel-style title docblocks to methods (not classes — see [Code conventions](code-conventions.md#code-conventions))
-- Formatting JavaScript, TypeScript, Vue and frontend CSS sources with the repository's Vite+ formatter configuration, preserving upstream logic, naming, structure and comments
+- Formatting JavaScript, TypeScript, Vue and frontend CSS sources with the repository's Vite+ formatter configuration
 - For ported Laravel packages: making them coroutine-safe, adding Swoole performance enhancements (e.g., static property caching), making them pass PHPStan
 - Not porting upstream framework-specific integrations that only make sense in the source framework (for example packages, drivers) unless Hypervel intentionally has an equivalent surface
 - Not porting upstream mechanisms that do not make sense in Hypervel's stateful Swoole architecture (for example Laravel's deferred service provider machinery, where the upstream optimization only matters in a per-request bootstrap model)
-- Not porting deprecated upstream code or backwards-compatibility shims for versions/features Hypervel does not support — Hypervel is a new framework without Laravel's backwards-compatibility burden, so deprecated APIs and compatibility code that exist only to support older versions should be omitted rather than ported. Omit deprecated upstream compatibility shims without separate approval when Hypervel has never supported them and no needed behavior is lost. Other public API departures follow the approval rule below. Here, "upstream" means the framework or package being ported, not one of its dependencies — a Symfony deprecation does not make a Laravel API deprecated while Laravel still retains it. If a deprecated upstream surface still contains behavior that Hypervel actively needs, keep the behavior but move it onto the correct non-deprecated Hypervel-owned surface instead of porting the deprecated alias/wrapper as-is.
+- Omit deprecated upstream APIs and compatibility shims. Move any needed behavior to the right Hypervel API. A dependency deprecation alone does not make the upstream feature obsolete.
 - Do not retain dead branches or redundant guards for upstream parity. Verify they are unnecessary in supported Hypervel use from native types, real callers and framework guarantees. Check sibling occurrences independently; existing implementations and tests of unsupported states do not justify keeping them.
 - General performance improvements — reach consensus on the expected benefit, correctness, and complexity tradeoffs through a second-opinion loop with your peer agent before implementing.
 - Redesigning internals for Hypervel's persistent runtime where beneficial. Reach peer consensus on structural redesigns. In redesigned components, let ownership, lifetimes, and call flow determine structure and member order.
 
-Preserve Laravel public APIs, including behavior, signatures and named arguments. Propose a departure only for a demonstrated mismatch with persistent workers, a correctness issue, a meaningful performance or scalability benefit, or disproportionate complexity. Compare the best compatible alternative and weigh the benefit against the cost to applications and packages. Measure performance claims. Resolve uncertainty through focused tests or prototypes; an assumed architectural conflict or peer agreement is not sufficient evidence.
+Trace real consumers before changing a contract. Preserve needed capabilities, including useful extension points. Internal calls between methods do not promise that overriding one will change the other. Never silently bypass a supported override. Explain its replacement and make an invalid override fail.
 
-Preserve useful extension points. Internal delegation between methods does not establish an extension contract. Do not complicate or slow down code to preserve hypothetical overrides. Actively consider cleaner or faster designs that retire obscure hooks, and propose worthwhile tradeoffs to the owner. Check real consumers, document the alternative, and mark retired hooks `final` with a brief docblock explanation. Never silently skip a supported override.
-
-Before changing a public contract or removing a supported extension point, reach peer consensus and obtain owner approval. Present the recommendation, evidence, tradeoffs and affected callers.
-
-When Laravel or a tracked upstream introduces an equivalent to a Hypervel-specific enhancement or fix, compare their capabilities, APIs, coroutine safety and performance, then reach consensus on how to reconcile them through a second-opinion loop with your peer agent. Prefer the upstream API when it meets Hypervel’s requirements. Evaluate the implementation separately. Before deprecating or removing the Hypervel-specific API, STOP, explain the recommendation to the owner, and wait for approval.
-
-Approved adaptations take precedence over upstream fidelity. Preserve Laravel upstream naming, structure, and style everywhere else.
+When an upstream offers another way to do the same job, compare capabilities, agent usability, coroutine safety and measured cost. Resolve doubts with focused tests or prototypes. Reach peer consensus on public contract changes. Follow [When to Stop and Report](../../AGENTS.md#when-to-stop-and-report) for owner decisions.
 
 Most packages track Laravel first-party or third-party upstreams such as Spatie. Much of the low-level Swoole infrastructure originated in Hyperf. Some packages are Hypervel-specific.
 
@@ -60,7 +57,7 @@ Check the source package to see what classes exist. Create a comprehensive todo 
 
 1. Copy the file using `cp` — never read the source first and write a new version. Copying first then reading the copy avoids reading the file twice, which wastes context.
 2. Read the ENTIRE copied file to understand context. For large files, read them in chunks.
-3. Update namespaces and apply the Porting Policy's approved adaptations (modernized types, method docblocks, etc.). For Laravel ports, do not make unrelated naming, structure, or style changes; preserve upstream naming, structure, and style. For Hyperf ports, follow `docs/agents/porting-hyperf.md`.
+3. Update namespaces and apply the [porting policy](#policy). For Hyperf ports, follow `docs/agents/porting-hyperf.md`.
 
 **For very large files where even reading in chunks is impractical**
 Update the file in chunks from top to bottom — read a chunk, update, read next chunk, update. Do NOT try to search for patterns and update scattered bits.
@@ -90,7 +87,7 @@ Follow [Verification](../../AGENTS.md#verification) and [Handling failing tests]
   Translate non-English comments to English and fix grammar errors.
 - **Record intentionally omitted upstream features where future syncs will look** — When a Laravel feature is intentionally not ported because it does not fit Hypervel's Swoole/coroutine architecture, or because Hypervel has a better native equivalent, record it in three places so a future port cannot miss it: (1) the package's `DIFFERENCES.md` (linked from `README.md`), following the [Package READMEs and DIFFERENCES.md](../../AGENTS.md#package-readmes-and-differencesmd) rules and explaining what to use instead; (2) a concise source comment at the natural insertion point where the skipped method/class would otherwise sit; (3) a concise `REMOVED:` comment at the matching upstream test location when tests are skipped. This three-location requirement applies only to intentionally omitted methods or features, not ordinary ported-and-adapted code. Closed decisions only — real gaps still worth doing go in `docs/todo.md`.
 - **Replace framework names in code** — any occurrence of the word `laravel` or `hyperf` in ported code (string literals, comments, prefixes, identifiers, etc.) must be replaced with `hypervel`, preserving the original casing. For example: `laravel_reserved_` → `hypervel_reserved_`, `LaravelExcelExporter` → `HypervelExcelExporter`, `HYPERF_VERSION` → `HYPERVEL_VERSION`. This does not apply to namespaces (which have their own conversion rules) or to references that describe the upstream source (e.g., docblock `@see` links to Laravel/Hyperf source).
-- **Don't copy Laravel/Hyperf-specific framework details just to stay 1:1** — preserve public APIs and behavior while translating upstream-specific packages, providers, bootstrap mechanisms, and architecture to Hypervel equivalents. If no equivalent exists, reach consensus on the appropriate adaptation through a second-opinion loop with your peer agent before implementing.
+- **Don't copy Laravel/Hyperf-specific framework details just to stay 1:1** — preserve relevant capabilities while translating upstream-specific packages, providers, bootstrap mechanisms, and architecture to Hypervel equivalents. If no equivalent exists, reach consensus on the appropriate adaptation through a second-opinion loop with your peer agent before implementing.
 
 ### Test porting workflow
 
