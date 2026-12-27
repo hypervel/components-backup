@@ -420,6 +420,11 @@ Follow the monorepo’s `_tmp/agents/pr-publishing-next.md`. Keep the plans off 
 
 After schema inspection, dedicate one PR to minimum versions for MySQL, MariaDB, PostgreSQL and SQLite. Compare [Prisma ORM’s current minimums](https://www.prisma.io/docs/orm/supported-versions) with each database’s support lifecycle, the features Hypervel needs and what older versions force us to emulate. MySQL 5.7, for example, requires rebuilding a column to rename it, which can silently change emoji and floating-point defaults. Agree on all four minimums with the owner before implementation. Then remove obsolete compatibility paths across all four drivers and their callers, update documentation and CI, and test the minimums while retaining socket coverage.
 
+Include two connection fixes in the database PR. Switch Workflow and Webhooks to the shared APIs when it merges.
+
+- Make `ConnectionFactory::endpoints()` public API. Remove `@internal`, accept raw settings and the connection name, and return both roles even for unsplit connections. Callers must see every candidate after URL overrides without repeating parsing and fallback rules. Preserve custom driver behavior and reject incomplete PDO splits. Doctor’s reachability check and PHPStan’s connection resolver use `hasReadConfig()` on parsed settings to avoid probing or analyzing unsplit connections twice.
+- Share SQLite database identity in `SQLiteDatabase` so Tenancy can check co-location and Webhooks can avoid locking its own database. Match disk URIs to ordinary paths as the connector opens them. Distinguish private memory by connection and shared memory by decoded name, independent of the order of URI options.
+
 Publish the remaining groups in order, each with its callers, analysis, tests and docs. Combine neighbors if a split requires temporary APIs or repeated rewrites.
 
 - Worker and request state, including connection resolution, URL fallback, authentication, sessions, cookies, redirects, process recordings and model tags.
@@ -435,7 +440,7 @@ Publish the remaining groups in order, each with its callers, analysis, tests an
 ## Status
 
 - Done: declared columns, the Sanctum token models, `model:verify-schema`, analyzer types and the `hypervel.modelDeclaration` rule, and every row of the record of finished removals, which includes the model rows and Passport's `AccessToken`.
-- Schema inspection and driver selection are published. The generator and verifier use the revised defaults. Next, finish the guide cleanup on `next`, switch the main components checkout to `next` and adapt the private packages and apps. Then resume [publishing](#publishing-to-next) with database minimum versions.
+- Schema inspection, driver selection and the guide cleanup are published. The generator and verifier use the revised defaults. The private packages and apps use `next`. Resume [publishing](#publishing-to-next) with database minimum versions.
 - Steps 1 (the sweep) and 2 are done.
 - Step 3 is done. Step 4 has begun: sanctum, saloon, passkeys, notifications, activity-log, ai and passport are converted. `hypervel/oidc` is merged into Passport. The force forms, the two declaration checks, the relation write surface and the identity and hydration fixes are done. Key diagnostics, Sanctum abilities, verification tooling, model tags, worker lifetime checks, variadic injection, the URL generator, guest and validation redirects, session persistence and Process recordings are done.
 - Auth, cookies, transaction attempts and update-or-create values are done. After publishing, fix [database testing](#database-testing) and [package registration](2026-12-24-0640-modernization-outside-database.md#package-registration). Then continue the [query and model fixes](#query-and-model-fixes) with delete arguments and scoped deletes. Settle [ownership, local filters and pivot writes](#before-permission) before converting Permission and Tenancy.
