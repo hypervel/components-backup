@@ -10,8 +10,8 @@ use Override;
 use function array_map;
 use function array_values;
 use function in_array;
+use function is_numeric;
 use function str_contains;
-use function str_starts_with;
 use function strtolower;
 
 class MySqlProcessor extends Processor
@@ -45,15 +45,7 @@ class MySqlProcessor extends Processor
                 'type' => $result->type,
                 'collation' => $result->collation,
                 'nullable' => $result->nullable === 'YES',
-                'default' => $result->default,
-                // MySQL reports a literal as its bare text and marks an expression in the extra column. Before
-                // 8.0.13 there was no mark, and CURRENT_TIMESTAMP on a date column was the only expression.
-                // A bit or binary default is reported in SQL notation, b'1' or 0x6162, which is not its value.
-                'default_literal' => str_contains($result->extra, 'DEFAULT_GENERATED')
-                    || in_array($result->type_name, ['bit', 'binary', 'varbinary'], true)
-                    || (in_array($result->type_name, ['timestamp', 'datetime'], true) && str_starts_with((string) $result->default, 'CURRENT_TIMESTAMP'))
-                    ? null
-                    : $result->default,
+                ...$this->columnDefaults($result->default, $result->type_name, $result->extra),
                 'auto_increment' => $result->extra === 'auto_increment',
                 'comment' => $result->comment ?: null,
                 'generation' => $result->expression ? [
@@ -66,6 +58,36 @@ class MySqlProcessor extends Processor
                 ] : null,
             ];
         }, $results);
+    }
+
+    /**
+     * Get the database default and the text of its value when it is a literal.
+     *
+     * @return array{default: null|string, default_literal: null|string}
+     */
+    protected function columnDefaults(?string $default, string $typeName, string $extra): array
+    {
+        $literal = null;
+
+        // MySQL returns decoded text, but its catalog can replace a character with '?'.
+        if ($default !== null && ! str_contains($extra, 'DEFAULT_GENERATED') && ! str_contains($default, '?')) {
+            $literal = in_array($typeName, self::TEXT_TYPES, true)
+                ? $default
+                : $this->numericDefault($default, $typeName);
+        }
+
+        return ['default' => $default, 'default_literal' => $literal];
+    }
+
+    #[Override]
+    protected function numericDefault(string $default, string $typeName): ?string
+    {
+        // MySQL and MariaDB preserve DOUBLE precision but round FLOAT defaults.
+        if ($typeName === 'double' && is_numeric($default)) {
+            return $default;
+        }
+
+        return parent::numericDefault($default, $typeName);
     }
 
     #[Override]
