@@ -18,7 +18,6 @@ use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithDictionary;
 use Hypervel\Database\Eloquent\Relations\Concerns\InteractsWithPivotTable;
 use Hypervel\Database\Eloquent\Relations\Concerns\SupportsPivotInverseRelations;
 use Hypervel\Database\Query\Builder as QueryBuilder;
-use Hypervel\Database\Query\Grammars\MySqlGrammar;
 use Hypervel\Database\UniqueConstraintViolationException;
 use Hypervel\Pagination\Cursor;
 use Hypervel\Pagination\LengthAwarePaginator;
@@ -1758,15 +1757,7 @@ class BelongsToMany extends Relation
         if ($this->parent->exists) {
             $this->query->limit($value);
         } else {
-            $column = $this->getExistenceCompareKey();
-
-            $grammar = $this->query->getQuery()->getGrammar();
-
-            if ($grammar instanceof MySqlGrammar && $grammar->useLegacyGroupLimit($this->query->getQuery())) {
-                $column = 'pivot_' . $this->unqualifyColumn($column);
-            }
-
-            $this->query->groupLimit($value, $column);
+            $this->query->groupLimit($value, $this->getExistenceCompareKey());
         }
 
         return $this;

@@ -3718,17 +3718,13 @@ class DatabaseQueryBuilderTest extends TestCase
     public function testGroupLimitBindingsStayInSqlOrderWhenEmbedded(string $driver, string $attachment): void
     {
         $inner = $driver === 'sqlite' ? $this->getSQLiteBuilder() : $this->getMySqlBuilder();
-        $legacy = $driver === 'mysql-legacy';
-        if ($driver !== 'sqlite') {
-            $inner->getConnection()->allows('getServerVersion')->returns($legacy ? '5.7.44' : '8.4.0');
-        }
 
         $inner->select('id')->from('posts')->where('enabled', true)
             ->orderByRaw('case when status = ? then 0 else 1 end', ['priority'])
             ->offset(1)->groupLimit(2, 'user_id');
         $rawBindings = $inner->getRawBindings();
         $orders = $inner->orders;
-        $innerBindings = $legacy ? [true, 'priority'] : ['priority', true];
+        $innerBindings = ['priority', true];
         $outer = $inner->newQuery()->select('id')->from('users')->where('id', '>', 2);
         $expectedBindings = [2, ...$innerBindings];
 
@@ -3764,19 +3760,12 @@ class DatabaseQueryBuilderTest extends TestCase
         $this->assertSame($orders, $inner->orders);
         $this->assertSame(1, $inner->offset);
 
-        if ($legacy) {
-            $this->assertStringContainsString('where `enabled` = ? order by `user_id` asc, case when status = ? then 0 else 1 end', $sql);
-        } else {
-            $this->assertStringContainsString('row_number() over (partition by ' . $inner->getGrammar()->wrap('user_id') . ' order by case when status = ? then 0 else 1 end)', $sql);
-        }
+        $this->assertStringContainsString('row_number() over (partition by ' . $inner->getGrammar()->wrap('user_id') . ' order by case when status = ? then 0 else 1 end)', $sql);
     }
 
-    /**
-     * Exercise attachment boundaries with window and legacy group-limit ordering.
-     */
     public static function groupLimitEmbeddingCases(): iterable
     {
-        foreach (['sqlite', 'mysql', 'mysql-legacy'] as $driver) {
+        foreach (['sqlite', 'mysql'] as $driver) {
             foreach (['exists', 'scalar', 'union', 'from', 'merge'] as $attachment) {
                 yield $driver . '-' . $attachment => [$driver, $attachment];
             }
@@ -6088,8 +6077,6 @@ class DatabaseQueryBuilderTest extends TestCase
     public function testSqliteInsertReturningMethod(): void
     {
         $builder = $this->getSQLiteBuilder();
-        $builder->getConnection()->expects('getServerVersion')->times(2)->returns('3.34.1', '3.35.0');
-        $this->assertFalse($builder->getGrammar()->supportsInsertReturning());
         $this->assertTrue($builder->getGrammar()->supportsInsertReturning());
         $builder->getConnection()->expects('recordsHaveBeenModified');
         $builder->getConnection()->expects('selectFromWriteConnection')->with(
@@ -7975,14 +7962,11 @@ SQL, ['"John"'])->returns(1);
     #[DataProvider('skipLockedGrammarProvider')]
     public function testSkipLockedUsesTheServerLockSyntax(
         string $factory,
-        bool $supported,
         string $updateSql,
         string $sharedSql,
         string $noKeyUpdateSql,
     ): void {
         $builder = $this->{$factory}()->from('jobs');
-        $connection = $builder->getConnection();
-        $connection->allows('supportsSkipLocked')->returns($supported);
 
         $builder->lockForUpdate();
         $this->assertSame($builder, $builder->skipLocked());
@@ -7991,7 +7975,6 @@ SQL, ['"John"'])->returns(1);
         $this->assertSame($noKeyUpdateSql, $builder->lockForNoKeyUpdate()->toSql());
 
         $builder = $this->{$factory}()->from('jobs');
-        $builder->getConnection()->allows('supportsSkipLocked')->returns($supported);
 
         $this->assertSame($noKeyUpdateSql, $builder->lockForNoKeyUpdate()->skipLocked()->toSql());
     }
@@ -7999,13 +7982,11 @@ SQL, ['"John"'])->returns(1);
     public static function skipLockedGrammarProvider(): array
     {
         return [
-            'MySQL' => ['getMySqlBuilder', true, 'select * from `jobs` for update skip locked', 'select * from `jobs` for share skip locked', 'select * from `jobs` for update skip locked'],
-            'MariaDB' => ['getMariaDbBuilder', true, 'select * from `jobs` for update skip locked', 'select * from `jobs` lock in share mode skip locked', 'select * from `jobs` for update skip locked'],
-            'older MySQL' => ['getMySqlBuilder', false, 'select * from `jobs` for update', 'select * from `jobs` lock in share mode', 'select * from `jobs` for update'],
-            'PostgreSQL' => ['getPostgresBuilder', true, 'select * from "jobs" for update skip locked', 'select * from "jobs" for share skip locked', 'select * from "jobs" for no key update skip locked'],
-            'older PostgreSQL' => ['getPostgresBuilder', false, 'select * from "jobs" for update', 'select * from "jobs" for share', 'select * from "jobs" for no key update'],
-            'SQLite' => ['getSQLiteBuilder', false, 'select * from "jobs"', 'select * from "jobs"', 'select * from "jobs"'],
-            'base grammar' => ['getBuilder', false, 'select * from "jobs"', 'select * from "jobs"', 'select * from "jobs"'],
+            'MySQL' => ['getMySqlBuilder', 'select * from `jobs` for update skip locked', 'select * from `jobs` for share skip locked', 'select * from `jobs` for update skip locked'],
+            'MariaDB' => ['getMariaDbBuilder', 'select * from `jobs` for update skip locked', 'select * from `jobs` lock in share mode skip locked', 'select * from `jobs` for update skip locked'],
+            'PostgreSQL' => ['getPostgresBuilder', 'select * from "jobs" for update skip locked', 'select * from "jobs" for share skip locked', 'select * from "jobs" for no key update skip locked'],
+            'SQLite' => ['getSQLiteBuilder', 'select * from "jobs"', 'select * from "jobs"', 'select * from "jobs"'],
+            'base grammar' => ['getBuilder', 'select * from "jobs"', 'select * from "jobs"', 'select * from "jobs"'],
         ];
     }
 
@@ -10072,17 +10053,20 @@ SQL, ['"John"'])->returns(1);
             $join->on('u.id', '=', 'orders.user_id')->where('orders.status', 'paid');
         })->where('u.id', 1)->delete());
 
-        $builder = $this->getMySqlBuilder();
-        $builder->getConnection()->expects('delete')->with('delete from `users` where `id` = ? order by `id` asc', [1])->returns(1);
-        $this->assertSame(1, $builder->from('users')->forceIndex('primary')->where('id', 1)->orderBy('id')->delete());
-
-        $builder = $this->getMySqlBuilder();
-        $builder->getConnection()->expects('delete')->with('delete from `users` where `id` = ? limit 1', [1])->returns(1);
-        $this->assertSame(1, $builder->from('users')->forceIndex('primary')->where('id', 1)->limit(1)->delete());
-
         $builder = $this->getMariaDbBuilder();
-        $builder->getConnection()->expects('delete')->with('delete `users` from `users` force index (primary) where `id` = ?', [1])->returns(1);
-        $this->assertSame(1, $builder->from('users')->forceIndex('primary')->where('id', 1)->delete());
+        $builder->getConnection()->expects('delete')->with('delete from `users` as `u` force index (primary) where `u`.`id` = ? order by `u`.`id` asc limit 1', [1])->returns(1);
+        $this->assertSame(1, $builder->from('users as u')->forceIndex('primary')->where('u.id', 1)->orderBy('u.id')->limit(1)->delete());
+    }
+
+    #[TestWith(['forceIndex', 'orderBy', 'id'])]
+    #[TestWith(['useIndex', 'limit', 1])]
+    #[TestWith(['ignoreIndex', 'limit', 1])]
+    public function testMySqlRejectsHintsOnOrderedOrLimitedDeletes(string $hint, string $modifier, int|string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('MySQL cannot combine index hints with ORDER BY or LIMIT');
+
+        $this->getMySqlBuilder()->from('users')->{$hint}('primary')->{$modifier}($value)->delete();
     }
 
     public function testUseIndexSqlite(): void
