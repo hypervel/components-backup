@@ -4,13 +4,6 @@ Step 13 of [the Eloquent plan](2026-12-24-0640-modernization-eloquent.md), in it
 
 Before this PR, repeat the review of the guides’ Laravel defaults from [step 7](2026-12-24-0640-modernization-eloquent.md#order-of-work).
 
-## Fixes on the ORM branch
-
-- Use `GuardHelpers::id()` in `SessionGuard`. A failed user lookup must not return the stale session ID as an authenticated identity. Cover cached misses, logout and successful recall without another query.
-- In both stock user providers, return false for a missing or non-string password in `validateCredentials()`. Invalid login input must not cause a server error. Keep rehashing after successful validation and let invalid direct rehash calls fail loudly.
-- In `CookieJar`, a null domain or SameSite argument to `make()` inherits the default. An empty string explicitly omits the attribute, so a host-only cookie stays host-only. In `setDefaultPathAndDomain()`, default SameSite to `lax` and honor explicit null. Compare cookie names strictly in all `EncryptCookies` lists so distinct numeric names stay distinct.
-- Queue cookies by name, path and domain, treating null and empty domains alike. Send both cookies when only the domain differs. Keep the existing name and optional path selectors. Return the latest matching cookie even after replacement, evaluate defaults only on a miss and remove the whole matching group on `unqueue()`. Check Passport browser sessions and remember cookies.
-
 ## The removals
 
 - **Invokable-only controllers** (owner approved). A controller is one class with `__invoke()` for one route: `Route::get('/posts/{id}', ShowPostController::class)`. Each endpoint's constructor lists only its own dependencies, and Wayfinder, the analyzer rules and route warmup deal with one class per route. Goes: `[Class, 'method']` and `'Controller@method'` actions, `Route::controller()` groups, `Route::resource()`, `apiResource()`, `singleton()` and their siblings (explicit routes replace the naming convention), `callAction()`, and the `only` and `except` method lists on controller middleware. A controller action that is not `__invoke` throws at registration, and an analyzer rule reports it. The framework's multi-action controllers are split (Telescope, Fortify, Passport, Horizon and Reverb hold most of them), and the `make:controller` stubs collapse to one. Names: verb first with the `Controller` suffix, as in `ShowPostController`.
