@@ -49,7 +49,7 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
             $table->text('notes')->nullable();
             $table->integer('seats')->default(0);
             $table->boolean('is_charter')->default(false);
-            $table->double('distance')->default(1.5);
+            $table->double('distance')->default(1.2345678901234567);
             $table->decimal('price', 10, 2)->default('9.5');
             $table->jsonb('crew')->nullable();
             $table->date('inspected_on')->nullable();
@@ -93,6 +93,10 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
         $price = $this->driver === 'sqlite'
             ? "    // numeric: mark it #[Decimal(n)] with its number of decimal places, and type it string.\n    #[DatabaseDefault]\n    public \$price;"
             : "    #[Decimal(2)]\n    public string \$price = '9.50';";
+        $distance = match ($this->driver) {
+            'mysql', 'mariadb' => '    public float $distance = 1.2345678901234567;',
+            default => "    #[DatabaseDefault]\n    public float \$distance;",
+        };
         $json = $this->driver === 'sqlite' ? 'string' : 'array';
         $binary = match ($this->driver) {
             'pgsql' => 'bytea',
@@ -146,7 +150,7 @@ class ColumnsMakeCommandTest extends DatabaseTestCase
 
             public bool \$is_charter = false;
 
-            public float \$distance = 1.5;
+        {$distance}
 
         {$price}
 

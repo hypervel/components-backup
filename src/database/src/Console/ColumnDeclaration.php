@@ -17,6 +17,7 @@ use Hypervel\Database\Eloquent\Columns\Decimal;
 use Hypervel\Database\Eloquent\Columns\DeletedAt;
 use Hypervel\Database\Eloquent\Columns\PrimaryKey;
 use Hypervel\Database\Eloquent\Columns\UpdatedAt;
+use Hypervel\Support\Number;
 
 use function array_column;
 use function array_map;
@@ -25,6 +26,7 @@ use function is_finite;
 use function is_numeric;
 use function preg_match;
 use function sprintf;
+use function strpbrk;
 use function var_export;
 
 /**
@@ -87,7 +89,7 @@ class ColumnDeclaration
     /**
      * Get the declaration of a table column.
      *
-     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
+     * @param array{name: string, type_name: string, type: string, nullable: bool, default: null|string, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
      */
     public static function for(array $column, bool $isKey): self
     {
@@ -165,9 +167,7 @@ class ColumnDeclaration
         if ($generated) {
             $markers[] = [DatabaseGenerated::class, ''];
         } elseif (! $isKey && ($column['auto_increment'] || $column['default'] !== null)) {
-            // A constant is written as the property's default, which the model sends with the insert.
-            // #[DatabaseDefault] makes the model read the column back, so it is kept for a value only
-            // the database can work out.
+            // Only a default the model can send unchanged avoids a read after the insert.
             if ($column['default_literal'] !== null && ($marker === null || $marker === Decimal::class)) {
                 $default = self::phpDefault($marker === null ? $type : 'decimal', $column['default_literal'], $scale ?? 0);
             }
@@ -217,7 +217,14 @@ class ColumnDeclaration
                     default => null,
                 };
             case 'float':
-                return is_numeric($literal) && is_finite((float) $literal) ? var_export((float) $literal, true) : null;
+                if (! is_numeric($literal) || ! is_finite($value = (float) $literal)) {
+                    return null;
+                }
+
+                // var_export() rounds floats according to serialize_precision.
+                $number = Number::toString($value);
+
+                return strpbrk($number, '.e') === false ? $number . '.0' : $number;
             case 'decimal':
                 // A #[Decimal] default is written with the column's scale, as it is stored.
                 try {

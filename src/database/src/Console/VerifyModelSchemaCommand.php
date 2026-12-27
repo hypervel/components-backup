@@ -282,7 +282,7 @@ class VerifyModelSchemaCommand extends Command
     /**
      * Say how a columns class declares a table column it leaves out.
      *
-     * @param array{name: string, type_name: string, type: string, nullable: bool, default: mixed, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
+     * @param array{name: string, type_name: string, type: string, nullable: bool, default: null|string, default_literal: null|string, auto_increment: bool, generation: null|array{type: null|string, expression: null|string}} $column
      */
     protected function howToDeclare(array $column, bool $isKey): string
     {
