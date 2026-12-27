@@ -2451,7 +2451,7 @@ Model::withoutEvents(fn () => $user->posts()->createMany([
 ]));
 ```
 
-You may also use the `firstOrNew`, `firstOrCreate`, and `updateOrCreate` methods to [create and update models on relationships](/docs/{{version}}/eloquent#upserts).
+On a one-to-one or one-to-many relationship, you may also use [`firstOrNew` and `firstOrCreate`](/docs/{{version}}/eloquent#retrieving-or-creating-models). To update a matching model or create a new one, pass the new values as an array to [`updateOrCreate`](/docs/{{version}}/eloquent#updates). Many-to-many relationships support `firstOrCreate` and `updateOrCreate` and attach the model to its parent.
 
 For related models that use [soft deletes](/docs/{{version}}/eloquent#soft-deleting), `restoreOrCreate` finds a matching record, including deleted records, and restores it, or creates one if none exists. On many-to-many relationships, it also attaches the record to the parent:
 

@@ -995,8 +995,6 @@ $flight = Flight::updateOrCreate(
 );
 ```
 
-The second argument may also be a closure returning the attributes to create or update.
-
 When using methods such as `firstOrCreate` or `updateOrCreate`, you may not know whether a new model has been created or an existing one has been updated. The `wasRecentlyCreated` property indicates if the model was created during its current lifecycle:
 
 ```php
