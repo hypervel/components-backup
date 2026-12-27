@@ -8,12 +8,12 @@ use Closure;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Connection;
 use Hypervel\Database\DeadlockException;
+use InvalidArgumentException;
 use LogicException;
 use RuntimeException;
 use Throwable;
 
 use function max;
-use function min;
 
 /**
  * @mixin Connection
@@ -27,9 +27,13 @@ trait ManagesTransactions
      */
     public function transaction(Closure $callback, int $attempts = 1): mixed
     {
+        if ($attempts < 1) {
+            throw new InvalidArgumentException('Transaction attempts must be positive.');
+        }
+
         // Only the outermost transaction can replay all enclosing work, even if failed cleanup resets its level.
-        if ($this->transactionLevel() > 0) {
-            $attempts = min(1, $attempts);
+        if ($attempts > 1 && $this->transactionLevel() > 0) {
+            $attempts = 1;
         }
 
         for ($currentAttempt = 1; $currentAttempt <= $attempts; ++$currentAttempt) {

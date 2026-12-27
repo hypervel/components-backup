@@ -403,6 +403,19 @@ class DatabaseConnectionTest extends TestCase
         $this->assertSame('analytics::write', $writeConnection->getNameWithReadWriteType());
     }
 
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function testTransactionRejectsNonPositiveAttemptsBeforeStarting(int $attempts): void
+    {
+        $connection = new NeutralTransactionConnectionForTest;
+        $connection->beforeStartingTransaction(fn () => $this->fail('A transaction was started.'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Transaction attempts must be positive.');
+
+        $connection->transaction(static fn () => null, $attempts);
+    }
+
     public function testNeutralNestedConcurrencyFailureRollsBackOnlyTheSavepoint(): void
     {
         $connection = new NeutralTransactionConnectionForTest(
