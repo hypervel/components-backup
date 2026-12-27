@@ -333,10 +333,10 @@ class Builder
      * Create or update a record matching the attributes, and fill it with values.
      *
      * @param  array<model-property-key<TModel>, mixed>  $attributes
-     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @param  array<model-property-key<TModel>, mixed>  $values
      * @return TModel
      */
-    public function updateOrCreate(array $attributes, Closure|array $values = []): Model;
+    public function updateOrCreate(array $attributes, array $values = []): Model;
 
     /**
      * Save a new model and return the instance. Allow mass-assignment.
@@ -388,10 +388,10 @@ class Builder
      * Create or update a record matching the attributes, and fill it with values. Allow mass-assignment.
      *
      * @param  array<model-property-key<TModel>, mixed>  $attributes
-     * @param  array<model-property-key<TModel>, mixed>|(Closure(): array<model-property-key<TModel>, mixed>)  $values
+     * @param  array<model-property-key<TModel>, mixed>  $values
      * @return TModel
      */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model;
+    public function forceUpdateOrCreate(array $attributes, array $values = []): Model;
 
     /**
      * Update records in the database.

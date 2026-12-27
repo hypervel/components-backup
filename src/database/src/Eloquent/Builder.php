@@ -956,33 +956,39 @@ class Builder implements BuilderContract
     /**
      * Create or update a record matching the attributes, and fill it with values.
      *
+     * Both paths need the values. A closure could run twice after a concurrent insert.
+     *
      * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $values
      * @return TModel
      */
-    public function updateOrCreate(array $attributes, Closure|array $values = []): Model
+    public function updateOrCreate(array $attributes, array $values = []): Model
     {
-        return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->fill(value($values))->save();
-            }
-        });
+        $instance = $this->firstOrCreate($attributes, $values);
+
+        if (! $instance->wasRecentlyCreated) {
+            $instance->fill($values)->save();
+        }
+
+        return $instance;
     }
 
     /**
      * Create or update a record matching the attributes, and fill it with values. Allow mass-assignment.
      *
      * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $values
      * @return TModel
      */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model
+    public function forceUpdateOrCreate(array $attributes, array $values = []): Model
     {
-        return tap($this->forceFirstOrCreate($attributes, $values), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->forceFill(value($values))->save();
-            }
-        });
+        $instance = $this->forceFirstOrCreate($attributes, $values);
+
+        if (! $instance->wasRecentlyCreated) {
+            $instance->forceFill($values)->save();
+        }
+
+        return $instance;
     }
 
     // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment(), or upsert() for one query.

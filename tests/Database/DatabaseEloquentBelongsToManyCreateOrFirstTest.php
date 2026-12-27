@@ -431,40 +431,7 @@ class DatabaseEloquentBelongsToManyCreateOrFirstTest extends TestCase
         $this->assertSame([[999, 1], [123, 1]], $this->pivots());
     }
 
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(): void
-    {
-        $callCount = 0;
-
-        $result = $this->related()->updateOrCreate(['attr' => 'foo'], function () use (&$callCount) {
-            ++$callCount;
-
-            return ['val' => 'baz'];
-        });
-
-        $this->assertTrue($result->wasRecentlyCreated);
-        $this->assertSame(1, $callCount);
-        $this->assertSame('baz', $result->val);
-        $this->assertSame('baz', DB::table('related_table')->value('val'));
-    }
-
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates(): void
-    {
-        $this->seedRelated(['attr' => 'foo', 'val' => 'bar']);
-        $this->seedPivot(123, 1);
-
-        $callCount = 0;
-
-        $result = $this->related()->updateOrCreate(['attr' => 'foo'], function () use (&$callCount) {
-            ++$callCount;
-
-            return ['val' => 'baz'];
-        });
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertSame(1, $callCount);
-        $this->assertSame('baz', $result->val);
-        $this->assertSame('baz', DB::table('related_table')->value('val'));
-    }
+    // REMOVED: the updateOrCreate() closure cases. Both outcomes take an array.
 
     #[TestWith([false])]
     #[TestWith([true])]

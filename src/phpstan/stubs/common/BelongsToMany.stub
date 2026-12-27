@@ -96,11 +96,11 @@ class BelongsToMany extends Relation
      * Create or update a related record matching the attributes, and fill it with values.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $values
      * @param  array<mixed>  $joining
      * @return TRelatedModel
      */
-    public function updateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+    public function updateOrCreate(array $attributes, array $values = [], array $joining = [], bool $touch = true): Model;
 
     /**
      * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
@@ -150,11 +150,11 @@ class BelongsToMany extends Relation
      * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $values
      * @param  array<mixed>  $joining
      * @return TRelatedModel
      */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model;
+    public function forceUpdateOrCreate(array $attributes, array $values = [], array $joining = [], bool $touch = true): Model;
 
     /**
      * Find a related model by its primary key.

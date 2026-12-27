@@ -92,10 +92,10 @@ abstract class HasOneOrMany extends Relation
      * Create or update a related record matching the attributes, and fill it with values.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $values
      * @return TRelatedModel
      */
-    public function updateOrCreate(array $attributes, Closure|array $values = []): Model;
+    public function updateOrCreate(array $attributes, array $values = []): Model;
 
     /**
      * Get the first record matching the attributes. If the record is not found, create it. Allow mass-assignment.
@@ -141,10 +141,10 @@ abstract class HasOneOrMany extends Relation
      * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
      *
      * @param  array<model-property-key<TRelatedModel>, mixed>  $attributes
-     * @param  array<model-property-key<TRelatedModel>, mixed>|(Closure(): array<model-property-key<TRelatedModel>, mixed>)  $values
+     * @param  array<model-property-key<TRelatedModel>, mixed>  $values
      * @return TRelatedModel
      */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = []): Model;
+    public function forceUpdateOrCreate(array $attributes, array $values = []): Model;
 
     /**
      * Insert new records or update the existing ones.

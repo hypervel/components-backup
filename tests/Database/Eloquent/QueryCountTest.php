@@ -130,6 +130,7 @@ class QueryCountTest extends TestCase
         yield 'find or create, found' => [static fn () => User::query()->firstOrCreate(['email' => 'ann@example.com'], ['name' => 'Ann']), 1];
         yield 'find or create, created' => [static fn () => User::query()->firstOrCreate(['email' => 'bob@example.com'], ['name' => 'Bob']), 2];
         yield 'update or create, updated' => [static fn () => User::query()->updateOrCreate(['email' => 'ann@example.com'], ['name' => 'Anna']), 2];
+        yield 'update or create, created' => [static fn () => User::query()->updateOrCreate(['email' => 'bob@example.com'], ['name' => 'Bob']), 2];
         yield 'create or find, created' => [static fn () => User::query()->createOrFirst(['email' => 'bob@example.com'], ['name' => 'Bob']), 1];
         yield 'restore or create, restored' => [static fn () => Post::query()->restoreOrCreate(['title' => 'Trashed']), 2];
         yield 'find or create through a relation, found' => [static fn (User $user) => $user->posts()->firstOrCreate(['title' => 'First']), 1];

@@ -29,6 +29,7 @@ use Hypervel\Support\StrCache;
 use InvalidArgumentException;
 use SortDirection;
 use Stringable;
+use Traversable;
 use UnitEnum;
 
 use function array_filter;
@@ -433,14 +434,15 @@ class BelongsToMany extends Relation
     /**
      * Apply and record a pivot restriction for subsequent pivot writes.
      *
-     * @param array<int, mixed> $arguments
+     * @param array{0: Expression|string, ...<int, mixed>} $arguments
      * @return $this
      */
     protected function addPivotConstraint(string $method, array $arguments): static
     {
         foreach ($arguments as $argument) {
             if ($argument instanceof Closure || $argument instanceof QueryBuilder
-                || $argument instanceof Builder || $argument instanceof Relation) {
+                || $argument instanceof Builder || $argument instanceof Relation
+                || (is_array($argument) && self::containsIterable($argument))) {
                 $arguments[0] = $this->qualifyPivotColumn($arguments[0]);
 
                 return $this->addCompiledPivotConstraint($this->newPivotStatement()->{$method}(...$arguments));
@@ -453,6 +455,22 @@ class BelongsToMany extends Relation
         $this->query->{$method}(...$arguments);
 
         return $this;
+    }
+
+    /**
+     * Check for nested lists that could yield different values on a later pivot write.
+     *
+     * @param array<array-key, mixed> $values
+     */
+    private static function containsIterable(array $values): bool
+    {
+        foreach ($values as $value) {
+            if (is_array($value) || $value instanceof Traversable) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -531,6 +549,11 @@ class BelongsToMany extends Relation
      */
     public function wherePivotIn(Expression|string $column, iterable|Builder|Closure|QueryBuilder|Relation $values, string $boolean = 'and', bool $not = false): static
     {
+        // Pivot writes must use the same values even if the iterator is exhausted or the collection changes.
+        if ($values instanceof Traversable) {
+            $values = iterator_to_array($values, false);
+        }
+
         return $this->addPivotConstraint('whereIn', [$column, $values, $boolean, $not]);
     }
 
@@ -916,38 +939,38 @@ class BelongsToMany extends Relation
      * Create or update a related record matching the attributes, and fill it with values.
      *
      * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $values
      * @param array<array-key, mixed> $joining
      * @return TRelatedModel
      */
-    public function updateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    public function updateOrCreate(array $attributes, array $values = [], array $joining = [], bool $touch = true): Model
     {
-        return tap($this->firstOrCreate($attributes, $values, $joining, $touch), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->fill(value($values));
+        $instance = $this->firstOrCreate($attributes, $values, $joining, $touch);
 
-                $instance->save(touch: false);
-            }
-        });
+        if (! $instance->wasRecentlyCreated) {
+            $instance->fill($values)->save(touch: false);
+        }
+
+        return $instance;
     }
 
     /**
      * Create or update a related record matching the attributes, and fill it with values. Allow mass-assignment.
      *
      * @param array<array-key, mixed> $attributes
-     * @param array<array-key, mixed>|(Closure(): array<array-key, mixed>) $values
+     * @param array<array-key, mixed> $values
      * @param array<array-key, mixed> $joining
      * @return TRelatedModel
      */
-    public function forceUpdateOrCreate(array $attributes, Closure|array $values = [], array $joining = [], bool $touch = true): Model
+    public function forceUpdateOrCreate(array $attributes, array $values = [], array $joining = [], bool $touch = true): Model
     {
-        return tap($this->forceFirstOrCreate($attributes, $values, $joining, $touch), function ($instance) use ($values) {
-            if (! $instance->wasRecentlyCreated) {
-                $instance->forceFill(value($values));
+        $instance = $this->forceFirstOrCreate($attributes, $values, $joining, $touch);
 
-                $instance->save(touch: false);
-            }
-        });
+        if (! $instance->wasRecentlyCreated) {
+            $instance->forceFill($values)->save(touch: false);
+        }
+
+        return $instance;
     }
 
     // Unlike Laravel, there is no incrementOrCreate(): write firstOrCreate() and increment().

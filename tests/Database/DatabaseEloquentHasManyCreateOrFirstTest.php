@@ -84,6 +84,17 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $this->assertSame(1, $this->rows());
     }
 
+    /**
+     * Provide array and closure creation values.
+     */
+    public static function createOrFirstValues(): array
+    {
+        return [
+            'array' => [['val' => 'bar']],
+            'closure' => [fn () => ['val' => 'bar']],
+        ];
+    }
+
     public function testCreateOrFirstMethodRetrievesExistingRecord(): void
     {
         $this->seedRecord(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar']);
@@ -242,6 +253,7 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $result = $this->children()->updateOrCreate(['attr' => 'foo'], ['val' => 'bar']);
 
         $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', $this->fresh()->val);
         $this->assertEquals([
             'id' => 1,
             'parent_id' => 123,
@@ -306,34 +318,7 @@ class DatabaseEloquentHasManyCreateOrFirstTest extends TestCase
         $this->assertSame('bar', $this->fresh()->val);
     }
 
-    #[DataProvider('createOrFirstValues')]
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(Closure|array $values): void
-    {
-        $result = $this->children()->updateOrCreate(['attr' => 'foo'], $values);
-
-        $this->assertTrue($result->wasRecentlyCreated);
-        $this->assertSame('bar', $result->val);
-        $this->assertSame('bar', $this->fresh()->val);
-    }
-
-    public static function createOrFirstValues(): array
-    {
-        return [
-            'array' => [['val' => 'bar']],
-            'closure' => [fn () => ['val' => 'bar']],
-        ];
-    }
-
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates(): void
-    {
-        $this->seedRecord(['parent_id' => 123, 'attr' => 'foo', 'val' => 'bar']);
-
-        $result = $this->children()->updateOrCreate(['attr' => 'foo'], fn () => ['val' => 'baz']);
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertSame('baz', $result->val);
-        $this->assertSame('baz', $this->fresh()->val);
-    }
+    // REMOVED: the updateOrCreate() closure cases. Both outcomes take an array.
 
     public function testFirstOrNewDoesNotInvokeClosureWhenRecordExists(): void
     {

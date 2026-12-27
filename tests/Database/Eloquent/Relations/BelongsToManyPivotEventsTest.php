@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Database\Eloquent\Relations;
 
+use Generator;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
@@ -12,6 +13,7 @@ use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Foundation\Testing\RefreshDatabase;
 use Hypervel\Support\ClassInvoker;
 use Hypervel\Support\Facades\DB;
+use Hypervel\Support\LazyCollection;
 use Hypervel\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -186,6 +188,25 @@ class BelongsToManyPivotEventsTest extends TestCase
             'user_id' => $otherUser->id,
             'role_id' => $role->id,
         ]);
+    }
+
+    public function testDetachUsesTheSamePivotValuesAsTheRead(): void
+    {
+        $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
+        $role = PivotEventsTestRole::forceCreate(['name' => 'Admin']);
+        $user->rolesWithoutPivot()->attach($role->id, ['scope_id' => 1]);
+        $user->rolesWithoutPivot()->attach($role->id, ['scope_id' => 2]);
+
+        $scope = 1;
+        $scopes = new LazyCollection(static function () use (&$scope): Generator {
+            yield $scope;
+        });
+        $relation = $user->rolesWithoutPivot()->wherePivotIn('scope_id', [$scopes]);
+        $scope = 2;
+
+        $this->assertSame([1], $relation->pluck('scope_id')->all());
+        $this->assertSame(1, $relation->detachAll());
+        $this->assertSame([2], DB::table('pivot_events_role_user')->pluck('scope_id')->all());
     }
 
     #[DataProvider('pivotRangeConstraintProvider')]
@@ -399,11 +420,11 @@ class BelongsToManyPivotEventsTest extends TestCase
     }
 
     /**
-     * Provide scalar, closure and subquery pivot filters.
+     * Provide pivot filters for relation and model writes.
      */
     public static function pivotScopeProvider(): array
     {
-        return [['scalar'], ['closure'], ['subquery']];
+        return [['scalar'], ['closure'], ['subquery'], ['generator']];
     }
 
     public function testPrimaryKeyPivotKeepsNativeIdentityWhenAConstraintColumnChanges(): void
@@ -554,6 +575,10 @@ class PivotEventsTestUser extends Model
             'scalar' => $relation->withPivotValue(['scope_id' => 1]),
             'closure' => $relation->wherePivot(fn (Builder $query): Builder => $query->where('scope_id', 1)),
             'subquery' => $relation->wherePivotIn('scope_id', fn (QueryBuilder $query): QueryBuilder => $query->selectRaw('?', [1])),
+            'generator' => $relation->wherePivotIn('scope_id', (static function (): Generator {
+                yield 0 => 1;
+                yield 0 => 3;
+            })()),
         };
     }
 

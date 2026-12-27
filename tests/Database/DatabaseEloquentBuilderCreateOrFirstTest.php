@@ -21,6 +21,7 @@ use Hypervel\Events\Dispatcher;
 use Hypervel\Support\CarbonImmutable;
 use Hypervel\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use TypeError;
 
 use function array_column;
 use function array_map;
@@ -180,6 +181,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
         $result = $this->modelQuery()->updateOrCreate(['attr' => 'foo'], ['val' => 'bar']);
 
         $this->assertTrue($result->wasRecentlyCreated);
+        $this->assertSame('bar', $this->fresh()->val);
         $this->assertEquals([
             'id' => 1,
             'attr' => 'foo',
@@ -207,56 +209,13 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
     // testIncrementOrCreateMethodIncrementParametersArePassed, testIncrementOrCreateMethodExtraParametersArePassedWhenCreating
     // and testIncrementOrCreateMethodRetrievesRecordCreatedJustNow - Hypervel has no incrementOrCreate().
 
-    #[DataProvider('createOrFirstValues')]
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndCreates(Closure|array $values): void
+    // REMOVED: Laravel's closure and invocation count cases. A concurrent insert can invoke the closure twice.
+    public function testUpdateOrCreateRejectsLazyValues(): void
     {
-        $result = $this->modelQuery()->updateOrCreate(['attr' => 'foo'], $values);
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('$values');
 
-        $this->assertTrue($result->wasRecentlyCreated);
-        $this->assertSame('foo', $result->attr);
-        $this->assertSame('bar', $result->val);
-        $this->assertSame('bar', $this->fresh()->val);
-    }
-
-    public function testUpdateOrCreateMethodAcceptsClosureValuesAndUpdates(): void
-    {
-        $this->seedRecord(['attr' => 'foo', 'val' => 'bar']);
-
-        $result = $this->modelQuery()->updateOrCreate(['attr' => 'foo'], fn () => ['val' => 'baz']);
-
-        $this->assertFalse($result->wasRecentlyCreated);
-        $this->assertSame('baz', $result->val);
-        $this->assertSame('baz', $this->fresh()->val);
-    }
-
-    public function testUpdateOrCreateInvokesClosureExactlyOnceWhenCreating(): void
-    {
-        $callCount = 0;
-
-        $result = $this->modelQuery()->updateOrCreate(['attr' => 'foo'], function () use (&$callCount) {
-            ++$callCount;
-
-            return ['val' => 'bar'];
-        });
-
-        $this->assertSame(1, $callCount);
-        $this->assertSame('bar', $result->val);
-    }
-
-    public function testUpdateOrCreateInvokesClosureExactlyOnceWhenUpdating(): void
-    {
-        $this->seedRecord(['attr' => 'foo', 'val' => 'bar']);
-
-        $callCount = 0;
-
-        $result = $this->modelQuery()->updateOrCreate(['attr' => 'foo'], function () use (&$callCount) {
-            ++$callCount;
-
-            return ['val' => 'baz'];
-        });
-
-        $this->assertSame(1, $callCount);
-        $this->assertSame('baz', $result->val);
+        $this->modelQuery()->updateOrCreate(['attr' => 'foo'], fn () => ['val' => 'bar']);
     }
 
     #[DataProvider('createOrFirstValues')]
@@ -340,7 +299,7 @@ class DatabaseEloquentBuilderCreateOrFirstTest extends TestCase
 
     public function testForceUpdateOrCreateCreatesNewRecord(): void
     {
-        $result = $this->guardedQuery()->forceUpdateOrCreate(['attr' => 'foo'], fn () => ['val' => 'bar']);
+        $result = $this->guardedQuery()->forceUpdateOrCreate(['attr' => 'foo'], ['val' => 'bar']);
 
         $this->assertTrue($result->wasRecentlyCreated);
         $this->assertSame('bar', $this->fresh()->val);

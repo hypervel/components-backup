@@ -18,6 +18,8 @@ use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+use function in_array;
+
 class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
 {
     use VerifiesDoubles;
@@ -45,7 +47,7 @@ class DatabaseEloquentCreateOrFirstValidationTest extends TestCase
             'belongsToMany' => $parent->belongsToMany($related, 'parent_related', 'parent_id', 'related_id', relation: 'related'),
             'morphToMany' => $parent->morphToMany($related, 'parent_type', 'parent_related', 'parent_id', 'related_id', relation: 'related'),
         };
-        $values = function (): never {
+        $values = in_array($method, ['updateOrCreate', 'forceUpdateOrCreate'], true) ? [] : function (): never {
             $this->fail('The value callback must not run before validation.');
         };
 
