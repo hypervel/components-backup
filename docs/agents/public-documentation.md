@@ -2,9 +2,15 @@
 
 Write for an agent that may read only the opening lines or one search result before writing code. Give it the shortest reliable path to a correct, efficient implementation. Keep the same Markdown readable on the website.
 
+## Write every page from scratch
+
+Design each page around the tasks an agent needs to complete with the current framework. When replacing inherited docs, start with a blank page, even for unchanged APIs. Derive the structure, rules and examples from the implementation, tests and real callers. Check older docs afterwards for missed use cases. Verify those against the code and write them afresh. Never copy old outlines, prose, tables or examples.
+
+Preserve license notices. Credit ported code once on the relevant package page, in fresh wording.
+
 ## Organize by task
 
-- Keep one versioned Markdown source in `src/docs/` for agents and the website. Apply this guide as each area changes. Update affected examples and links in the same PR as the API.
+- Keep one flat, versioned Markdown source in `src/docs/` for agents and the website. Keep examples and links current in the same PR as the API.
 - Give each domain an entry page that explains when to use it, shows the default approach and links directly to distinct tasks. Use a shared filename prefix, such as `database.md` and `database-transactions.md`. Match filenames, page titles and sidebar terms. Titles must make sense outside the sidebar.
 - Split when a task has its own decisions and a reader can finish it without the rest of the page. Keep choices that must be compared together. Let the task determine page length.
 - Give each rule one home. Link to the exact section from other tasks. Keep `documentation.md` in its existing sidebar format. Use versioned links such as `/docs/{{version}}/database`. Check incoming links and the site renderer before changing anchors or removing contents lists.

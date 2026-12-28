@@ -2,6 +2,14 @@
 
 The [ORM plan](2026-12-24-0640-modernization-eloquent.md#order-of-work) sets the timing for package registration and distribution. Follow the timing on individual items. Otherwise work in separate, focused PRs at step 13. That plan holds the shared decisions, which apply here unchanged: "The rule for removals", "What to look for", "How a removal is done" (every item below is finished by those steps) and "Workflow for each slice". The finished removals it refers to are in [the record of finished removals](2026-12-24-0640-modernization-eloquent-done.md).
 
+## Public documentation
+
+Rebuild every public documentation page from scratch using the [public documentation guide](../agents/public-documentation.md). Replace each domain's pages with its implementation PRs. Retire old pages in the same PR as their replacements and rebuild the sidebar around the new tasks. Use the [Orm and Database map](2026-12-24-0640-modernization-orm-documentation.md) for those domains.
+
+When replacing a page, check references from `AGENTS.md` and `docs/agents/`. Write the guidance they rely on afresh, including diagnostic fixes and external service test requirements. Verify links from the website, package READMEs and GitHub templates.
+
+Before completing the framework rewrite, check the full navigation and page list against the shipped framework. Cover cross-cutting topics, onboarding, contribution guidance and areas whose APIs never changed. Freshly author any remaining pages and remove obsolete ones. Leave `src/docs/LICENSE.md` intact and raise any change to its notices with the owner at that point.
+
 ## Package registration
 
 Fix these before the physical package move. Verify both a clean skeleton install and the development root, with discovery enabled, excluded and disabled.
