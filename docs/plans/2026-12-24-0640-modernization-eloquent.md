@@ -158,7 +158,7 @@ Every removal is finished only when all of these are done:
 6. **Document the supported API.** Update the relevant feature docs and examples in `src/docs/`. Explain non-obvious constraints where the code enforces them.
 7. **Measure hot paths.** When a read, write, hydration or serialization path changes, benchmark it with the method in `docs/agents/performance-audits.md`, after the owner confirms the machine is idle. Measure memory too when the change alters what a model, a row or a class keeps.
 
-Update consumers on the monorepo’s `main` with peer review once their framework dependencies land on `next`. Step 10 covers the ORM and core package switch.
+Update consumers on the monorepo’s `main` once their framework dependencies land on `next`. Step 10 covers the ORM and core package switch.
 
 ## The patterns
 
@@ -429,8 +429,6 @@ Use the connector minimums and shared endpoint rules on `next`. Workflow retains
 
 Publish the remaining groups in order, subject to the [ORM decision](#status). Include each group’s callers, analysis, tests and docs. Combine neighbors if a split requires temporary APIs or repeated rewrites.
 
-- Worker and request state, including connection resolution, URL fallback, authentication, sessions, cookies, redirects, process recordings and model tags. Document that `FormRequest::getRedirectUrl()` returns null by default so the exception handler chooses the destination.
-  - Require pooling for named stateful mail transports, including failover and round robin. Overlapping sends can otherwise share one SMTP stream. Keep log and array direct. Use `Mail::build()` for direct inspection. Require explicit transport settings for built-in mailers. A URL query can silently redirect delivery to another transport. Reject the `url` key unless a registered custom transport owns it. Match built-in mail, filesystem, broadcast, session, rate limiter, AI and concurrency drivers by exact name. Creation must agree with pooling, delivery, purge, scheduled cleanup and provider options. Each `MultipleInstanceManager` subclass selects its own built-ins explicitly. Register custom drivers via `extend()` and allow additions to the poolable list only.
 - Explicit model access, relation loading, fills, visibility and removal of dynamic shortcuts. Document `Model::isSoftDeletable()`.
 - Query and collection APIs, keys, joins, row identity and polymorphic lookups. Include the [relation filter checks](#relations-and-model-hooks). In `withJoined()`, deduplicate PostgreSQL binary owners by bytes via `BinaryParameter::fromStream()`, preserving hydration. Verify that two parents sharing an owner produce one retrieved event and one owner in query callbacks.
 - Request row lookups, 404 handling, route parameters and Wayfinder. Document that custom Telescope `EntriesRepository::find()` implementations return null on a miss.
@@ -443,8 +441,9 @@ Publish the remaining groups in order, subject to the [ORM decision](#status). I
 ## Status
 
 - Done: declared columns, the Sanctum token models, `model:verify-schema`, analyzer types and the `hypervel.modelDeclaration` rule, and every row of the record of finished removals, which includes the model rows and Passport's `AccessToken`.
-- Schema inspection, driver selection, database minimums and the guide cleanup are published. The generator and verifier use the revised defaults. The private packages and apps use `next`. Resume [publishing](#publishing-to-next) with worker and request state.
-- After both worker and request state PRs merge, pause the remaining ORM PRs. Compare a lightweight, stateless Data Mapper with optimized Active Record on Sanctum tokens, Passport clients and tokens, Permission pivots and polymorphic Activity Log queries under Tenancy. Include reads and writes. Test converting columns on first access and reusing the result in both designs. Check correctness, static analysis, Swoole isolation, CPU, memory, query counts and how easily agents can write correct code for common model workflows.
+- Schema inspection, driver selection, database minimums, the guide cleanup and worker and request state are published. The generator and verifier use the revised defaults. The private packages and apps use `next`.
+- Pause the remaining ORM PRs. Investigate converting declared columns on first access and reusing the results. Codex and Claude independently assess the design before comparing proposals. Record the agreed design here, get it reviewed, then implement and measure conversion reuse using the criteria in step 8 so the comparison uses an optimized baseline.
+- Then compare a lightweight, stateless Data Mapper with optimized Active Record on Sanctum tokens, Passport clients and tokens, Permission pivots and polymorphic Activity Log queries under Tenancy. Include reads and writes. Test converting columns on first access and reusing the result in both designs. Check correctness, static analysis, Swoole isolation, CPU, memory, query counts and how easily agents can write correct code for common model workflows.
 - Investigate one at a time, Codex first, then Claude, then Gemini. Keep each design and its findings private until all three are complete. Reach three-way consensus and bring the recommendation to the owner before revising the PR sequence.
 - Steps 1 (the sweep) and 2 are done.
 - Step 3 is done. Step 4 has begun: sanctum, saloon, passkeys, notifications, activity-log, ai and passport are converted. `hypervel/oidc` is merged into Passport. The force forms, the two declaration checks, the relation write surface and the identity and hydration fixes are done. Key diagnostics, Sanctum abilities, verification tooling, model tags, worker lifetime checks, variadic injection, the URL generator, guest and validation redirects, session persistence and Process recordings are done.
