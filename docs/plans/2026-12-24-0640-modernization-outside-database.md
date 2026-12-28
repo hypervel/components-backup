@@ -112,6 +112,7 @@ In step 13, keep aspects and class-map overrides integrated for third-party code
 
 ### Small changes with related work
 
+- Register Redis `CommandExecuted` and `CommandFailed` listeners on the injected dispatcher at boot. The connection shortcuts listen across all connections and the proxy can select another application's dispatcher. Remove `listen()` and `listenForFailures()` from RedisManager, RedisProxy, the connection contract and facade declarations. Drop the manager's unused container dependency. Point forwarded calls and PHPStan diagnostics to the dispatcher.
 - Remove the unused Redis `AllTagSet::addEntry()` and its operation. Keep only `expiresAt` in FileStore and StorageStore payloads. The remaining seconds are read only when there is no expiry to calculate them from. Preserve expiry on increment and decrement.
 - Drop the unused `$parentWasResolved` argument from Inertia’s `collectMetadata()` and `collectLiveMetadata()`. Keep it for partial filtering.
 - In MCP’s `assertSee()` and `assertDontSee()`, assert the result of `array_any()` per segment instead of asserting constants. Preserve empty-input behavior and failure messages.
