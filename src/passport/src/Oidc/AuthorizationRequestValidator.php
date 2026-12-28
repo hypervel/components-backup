@@ -66,14 +66,14 @@ class AuthorizationRequestValidator
             }
         }
 
-        $acrValues = $client->default_acr_values ?? [];
-
         $requestedAcr = $this->claims->requestedValues($claims['id_token']['acr'] ?? []);
 
         if ($requestedAcr !== null) {
             $acrValues = $requestedAcr;
         } elseif (($requestedAcrValues = $this->parameter($parameters, 'acr_values')) !== null) {
             $acrValues = array_values(array_filter(explode(' ', $requestedAcrValues), static fn (string $value): bool => $value !== ''));
+        } else {
+            $acrValues = $client->default_acr_values ?: [];
         }
 
         if (array_any($acrValues, static fn (mixed $value): bool => ! is_string($value) || $value === '')) {

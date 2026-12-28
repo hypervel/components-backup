@@ -157,13 +157,15 @@ class OAuthRegisterController
             ], 500, ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']);
         }
 
+        $scopes = $client->scopes;
+
         return response()->json([
             'client_id' => (string) $client->id,
             'client_name' => $client->name,
             'grant_types' => $client->grant_types,
             'response_types' => ['code'],
             'redirect_uris' => $client->redirect_uris,
-            ...($client->scopes === null ? [] : ['scope' => implode(' ', $client->scopes)]),
+            ...($scopes === null ? [] : ['scope' => implode(' ', $scopes)]),
             'token_endpoint_auth_method' => $authMethod,
             ...($confidential ? ['client_secret' => $secret, 'client_secret_expires_at' => 0] : []),
             ...$metadata,

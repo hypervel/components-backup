@@ -74,9 +74,14 @@ class PushedAuthorizationRequestRepository
             ->where('expires_at', '>', Date::now())
             ->first();
 
+        if ($authorization === null) {
+            return null;
+        }
+
         // Compare opaque input before binding it to a native UUID column.
-        return $authorization !== null && ($authorization->parameters['client_id'] ?? $authorization->client_id) === $clientId
-            ? $authorization : null;
+        $parameters = $authorization->parameters;
+
+        return ($parameters['client_id'] ?? $authorization->client_id) === $clientId ? $authorization : null;
     }
 
     /**

@@ -38,8 +38,10 @@ class ClientKeyRepository
      */
     public function find(Client $client, ?string $identifier, string $algorithm): ?Key
     {
-        if ($client->jwks !== null) {
-            $key = $this->select($client->jwks, $identifier, $algorithm);
+        $document = $client->jwks;
+
+        if ($document !== null) {
+            $key = $this->select($document, $identifier, $algorithm);
 
             return $key === null ? null : $this->keys->validate($key, $algorithm);
         }

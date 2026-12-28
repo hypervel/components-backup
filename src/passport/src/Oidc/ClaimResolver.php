@@ -176,7 +176,7 @@ class ClaimResolver
     public function resolve(OidcAuthenticatable $user, Token $token, Client $client, string $destination): array
     {
         $context = AuthorizationIdentity::fromToken($token);
-        $requested = $this->requested($token->scopes ?? [], $context['claims'], $client)[$destination] ?? [];
+        $requested = $this->requested($token->scopes ?: [], $context['claims'], $client)[$destination] ?? [];
         $requested = array_intersect_key($requested, array_flip($context['approved_claims']));
         $requested = array_diff_key($requested, array_flip(self::PROTOCOL_CLAIMS));
 

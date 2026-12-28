@@ -88,12 +88,13 @@ class Token extends Model
      */
     public function can(string $scope): bool
     {
-        if (empty($this->scopes)) {
+        $scopes = isset($this->attributes['scopes']) ? $this->scopes : null;
+
+        if ($scopes === null || $scopes === []) {
             return false;
         }
 
-        return in_array('*', $this->scopes, true)
-            || $this->scopeExistsIn($scope, $this->scopes);
+        return in_array('*', $scopes, true) || $this->scopeExistsIn($scope, $scopes);
     }
 
     /**

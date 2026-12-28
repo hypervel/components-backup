@@ -43,7 +43,9 @@ class Consent extends Model
      */
     public function isRemembered(): bool
     {
-        return $this->remembered_until === null || $this->remembered_until->isFuture();
+        $rememberedUntil = $this->remembered_until;
+
+        return $rememberedUntil === null || $rememberedUntil->isFuture();
     }
 
     /**
@@ -61,13 +63,17 @@ class Consent extends Model
         $resources = $permissions['resources'] ?? [];
         unset($permissions['resources']);
 
-        // Resource-only approval must not authorize the default audience, even without scopes.
-        if ($resources === [] && ($this->scopes === null || array_diff($scopes, $this->scopes) !== [])) {
-            return false;
-        }
+        if ($resources === []) {
+            $rememberedScopes = $this->scopes;
 
-        if ($resources === [] && $permissions === []) {
-            return true;
+            // Resource-only approval must not authorize the default audience, even without scopes.
+            if ($rememberedScopes === null || array_diff($scopes, $rememberedScopes) !== []) {
+                return false;
+            }
+
+            if ($permissions === []) {
+                return true;
+            }
         }
 
         $remembered = $this->permissions;

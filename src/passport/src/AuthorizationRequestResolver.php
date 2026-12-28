@@ -145,13 +145,14 @@ class AuthorizationRequestResolver
         if (! $exception instanceof ClientAuthorizationException && $exception->getErrorType() !== 'invalid_client'
             && ($client = $this->clients->findActive(trim($parameters['client_id'] ?? '')))) {
             $candidate = trim($parameters['redirect_uri'] ?? '');
+            $redirectUris = $client->redirect_uris;
 
-            if ($candidate === '' && count($client->redirect_uris) === 1) {
-                $candidate = $client->redirect_uris[0];
+            if ($candidate === '' && count($redirectUris) === 1) {
+                $candidate = $redirectUris[0];
             }
 
             // Reuse League's loopback-port rules without invoking grant validation or emitting its events twice.
-            if ($candidate !== '' && (new RedirectUriValidator($client->redirect_uris))->validateRedirectUri($candidate)) {
+            if ($candidate !== '' && (new RedirectUriValidator($redirectUris))->validateRedirectUri($candidate)) {
                 $redirectUri = $candidate;
             }
         }

@@ -70,7 +70,8 @@ class Passkey extends Model
      */
     protected function resolvedAaguid(): ?string
     {
-        $aaguid = $this->credential['aaguid'] ?? null;
+        $credential = isset($this->attributes['credential']) ? $this->credential : null;
+        $aaguid = $credential['aaguid'] ?? null;
 
         if (! is_string($aaguid) || $aaguid === Aaguids::unknown()) {
             return null;
