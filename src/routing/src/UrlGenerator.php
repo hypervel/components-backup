@@ -220,8 +220,13 @@ class UrlGenerator implements UrlGeneratorContract
         }
 
         $previous = $this->getPreviousUrlFromSession();
+        if ($previous === null || $previous === '') {
+            return null;
+        }
 
-        return $enforceSameOrigin && $previous !== null ? $request->sameOriginUrl($previous) : $previous;
+        $url = $this->to($previous);
+
+        return $enforceSameOrigin ? $request->sameOriginUrl($url) : $url;
     }
 
     /**

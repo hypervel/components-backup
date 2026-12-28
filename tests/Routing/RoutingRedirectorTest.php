@@ -89,6 +89,15 @@ class RoutingRedirectorTest extends TestCase
         $this->assertSame('https://foo.com/bar', $response->getTargetUrl());
     }
 
+    public function testGuestAndIntendedRedirectsWithoutASessionStore(): void
+    {
+        $request = Request::create('http://foo.com/submit', 'POST');
+        $redirect = new Redirector(new UrlGenerator(new RouteCollection, $request));
+
+        $this->assertSame('http://foo.com/login', $redirect->guest('login')->getTargetUrl());
+        $this->assertSame('http://foo.com/bar', $redirect->intended(static fn () => 'bar')->getTargetUrl());
+    }
+
     public function testGuestPutCurrentUrlInSession(): void
     {
         $this->url->expects('full')->returns('http://foo.com/bar');
@@ -114,6 +123,7 @@ class RoutingRedirectorTest extends TestCase
         $url->setSessionResolver(fn () => $this->session);
         $redirect = new Redirector($url);
         $redirect->setSession($this->session);
+        $redirect->setIntendedUrl('http://foo.com/abandoned');
 
         $response = $redirect->guest('login');
 
@@ -132,6 +142,8 @@ class RoutingRedirectorTest extends TestCase
             'relative referrer' => ['/bar', null, 'http://foo.com/bar'],
             'other origin' => ['http://other.test/', 'http://foo.com/bar', 'http://foo.com/bar'],
             'session only' => [null, 'http://foo.com/bar', 'http://foo.com/bar'],
+            'relative session URL' => [null, '/bar', 'http://foo.com/bar'],
+            'empty session URL' => [null, '', null],
             'other session origin' => [null, 'https://foo.com/bar', null],
             'no previous URL' => [null, null, null],
         ];

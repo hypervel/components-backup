@@ -319,7 +319,7 @@ Five alternating pairs of whole requests had overlapping ranges. The plain reque
 
 ## Scoped dependencies of worker services
 
-Compared with `d23adf88f2` on PHP 8.5.14 with CLI OPcache on and JIT off. Each value is the median of five alternating process pairs, seven 120 ms samples per process. The first two rows time `forgetInstance()` and `make()` together on a registered closure with class metadata already warm.
+The baseline used the same container logic as `f7534a20cf` on PHP 8.5.14 with CLI OPcache on and JIT off. Each value is the median of five alternating process pairs, seven 120 ms samples per process. The first two rows time `forgetInstance()` and `make()` together on a registered closure with class metadata already warm.
 
 | Scenario | Before (ns) | After (ns) |
 | --- | ---: | ---: |
