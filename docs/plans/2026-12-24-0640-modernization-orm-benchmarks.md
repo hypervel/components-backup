@@ -185,3 +185,64 @@ On PostgreSQL, 40 suspended coroutines each holding a 62.5 KB document used 3.19
 - MySQL returned zero for both a missing row and an unchanged update. PostgreSQL returned zero and one respectively. A general affected-count check cannot distinguish these cases across drivers.
 - In eleven deliberately invalid examples, level 8 with the existing framework extension caught nine on Active Record. Stock level 8 caught eight on constructor rows, including the unselected field. It missed two invalid writes and a misspelled filter. Native properties alone cannot check column names inside field arrays.
 - An uninitialized nullable relation silently fell back under `??`. A get hook could reject an unloaded relation under ordinary reads, `isset`, `empty` and `??`, while accepting loaded null. Default JSON encoding visited public hooks, including secrets and unloaded relations. Native serialization included private storage. Both require explicit output policies.
+
+## Optimizations from 0.4
+
+These checks compare individual choices for the [Orm design](2026-12-24-0640-modernization-orm-design.md#optimizations-to-carry-over-from-04) against 0.4. The earlier shared validation used the declared-column branch. These are separate experiments. Times below are median elapsed µs per operation on PHP 8.5.14 with CLI OPcache on and JIT off, local PostgreSQL 17 and MySQL 9. Compare only within each experiment. Heap figures exclude database memory.
+
+### Feed output
+
+Read 200 posts sharing ten authors, newest first, with two timestamps on each post and author. From SQL through byte-identical JSON, without middleware or a page count. Seven fresh processes on one CPU, reversing order between runs, six warmups then 19 operations per case on a warm Swoole connection. The mapper variants use hand-written field maps and the same 0.4 UTC formatter. Heap is incremental peak PHP allocation in decimal KB.
+
+| Path | Queries | PostgreSQL µs | MySQL µs | Peak KB on both |
+| --- | ---: | ---: | ---: | ---: |
+| 0.4 models | 2 | 883 | 841 | 525 |
+| 0.4 `asArray()` | 2 | 704 | 670 | 258 |
+| Packed rows, build author output per post | 2 | 727 | 704 | 353 |
+| Packed rows, build author output once per author | 2 | 601 | 579 | 312 |
+| Project directly, once per author | 2 | 537 | 515 | 207 |
+| Same projection through a left join | 1 | 611 | 615 | 268 |
+
+For one post with a four-field author projection, the join took 171 vs 207 µs on PostgreSQL and 112 vs 163 µs on MySQL. A separate pooled test with a seven-column author reversed the PostgreSQL result, 360 vs 277 µs, while MySQL still favored joining, 166 vs 216 µs. These fixtures differ in more than column count. With 50 distinct authors, adding a second map to the row path cost 1–2% and 2.6 KB. Reuse the existing batch match for pure outputs.
+
+### Relationship and query choices
+
+Separate checks with equal results, seven to nine rounds with rotating or alternating order. Values are before → after. The comparisons isolate the work named in each row. For example, the pivot baseline constructs objects, which 0.4 already avoids for ordinary links.
+
+| Work | PostgreSQL µs | MySQL µs |
+| --- | ---: | ---: |
+| 50 posts, 50 authors, select 2 of 31 author fields instead of all 31 | 625 → 472 | 575 → 449 |
+| 50 tokens sharing 10 clients, join 30 client columns → 3 | 788 → 397 | 531 → 331 |
+| 50 results after offset 5,000, join → batched lookup | 3,237 → 1,097 | 6,223 → 2,644 |
+| 1,000 rows referencing 50 binary ULIDs, codec round trips → match identical stored bytes | 3,919 → 1,794 | 3,680 → 1,503 |
+| 1,000 unchanged pivot links, objects → key-only fetch and indexed comparison | 1,633 → 377 | 2,273 → 483 |
+| 100 parents with 100 links each, count ≥ 1 → existence check | 1,170 → 542 | 1,220 → 943 |
+| Group 5,000 link pairs, packed batch → packed cursor | 1,378 → 1,768 | 1,553 → 1,962 |
+| Empty result, count and page → count only | 225 → 131 | 189 → 102 |
+| Known total, count and page → page only | 338 → 163 | 375 → 147 |
+
+The cursor reduced peak PHP heap from 1,351 KB to 141 KB on PostgreSQL and 271 KB on MySQL. It trades time for bounded PHP storage. A single PostgreSQL parent was faster with the count, 171 vs 209 µs. With 50 tokens and ten shared clients the two-query full read took 458 and 406 µs respectively, faster than joining all 30 fields. A simulated delay test on a separate small author fixture also favored one round trip. No single loading strategy won every case.
+
+### Integer lists
+
+PostgreSQL, indexed primary key on 100,000 rows. Count evenly spaced IDs using PDO with emulated and named prepares disabled, three warmups and eight rotating rounds. Only the key type varied between tables. Each case checked the count.
+
+| Key type and list length | Separate parameters | Inline integers | One `bigint[]` parameter |
+| --- | ---: | ---: | ---: |
+| `integer`, 1 | 84 | 81 | 87 |
+| `integer`, 1,000 | 1,626 | 1,333 | 1,124 |
+| `bigint`, 1,000 | 1,681 | 2,224 | 1,238 |
+| `bigint`, 10,000 | 9,671 | 17,284 | 5,206 |
+
+The relative cost of inline integers reversed between key types. The array won on both at 1,000 keys. A separate 0.4 builder test fetching 1,000 IDs and names took 1,904 / 2,372 / 1,385 µs respectively on PostgreSQL. MySQL took 1,962 µs bound and 1,863 µs inline. These runs do not cover MariaDB, SQLite or every index shape.
+
+Nine further rotating rounds compared a PostgreSQL array literal made from integers with a bound array. At 1,000 keys the literal took 1,145 vs 1,137 µs on `integer` and 1,138 vs 1,137 µs on `bigint`. At 10,000 bigint keys it took 4,938 vs 4,991 µs. The literal preserves the raw builder's binding count. For a single bigint key the existing `IN` took 88.3–90.5 µs vs 91.2–93.5 µs for the literal. Single integer ranges overlapped. Keep the existing single-key SQL.
+
+### PHP work
+
+- Gathering 10,000 distinct keys took 979 µs with an array keyed by ID followed by sorting, compared with 43,782 µs searching a growing list for each ID.
+- Releasing each page before building the next cut peak heap from 750 to 386 KB over three synthetic pages of 1,000 rows. Replacing elements in place only reduced it further to 365 KB and took slightly longer.
+- Reading integer keys twice from packed slots cost 43 µs and 23 KB for 1,000 parents. A second key list took 45 µs and 44 KB. Conversion changes the comparison. Encoding a binary key as hex once instead of twice took 98 vs 130 µs.
+- Preparing 1,000 insert records with a frozen clock took 431 µs formatting per row, 119 µs sharing one formatted timestamp and 73 µs with fields already in the required order. These figures exclude SQL. A separate offset check and direct format took 0.5 µs per UTC value vs 1.2–1.3 µs copying to UTC first.
+- Compiling a fixed 31-column select list took 9.2 µs vs 3.2–3.3 µs with quoting already done. The longer SQL still cost about 10 µs more than `*` on a single-row lookup. Explicit columns keep storage positions independent of physical column order.
+- Indexing a cached catalog of 3,005 entries and hydrating four matches took 188 µs and retained 349 KB vs 608 µs and 651 KB hydrating everything. Checking 500 canonical integer strings with a checked integer conversion and strict text round trip took 41 µs vs 56 µs with a separate regex.
