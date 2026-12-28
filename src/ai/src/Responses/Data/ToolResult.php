@@ -81,6 +81,8 @@ class ToolResult implements Arrayable, JsonSerializable
 
     /**
      * Get the instance as an array, only including the denied, failed and data keys when they apply.
+     *
+     * @return array<string, mixed>
      */
     public function toArray(): array
     {

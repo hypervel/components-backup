@@ -173,23 +173,8 @@ class AgentUserInteraction
      */
     public static function toClientState(iterable $messages): array
     {
-        $messages = [...$messages];
-
-        return [
-            'messages' => static::uiMessagesFrom($messages),
-            'interrupts' => static::toInterrupts($messages),
-        ];
-    }
-
-    /**
-     * Convert conversation history into AG-UI messages.
-     *
-     * @param iterable<int, ConversationMessage|Message> $messages
-     * @return list<array<string, mixed>>
-     */
-    protected static function uiMessagesFrom(iterable $messages): array
-    {
         $result = [];
+        $interrupts = [];
 
         foreach ($messages as $message) {
             if ($message instanceof ToolResultMessage) {
@@ -201,6 +186,12 @@ class AgentUserInteraction
             }
 
             $role = $message instanceof Message ? $message->role->value : $message->role;
+
+            $calls = $message instanceof ConversationMessage && $role === 'assistant' ? $message->tool_calls : [];
+
+            if ($message instanceof ConversationMessage && $message->canResumeApprovals()) {
+                self::appendInterrupts($interrupts, $role === 'assistant' ? $calls : $message->tool_calls);
+            }
 
             if (! in_array($role, ['user', 'assistant'], true)) {
                 continue;
@@ -214,24 +205,32 @@ class AgentUserInteraction
                 continue;
             }
 
-            $toolCalls = static::hydratedToolCalls($message);
-            $ownResults = $message instanceof ConversationMessage ? $message->tool_results : [];
+            $toolCalls = static::hydratedToolCalls($message instanceof AssistantMessage
+                ? $message->toolCalls->map(fn (ToolCall $call): array => $call->toArray())->all()
+                : $calls);
+            $content = $message->content;
+            $hasContent = filled($content);
 
-            if (filled($message->content) || $toolCalls !== []) {
+            if ($hasContent || $toolCalls !== []) {
                 $result[] = [
                     'id' => $id,
                     'role' => 'assistant',
-                    ...(filled($message->content) ? ['content' => $message->content] : []),
+                    ...($hasContent ? ['content' => $content] : []),
                     ...($toolCalls !== [] ? ['toolCalls' => $toolCalls] : []),
                 ];
             }
 
-            foreach ($ownResults as $toolResult) {
-                $result[] = static::toolMessageFrom($toolResult, $id);
+            foreach ($calls as $call) {
+                if (PendingApproval::isAnswered($call)) {
+                    $result[] = static::toolMessageFrom($call, $id);
+                }
             }
+
+            // Release decoded calls before the iterator waits for the next message.
+            unset($calls, $call);
         }
 
-        return $result;
+        return ['messages' => $result, 'interrupts' => $interrupts];
     }
 
     /**
@@ -249,23 +248,32 @@ class AgentUserInteraction
                 continue;
             }
 
-            foreach ($message->tool_calls as $call) {
-                if (! is_array($call) || ! isset($call['id']) || ! PendingApproval::isPending($call)) {
-                    continue;
-                }
-
-                $interrupts[] = static::interrupt(
-                    (string) $call['id'],
-                    is_string($call['approval_reason']) ? $call['approval_reason'] : null,
-                    is_string($call['name'] ?? null) ? $call['name'] : null,
-                    is_array($call['arguments'] ?? null) ? $call['arguments'] : [],
-                    is_array($call['approval_input_schema'] ?? null) ? $call['approval_input_schema'] : null,
-                    is_array($call['approval_data'] ?? null) ? $call['approval_data'] : null,
-                );
-            }
+            self::appendInterrupts($interrupts, $message->tool_calls);
         }
 
         return $interrupts;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $interrupts
+     * @param list<array<string, mixed>> $calls
+     */
+    private static function appendInterrupts(array &$interrupts, array $calls): void
+    {
+        foreach ($calls as $call) {
+            if (! is_array($call) || ! isset($call['id']) || ! PendingApproval::isPending($call)) {
+                continue;
+            }
+
+            $interrupts[] = static::interrupt(
+                (string) $call['id'],
+                is_string($call['approval_reason']) ? $call['approval_reason'] : null,
+                is_string($call['name'] ?? null) ? $call['name'] : null,
+                is_array($call['arguments'] ?? null) ? $call['arguments'] : [],
+                is_array($call['approval_input_schema'] ?? null) ? $call['approval_input_schema'] : null,
+                is_array($call['approval_data'] ?? null) ? $call['approval_data'] : null,
+            );
+        }
     }
 
     /**
@@ -403,16 +411,11 @@ class AgentUserInteraction
     /**
      * Get the AG-UI tool calls that represent a stored message's tool calls.
      *
+     * @param array<array-key, array<string, mixed>> $calls
      * @return list<array<string, mixed>>
      */
-    protected static function hydratedToolCalls(Message|ConversationMessage $message): array
+    protected static function hydratedToolCalls(array $calls): array
     {
-        $calls = match (true) {
-            $message instanceof AssistantMessage => $message->toolCalls->map(fn (ToolCall $call): array => $call->toArray())->all(),
-            $message instanceof ConversationMessage => $message->tool_calls,
-            default => [],
-        };
-
         return array_values(array_map(fn (array $call): array => [
             'id' => $call['id'],
             'type' => 'function',

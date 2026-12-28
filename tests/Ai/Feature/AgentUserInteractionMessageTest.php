@@ -376,7 +376,6 @@ class AgentUserInteractionMessageTest extends TestCase
 
     public function testAGeneratorOfStoredMessagesHydratesBothMessagesAndInterrupts(): void
     {
-        // Both halves of the state read the same messages, so a generator must be spread before use...
         $state = AgentUserInteraction::toClientState((function (): Generator {
             yield $this->storedMessage([
                 'id' => 'msg-2',

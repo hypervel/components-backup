@@ -28,7 +28,9 @@ use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
 use InvalidArgumentException;
 
+use function array_column;
 use function array_is_list;
+use function array_merge;
 use function array_values;
 use function base64_encode;
 use function count;
@@ -88,7 +90,7 @@ class Vercel
                 continue;
             }
 
-            $parts = static::uiPartsFrom($message);
+            [$parts, $results] = static::uiPartsAndResultsFrom($message);
 
             foreach ($parts as $index => $part) {
                 if (isset($part['toolCallId'])) {
@@ -102,42 +104,62 @@ class Vercel
                 'parts' => $parts,
             ];
 
-            if ($message instanceof ConversationMessage) {
-                foreach ($message->tool_results as $toolResult) {
-                    self::applyUiToolResult($result, $partRefs, $toolResult);
-                }
+            // Let the result own the parts before updating them in place.
+            unset($parts, $part);
+
+            foreach ($results as $toolResult) {
+                self::applyUiToolResult($result, $partRefs, $toolResult);
             }
+
+            // Release decoded results before the iterator waits for the next message.
+            unset($results, $toolResult);
         }
 
         return $result;
     }
 
     /**
-     * Create the UI message parts for a single message.
+     * Read the stored steps once. Results need the part indexes assigned by the caller.
      *
-     * @return list<array<string, mixed>>
+     * @return array{list<array<string, mixed>>, list<array<string, mixed>>}
      */
-    protected static function uiPartsFrom(Message|ConversationMessage $message): array
+    protected static function uiPartsAndResultsFrom(Message|ConversationMessage $message): array
     {
         $parts = [];
-        $provider = $message instanceof ConversationMessage ? (string) ($message->meta['provider'] ?? '') : '';
+        $results = [];
+        $calls = [];
 
-        foreach ($message instanceof ConversationMessage ? $message->steps : [] as $step) {
-            if (filled($step['reasoning'] ?? null)) {
-                $parts[] = ['type' => 'reasoning', 'text' => $step['reasoning']];
+        if ($message instanceof ConversationMessage) {
+            $steps = $message->steps;
+            $provider = null;
+
+            foreach ($steps as $step) {
+                if (filled($step['reasoning'] ?? null)) {
+                    $parts[] = ['type' => 'reasoning', 'text' => $step['reasoning']];
+                }
+
+                foreach ($step['provider_tool_calls'] ?? [] as $call) {
+                    if ($provider === null) {
+                        $metadata = isset($message->getAttributes()['meta']) ? $message->meta : [];
+                        $provider = (string) ($metadata['provider'] ?? '');
+                    }
+
+                    $parts[] = [
+                        'type' => 'custom',
+                        'kind' => $provider . '.' . $call['type'],
+                        'providerMetadata' => [$provider => ['itemId' => $call['id'], 'status' => 'completed', 'data' => $call['data']]],
+                    ];
+                }
             }
 
-            foreach ($step['provider_tool_calls'] ?? [] as $call) {
-                $parts[] = [
-                    'type' => 'custom',
-                    'kind' => $provider . '.' . $call['type'],
-                    'providerMetadata' => [$provider => ['itemId' => $call['id'], 'status' => 'completed', 'data' => $call['data']]],
-                ];
-            }
+            $calls = array_merge(...array_column($steps, 'tool_calls'));
+        } elseif ($message instanceof AssistantMessage) {
+            $calls = $message->toolCalls->map(fn (ToolCall $call): array => $call->toArray());
         }
 
-        if (filled($message->content)) {
-            $parts[] = ['type' => 'text', 'text' => $message->content];
+        $content = $message->content;
+        if (filled($content)) {
+            $parts[] = ['type' => 'text', 'text' => $content];
         }
 
         foreach (static::attachmentsFrom($message) as $attachment) {
@@ -146,7 +168,11 @@ class Vercel
             }
         }
 
-        foreach (static::toolCallArraysFrom($message) as $toolCall) {
+        foreach ($calls as $toolCall) {
+            if ($message instanceof ConversationMessage && PendingApproval::isAnswered($toolCall)) {
+                $results[] = $toolCall;
+            }
+
             $isPending = PendingApproval::isPending($toolCall)
                 && (! $message instanceof ConversationMessage || $message->canResumeApprovals());
             $descriptor = Arr::whereNotNull([
@@ -169,7 +195,7 @@ class Vercel
             ];
         }
 
-        return $parts;
+        return [$parts, $results];
     }
 
     /**
@@ -265,20 +291,6 @@ class Vercel
                 ->filter()
                 ->values(),
             default => new Collection,
-        };
-    }
-
-    /**
-     * Get a message's tool calls as their array representations.
-     *
-     * @return iterable<int, array<string, mixed>>
-     */
-    protected static function toolCallArraysFrom(Message|ConversationMessage $message): iterable
-    {
-        return match (true) {
-            $message instanceof AssistantMessage => $message->toolCalls->map(fn (ToolCall $toolCall): array => $toolCall->toArray()),
-            $message instanceof ConversationMessage => $message->tool_calls,
-            default => [],
         };
     }
 
