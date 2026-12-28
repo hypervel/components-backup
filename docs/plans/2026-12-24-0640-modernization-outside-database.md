@@ -1,6 +1,6 @@
 # Modernization outside the database package
 
-Follow [Orm delivery](2026-12-24-0640-modernization-orm-delivery.md) for dependencies of the six PRs. Use the [database plan](2026-12-24-0640-modernization-eloquent.md) for shared removal rules, workflow and subsequent steps. Unless an item specifies earlier timing, work in focused PRs at step 13.
+Follow [Orm delivery](2026-12-24-0640-modernization-orm-delivery.md) for the PR sequence and dependencies. Use the [database plan](2026-12-24-0640-modernization-eloquent.md) for shared removal rules, workflow and subsequent steps. Unless an item specifies earlier timing, work in focused PRs at step 13.
 
 ## Public documentation
 
