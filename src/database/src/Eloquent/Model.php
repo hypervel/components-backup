@@ -2678,13 +2678,13 @@ abstract class Model implements Arrayable, HasBroadcastChannel, Jsonable, JsonSe
      */
     public function toJson(int $options = 0): string
     {
+        $data = $this->jsonSerialize();
+
         try {
-            $json = json_encode($this->jsonSerialize(), $options | JSON_THROW_ON_ERROR);
+            return json_encode($data, $options | JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             throw JsonEncodingException::forModel($this, $e->getMessage());
         }
-
-        return $json;
     }
 
     /**

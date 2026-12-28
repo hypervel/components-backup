@@ -418,6 +418,10 @@ $user->options = $options;
 $user->save();
 ```
 
+Each read of an array column decodes its JSON. When reading several keys or checking an optional key, read the column into a local variable first. Using `$user->options['theme'] ?? null` can decode the same document twice.
+
+The built-in JSON casts for declared arrays, collections and array objects require a JSON array or object. JSON `null` is valid only for a nullable column. Other decoded values throw a `JsonException` that names the model and column.
+
 A model does not accept a JSON path such as `options->key` as an attribute name. To change a single field without loading the model, use the `->` operator in a query's `update` method and the database will update the document in place:
 
 ```php

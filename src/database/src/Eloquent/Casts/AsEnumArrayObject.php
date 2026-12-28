@@ -65,6 +65,8 @@ class AsEnumArrayObject implements Castable
                 $data = Json::decode($attributes[$key]);
 
                 if (! is_array($data)) {
+                    Json::validateNonArray($model, $key, $data);
+
                     return null;
                 }
 

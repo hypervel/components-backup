@@ -80,6 +80,8 @@ class AsCollection implements Castable
                 $collectionClass = empty($this->arguments[0]) ? Collection::class : $this->arguments[0];
 
                 if (! is_array($data)) {
+                    Json::validateNonArray($model, $key, $data);
+
                     return null;
                 }
 

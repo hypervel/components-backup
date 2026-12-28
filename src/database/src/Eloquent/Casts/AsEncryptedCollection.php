@@ -77,6 +77,8 @@ class AsEncryptedCollection implements Castable
                 $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
 
                 if (! is_array($data)) {
+                    Json::validateNonArray($model, $key, $data);
+
                     return null;
                 }
 

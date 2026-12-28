@@ -34,13 +34,19 @@ class AsEncryptedArrayObject implements Castable
              */
             public function get(Model $model, string $key, mixed $value, array $attributes): ?ArrayObject
             {
-                if (isset($attributes[$key])) {
-                    $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
-
-                    return is_array($data) ? new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS) : null;
+                if (! isset($attributes[$key])) {
+                    return null;
                 }
 
-                return null;
+                $data = Json::decode($model::currentEncrypter()->decryptString($attributes[$key]));
+
+                if (! is_array($data)) {
+                    Json::validateNonArray($model, $key, $data);
+
+                    return null;
+                }
+
+                return new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS);
             }
 
             /**

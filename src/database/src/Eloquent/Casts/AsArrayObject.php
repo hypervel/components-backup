@@ -40,7 +40,13 @@ class AsArrayObject implements Castable
 
                 $data = Json::decode($attributes[$key]);
 
-                return is_array($data) ? new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS) : null;
+                if (! is_array($data)) {
+                    Json::validateNonArray($model, $key, $data);
+
+                    return null;
+                }
+
+                return new ArrayObject($data, ArrayObject::ARRAY_AS_PROPS);
             }
 
             /**

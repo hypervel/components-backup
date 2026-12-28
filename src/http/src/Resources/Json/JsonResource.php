@@ -161,13 +161,13 @@ class JsonResource implements ArrayAccess, JsonSerializable, Responsable
      */
     public function toJson(int $options = 0): string
     {
+        $data = $this->jsonSerialize();
+
         try {
-            $json = json_encode($this->jsonSerialize(), $options | JSON_THROW_ON_ERROR);
+            return json_encode($data, $options | JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
             throw JsonEncodingException::forResource($this, $e->getMessage());
         }
-
-        return $json;
     }
 
     /**

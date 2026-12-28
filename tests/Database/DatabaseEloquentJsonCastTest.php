@@ -6,6 +6,7 @@ namespace Hypervel\Tests\Database;
 
 use Hypervel\Contracts\Encryption\Encrypter;
 use Hypervel\Contracts\Support\Arrayable;
+use Hypervel\Database\Eloquent\Attributes\UseColumns;
 use Hypervel\Database\Eloquent\Casts\ArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsCollection;
@@ -15,8 +16,13 @@ use Hypervel\Database\Eloquent\Casts\AsEnumArrayObject;
 use Hypervel\Database\Eloquent\Casts\AsEnumCollection;
 use Hypervel\Database\Eloquent\Casts\AsFluent;
 use Hypervel\Database\Eloquent\Casts\Json;
+use Hypervel\Database\Eloquent\Columns;
+use Hypervel\Database\Eloquent\Columns\Cast;
+use Hypervel\Database\Eloquent\Columns\Encrypted;
 use Hypervel\Database\Eloquent\JsonEncodingException;
 use Hypervel\Database\Eloquent\Model;
+use Hypervel\Http\Resources\Json\JsonResource;
+use Hypervel\Support\Collection;
 use Hypervel\Support\Facades\Crypt;
 use Hypervel\Support\Fluent;
 use Hypervel\Testbench\TestCase;
@@ -90,7 +96,41 @@ class DatabaseEloquentJsonCastTest extends TestCase
         }
     }
 
-    public function testJsonClassCastReadersRejectSuccessfullyDecodedWrongShapes(): void
+    public function testDeclaredArrayRejectsStoredScalarsOnReadAndExportButAllowsRepair(): void
+    {
+        $model = (new DeclaredJsonModel)->setRawAttributes(['payload' => 5], true);
+        $message = 'JSON column [payload] on [' . DeclaredJsonModel::class . '] must decode to an array, got int.';
+
+        $this->assertThrows(fn () => $model->payload, JsonException::class, $message);
+        $this->assertThrows(fn () => $model->toJson(), JsonException::class, $message);
+        $this->assertThrows(fn () => (new JsonResource($model))->toJson(), JsonException::class, $message);
+
+        $model->payload = ['fixed' => true];
+        $this->assertTrue($model->isDirty('payload'));
+        $this->assertThrows(fn () => $model->getOriginal('payload'), JsonException::class, $message);
+        $this->assertSame(['payload' => ['fixed' => true]], $model->toArray());
+    }
+
+    public function testDeclaredJsonCastsRespectNullabilityAndRejectOtherScalars(): void
+    {
+        $model = (new DeclaredJsonModel)->setRawAttributes([
+            'payload' => 'null',
+            'settings' => 'null',
+            'properties' => 'false',
+            'secrets' => Crypt::encryptString('"bad"'),
+            'items' => Crypt::encryptString('1'),
+            'statuses' => 'null',
+        ]);
+
+        $this->assertNull($model->settings);
+        $this->assertThrows(fn () => $model->payload, JsonException::class, 'got null.');
+        $this->assertThrows(fn () => $model->properties, JsonException::class, 'got bool.');
+        $this->assertThrows(fn () => $model->secrets, JsonException::class, 'got string.');
+        $this->assertThrows(fn () => $model->items, JsonException::class, 'got int.');
+        $this->assertThrows(fn () => $model->statuses, JsonException::class, 'got null.');
+    }
+
+    public function testUndeclaredJsonClassCastsReadJsonNullAsNull(): void
     {
         $model = new JsonCastModel;
         $encryptedNull = Crypt::encryptString('null');
@@ -139,6 +179,29 @@ class DatabaseEloquentJsonCastTest extends TestCase
 
         return $value;
     }
+}
+
+#[UseColumns(DeclaredJsonColumns::class)]
+class DeclaredJsonModel extends Model
+{
+}
+
+class DeclaredJsonColumns extends Columns
+{
+    public array $payload;
+
+    public ?array $settings;
+
+    public ?ArrayObject $properties;
+
+    #[Encrypted]
+    public array $secrets;
+
+    #[Encrypted]
+    public Collection $items;
+
+    #[Cast(AsEnumCollection::class, JsonCastStatus::class)]
+    public Collection $statuses;
 }
 
 class JsonCastModel extends Model

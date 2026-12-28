@@ -1747,7 +1747,12 @@ trait HasAttributes
                     case ColumnMap::FLOAT:
                         return $this->fromFloat($value);
                     case ColumnMap::JSON:
-                        return $this->fromJson($value);
+                        $decoded = $this->fromJson($value);
+                        if (! is_array($decoded)) {
+                            Json::validateNonArray($this, $key, $decoded);
+                        }
+
+                        return $decoded;
                     case ColumnMap::DECIMAL:
                         return $this->asDecimal($value, $columns->scales[$key]);
                     case ColumnMap::STRING_ENUM:
@@ -2004,7 +2009,12 @@ trait HasAttributes
                 case ColumnMap::FLOAT:
                     return $this->fromFloat($value);
                 case ColumnMap::JSON:
-                    return $this->fromJson($value);
+                    $decoded = $this->fromJson($value);
+                    if (! is_array($decoded)) {
+                        Json::validateNonArray($this, $key, $decoded);
+                    }
+
+                    return $decoded;
                 case ColumnMap::DATETIME:
                     return $this->asDateTime($value);
                 case ColumnMap::DATE:
@@ -2567,7 +2577,12 @@ trait HasAttributes
                 case 'array':
                 case 'json':
                 case 'json:unicode':
-                    return $this->fromJson($value);
+                    $decoded = $this->fromJson($value);
+                    if (! is_array($decoded)) {
+                        Json::validateNonArray($this, $key, $decoded);
+                    }
+
+                    return $decoded;
                 case 'collection':
                     return new BaseCollection($this->fromJson($value));
                 case 'date':
@@ -3271,11 +3286,7 @@ trait HasAttributes
      */
     public function fromJson(string|int|float|null $value, bool $asObject = false): mixed
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        return Json::decode($value, ! $asObject);
+        return $value === null ? null : Json::decode($value, ! $asObject);
     }
 
     /**
