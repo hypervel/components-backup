@@ -15,7 +15,6 @@ use Hypervel\Doctor\Support\Configured;
 use Hypervel\Sentinel\Http\Middleware\SentinelMiddleware;
 use Hypervel\Support\Facades\Route;
 use Hypervel\Support\ServiceProvider;
-use Hypervel\Telescope\Actions\UninstallAction;
 use Hypervel\Telescope\Contracts\ClearableRepository;
 use Hypervel\Telescope\Contracts\EntriesRepository;
 use Hypervel\Telescope\Contracts\PrunableRepository;
@@ -32,8 +31,10 @@ class TelescopeServiceProvider extends ServiceProvider implements ReportsRedisUs
 {
     public function reportRedisUsage(RedisUsage $usage): void
     {
-        if (config()->boolean('telescope.enabled')) {
-            $usage->queueConnection(Configured::string('telescope.queue.connection'));
+        $config = $this->app->make(ConfigRepository::class);
+        $configured = $this->app->make(Configured::class);
+        if ($config->boolean('telescope.enabled')) {
+            $usage->queueConnection($configured->string('telescope.queue.connection'));
         }
     }
 
@@ -249,7 +250,10 @@ class TelescopeServiceProvider extends ServiceProvider implements ReportsRedisUs
     protected function registerPrePackageUninstallListener(): void
     {
         $this->app->make(Dispatcher::class)->listen('composer_package.hypervel/telescope:pre_uninstall', function (): void {
-            $this->app->make(UninstallAction::class)->handle();
+            ServiceProvider::removeProviderFromBootstrapFile(
+                $this->app->getNamespace() . 'Providers\TelescopeServiceProvider',
+                $this->app->getBootstrapProvidersPath(),
+            );
         });
     }
 }

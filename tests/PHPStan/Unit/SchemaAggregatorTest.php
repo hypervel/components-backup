@@ -1685,6 +1685,8 @@ class SchemaAggregatorTest extends PHPStanTestCase
         yield 'typed configured connection' => [$typed, ['schema_aggregator.connection' => 'pgsql'], 'pgsql'];
         yield 'typed missing config' => [$typed, [], null];
         yield 'nullable named connection' => [$nullable, ['schema_aggregator.connection' => 'pgsql'], 'pgsql'];
+        yield 'empty connection' => [$nullable, ['schema_aggregator.connection' => ''], null];
+        yield 'reader connection' => [$nullable, ['schema_aggregator.connection' => 'pgsql::read'], null];
         yield 'nullable configured null' => [$nullable, ['schema_aggregator.connection' => null], 'default'];
         yield 'nullable missing required key' => [$nullable, [], null];
         yield 'nullable explicit null default' => ["public function getConnection(): ?string { return Config::nullableString('schema_aggregator.connection', null); }", [], 'default'];
@@ -2520,7 +2522,7 @@ class SchemaAggregatorTest extends PHPStanTestCase
     {
         $pennantSource = (string) file_get_contents(dirname(__DIR__, 3) . '/src/pennant/database/migrations/2022_11_01_000001_create_features_table.php');
         $saloonSource = str_replace(
-            '{{table}}',
+            '{{ table }}',
             'oauth_accounts',
             (string) file_get_contents(dirname(__DIR__, 3) . '/src/saloon/src/Console/Commands/stubs/oauth-accounts.stub'),
         );
@@ -2705,7 +2707,7 @@ class SchemaAggregatorTest extends PHPStanTestCase
                         $this->assertArrayNotHasKey('tenant_id', $globalColumns);
                     });
 
-                    // An explicit ::write route preserves the pooled connection's own prefix and base name rather than redirecting to migrations_connection.
+                    // A writer alias follows the migration redirect even when the source prefix differs.
                     $this->withConfig([
                         'database.connections.pgsql-pooled.prefix' => 'app_',
                         'pennant.stores' => [
@@ -2714,14 +2716,14 @@ class SchemaAggregatorTest extends PHPStanTestCase
                     ], function () use ($runSources, $pennantSource): void {
                         $writeResolver = null;
                         $writeAggregator = $runSources([$pennantSource], $writeResolver);
-                        $writeColumns = $this->columns($writeAggregator, 'features', 'pgsql-pooled');
+                        $writeColumns = $this->columns($writeAggregator, 'features', 'pgsql');
                         $this->assertNotNull($writeColumns);
                         $this->assertSame(['string', false], $writeColumns['id']);
                         $this->assertSame(['string', false], $writeColumns['tenant_id']);
-                        $this->assertNull($this->columns($writeAggregator, 'features', 'pgsql'));
+                        $this->assertNull($this->columns($writeAggregator, 'features', 'pgsql-pooled'));
                         $this->assertSame(
-                            ['table' => 'features', 'connection' => 'pgsql-pooled', 'result' => true],
-                            $writeResolver->getPennantTableLayouts()["features\0pgsql-pooled"] ?? null,
+                            ['table' => 'features', 'connection' => 'pgsql', 'result' => true],
+                            $writeResolver->getPennantTableLayouts()["features\0pgsql"] ?? null,
                         );
                     });
                 });
@@ -3070,7 +3072,7 @@ class SchemaAggregatorTest extends PHPStanTestCase
     public function itAggregatesNotificationsAndActivityLogConditionalMigrationsForAllTenancyModes(): void
     {
         $notificationsSource = str_replace(
-            '{{table}}',
+            '{{ table }}',
             'notifications',
             (string) file_get_contents(dirname(__DIR__, 3) . '/src/notifications/src/Console/stubs/notifications.stub'),
         );

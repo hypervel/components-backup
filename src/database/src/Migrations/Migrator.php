@@ -11,14 +11,13 @@ use Hypervel\Console\View\Components\Info;
 use Hypervel\Console\View\Components\Task;
 use Hypervel\Console\View\Components\TwoColumnDetail;
 use Hypervel\Console\View\TaskResult;
-use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Database\Events\MigrationEvent as MigrationEventContract;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Connection;
-use Hypervel\Database\ConnectionResolver;
 use Hypervel\Database\ConnectionResolverInterface as Resolver;
+use Hypervel\Database\ConnectionScope;
 use Hypervel\Database\Events\MigrationEnded;
 use Hypervel\Database\Events\MigrationFailed;
 use Hypervel\Database\Events\MigrationsEnded;
@@ -37,11 +36,11 @@ use Hypervel\Support\InteractsWithTime;
 use Hypervel\Support\Str;
 use InvalidArgumentException;
 use ReflectionClass;
-use RuntimeException;
 use Throwable;
 use WeakReference;
 
 use function array_column;
+use function array_key_exists;
 use function array_map;
 use function array_merge;
 use function array_reverse;
@@ -57,6 +56,7 @@ use function Hypervel\Filesystem\glob_quote;
 use function implode;
 use function in_array;
 use function is_dir;
+use function is_int;
 use function is_null;
 use function is_object;
 use function method_exists;
@@ -124,12 +124,15 @@ class Migrator
     protected static array $withoutMigrations = [];
 
     /**
-     * Create a new migrator instance.
+     * @param Closure(): ?Dispatcher $resolveDispatcher
      */
     public function __construct(
         protected MigrationRepositoryInterface $repository,
         protected Resolver $resolver,
         protected Filesystem $files,
+        private readonly MigrationTarget $target,
+        private readonly ConnectionScope $scope,
+        private readonly Closure $resolveDispatcher,
     ) {
     }
 
@@ -302,9 +305,14 @@ class Migrator
     /**
      * Rollback the last migration operation.
      *
+     * The last batch is rolled back unless the options hold a positive integer `step`, for that many
+     * migrations, or `batch`, for that batch number.
+     *
      * @param string|string[] $paths
      * @param array<string, mixed> $options
      * @return string[]
+     *
+     * @throws InvalidArgumentException
      */
     public function rollback(array|string $paths = [], array $options = []): array
     {
@@ -333,18 +341,48 @@ class Migrator
      *
      * @param array<string, mixed> $options
      * @return object{migration: string, batch: int|numeric-string}[]
+     *
+     * @throws InvalidArgumentException
      */
     protected function getMigrationsForRollback(array $options): array
     {
-        if (($steps = $options['step'] ?? 0) > 0) {
-            return $this->repository->getMigrations($steps);
+        $step = $this->rollbackLimit($options, 'step');
+        $batch = $this->rollbackLimit($options, 'batch');
+
+        if ($step !== null && $batch !== null) {
+            throw new InvalidArgumentException('A rollback takes a step or a batch limit, not both.');
         }
 
-        if (($batch = $options['batch'] ?? 0) > 0) {
-            return $this->repository->getMigrationsByBatch($batch);
+        return match (true) {
+            $step !== null => $this->repository->getMigrations($step),
+            $batch !== null => $this->repository->getMigrationsByBatch($batch),
+            default => $this->repository->getLast(),
+        };
+    }
+
+    /**
+     * Get a rollback limit when the options hold one.
+     *
+     * Only a missing key selects the default, so a bad limit can never roll back the last batch instead.
+     *
+     * @param array<string, mixed> $options
+     * @return null|positive-int
+     *
+     * @throws InvalidArgumentException
+     */
+    private function rollbackLimit(array $options, string $name): ?int
+    {
+        if (! array_key_exists($name, $options)) {
+            return null;
         }
 
-        return $this->repository->getLast();
+        $limit = $options[$name];
+
+        if (! is_int($limit) || $limit < 1) {
+            throw new InvalidArgumentException("The rollback {$name} must be a positive integer.");
+        }
+
+        return $limit;
     }
 
     /**
@@ -567,29 +605,11 @@ class Migrator
     }
 
     /**
-     * Run a migration method on the given connection.
-     *
-     * Sets the coroutine Context key so Schema/DB facade calls inside the
-     * migration body resolve to the correct connection. This handles both
-     * the migrator's --database override and per-migration $connection
-     * properties. Context is the single source of truth for the scoped
-     * default — no worker-global state is mutated.
+     * Use the migration's own connection for implicit queries in its body.
      */
     protected function runMethod(Connection $connection, object $migration, string $method): void
     {
-        $previousContext = CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY);
-
-        try {
-            CoroutineContext::set(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY, $connection->getNameWithReadWriteType());
-
-            $migration->{$method}();
-        } finally {
-            if ($previousContext === null) {
-                CoroutineContext::forget(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY);
-            } else {
-                CoroutineContext::set(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY, $previousContext);
-            }
-        }
+        $this->scope->using($connection->getNameWithReadWriteType(), fn () => $migration->{$method}());
     }
 
     /**
@@ -648,21 +668,14 @@ class Migrator
         array|string $paths,
         ?string $defaultConnection = null,
     ): array {
-        $defaultConnection = static::resolveMigrationConnectionName($defaultConnection);
-
-        if ($defaultConnection === null || $defaultConnection === '') {
-            throw new InvalidArgumentException('Migration connection name cannot be empty.');
-        }
+        $defaultConnection = $this->target->resolve($defaultConnection);
 
         return $this->usingConnection($defaultConnection, function () use ($paths, $defaultConnection): array {
             $connections = [$defaultConnection => $defaultConnection];
 
             foreach ($this->getMigrationFiles($paths) as $file) {
                 $migration = $this->resolvePath($file);
-                $connection = $migration->getConnection();
-                $connection = static::resolveMigrationConnectionName(
-                    $connection === null || $connection === '' ? $defaultConnection : $connection
-                );
+                $connection = $this->target->resolve($migration->getConnection() ?? $defaultConnection);
 
                 $connections[$connection] = $connection;
             }
@@ -694,13 +707,8 @@ class Migrator
                 }
 
                 $pattern = (is_dir($path) ? glob_quote($path) : $path) . '/*_*.php';
-                $files = $this->files->glob($pattern);
 
-                if ($files === false) {
-                    throw new RuntimeException("Unable to read files matching [{$pattern}].");
-                }
-
-                return $files;
+                return $this->files->glob($pattern);
             })
             ->filter()
             ->values()
@@ -773,86 +781,9 @@ class Migrator
     }
 
     /**
-     * Resolve a connection name through the "migrations_connection" config key.
-     *
-     * Allows pooled connections (PgBouncer, pgdog, Neon, Supabase, etc.) to declare
-     * an unpooled sibling that migration operations should route through. Session
-     * state required by migrations — advisory locks, LOCK TABLE, temp tables — is
-     * incompatible with transaction-pooling mode.
-     *
-     * The target must be terminal: it may omit migrations_connection or reference
-     * itself, but it may not route migrations to another connection.
-     *
-     * When $name is null, falls back to the "effective default connection" —
-     * the current coroutine's Context override first, then the configured
-     * default (database.default). This mirrors DatabaseManager::getDefaultConnection()
-     * so programmatic flows that wrap migrations in DB::usingConnection() or
-     * DatabaseManager::setDefaultConnection() route through the scoped default.
-     *
-     * Defensively passes the name through when the container has no "config"
-     * binding so unit tests that construct Migrator without a booted framework
-     * still work.
-     *
-     * @return ($name is null ? null|string : string)
-     *
-     * @throws InvalidArgumentException
-     */
-    public static function resolveMigrationConnectionName(?string $name): ?string
-    {
-        $container = Container::getInstance();
-
-        if (! $container->bound('config')) {
-            return $name;
-        }
-
-        $config = $container->make('config');
-
-        if ($name === null) {
-            $name = CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY)
-                ?? $config->nullableString('database.default', null);
-        }
-
-        if ($name === null || $name === '') {
-            throw new InvalidArgumentException('Migration connection name cannot be empty.');
-        }
-
-        $target = $config->string(
-            "database.connections.{$name}.migrations_connection",
-            $name,
-        );
-
-        if ($target === '') {
-            throw new InvalidArgumentException(
-                "The migrations_connection value for database connection [{$name}] cannot be empty."
-            );
-        }
-
-        $terminalTarget = $config->string(
-            "database.connections.{$target}.migrations_connection",
-            $target,
-        );
-
-        if ($terminalTarget === '') {
-            throw new InvalidArgumentException(
-                "The migrations_connection value for database connection [{$target}] cannot be empty."
-            );
-        }
-
-        if ($terminalTarget !== $target) {
-            throw new InvalidArgumentException(
-                "Database connection [{$name}] routes migrations to [{$target}], but [{$target}] routes migrations to [{$terminalTarget}]. Migration connections must resolve directly to a terminal connection."
-            );
-        }
-
-        return $target;
-    }
-
-    /**
      * Execute the given callback using the given connection as the default connection.
      *
-     * Snapshots the prior coroutine Context value and stored migrator connection
-     * independently, then restores both directly in finally. The two values can
-     * differ, so routing restoration through setConnection() would collapse them.
+     * The repository source and the application's default may differ. Restore them independently.
      *
      * @template TReturn
      *
@@ -861,23 +792,20 @@ class Migrator
      */
     public function usingConnection(?string $name, callable $callback): mixed
     {
-        $previousStored = $this->connection;
-        $previousContext = CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY);
+        $name = $this->target->resolve($name);
 
-        $this->setConnection($name);
+        return $this->scope->using($name, function () use ($name, $callback) {
+            $previous = $this->connection;
+            try {
+                $this->repository->setSource($name);
+                $this->connection = $name;
 
-        try {
-            return $callback();
-        } finally {
-            $this->connection = $previousStored;
-            $this->repository->setSource($previousStored);
-
-            if ($previousContext === null) {
-                CoroutineContext::forget(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY);
-            } else {
-                CoroutineContext::set(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY, $previousContext);
+                return $callback();
+            } finally {
+                $this->connection = $previous;
+                $this->repository->setSource($previous);
             }
-        }
+        });
     }
 
     /**
@@ -892,16 +820,9 @@ class Migrator
      */
     public function setConnection(?string $name): void
     {
-        $name = static::resolveMigrationConnectionName($name);
-
-        if ($name === null) {
-            CoroutineContext::forget(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY);
-        } else {
-            CoroutineContext::set(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY, $name);
-        }
-
+        $name = $this->target->resolve($name);
         $this->repository->setSource($name);
-
+        $this->scope->setOverride($name);
         $this->connection = $name;
     }
 
@@ -914,9 +835,7 @@ class Migrator
      */
     public function resolveConnection(?string $connection): Connection
     {
-        $connection = static::resolveMigrationConnectionName(
-            $connection === null || $connection === '' ? $this->connection : $connection
-        );
+        $connection = $this->target->resolve($connection ?? $this->connection);
 
         if (static::$connectionResolverCallback) {
             return call_user_func(
@@ -1106,26 +1025,17 @@ class Migrator
      */
     protected function hasMigrationEventListeners(string $event): bool
     {
-        $container = Container::getInstance();
-
-        return $container->bound(Dispatcher::class)
-            && $container->make(Dispatcher::class)->hasListeners($event);
+        return ($this->resolveDispatcher)()?->hasListeners($event) ?? false;
     }
 
     /**
      * Fire the given event for the migration.
      *
-     * Fetches the dispatcher from the container each time to ensure Event::fake()
-     * and other runtime swaps are respected (the Migrator may be constructed
-     * before fakes are set up).
+     * Resolve on dispatch so event fakes installed after construction take effect.
      */
     public function fireMigrationEvent(MigrationEventContract $event): void
     {
-        $container = Container::getInstance();
-
-        if ($container->bound(Dispatcher::class)) {
-            $container->make(Dispatcher::class)->dispatch($event);
-        }
+        ($this->resolveDispatcher)()?->dispatch($event);
     }
 
     /**

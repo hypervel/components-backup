@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tenancy\Database;
 
 use Hypervel\Contracts\Config\Repository;
-use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\Connection;
 use Hypervel\Database\ConnectionName;
@@ -33,7 +32,6 @@ class TenantConnectionCompatibility
         protected DatabaseManager $database,
         protected Repository $config,
         protected ConnectionFactory $factory,
-        protected Application $app,
     ) {
     }
 
@@ -43,7 +41,7 @@ class TenantConnectionCompatibility
     public function sharesDatabase(string $connection): bool
     {
         $base = ConnectionName::parse($connection)->base;
-        $tenantConnection = $this->tenantConnectionName();
+        $tenantConnection = ConnectionName::parse($this->tenantConnectionName())->base;
 
         if ($base === $tenantConnection) {
             return true;
@@ -74,8 +72,8 @@ class TenantConnectionCompatibility
      */
     public function errors(string $label, string $connection): array
     {
-        $connection = ConnectionName::withoutWriteType($connection) ?? $connection;
-        $tenantConnection = $this->tenantConnectionName();
+        $connection = ConnectionName::parse(ConnectionName::requireWritable($connection))->base;
+        $tenantConnection = ConnectionName::parse(ConnectionName::requireWritable($this->tenantConnectionName()))->base;
 
         if ($connection === $tenantConnection) {
             return [];
@@ -160,7 +158,9 @@ class TenantConnectionCompatibility
      */
     protected function writeCandidates(string $connection): array
     {
-        return $this->factory->endpoints($this->config->array("database.connections.{$connection}"), $connection)['write'];
+        $name = ConnectionName::parse($connection);
+
+        return $this->factory->endpoints($name->configuration($this->config), $name->base)['write'];
     }
 
     /**
@@ -182,7 +182,7 @@ class TenantConnectionCompatibility
             if ($driver === 'sqlite') {
                 $group = [[
                     'driver' => 'sqlite',
-                    'endpoint' => SQLiteDatabase::identity((string) ($candidate['database'] ?? ''), $connection, $this->app->basePath()),
+                    'endpoint' => SQLiteDatabase::identity((string) ($candidate['database'] ?? ''), $connection),
                     'database' => '',
                     'prefix' => $prefix,
                 ]];

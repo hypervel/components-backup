@@ -16,11 +16,11 @@ use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
-use UnitEnum;
 
 class DatabaseMigrationRefreshCommandTest extends TestCase
 {
@@ -30,7 +30,9 @@ class DatabaseMigrationRefreshCommandTest extends TestCase
     {
         $command = new RefreshCommand;
 
-        $app = new ApplicationDatabaseRefreshStub(['path.database' => __DIR__]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
         $events = Double::for(Dispatcher::class)->strict();
         $dispatcher = $app->instance(Dispatcher::class, $events);
         $console = Double::for(new ConsoleApplication)->passthru();
@@ -60,7 +62,9 @@ class DatabaseMigrationRefreshCommandTest extends TestCase
     {
         $command = new RefreshCommand;
 
-        $app = new ApplicationDatabaseRefreshStub(['path.database' => __DIR__]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
         $events = Double::for(Dispatcher::class)->strict();
         $dispatcher = $app->instance(Dispatcher::class, $events);
         $console = Double::for(new ConsoleApplication)->passthru();
@@ -89,7 +93,9 @@ class DatabaseMigrationRefreshCommandTest extends TestCase
     #[DataProvider('failedCommandProvider')]
     public function testChildFailureStopsRefresh(string $failedCommand, array $options, array $expectedOperations, string $message): void
     {
-        $app = new ApplicationDatabaseRefreshStub(['path.database' => __DIR__]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
         $dispatcher = $app->instance(Dispatcher::class, Double::for(Dispatcher::class)->strict());
         $dispatcher->allows('hasListeners')->returns(false);
         $command = $this->getMockBuilder(RefreshCommand::class)->onlyMethods(['call'])->getMock();
@@ -141,11 +147,48 @@ class DatabaseMigrationRefreshCommandTest extends TestCase
         ];
     }
 
+    #[TestWith([['--path' => ['']]])]
+    #[TestWith([['--path' => null]])]
+    #[TestWith([['--seeder' => '']])]
+    public function testABlankPathOrSeederIsRejectedBeforeAnyChildCommandRuns(array $input): void
+    {
+        $command = new RefreshCommand;
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
+        $command->setHypervel($app);
+        $command->setApplication($console = Double::for(new ConsoleApplication)->passthru());
+
+        $this->assertSame(1, $this->runCommand($command, $input));
+
+        $console->received('find')->never();
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['0'])]
+    #[TestWith([''])]
+    #[TestWith([null])]
+    public function testAnInvalidStepIsRejectedBeforeAnyChildCommandRuns(?string $step): void
+    {
+        $command = new RefreshCommand;
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
+        $command->setHypervel($app);
+        $command->setApplication($console = Double::for(new ConsoleApplication)->passthru());
+
+        $this->assertSame(1, $this->runCommand($command, ['--step' => $step]));
+
+        $console->received('find')->never();
+    }
+
     public function testRefreshCommandExitsWhenProhibited(): void
     {
         $command = new RefreshCommand;
 
-        $app = new ApplicationDatabaseRefreshStub(['path.database' => __DIR__]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->useDatabasePath(__DIR__);
         $dispatcher = $app->instance(Dispatcher::class, Double::for(Dispatcher::class)->strict());
         $dispatcher->allows('hasListeners')->resolves(static fn (string $event): bool => $event === DatabaseRefreshed::class);
         $dispatcher->expects('dispatch')->never();
@@ -168,30 +211,5 @@ class DatabaseMigrationRefreshCommandTest extends TestCase
     protected function runCommand(RefreshCommand $command, array $input = []): int
     {
         return $command->run(new ArrayInput($input), new NullOutput);
-    }
-}
-
-class ApplicationDatabaseRefreshStub extends Application
-{
-    /**
-     * Create a new test application instance.
-     */
-    public function __construct(array $data = [])
-    {
-        $this->instance('env', 'development');
-
-        foreach ($data as $abstract => $instance) {
-            $this->instance($abstract, $instance);
-        }
-
-        static::setInstance($this);
-    }
-
-    /**
-     * Get the application environment.
-     */
-    public function environment(UnitEnum|array|string ...$environments): bool|string
-    {
-        return 'development';
     }
 }

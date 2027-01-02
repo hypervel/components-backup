@@ -7,7 +7,6 @@ namespace Hypervel\Queue\Console;
 use Hypervel\Console\Command;
 use Hypervel\Queue\Console\Concerns\FindsOutboxMessages;
 use Hypervel\Queue\Outbox\DatabaseOutboxRepository;
-use InvalidArgumentException;
 
 use function array_unique;
 use function array_values;
@@ -37,7 +36,7 @@ class RetryOutboxCommand extends Command
     public function handle(): int
     {
         $uuids = array_values(array_unique($this->argument('uuid')));
-        $database = $this->option('database');
+        $database = $this->optionString('database');
 
         if ($uuids === ['all']) {
             $count = 0;
@@ -52,7 +51,7 @@ class RetryOutboxCommand extends Command
         }
 
         if ($uuids === [] || in_array('all', $uuids, true)) {
-            throw new InvalidArgumentException('Specify one or more job UUIDs, or "all" by itself.');
+            $this->fail('Specify one or more job UUIDs, or "all" by itself.');
         }
 
         $status = self::SUCCESS;

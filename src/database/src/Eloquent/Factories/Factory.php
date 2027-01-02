@@ -393,7 +393,7 @@ abstract class Factory
     {
         $results->each(function ($model) {
             if (! isset($this->connection)) {
-                $model->setConnection($model->newQueryWithoutScopes()->getConnection()->getWritableName());
+                $model->setConnection($model->getConnection()->getNameWithReadWriteType());
             }
 
             $model->save();

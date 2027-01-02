@@ -4,36 +4,28 @@ declare(strict_types=1);
 
 namespace Hypervel\Foundation\Console;
 
-use Hypervel\Console\Concerns\CreatesMatchingTest;
 use Hypervel\Console\GeneratorCommand;
 use Hypervel\Contracts\Filesystem\FileNotFoundException;
+use Hypervel\Database\Migrations\MigrationCreator;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
-use Hypervel\Support\Stringable;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
-use function array_filter;
 use function array_keys;
 use function array_values;
-use function file_exists;
-use function Hypervel\Prompts\confirm;
 use function Hypervel\Prompts\multiselect;
-use function is_dir;
+use function sprintf;
 use function str_replace;
-use function trim;
 
 class ModelMakeCommand extends GeneratorCommand
 {
-    use CreatesMatchingTest;
-
     /**
      * The name and signature of the console command.
      */
     protected ?string $signature = 'make:model
                     {name : The name of the model}
-                    {--a|all : Generate a migration, seeder, factory, policy, resource controller, and form request classes for the model}
-                    {--c|controller : Create a new controller for the model}
+                    {--a|all : Generate a migration, seeder, factory, policy, and form request classes for the model}
                     {--f|factory : Create a new factory for the model}
                     {--force : Create the class even if the model already exists}
                     {--m|migration : Create a new migration file for the model}
@@ -41,9 +33,8 @@ class ModelMakeCommand extends GeneratorCommand
                     {--policy : Create a new policy for the model}
                     {--s|seed : Create a new seeder for the model}
                     {--p|pivot : Indicates if the generated model should be a custom intermediate table model}
-                    {--r|resource : Indicates if the generated controller should be a resource controller}
-                    {--api : Indicates if the generated controller should be an API resource controller}
-                    {--R|requests : Create new form request classes and use them in the resource controller}';
+                    {--R|requests : Create store and update form request classes for the model}
+                    {--test : Generate an accompanying PHPUnit test}';
 
     /**
      * The console command description.
@@ -55,50 +46,31 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected string $type = 'Model';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle(): bool|int
+    protected function generate(): void
     {
-        if (parent::handle() === false && ! $this->option('force')) {
-            if (! confirm('Do you want to generate additional components for the model?')) {
-                return false;
-            }
-            $this->afterPromptingForMissingArguments($this->input, $this->output);
-        }
+        parent::generate();
 
-        if ($this->option('all')) {
-            $this->input->setOption('factory', true);
-            $this->input->setOption('seed', true);
-            $this->input->setOption('migration', true);
-            $this->input->setOption('controller', true);
-            $this->input->setOption('policy', true);
-            $this->input->setOption('resource', true);
-        }
+        $all = $this->option('all');
 
-        if ($this->option('factory')) {
+        if ($all || $this->option('factory')) {
             $this->createFactory();
         }
 
-        if ($this->option('migration')) {
+        if ($all || $this->option('migration')) {
             $this->createMigration();
         }
 
-        if ($this->option('seed')) {
+        if ($all || $this->option('seed')) {
             $this->createSeeder();
         }
 
-        if ($this->option('controller') || $this->option('resource') || $this->option('api')) {
-            $this->createController();
-        } elseif ($this->option('requests')) {
+        if ($all || $this->option('requests')) {
             $this->createFormRequests();
         }
 
-        if ($this->option('policy')) {
+        if ($all || $this->option('policy')) {
             $this->createPolicy();
         }
-
-        return static::SUCCESS;
     }
 
     /**
@@ -106,7 +78,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function createFactory(): void
     {
-        $factory = Str::studly($this->argument('name'));
+        $factory = $this->databaseNamespace() . 'Factories\\' . $this->relativeClassName();
 
         $this->call('make:factory', [
             'name' => "{$factory}Factory",
@@ -119,16 +91,17 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function createMigration(): void
     {
-        $table = Str::snake(Str::pluralStudly(class_basename($this->argument('name'))));
+        $table = Str::snake(Str::pluralStudly(class_basename($this->getNameInput())));
 
         if ($this->option('pivot')) {
             $table = Str::singular($table);
         }
 
-        $this->call('make:migration', [
-            'name' => "create_{$table}_table",
-            '--create' => $table,
-        ]);
+        $directory = $this->paths()->migrationDirectory($this->localModule());
+        $write = $this->hypervel->make(MigrationCreator::class)->prepare("create_{$table}_table", $directory, $table, true);
+        $this->pending[] = function () use ($write): void {
+            $this->components->info(sprintf('Migration [%s] created successfully.', $write()));
+        };
     }
 
     /**
@@ -136,7 +109,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function createSeeder(): void
     {
-        $seeder = Str::studly(class_basename($this->argument('name')));
+        $seeder = Str::studly(class_basename($this->getNameInput()));
 
         $this->call('make:seeder', [
             'name' => "{$seeder}Seeder",
@@ -144,29 +117,11 @@ class ModelMakeCommand extends GeneratorCommand
     }
 
     /**
-     * Create a controller for the model.
-     */
-    protected function createController(): void
-    {
-        $controller = Str::studly(class_basename($this->argument('name')));
-
-        $modelName = $this->qualifyClass($this->getNameInput());
-
-        $this->call('make:controller', array_filter([
-            'name' => "{$controller}Controller",
-            '--model' => $this->option('resource') || $this->option('api') ? $modelName : null,
-            '--api' => $this->option('api'),
-            '--requests' => $this->option('requests') || $this->option('all'),
-            '--test' => $this->option('test') || $this->option('phpunit'),
-        ]));
-    }
-
-    /**
      * Create the form requests for the model.
      */
     protected function createFormRequests(): void
     {
-        $request = Str::studly(class_basename($this->argument('name')));
+        $request = Str::studly(class_basename($this->getNameInput()));
 
         $this->call('make:request', [
             'name' => "Store{$request}Request",
@@ -182,7 +137,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function createPolicy(): void
     {
-        $policy = Str::studly(class_basename($this->argument('name')));
+        $policy = Str::studly(class_basename($this->getNameInput()));
 
         $this->call('make:policy', [
             'name' => "{$policy}Policy",
@@ -196,24 +151,14 @@ class ModelMakeCommand extends GeneratorCommand
     protected function getStub(): string
     {
         if ($this->option('pivot')) {
-            return $this->resolveStubPath('/stubs/model.pivot.stub');
+            return $this->paths()->stub(__DIR__ . '/stubs/model.pivot.stub');
         }
 
         if ($this->option('morph-pivot')) {
-            return $this->resolveStubPath('/stubs/model.morph-pivot.stub');
+            return $this->paths()->stub(__DIR__ . '/stubs/model.morph-pivot.stub');
         }
 
-        return $this->resolveStubPath('/stubs/model.stub');
-    }
-
-    /**
-     * Resolve the fully-qualified path to the stub.
-     */
-    protected function resolveStubPath(string $stub): string
-    {
-        return file_exists($customPath = $this->hypervel->basePath(trim($stub, '/')))
-            ? $customPath
-            : __DIR__ . $stub;
+        return $this->paths()->stub(__DIR__ . '/stubs/model.stub');
     }
 
     /**
@@ -221,7 +166,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace(string $rootNamespace): string
     {
-        return is_dir($this->sourcePath('Models')) ? $rootNamespace . '\Models' : $rootNamespace;
+        return $rootNamespace . '\Models';
     }
 
     /**
@@ -250,11 +195,10 @@ class ModelMakeCommand extends GeneratorCommand
         $replacements = [];
 
         if ($this->option('factory') || $this->option('all')) {
-            $modelPath = (new Stringable($this->argument('name')))->studly()->replace('/', '\\')->toString();
+            $modelPath = $this->relativeClassName();
 
-            $factoryNamespace = ($module = $this->localModule())
-                ? '\\' . $module->namespace() . 'Database\Factories\\' . $modelPath . 'Factory'
-                : '\Database\Factories\\' . $modelPath . 'Factory';
+            $factoryNamespace = '\\' . $this->databaseNamespace() . 'Factories\\' . $modelPath . 'Factory';
+            $replacements['{{ factoryAttribute }}'] = "#[UseFactory({$factoryNamespace}::class)]\n";
 
             $factoryCode = <<<EOT
             /** @use HasFactory<{$factoryNamespace}> */
@@ -262,8 +206,9 @@ class ModelMakeCommand extends GeneratorCommand
             EOT;
 
             $replacements['{{ factory }}'] = $factoryCode;
-            $replacements['{{ factoryImport }}'] = 'use Hypervel\Database\Eloquent\Factories\HasFactory;';
+            $replacements['{{ factoryImport }}'] = "use Hypervel\\Database\\Eloquent\\Attributes\\UseFactory;\nuse Hypervel\\Database\\Eloquent\\Factories\\HasFactory;";
         } else {
+            $replacements['{{ factoryAttribute }}'] = '';
             $replacements['{{ factory }}'] = '//';
             $replacements["{{ factoryImport }}\n"] = '';
             $replacements["{{ factoryImport }}\r\n"] = '';
@@ -277,7 +222,7 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected function afterPromptingForMissingArguments(InputInterface $input, OutputInterface $output): void
     {
-        if ($this->isReservedName($this->getNameInput()) || $this->didReceiveOptions($input)) {
+        if ($this->didReceiveOptions($input)) {
             return;
         }
 
@@ -287,7 +232,6 @@ class ModelMakeCommand extends GeneratorCommand
             'requests' => 'Form Requests',
             'migration' => 'Migration',
             'policy' => 'Policy',
-            'resource' => 'Resource Controller',
         ])))->each(fn ($option) => $input->setOption($option, true));
     }
 }

@@ -30,6 +30,7 @@ use Hypervel\Saloon\Http\RequestOptionValidator;
 use Hypervel\Saloon\Http\Sender;
 use Hypervel\Saloon\Integrations\Tenancy\TenancyIntegration;
 use Hypervel\Support\CarbonImmutable;
+use Hypervel\Support\ProviderRegistrations;
 use Hypervel\Support\ServiceProvider;
 use Hypervel\Tenancy\TenancyManager;
 
@@ -116,15 +117,17 @@ class SaloonServiceProvider extends ServiceProvider implements ReportsRedisUsage
 
     public function reportRedisUsage(RedisUsage $usage): void
     {
-        $usage->cacheStore(Configured::string('saloon.cache.store'));
-        $accounts = Configured::string('saloon.oauth_accounts.cache.store');
-        $usage->cacheLockStore(Configured::string('saloon.oauth_accounts.lock_store') ?? $accounts);
-        if (OAuthAccounts::cacheEnabled(config())) {
+        $config = $this->app->make(ConfigRepository::class);
+        $configured = $this->app->make(Configured::class);
+        $usage->cacheStore($configured->string('saloon.cache.store'));
+        $accounts = $configured->string('saloon.oauth_accounts.cache.store');
+        $usage->cacheLockStore($configured->string('saloon.oauth_accounts.lock_store') ?? $accounts);
+        if (OAuthAccounts::cacheEnabled($config)) {
             $usage->cacheStore($accounts);
         }
 
-        $limiter = Configured::string('saloon.rate_limiter.store');
-        if ($limiter !== null && Configured::string("rate-limiter.stores.{$limiter}.driver") === 'redis') {
+        $limiter = $configured->string('saloon.rate_limiter.store');
+        if ($limiter !== null && $configured->string("rate-limiter.stores.{$limiter}.driver") === 'redis') {
             $usage->connectionSetting("rate-limiter.stores.{$limiter}.connection");
         }
     }
@@ -152,13 +155,6 @@ class SaloonServiceProvider extends ServiceProvider implements ReportsRedisUsage
             __DIR__ . '/../config/saloon.php' => config_path('saloon.php'),
         ], 'saloon-config');
 
-        $this->publishes([
-            __DIR__ . '/../stubs/saloon.authenticator.stub' => base_path('stubs/saloon.authenticator.stub'),
-            __DIR__ . '/../stubs/saloon.connector.stub' => base_path('stubs/saloon.connector.stub'),
-            __DIR__ . '/../stubs/saloon.oauth-connector.stub' => base_path('stubs/saloon.oauth-connector.stub'),
-            __DIR__ . '/../stubs/saloon.plugin.stub' => base_path('stubs/saloon.plugin.stub'),
-            __DIR__ . '/../stubs/saloon.request.stub' => base_path('stubs/saloon.request.stub'),
-            __DIR__ . '/../stubs/saloon.response.stub' => base_path('stubs/saloon.response.stub'),
-        ], 'saloon-stubs');
+        $this->app->make(ProviderRegistrations::class)->registerStubDirectory(__DIR__ . '/../stubs');
     }
 }

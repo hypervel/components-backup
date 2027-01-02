@@ -205,7 +205,7 @@ class TenantAccessGrantManager
                 while (true) {
                     $query = $this->newGrantModel()
                         ->newQuery()
-                        ->useWritePdo()
+                        ->requireWriter()
                         ->where('subject_type', $subject->getMorphClass())
                         ->where('subject_id', $subjectId);
 
@@ -304,7 +304,7 @@ class TenantAccessGrantManager
     ): ?TenantAccessGrant {
         $query = $this->newGrantModel()
             ->newQuery()
-            ->useWritePdo()
+            ->requireWriter()
             ->where('tenant_id', $tenantKey)
             ->where('subject_type', $subject->getMorphClass())
             ->where('subject_id', $subjectId);

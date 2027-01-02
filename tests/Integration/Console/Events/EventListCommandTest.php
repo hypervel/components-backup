@@ -10,20 +10,22 @@ use Hypervel\Events\Dispatcher;
 use Hypervel\Filesystem\Filesystem;
 use Hypervel\Foundation\Console\EventListCommand;
 use Hypervel\Testing\ParallelTesting;
+use PHPUnit\Framework\Attributes\TestWith;
 
+use function array_column;
 use function dirname;
 use function json_encode;
 
 class EventListCommandTest extends \Hypervel\Testbench\TestCase
 {
-    public $dispatcher;
+    private Dispatcher $dispatcher;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->dispatcher = new Dispatcher;
-        EventListCommand::resolveEventsUsing(fn () => $this->dispatcher);
+        $this->app->instance('events', $this->dispatcher);
     }
 
     public function testDisplayEmptyList(): void
@@ -72,7 +74,7 @@ class EventListCommandTest extends \Hypervel\Testbench\TestCase
             $expected = 'Closure at: nested' . $base . '/listener.php:1';
             $this->assertSame(
                 $expected,
-                $result->json()[0]['listeners'][0],
+                $result->json()[0]['listeners'][0]['listener'],
             );
 
             $result = $this->artisan(EventListCommand::class)->assertSuccessful();
@@ -162,15 +164,23 @@ class EventListCommandTest extends \Hypervel\Testbench\TestCase
         $this->dispatcher->listen(ExampleEvent::class, fn () => '');
         $closureLineNumber = __LINE__ - 1;
 
-        $output = $this->artisan(EventListCommand::class, ['--json' => true])->assertSuccessful()->output();
+        $result = $this->artisan(EventListCommand::class, ['--json' => true])->assertSuccessful();
+        $output = $result->output();
+        $events = array_column($result->json(), null, 'event');
 
         $this->assertJson($output);
         $this->assertStringContainsString('ExampleSubscriberEventName', $output);
         $this->assertStringContainsString(json_encode('Hypervel\Tests\Integration\Console\Events\ExampleSubscriber@a'), $output);
         $this->assertStringContainsString('@__invoke"', $output);
         $this->assertStringContainsString('@handle"', $output);
-        $this->assertStringContainsString('@handle (ShouldQueue)"', $output);
-        $this->assertStringContainsString(json_encode('Hypervel\Tests\Integration\Console\Events\ExampleBroadcastEvent (ShouldBroadcast)'), $output);
+        $this->assertStringNotContainsString('(Should', $output);
+        // The dispatcher can queue only the two listeners registered by class name.
+        $this->assertSame(
+            [false, false, true, false, true, false],
+            array_column($events[ExampleEvent::class]['listeners'], 'should_queue'),
+        );
+        $this->assertFalse($events[ExampleEvent::class]['should_broadcast']);
+        $this->assertTrue($events[ExampleBroadcastEvent::class]['should_broadcast']);
         $this->assertStringContainsString(json_encode('Hypervel\Tests\Integration\Console\Events\ExampleBroadcastListener'), $output);
         $this->assertStringContainsString(json_encode('Hypervel\Tests\Integration\Console\Events\ExampleEvent'), $output);
         $this->assertStringContainsString(json_encode('Closure at: ' . __FILE__ . ':' . $closureLineNumber), $output);
@@ -192,11 +202,15 @@ class EventListCommandTest extends \Hypervel\Testbench\TestCase
         $this->assertStringNotContainsString('ExampleSubscriberEventName', $output);
     }
 
-    protected function tearDown(): void
+    #[TestWith(['--event'])]
+    #[TestWith(['--listener'])]
+    public function testABlankFilterFailsInsteadOfListingEveryEvent(string $option): void
     {
-        EventListCommand::resolveEventsUsing(null);
+        $this->dispatcher->listen(ExampleEvent::class, ExampleListener::class);
 
-        parent::tearDown();
+        $this->artisan(EventListCommand::class, [$option => '', '--json' => true])
+            ->assertFailed()
+            ->assertOutputContains("The {$option} option requires a value.");
     }
 }
 

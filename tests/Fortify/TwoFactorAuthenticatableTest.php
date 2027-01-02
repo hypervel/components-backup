@@ -103,48 +103,45 @@ class TwoFactorAuthenticatableTest extends TestCase
         DB::transaction(fn () => (new UserWithTwoFactor)->consumeRecoveryCode('abc123'));
     }
 
-    public function testVetoedRecoveryCodeReplacementCannotAuthenticate(): void
+    #[TestWith([EnableTwoFactorAuthentication::class, TwoFactorAuthenticationEnabled::class])]
+    #[TestWith([DisableTwoFactorAuthentication::class, TwoFactorAuthenticationDisabled::class])]
+    #[TestWith([ConfirmTwoFactorAuthentication::class, TwoFactorAuthenticationConfirmed::class])]
+    #[TestWith([GenerateNewRecoveryCodes::class, RecoveryCodesGenerated::class])]
+    #[TestWith([CompletePasswordReset::class, PasswordReset::class])]
+    public function testRejectedSaveStopsTheActionBeforeSuccess(string $action, string $event): void
     {
+        $otp = TOTP::generate(new FactoryImmutable);
         $user = UserWithTwoFactor::forceCreate([
-            'email' => 'taylor@example.test',
-            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt('["abc123"]'),
+            'email' => 'owner@example.test',
+            'two_factor_secret' => Fortify::currentEncrypter()->encrypt($otp->getSecret()),
         ]);
+        Event::fake([$event]);
         $failure = new RuntimeException('Rejected.');
         UserWithTwoFactor::saving(static fn () => throw $failure);
 
-        $this->expectExceptionObject($failure);
-        $user->consumeRecoveryCode('abc123');
+        $execute = $this->app->make($action);
+        $this->assertThrows(fn () => match ($action) {
+            CompletePasswordReset::class => $execute($this->app->make('auth')->guard(), $user),
+            ConfirmTwoFactorAuthentication::class => $execute($user, $otp->now()),
+            EnableTwoFactorAuthentication::class => $execute($user, force: true),
+            default => $execute($user),
+        }, static fn (RuntimeException $exception) => $exception === $failure);
+        Event::assertNotDispatched($event);
     }
 
-    #[TestWith([PasswordReset::class])]
-    #[TestWith([TwoFactorAuthenticationEnabled::class])]
-    #[TestWith([TwoFactorAuthenticationConfirmed::class])]
-    #[TestWith([TwoFactorAuthenticationDisabled::class])]
-    #[TestWith([RecoveryCodesGenerated::class])]
-    public function testVetoedCredentialChangesCannotReportSuccess(string $event): void
+    public function testRejectedRecoveryCodeSaveLeavesTheCodeUnconsumed(): void
     {
-        Event::fake([$event]);
-        $totp = TOTP::generate(new FactoryImmutable);
         $user = UserWithTwoFactor::forceCreate([
-            'email' => 'taylor@example.test',
-            'two_factor_secret' => Fortify::currentEncrypter()->encrypt($totp->getSecret()),
+            'email' => 'owner@example.test',
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt('["unused"]'),
         ]);
+        Event::fake([RecoveryCodeReplaced::class]);
         $failure = new RuntimeException('Rejected.');
         UserWithTwoFactor::saving(static fn () => throw $failure);
 
-        $this->expectExceptionObject($failure);
-
-        try {
-            match ($event) {
-                PasswordReset::class => app(CompletePasswordReset::class)(Fortify::guard(), $user),
-                TwoFactorAuthenticationEnabled::class => app(EnableTwoFactorAuthentication::class)($user, force: true),
-                TwoFactorAuthenticationConfirmed::class => app(ConfirmTwoFactorAuthentication::class)($user, $totp->now()),
-                TwoFactorAuthenticationDisabled::class => app(DisableTwoFactorAuthentication::class)($user),
-                RecoveryCodesGenerated::class => app(GenerateNewRecoveryCodes::class)($user),
-            };
-        } finally {
-            Event::assertNotDispatched($event);
-        }
+        $this->assertThrows(fn () => $user->consumeRecoveryCode('unused'), static fn (RuntimeException $exception) => $exception === $failure);
+        $this->assertSame(['unused'], $user->recoveryCodes());
+        Event::assertNotDispatched(RecoveryCodeReplaced::class);
     }
 
     public function testRecoveryCodesReturnEmptyArrayWhenStateIsAbsent(): void

@@ -68,7 +68,7 @@ If you would like to generate a [database migration](/docs/{{version}}/migration
 php artisan make:model Flight --migration
 ```
 
-You may generate various other types of classes when generating a model, such as factories, seeders, policies, controllers, and form requests. In addition, these options may be combined to create multiple classes at once:
+Combine options to generate a model and its companion files. Generate each [controller](/docs/{{version}}/controllers#single-action-controllers) separately for its route.
 
 ```shell
 # Generate a model and a FlightFactory class...
@@ -79,24 +79,16 @@ php artisan make:model Flight -f
 php artisan make:model Flight --seed
 php artisan make:model Flight -s
 
-# Generate a model and a FlightController class...
-php artisan make:model Flight --controller
-php artisan make:model Flight -c
-
-# Generate a model, FlightController resource class, and form request classes...
-php artisan make:model Flight --controller --resource --requests
-php artisan make:model Flight -crR
-
-# Generate a model and an API resource controller class...
-php artisan make:model Flight --api
+# Generate a model, StoreFlightRequest and UpdateFlightRequest
+php artisan make:model Flight --requests
 
 # Generate a model and a FlightPolicy class...
 php artisan make:model Flight --policy
 
-# Generate a model and a migration, factory, seeder, and controller...
-php artisan make:model Flight -mfsc
+# Generate a model and a migration, factory and seeder
+php artisan make:model Flight -mfs
 
-# Shortcut to generate a model, migration, factory, seeder, policy, controller, and form requests...
+# Shortcut to generate a model, migration, factory, seeder, policy and form requests
 php artisan make:model Flight --all
 php artisan make:model Flight -a
 
@@ -173,7 +165,7 @@ class Flight extends Model
 }
 ```
 
-By default, Eloquent treats the primary key as an auto-incrementing integer. If your model uses a non-incrementing string key, set `$incrementing` to `false` and `$keyType` to `'string'`. When a non-incrementing key is an integer, assign integer values to it instead of numeric strings.
+By default, Eloquent treats the primary key as an auto-incrementing integer. If your model uses a non-incrementing string key, set `$incrementing` to `false` and `$keyType` to `'string'`. When a non-incrementing key is an integer, assign integer values to it instead of numeric strings. If a new non-incrementing model still has no attributes after creation hooks and timestamps run, `save()` throws `LogicException`.
 
 ```php
 <?php
@@ -771,7 +763,7 @@ Route::get('/api/flights/{id}', function (string $id) {
 <a name="retrieving-or-creating-models"></a>
 ### Retrieving or Creating Models
 
-The `firstOrCreate` method will attempt to locate a database record using the given column / value pairs. If the model cannot be found in the database, a record will be inserted with the attributes resulting from merging the first array argument with the optional second argument.
+`firstOrCreate` looks up the attributes on the writer. If the row is missing, it inserts a record using the first array merged with the optional second array. Relationship lookups and helpers such as `updateOrCreate` also use the writer so a lagging replica cannot supply a deleted row. Use the base connection or `::write`.
 
 The `firstOrNew` method, like `firstOrCreate`, will attempt to locate a record in the database matching the given attributes. However, if a model is not found, a new model instance will be returned. Note that the model returned by `firstOrNew` has not yet been persisted to the database. You will need to manually call the `save` method to persist it:
 
@@ -845,7 +837,7 @@ use App\Models\Flight;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 
-class FlightController extends Controller
+class FlightController
 {
     /**
      * Store a new flight in the database.
@@ -934,9 +926,13 @@ $flight->decrementEach([
 ]);
 ```
 
-These methods dispatch the model's `updating` and `updated` events. To perform the same updates without dispatching model events, use `incrementEachQuietly` or `decrementEachQuietly`.
+Instance increments and decrements fire `updating`, `counterUpdated`, then `updated`. They skip `saved`. If your cache listens to `saved`, also listen to `counterUpdated`. A counter on a cached user can force a user reload after every write. Store frequently updated counters separately when possible. Quiet methods such as `incrementEachQuietly` skip all events, including cache invalidation.
 
-When calling `increment`, `decrement`, or their `Each` variants on a saved model, load the counter first. This also applies just after creating a model. You may supply an initial value to `create` or `firstOrCreate`, call `refresh`, or use the [`$refreshes` property](#refreshing-attributes-after-writes) to retrieve a database default. A counter containing `null` stays `null`.
+Use `getPrevious()` for the old counter value inside a listener. The counter and refreshed columns are already clean so a nested save cannot write a stale count over another writer's increment. Use `refresh()` when you need the database's current count.
+
+Call counter methods on a saved model to update one row. An unsaved model throws a `LogicException`. PHP rejects static calls to these instance methods. For a bulk update, use an explicit query such as `Flight::query()->where('active', true)->increment('miles_flown', 50)`.
+
+Load the counter first when updating a model instance. This also applies just after creating a model. You may supply an initial value to `create` or `firstOrCreate`, call `refresh`, or use the [`$refreshes` property](#refreshing-attributes-after-writes) to retrieve a database default. A counter containing `null` stays `null`.
 
 To create a counter with an initial value or increment an existing one, you may use `incrementOrCreate`:
 
@@ -1434,7 +1430,9 @@ use Hypervel\Support\Facades\Schedule;
 Schedule::command('model:prune')->daily();
 ```
 
-Behind the scenes, the `model:prune` command will automatically detect "Prunable" models within your application's `app/Models` directory. If your models are in a different location, you may use the `--model` option to specify the model class names:
+`model:prune` scans `app/Models` and the model directories of enabled modules. Use `--path` to scan a different PSR-4 directory relative to the project root. Discovery fails if a PHP file does not define the expected class, interface, enum or trait. The same rule applies when Scout discovers models for tenancy.
+
+Use `--model` to prune specific classes.
 
 ```php
 Schedule::command('model:prune', [
@@ -1449,6 +1447,8 @@ Schedule::command('model:prune', [
     '--except' => [Address::class, Flight::class],
 ])->daily();
 ```
+
+Every excluded name must be a model class. A blank `--model`, `--except` or `--path` value fails the command before any model is pruned.
 
 You may test your `prunable` query by executing the `model:prune` command with the `--pretend` option. When pretending, the `model:prune` command will simply report how many records would be pruned if the command were to actually run:
 
@@ -1941,7 +1941,9 @@ if ($post->author()->is($user)) {
 > [!NOTE]
 > Want to broadcast your Eloquent events directly to your client-side application? Check out Hypervel's [model event broadcasting](/docs/{{version}}/broadcasting#model-broadcasting).
 
-Eloquent models dispatch several events, allowing you to hook into the following moments in a model's lifecycle: `retrieved`, `creating`, `created`, `updating`, `updated`, `saving`, `saved`, `deleting`, `deleted`, `trashed`, `forceDeleting`, `forceDeleted`, `restoring`, `restored`, and `replicating`.
+Eloquent model events include `retrieved`, `creating`, `created`, `updating`, `counterUpdated`, `updated`, `saving`, `saved`, `deleting`, `deleted`, `trashed`, `forceDeleting`, `forceDeleted`, `restoring`, `restored`, and `replicating`.
+
+On insert, `created` and `saved` listeners start with the inserted values as originals. Edits made in those listeners stay dirty until saved. Set values in `creating` or `updating` to include them in the same write.
 
 Loading a model fires `retrieved`. Calling `save()` fires `saving` and `saved`, even when nothing changed. Inserts also fire `creating` and `created`. Updates to dirty models fire `updating` and `updated`.
 
@@ -2054,61 +2056,31 @@ Use protected or public hooks so subclasses inherit them. If you override an att
 <a name="defining-observers"></a>
 #### Defining Observers
 
-If you are listening for many events on a given model, you may use observers to group all of your listeners into a single class. Observer classes have method names which reflect the Eloquent events you wish to listen for. Each of these methods receives the affected model as their only argument. The `make:observer` Artisan command is the easiest way to create a new observer class:
+Use an observer to group event handlers for one model. Each method takes the affected model as its only argument.
 
 ```shell
 php artisan make:observer UserObserver --model=User
 ```
 
-This command will place the new observer in your `app/Observers` directory. If this directory does not exist, Artisan will create it for you. Your fresh observer will look like the following:
+In `app/Observers/UserObserver.php`, delete methods for events you don’t need. Hypervel registers every matching method, and unfinished handlers throw when the event fires. This observer logs only new users.
 
 ```php
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\User;
+use Psr\Log\LoggerInterface;
 
-class UserObserver
+final readonly class UserObserver
 {
-    /**
-     * Handle the User "created" event.
-     */
+    public function __construct(private LoggerInterface $logger) {}
+
     public function created(User $user): void
     {
-        // ...
-    }
-
-    /**
-     * Handle the User "updated" event.
-     */
-    public function updated(User $user): void
-    {
-        // ...
-    }
-
-    /**
-     * Handle the User "deleted" event.
-     */
-    public function deleted(User $user): void
-    {
-        // ...
-    }
-
-    /**
-     * Handle the User "restored" event.
-     */
-    public function restored(User $user): void
-    {
-        // ...
-    }
-
-    /**
-     * Handle the User "forceDeleted" event.
-     */
-    public function forceDeleted(User $user): void
-    {
-        // ...
+        $this->logger->info('User created.', ['user_id' => $user->getKey()]);
     }
 }
 ```

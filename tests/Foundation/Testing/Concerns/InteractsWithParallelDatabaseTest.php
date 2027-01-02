@@ -146,14 +146,6 @@ class InteractsWithParallelDatabaseTest extends TestCase
             ],
         ];
 
-        yield 'relative SQLite URL' => [
-            ['url' => 'sqlite:///storage/test-database.sqlite'],
-            [
-                'driver' => 'sqlite',
-                'database' => 'storage/test-database.sqlite_test_7',
-            ],
-        ];
-
         yield 'absolute SQLite URL' => [
             ['url' => 'sqlite:////tmp/test-database.sqlite'],
             [
@@ -161,6 +153,38 @@ class InteractsWithParallelDatabaseTest extends TestCase
                 'database' => '/tmp/test-database.sqlite_test_7',
             ],
         ];
+    }
+
+    public function testParallelDatabaseUsesTheLiteralConnectionAndPreservesItsSibling(): void
+    {
+        $config = $this->app->make('config');
+        $sibling = ['read' => ['driver' => 'mysql', 'database' => 'other']];
+        $config->set('database.default', 'primary.read::write');
+        $config->set('database.connections', [
+            'primary' => $sibling,
+            'primary.read' => ['driver' => 'mysql', 'database' => 'reports'],
+        ]);
+
+        $this->withParallelEnvironment('7', false, function () use ($config, $sibling): void {
+            $this->configureParallelDatabaseName($this->app);
+            $connections = $config->array('database.connections');
+            $this->assertSame('reports_test_7', $connections['primary.read']['database']);
+            $this->assertSame($sibling, $connections['primary']);
+        });
+    }
+
+    public function testARelativeSqliteFilenameIsRejectedBeforeAWorkerDatabaseIsNamed(): void
+    {
+        $config = $this->app->make('config');
+        $configurationPath = 'database.connections.' . $config->get('database.default');
+        $config->set($configurationPath, ['url' => 'sqlite:///storage/test-database.sqlite']);
+
+        $this->withParallelEnvironment('7', false, function (): void {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('SQLite database [storage/test-database.sqlite] must be an absolute path.');
+
+            $this->configureParallelDatabaseName($this->app);
+        });
     }
 
     public function testConfigureParallelDatabaseNameIsNoOpWithoutTestToken(): void

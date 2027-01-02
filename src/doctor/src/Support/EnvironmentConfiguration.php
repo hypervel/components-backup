@@ -4,30 +4,39 @@ declare(strict_types=1);
 
 namespace Hypervel\Doctor\Support;
 
+use Hypervel\Contracts\Config\Repository;
+use Hypervel\Foundation\Application;
 use Hypervel\Foundation\EnvironmentDetector;
-use Hypervel\Support\DotenvManager;
-use Hypervel\Support\Facades\Process;
+use Hypervel\Process\Factory as ProcessFactory;
 
+use function Hypervel\Support\artisan_binary;
 use function is_file;
 use function json_decode;
 
-class EnvironmentConfiguration
+final readonly class EnvironmentConfiguration
 {
+    public function __construct(
+        private Application $app,
+        private Repository $config,
+        private ProcessFactory $processes,
+    ) {
+    }
+
     /**
      * Refresh a repaired setting from a fresh application and return any failure.
      */
-    public static function refresh(string $key, bool|string $expected): ?string
+    public function refresh(string $key, bool|string $expected): ?string
     {
-        $cachePath = app()->getCachedConfigPath();
-        $arguments = [PHP_BINARY, 'artisan'];
+        $cachePath = $this->app->getCachedConfigPath();
+        $arguments = [PHP_BINARY, artisan_binary()];
 
         $environment = EnvironmentDetector::startupEnvironmentOption();
         if ($environment !== null) {
             $arguments[] = '--env=' . $environment;
         }
 
-        $process = Process::path(base_path())
-            ->env(['APP_CONFIG_CACHE' => $cachePath] + DotenvManager::freshProcessEnvironment());
+        $process = $this->processes->path($this->app->projectPath())
+            ->env(['APP_CONFIG_CACHE' => $cachePath] + EnvironmentDetector::freshCommandEnvironment($this->app));
 
         if (is_file($cachePath)
             && ! (clone $process)->forever()->run([...$arguments, 'config:cache'])->successful()) {
@@ -41,7 +50,7 @@ class EnvironmentConfiguration
         }
 
         $value = json_decode($result->output(), true, flags: JSON_THROW_ON_ERROR);
-        config([$key => $value]);
+        $this->config->set($key, $value);
 
         return $value === $expected
             ? null

@@ -137,6 +137,22 @@ function transact(PipelineContract $contract, Pipeline $pipeline): void
     PipelineFacade::withinTransaction();
 }
 
+namespace DiagnosticSourceConsumer;
+
+use Hypervel\Doctor\Diagnostic;
+use Hypervel\Doctor\DiagnosticSource;
+use Hypervel\Doctor\Results\DiagnosticFixOutcome;
+use Hypervel\Doctor\Results\DiagnosticOutcome;
+
+function describe(Diagnostic $diagnostic, DiagnosticOutcome $outcome, DiagnosticFixOutcome $fixOutcome): void
+{
+    $outcome->source();
+    $fixOutcome->source();
+    DiagnosticSource::for($diagnostic);
+    $diagnostic->package();
+    $outcome->diagnostic->source();
+}
+
 namespace ReportingConsumer;
 
 use Hypervel\Foundation\Configuration\Exceptions;

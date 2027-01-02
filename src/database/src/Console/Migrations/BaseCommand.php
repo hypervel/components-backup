@@ -11,7 +11,6 @@ use Hypervel\Database\Migrations\Migrator;
 use Hypervel\Database\SQLiteDatabaseDoesNotExistException;
 use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
-use InvalidArgumentException;
 use PDOException;
 use RuntimeException;
 use Throwable;
@@ -19,9 +18,8 @@ use Throwable;
 use function array_keys;
 use function array_map;
 use function array_merge;
-use function assert;
 use function file_exists;
-use function glob;
+use function Hypervel\Filesystem\glob_paths;
 use function Hypervel\Filesystem\glob_quote_prefix;
 use function implode;
 use function in_array;
@@ -44,20 +42,16 @@ abstract class BaseCommand extends Command
      */
     protected function getMigrationPaths(): array
     {
-        // Here, we will check to see if a path option has been defined. If it has we will
-        // use the path relative to the root of the installation folder so our database
-        // migrations may be run for any customized path from within the application.
-        if ($this->input->hasOption('path') && $this->option('path')) {
-            return (new Collection($this->option('path')))->flatMap(function ($path) {
-                if ($path === null) {
-                    throw new InvalidArgumentException('The --path option requires a value.');
-                }
+        // Only omission selects the default paths. A blank path would resolve to the application root.
+        $paths = $this->optionStrings('path');
 
+        if ($paths !== []) {
+            return (new Collection($paths))->flatMap(function (string $path) {
                 if ($this->usingRealPath()) {
                     return [$path];
                 }
 
-                $base = $this->hypervel->basePath();
+                $base = $this->hypervel->projectPath();
 
                 return $this->resolveMigrationPath($base . '/' . $path, $base);
             })->all();
@@ -82,13 +76,7 @@ abstract class BaseCommand extends Command
             return [$path];
         }
 
-        $directories = glob($pattern, GLOB_ONLYDIR);
-
-        if ($directories === false) {
-            throw new RuntimeException("Unable to read directories matching [{$pattern}].");
-        }
-
-        return $directories;
+        return glob_paths($pattern, GLOB_ONLYDIR);
     }
 
     /**
@@ -110,21 +98,16 @@ abstract class BaseCommand extends Command
     /**
      * Get the default path to the stored schema for the given migration connection.
      */
-    protected function defaultSchemaPath(?string $database): string
+    protected function defaultSchemaPath(string $name): string
     {
-        $name = Migrator::resolveMigrationConnectionName($database);
-
-        // A booted application always resolves a migration connection name.
-        assert($name !== null);
-
         // Use the name schema:dump writes, even when a migration resolver returns a differently named connection.
         $connection = ConnectionName::parse($name)->base;
 
-        if (file_exists($path = database_path('schema/' . $connection . '-schema.dump'))) {
+        if (file_exists($path = $this->hypervel->databasePath('schema/' . $connection . '-schema.dump'))) {
             return $path;
         }
 
-        return database_path('schema/' . $connection . '-schema.sql');
+        return $this->hypervel->databasePath('schema/' . $connection . '-schema.sql');
     }
 
     /**

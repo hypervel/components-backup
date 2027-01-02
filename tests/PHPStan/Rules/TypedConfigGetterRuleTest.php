@@ -28,7 +28,6 @@ class TypedConfigGetterRuleTest extends RuleTestCase
             sprintf("Use config()->%1\$s(), Config::%1\$s() or the repository's %1\$s(). Without a default, the key must exist. If the key may be omitted, pass its documented fallback. If omission means null, use a nullable getter with an explicit null.", $getter) . $argumentTip,
         ];
 
-        // The analyzer tests boot a Testbench package application.
         $packageApplication = self::setPackageApplication(false);
 
         try {
@@ -40,7 +39,7 @@ class TypedConfigGetterRuleTest extends RuleTestCase
                 $error("'typed.hosts'", 'an array', 'array', 19),
                 $error("'typed.label'|'typed.name'", 'a string', 'string', 20),
                 $error("'typed.optional_label'", 'a string or null', 'nullableString', 31),
-                $error("'typed.mode'", 'Hypervel\Cache\TagMode', 'enum', 34, ' Pass Hypervel\Cache\TagMode::class as the second argument.'),
+                $error("'typed.mode'", 'Hypervel\Redis\RedisSerializer', 'enum', 34, ' Pass Hypervel\Redis\RedisSerializer::class as the second argument.'),
             ]);
         } finally {
             self::setPackageApplication($packageApplication);

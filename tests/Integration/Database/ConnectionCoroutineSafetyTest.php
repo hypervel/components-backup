@@ -8,7 +8,6 @@ use Hypervel\Context\CoroutineContext;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Coroutine\WaitGroup;
 use Hypervel\Database\Connection;
-use Hypervel\Database\ConnectionResolver;
 use Hypervel\Database\ConnectionResolverInterface;
 use Hypervel\Database\DatabaseManager;
 use Hypervel\Database\Eloquent\Model;
@@ -214,7 +213,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         $manager = $this->app->make(DatabaseManager::class);
         $originalDefault = $manager->getDefaultConnection();
 
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
 
         $manager->usingConnection($testConnection, function () use ($manager, $testConnection) {
             $this->assertSame($testConnection, $manager->getDefaultConnection());
@@ -228,7 +227,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         /** @var DatabaseManager $manager */
         $manager = $this->app->make(DatabaseManager::class);
         $originalDefault = $manager->getDefaultConnection();
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
         $expectedException = new RuntimeException('Test exception');
         $connectionInsideCallback = null;
         $caughtException = null;
@@ -257,7 +256,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         /** @var DatabaseManager $manager */
         $manager = $this->app->make(DatabaseManager::class);
         $originalDefault = $manager->getDefaultConnection();
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
 
         $results = [];
         $channel = new Channel(2);
@@ -299,7 +298,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         $connectionBefore = DB::connection();
         $this->assertSame($originalDefault, $connectionBefore->getName());
 
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
 
         $manager->usingConnection($testConnection, function () use ($testConnection) {
             $connection = DB::connection();
@@ -320,7 +319,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         $manager = $this->app->make(DatabaseManager::class);
         $originalDefault = $manager->getDefaultConnection();
 
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
 
         $manager->usingConnection($testConnection, function () use ($testConnection) {
             $schemaBuilder = Schema::connection();
@@ -343,7 +342,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
         $resolver = $this->app->make('db.resolver');
 
         $originalDefault = $manager->getDefaultConnection();
-        $testConnection = 'sqlite';
+        $testConnection = 'session_context_pool';
 
         $this->assertSame($originalDefault, $resolver->getDefaultConnection());
 
@@ -367,10 +366,7 @@ class ConnectionCoroutineSafetyTest extends DatabaseTestCase
 
     public function testCopiedChildrenBorrowIndependentDatabaseConnections(): void
     {
-        CoroutineContext::set(
-            ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY,
-            'sqlite_readwrite_pool',
-        );
+        DB::setDefaultConnection('sqlite_readwrite_pool');
         $parentConnection = DB::connection();
         $childrenReady = new Channel(2);
         $releaseChildren = new Channel(2);

@@ -112,7 +112,7 @@ class TenantPurger
         $record = (new TenantPurgeRecord)
             ->setConnection($this->connection()->getName())
             ->newQuery()
-            ->useWritePdo()
+            ->requireWriter()
             ->whereKey($operationUuid)
             ->whereNotNull('completed_at')
             ->first();
@@ -572,7 +572,7 @@ class TenantPurger
 
         $connection = $this->connection();
         $values = $connection->table($node->table)
-            ->useWritePdo()
+            ->requireWriter()
             ->where('tenant_id', $tenantKey)
             ->orderBy($rawPurgeColumn)
             ->limit($this->chunkSize())
@@ -809,7 +809,7 @@ class TenantPurger
      */
     protected function findTenant(string $tenantKey): ?Tenant
     {
-        return $this->tenantModel()->newQuery()->useWritePdo()
+        return $this->tenantModel()->newQuery()->requireWriter()
             ->whereKey($tenantKey)
             ->first();
     }

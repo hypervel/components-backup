@@ -91,11 +91,12 @@ trait TwoFactorAuthenticatable
      */
     public function consumeRecoveryCode(#[SensitiveParameter] string $code): bool
     {
-        if ($this->hasApplicableTransaction()) {
+        $connection = $this->getConnectionForWrite();
+        if ($connection->hasApplicableTransaction()) {
             throw new LogicException('Consume the recovery code outside a transaction so a rollback cannot make it valid again.');
         }
 
-        $consumed = $this->getConnection()->transaction(function () use ($code): bool {
+        $consumed = $connection->transaction(function () use ($code): bool {
             /** @var null|(Model&TwoFactorAuthenticationUser) $user */
             $user = $this->newQuery()
                 ->whereKey($this)

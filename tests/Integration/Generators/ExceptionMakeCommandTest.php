@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Integration\Generators;
 
+use function file_put_contents;
+
 class ExceptionMakeCommandTest extends TestCase
 {
-    protected $files = [
+    protected array $files = [
         'app/Exceptions/FooException.php',
     ];
 
@@ -23,55 +25,27 @@ class ExceptionMakeCommandTest extends TestCase
 
         $this->assertFileNotContains([
             'public function report()',
-            'public function render($request)',
+            'public function render(',
         ], 'app/Exceptions/FooException.php');
     }
 
-    public function testItCanGenerateExceptionFileWithReportOption(): void
+    public function testQualifiedNameCannotOverwriteAnExistingException(): void
     {
-        $this->artisan('make:exception', ['name' => 'FooException', '--report' => true])
-            ->assertExitCode(0);
+        $this->artisan('make:exception', ['name' => 'FooException'])->assertSuccessful();
+        $path = $this->app->basePath('app/Exceptions/FooException.php');
+        file_put_contents($path, '<?php // custom exception');
 
-        $this->assertFileContains([
-            'namespace App\Exceptions;',
-            'use Exception;',
-            'class FooException extends Exception',
-            'public function report()',
-        ], 'app/Exceptions/FooException.php');
-
-        $this->assertFileNotContains([
-            'public function render($request)',
-        ], 'app/Exceptions/FooException.php');
+        $this->artisan('make:exception', ['name' => 'App\Exceptions\FooException'])->assertFailed();
+        $this->assertSame('<?php // custom exception', file_get_contents($path));
     }
 
-    public function testItCanGenerateExceptionFileWithRenderOption(): void
+    public function testAnExistingFileIsKeptEvenWhenItsClassCannotBeLoaded(): void
     {
-        $this->artisan('make:exception', ['name' => 'FooException', '--render' => true])
-            ->assertExitCode(0);
+        $this->app->make('files')->put($this->app->basePath('app/Exceptions/FooException.php'), '<?php // work in progress');
 
-        $this->assertFileContains([
-            'namespace App\Exceptions;',
-            'use Exception;',
-            'class FooException extends Exception',
-            'public function render(Request $request): Response',
-        ], 'app/Exceptions/FooException.php');
+        $this->artisan('make:exception', ['name' => 'FooException'])
+            ->assertOutputContains('already exists.');
 
-        $this->assertFileNotContains([
-            'public function report()',
-        ], 'app/Exceptions/FooException.php');
-    }
-
-    public function testItCanGenerateExceptionFileWithReportAndRenderOption(): void
-    {
-        $this->artisan('make:exception', ['name' => 'FooException', '--report' => true, '--render' => true])
-            ->assertExitCode(0);
-
-        $this->assertFileContains([
-            'namespace App\Exceptions;',
-            'use Exception;',
-            'class FooException extends Exception',
-            'public function render(Request $request): Response',
-            'public function report()',
-        ], 'app/Exceptions/FooException.php');
+        $this->assertFileContains(['<?php // work in progress'], 'app/Exceptions/FooException.php');
     }
 }

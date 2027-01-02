@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace Hypervel\Foundation\Console;
 
 use Hypervel\Console\GeneratorCommand;
-use InvalidArgumentException;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_keys;
 use function array_values;
-use function file_exists;
 use function Hypervel\Prompts\suggest;
 use function lcfirst;
-use function preg_match;
 use function str_replace;
-use function trim;
 
 class ObserverMakeCommand extends GeneratorCommand
 {
@@ -45,9 +41,9 @@ class ObserverMakeCommand extends GeneratorCommand
     {
         $stub = parent::buildClass($name);
 
-        $model = $this->option('model');
+        $model = $this->optionString('model');
 
-        return $model ? $this->replaceModel($stub, $model) : $stub;
+        return $model === null ? $stub : $this->replaceModel($stub, $model);
     }
 
     /**
@@ -55,18 +51,12 @@ class ObserverMakeCommand extends GeneratorCommand
      */
     protected function replaceModel(string $stub, string $model): string
     {
-        $modelClass = $this->parseModel($model);
+        $modelClass = $this->qualifyModel($model);
 
         $replace = [
-            'DummyFullModelClass' => $modelClass,
             '{{ namespacedModel }}' => $modelClass,
-            '{{namespacedModel}}' => $modelClass,
-            'DummyModelClass' => class_basename($modelClass),
             '{{ model }}' => class_basename($modelClass),
-            '{{model}}' => class_basename($modelClass),
-            'DummyModelVariable' => lcfirst(class_basename($modelClass)),
             '{{ modelVariable }}' => lcfirst(class_basename($modelClass)),
-            '{{modelVariable}}' => lcfirst(class_basename($modelClass)),
         ];
 
         return str_replace(
@@ -77,37 +67,13 @@ class ObserverMakeCommand extends GeneratorCommand
     }
 
     /**
-     * Get the fully-qualified model class name.
-     *
-     * @throws InvalidArgumentException
-     */
-    protected function parseModel(string $model): string
-    {
-        if (preg_match('/[^A-Za-z0-9_\/\\\]/', $model)) {
-            throw new InvalidArgumentException('Model name contains invalid characters.');
-        }
-
-        return $this->qualifyModel($model);
-    }
-
-    /**
      * Get the stub file for the generator.
      */
     protected function getStub(): string
     {
-        return $this->option('model')
-            ? $this->resolveStubPath('/stubs/observer.stub')
-            : $this->resolveStubPath('/stubs/observer.plain.stub');
-    }
-
-    /**
-     * Resolve the fully-qualified path to the stub.
-     */
-    protected function resolveStubPath(string $stub): string
-    {
-        return file_exists($customPath = $this->hypervel->basePath(trim($stub, '/')))
-            ? $customPath
-            : __DIR__ . $stub;
+        return $this->optionString('model') !== null
+            ? $this->paths()->stub(__DIR__ . '/stubs/observer.stub')
+            : $this->paths()->stub(__DIR__ . '/stubs/observer.plain.stub');
     }
 
     /**
@@ -123,7 +89,7 @@ class ObserverMakeCommand extends GeneratorCommand
      */
     protected function afterPromptingForMissingArguments(InputInterface $input, OutputInterface $output): void
     {
-        if ($this->isReservedName($this->getNameInput()) || $this->didReceiveOptions($input)) {
+        if ($this->didReceiveOptions($input)) {
             return;
         }
 
@@ -132,7 +98,7 @@ class ObserverMakeCommand extends GeneratorCommand
             $this->findAvailableModels(),
         );
 
-        if ($model) {
+        if ($model !== '') {
             $input->setOption('model', $model);
         }
     }

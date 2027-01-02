@@ -87,7 +87,7 @@ class ClientRepository implements ClientRepositoryInterface
             try {
                 $record->newQuery()->withSavepointIfNeeded(fn () => $record->save());
             } catch (UniqueConstraintViolationException $exception) {
-                $record = $record->newQuery()->useWritePdo()->where('registration_id', $registrationId)->first()
+                $record = $record->newQuery()->requireWriter()->where('registration_id', $registrationId)->first()
                     ?? throw ClientAuthorizationException::accessDenied('The client could not be resolved.', previous: $exception);
                 $this->cache->forgetClientMemo($record->getKey());
             }

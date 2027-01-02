@@ -161,6 +161,7 @@ trait AsPivot
         }
 
         $this->ensureStored(__FUNCTION__);
+        $this->getConnectionForWrite();
         $this->fireModelEvent('deleting', true);
         $this->touchOwners();
         $this->getDeleteQuery()->delete();

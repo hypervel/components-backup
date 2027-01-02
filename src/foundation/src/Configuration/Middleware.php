@@ -130,7 +130,7 @@ class Middleware
     /**
      * The custom middleware priority definition.
      *
-     * @var array<int, string>
+     * @var list<string>
      */
     protected array $priority = [];
 
@@ -420,7 +420,7 @@ class Middleware
      */
     public function alias(array $aliases): static
     {
-        $this->customAliases = $aliases;
+        $this->customAliases = array_merge($this->customAliases, $aliases);
 
         return $this;
     }
@@ -428,7 +428,7 @@ class Middleware
     /**
      * Define the middleware priority for the application.
      *
-     * @param array<int, string> $priority
+     * @param list<string> $priority
      * @return $this
      */
     public function priority(array $priority): static
@@ -827,7 +827,7 @@ class Middleware
     /**
      * Get the middleware priority for the application.
      *
-     * @return array<int, string>
+     * @return list<string>
      */
     public function getMiddlewarePriority(): array
     {

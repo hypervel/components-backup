@@ -983,6 +983,7 @@ class DatabaseEloquentModelTest extends TestCase
         $connection = Double::for(Connection::class)->strict();
         $connection->allows('getTablePrefix')->returns('');
         $connection->allows('getWritableName')->returns('testing');
+        $connection->allows('getNameWithReadWriteType')->returns('testing');
         $grammar = new Grammar($connection);
         $processor = new Processor;
         $connection->allows('query')->resolves(
@@ -1014,16 +1015,18 @@ class DatabaseEloquentModelTest extends TestCase
         $model->setIncrementing(false);
         $model->timestamps = false;
         $baseQuery = Double::for(BaseBuilder::class)->strict();
+        $baseQuery->allows('getConnection')->returns($this->newBuilder()->getConnection());
         $baseQuery->expects('insert')->never();
         $query = new Builder($baseQuery);
         $model->expects($this->once())->method('newModelQuery')->willReturn($query);
 
         try {
             $model->save();
-            $this->fail('Expected the insert to be rejected.');
+            $this->fail('An empty non-incrementing insert reported success.');
         } catch (LogicException $exception) {
-            $this->assertStringContainsString('without attributes', $exception->getMessage());
+            $this->assertSame('Cannot insert a non-incrementing model without attributes.', $exception->getMessage());
         }
+
         $this->assertFalse($model->exists);
         $this->assertFalse($model->wasRecentlyCreated);
     }
@@ -1122,6 +1125,7 @@ class DatabaseEloquentModelTest extends TestCase
         $connection = Double::for(Connection::class)->strict();
         $connection->allows('getTablePrefix')->returns('');
         $connection->allows('getWritableName')->returns('testing');
+        $connection->allows('getNameWithReadWriteType')->returns('testing');
         $grammar = new PostgresGrammar($connection);
         $processor = new Processor;
         $connection->allows('query')->resolves(
@@ -1162,8 +1166,7 @@ class DatabaseEloquentModelTest extends TestCase
         $model = $this->getMockBuilder(ModelStub::class)
             ->onlyMethods(['newModelQuery', 'updateTimestamps'])
             ->getMock();
-        $query = Double::for(Builder::class)->strict();
-        $model->expects($this->once())->method('newModelQuery')->willReturn($query);
+        $model->expects($this->once())->method('newModelQuery')->willReturn($this->newBuilder());
         $model->expects($this->once())->method('updateTimestamps');
 
         $model::setEventDispatcher($events = Double::for(Dispatcher::class)->strict());
@@ -5723,6 +5726,7 @@ class SaveStub extends Model
         $processor = new Processor;
         $mock->allows('getPostProcessor')->returns($processor);
         $mock->allows('getWritableName')->returns('name');
+        $mock->allows('getNameWithReadWriteType')->returns('name');
         $mock->allows('query')->resolves(function () use ($mock, $grammar, $processor): BaseBuilder {
             return new BaseBuilder($mock, $grammar, $processor);
         });

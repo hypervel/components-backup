@@ -41,7 +41,7 @@ Events serve as a great way to decouple various aspects of your application, sin
 <a name="generating-events-and-listeners"></a>
 ## Generating Events and Listeners
 
-To quickly generate events and listeners, you may use the `make:event` and `make:listener` Artisan commands:
+Create the event first. The `--event` option on `make:listener` accepts an existing event class or interface. Use the fully qualified name for an event from another package.
 
 ```shell
 php artisan make:event PodcastProcessed
@@ -92,7 +92,7 @@ public function handle(PodcastProcessed|PodcastPublished $event): void
 }
 ```
 
-If you plan to store your listeners in a different directory or within multiple directories, you may instruct Hypervel to scan those directories using the `withEvents` method in your application's `bootstrap/app.php` file:
+Each PHP file in a listener directory must match its PSR-4 path and namespace. Discovery stops and names the file if it cannot resolve the expected type. To scan other directories, call `withEvents()` in `bootstrap/app.php`.
 
 ```php
 ->withEvents(discover: [
@@ -112,6 +112,12 @@ The `event:list` command may be used to list all of the listeners registered wit
 
 ```shell
 php artisan event:list
+```
+
+With `--json`, each entry holds the `event` name, whether it `should_broadcast`, and its `listeners`. Each listener has a `listener` label and a `should_queue` flag:
+
+```json
+[{"event":"App\\Events\\OrderShipped","should_broadcast":false,"listeners":[{"listener":"App\\Listeners\\SendShipmentNotification@handle","should_queue":true}]}]
 ```
 
 <a name="event-discovery-in-production"></a>
@@ -1081,7 +1087,7 @@ use App\Models\Order;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 
-class OrderShipmentController extends Controller
+class OrderShipmentController
 {
     /**
      * Ship the given order.

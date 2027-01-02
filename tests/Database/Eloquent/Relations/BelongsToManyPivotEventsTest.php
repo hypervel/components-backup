@@ -15,6 +15,7 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 use function implode;
 use function serialize;
@@ -60,6 +61,44 @@ class BelongsToManyPivotEventsTest extends TestCase
             ['saving', 'creating', 'created', 'saved'],
             PivotEventsTestCollaborator::$eventsCalled
         );
+    }
+
+    public function testSyncOrFailRollsBackDetachWhenTheNewPivotIsRejected(): void
+    {
+        $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
+        $original = PivotEventsTestRole::forceCreate(['name' => 'Editor']);
+        $replacement = PivotEventsTestRole::forceCreate(['name' => 'Author']);
+        $roles = $user->rolesWithPivot();
+        $roles->attach($original);
+        $failure = new RuntimeException('Rejected.');
+        PivotEventsTestCollaborator::creating(static fn () => throw $failure);
+
+        $this->assertThrows(
+            fn () => $roles->syncOrFail([$replacement->id]),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        $this->assertSame([$original->id], $roles->allRelatedIds()->all());
+    }
+
+    #[TestWith(['update'])]
+    #[TestWith(['delete'])]
+    #[TestWith(['deleteById'])]
+    public function testSyncReportsRejectedCustomPivotWrites(string $operation): void
+    {
+        $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
+        $role = PivotEventsTestRole::forceCreate(['name' => 'Editor']);
+        $roles = $operation === 'deleteById' ? $user->rolesWithKeyedPivot() : $user->rolesWithPivot();
+        $roles->attach($role, ['is_active' => false]);
+        $pivot = $roles->getPivotClass();
+        $failure = new RuntimeException('Rejected.');
+        if ($operation === 'update') {
+            $pivot::updating(static fn () => throw $failure);
+        } else {
+            $pivot::deleting(static fn () => throw $failure);
+        }
+
+        $this->expectExceptionObject($failure);
+        $roles->sync($operation === 'update' ? [$role->id => ['is_active' => true]] : []);
     }
 
     public function testAttachMultipleFiresEventsForEachRecord(): void

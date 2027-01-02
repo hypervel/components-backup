@@ -18,6 +18,7 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Support\ServiceProvider;
 use Hypervel\Testbench\Attributes\DefineEnvironment;
 use Hypervel\Tests\Sanctum\Fixtures\TestUser;
+use InvalidArgumentException;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use PDO;
@@ -72,7 +73,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
 
         $config->set([
             'cache.default' => 'sanctum-file',
-            'cache.serializable_classes' => false,
+            'cache.serializable_classes' => [SecondaryConnectionTokenOwner::class],
             'cache.stores.sanctum-file' => [
                 'driver' => 'file',
                 'path' => $app->storagePath('framework/cache/data/sanctum'),
@@ -325,19 +326,21 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     public function testTokenLookupsUseTheWriterWithoutRedirectingOtherReads(bool $cached): void
     {
         config(['sanctum.cache.enabled' => $cached]);
-        $this->createSecondaryConnectionTokenTable();
-        $token = $this->createToken();
+        $token = $this->createSecondaryToken('Current Owner');
         $connection = $token->getConnection();
         $original = $connection->getRawReadPdo();
         $replica = new PDO('sqlite::memory:');
         $replica->exec('create table personal_access_tokens (id integer primary key, token text)');
+        $replica->exec('create table users (id integer primary key, name text)');
         $connection->setReadPdo($replica);
 
         try {
             // The next request has no sticky writes, while its replica still lacks the new token.
             $connection->forgetRecordModificationState();
             $this->assertNull($connection->table('personal_access_tokens')->find($token->id));
-            $this->assertSame($token->id, SecondaryConnectionPersonalAccessToken::findToken($token->id . '|secret')?->id);
+            $found = SecondaryConnectionPersonalAccessToken::findToken($token->id . '|secret');
+            $this->assertSame($token->id, $found?->id);
+            $this->assertSame('Current Owner', PersonalAccessToken::findTokenable($found)?->name);
             $this->assertNull($connection->table('personal_access_tokens')->find($token->id));
 
             $replica->prepare('insert into personal_access_tokens values (?, ?)')->execute([$token->id, $token->token]);
@@ -422,12 +425,20 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => 1]);
     }
 
-    public function testCancelledTokenCreationDoesNotInvalidateNegativeCache(): void
+    public function testRejectedTokenCreationPreservesNegativeCache(): void
     {
+        $owner = TestUser::create(['name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'unused']);
         $this->assertNull(PersonalAccessToken::findToken('1|missing'));
-        PersonalAccessToken::creating(static fn () => throw new RuntimeException('Rejected.'));
+        $failure = new RuntimeException('Rejected.');
+        PersonalAccessToken::creating(static function (PersonalAccessToken $token) use ($failure): void {
+            $token->id = 1;
+            throw $failure;
+        });
 
-        $this->assertThrows(fn () => $this->createToken(id: 1), RuntimeException::class, 'Rejected.');
+        $this->assertThrows(
+            fn () => $owner->createToken('rejected'),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
 
         $this->assertNull($this->modelCacheValue('sanctum:1'));
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => 1]);
@@ -909,20 +920,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
     {
         [$tokenId] = parallel([
             function (): int {
-                $this->createSecondaryConnectionTokenTable();
-                $connection = DB::connection('sanctum_secondary');
-                $connection->getSchemaBuilder()->create('users', static function (Blueprint $table): void {
-                    $table->id();
-                    $table->string('name');
-                    $table->timestamps();
-                });
-                $user = (new TestUser)->setConnection('sanctum_secondary');
-                $user->forceFill(['name' => 'Cached Owner'])->save();
-                $token = $user->tokens()->create([
-                    'name' => 'Cached Token',
-                    'token' => hash('sha256', 'secret'),
-                    'abilities' => ['*'],
-                ]);
+                $token = $this->createSecondaryToken('Cached Owner');
                 $found = SecondaryConnectionPersonalAccessToken::findToken($token->id . '|secret');
                 $this->assertSame('Cached Owner', PersonalAccessToken::findTokenable($found)->name);
 
@@ -1379,8 +1377,9 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             }
         });
 
+        $relation = $user->tokens();
         try {
-            $user->tokens()->delete();
+            DB::usingConnection('sanctum_secondary', static fn () => $relation->delete());
             $this->fail('The second delete batch must fail.');
         } catch (RuntimeException $exception) {
             $this->assertSame($failure, $exception);
@@ -1521,6 +1520,22 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         );
     }
 
+    public function testEmptyCachedDeletionRejectsAReaderBeforeStartingATransaction(): void
+    {
+        $relation = (new TestUser)->tokens();
+        $connection = $relation->getQuery()->getConnection();
+        $connection->setReadWriteType('read');
+        $connection->beforeStartingTransaction(fn () => $this->fail('Reader started a transaction.'));
+
+        try {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('::read] cannot be used here');
+            $relation->delete();
+        } finally {
+            $connection->setReadWriteType(null);
+        }
+    }
+
     public function testTokenRelationDeletionIgnoresAnUnrelatedOwnerConnectionTransaction(): void
     {
         $this->createSecondaryConnectionTokenTable();
@@ -1531,7 +1546,8 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $connection->beginTransaction();
 
         try {
-            $this->assertSame(1, $user->tokens()->delete());
+            $relation = $user->tokens();
+            $this->assertSame(1, DB::usingConnection('sanctum_secondary', static fn () => $relation->delete()));
             $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
             $this->assertNull($this->cacheRepository()->getRaw("sanctum:{$token->id}"));
         } finally {
@@ -1556,6 +1572,7 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertInstanceOf(SecondaryConnectionPersonalAccessToken::class, $token);
         $foundToken = SecondaryConnectionPersonalAccessToken::findToken($token->id . '|secret');
         $this->assertInstanceOf(SecondaryConnectionPersonalAccessToken::class, $foundToken);
+        $this->assertTrue($user->is(PersonalAccessToken::findTokenable($foundToken)));
         $connection = DB::connection('sanctum_secondary');
         $connection->beginTransaction();
 
@@ -1680,6 +1697,22 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
             $table->dateTime('expires_at')->nullable();
             $table->timestamps();
         });
+    }
+
+    private function createSecondaryToken(string $owner): PersonalAccessToken
+    {
+        $this->createSecondaryConnectionTokenTable();
+        DB::connection('sanctum_secondary')->getSchemaBuilder()->create('users', static function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+
+        return SecondaryConnectionTokenOwner::create(['name' => $owner])->tokens()->create([
+            'name' => 'Cached Token',
+            'token' => hash('sha256', 'secret'),
+            'abilities' => ['*'],
+        ]);
     }
 
     /**
@@ -1844,6 +1877,11 @@ class TimestampDisabledPersonalAccessToken extends PersonalAccessToken
 class CustomTimestampPersonalAccessToken extends PersonalAccessToken
 {
     public const ?string UPDATED_AT = 'modified_at';
+}
+
+class SecondaryConnectionTokenOwner extends TestUser
+{
+    protected UnitEnum|string|null $connection = 'sanctum_secondary';
 }
 
 class SecondaryConnectionPersonalAccessToken extends PersonalAccessToken

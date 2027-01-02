@@ -10,6 +10,7 @@ use Hypervel\Console\Command;
 use Hypervel\Console\ContainerCommandLoader;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Events\Dispatcher as EventsDispatcher;
+use Hypervel\Support\ServiceProvider;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Tests\Console\Fixtures\FakeCommandWithArrayInputPrompting;
 use Hypervel\Tests\Console\Fixtures\FakeCommandWithInputPrompting;
@@ -334,6 +335,8 @@ class ConsoleApplicationTest extends TestCase
         $this->assertInstanceOf(StubSignatureWithAliasCommand::class, $app->get('test:signed-alias'));
     }
 
+    #[TestWith(['horizon:install', 'vendor:publish --tag=horizon-config'])]
+    #[TestWith(['event:generate', 'make:listener'])]
     #[TestWith(['cache:redis-doctor', 'php artisan doctor'])]
     #[TestWith(['cache:redis-benchmark', 'tests/Benchmarks/Cache/README.md'])]
     public function testRemovedCommandsExplainTheReplacementWithoutSuggestingOtherCommands(string $name, string $hint): void
@@ -364,6 +367,36 @@ class ConsoleApplicationTest extends TestCase
         $artisan->addCommand((new SymfonyCommand('cache:redis-doctor'))->setCode(static fn (): int => 7));
 
         $this->assertSame(7, $artisan->call('cache:redis-doctor'));
+    }
+
+    public function testAShortenedCommandNameNamesTheCommandWithoutRunningIt(): void
+    {
+        $artisan = $this->createApp($this->app);
+        $runs = 0;
+        $artisan->addCommand(
+            (new SymfonyCommand('queue:flush'))
+                ->setAliases(['queue:empty'])
+                ->setCode(static function () use (&$runs): int {
+                    ++$runs;
+
+                    return 0;
+                })
+        );
+
+        try {
+            $artisan->run(new ArgvInput(['artisan', 'queue:fl']), new BufferedOutput);
+            $this->fail('Expected a missing command error for queue:fl.');
+        } catch (CommandNotFoundException $exception) {
+            $this->assertStringContainsString('queue:flush', $exception->getMessage());
+            $this->assertSame([], $exception->getAlternatives());
+        }
+
+        $this->assertSame(0, $runs);
+
+        $artisan->run(new ArgvInput(['artisan', 'queue:flush']), new BufferedOutput);
+        $artisan->run(new ArgvInput(['artisan', 'queue:empty']), new BufferedOutput);
+
+        $this->assertSame(2, $runs);
     }
 
     public function testResolvingCommandsWithNoAliasViaAttribute(): void
@@ -622,7 +655,7 @@ class ConsoleApplicationTest extends TestCase
     private function getMockConsole(array $methods): ConsoleApplication
     {
         $app = Double::for(Application::class, override: true)->strict();
-        $app->allows('version')->returns('1.0');
+        $app->allows('getProviders')->with(ServiceProvider::class)->returns([]);
         $events = new EventsDispatcher;
 
         return $this->getMockBuilder(ConsoleApplication::class)

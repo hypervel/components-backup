@@ -107,6 +107,8 @@ DB_CONNECTION=sqlite
 DB_DATABASE=/absolute/path/to/database.sqlite
 ```
 
+A relative filename such as `database/database.sqlite` is rejected, because which file it names would depend on the directory the process was started in. In a configuration file use `database_path('database.sqlite')`. In a `DB_URL`, write the absolute path after the three slashes: `sqlite:////absolute/path/to/database.sqlite`. `:memory:` and `file:` URIs are used as written.
+
 If Hypervel needs to compare two SQLite database locations, for example to check that tenant data lives in the same database, omit the `vfs` option from file URIs. A custom virtual filesystem can change which names refer to the same database.
 
 By default, foreign key constraints are enabled for SQLite connections. If you would like to disable them, you should set the `DB_FOREIGN_KEYS` environment variable to `false`:
@@ -265,9 +267,26 @@ $count = DB::connection('mysql::write')->table('users')->count();
 
 Use these suffixes when you need to explicitly inspect a replica or force reads through the write connection. Normal application queries do not need them; Hypervel routes reads, writes, transactions, and sticky reads automatically.
 
-Eloquent models created or retrieved through `::write` retain that connection for later saves and relation queries, including its current transaction. Models retrieved through `::read` use the base connection name for subsequent operations, so saves reach the primary.
+Eloquent rejects writes on `::read`, including when it is the scoped default. Use the base name for ordinary writes. Models created or retrieved through `::write` retain that connection and its current transaction.
+
+Rows retrieved through `::read` use the base connection for subsequent operations, so saves reach the primary. A new, unsaved model made on `::read` retains the reader and rejects a save. Build it on a writable connection instead.
+
+To test reader and writer routing with SQLite, use separate database files. In-memory SQLite shares one connection across the base name, `::read` and `::write`, so the aliases cannot simulate a separate reader.
 
 When matching transaction records to a connection, use `$connection->getNameWithReadWriteType()`. The base name alone cannot distinguish `mysql` from `mysql::write`, which can own separate transactions.
+
+<a name="services-that-require-a-writer"></a>
+#### Services That Require a Writer
+
+Use the writer when a read decides whether to write, grants access or can end a session. For example, a replica can still return a user whose account was deleted. On a base connection, call `useWritePdo()` on the query or wrap related reads in `usingWritePdo()`. Use a replica when the only consequence of lag is that someone sees older data. A writer read alone does not prevent a concurrent change. Use a conditional write or a transaction with the appropriate lock when the decision must be atomic.
+
+Database caches and locks, sessions, rate limiters, queues, failed jobs, batches and password reset tokens require a writable connection. They reject `::read` both as an explicit name and as the current default when no name is set. Select the base name, such as `mysql`, in configuration and in `DB::usingConnection()`. Use `usingReadPdo()` for individual queries that can tolerate replica lag. A transaction keeps those queries on its writer.
+
+Eloquent selects rows on the writer for `destroy()`, `forceDestroy()`, pruning, pivot changes such as `sync()` and `toggle()`, and relationship timestamp updates. Permission also checks existing assignments on the writer before changing them, and fills its role and permission caches from the writer, rejecting `::read`. Budget for these reads on the primary even with `sticky` disabled. Ordinary relationship reads such as `allRelatedIds()` keep their usual routing.
+
+Use a writable connection for Passport purges, OIDC client sessions, activity logging and cleanup, nested set mutations, Telescope storage and the [AI conversation store](/docs/{{version}}/ai-sdk). Telescope reads exception counts and entries it will update from the writer. Browsing entries can still use replicas.
+
+Build and touch a relationship in the same connection scope. If a new default would send the timestamp update to a different connection, `touch()` throws before writing.
 
 <a name="the-sticky-option"></a>
 #### The `sticky` Option
@@ -383,6 +402,8 @@ $connection->withPinnedSession(function () use ($connection, $commitId) {
 ### Connection Pooling
 
 Hypervel uses connection pools to keep database access efficient within long-lived Swoole workers. When a coroutine resolves a database connection, Hypervel borrows a physical session from the worker's pool. The coroutine keeps its own connection object, including query logs, callbacks and read / write routing state. Query and schema builders retain that object even if its idle session is returned to the pool and another session is borrowed later. When the coroutine or task ends, Hypervel rolls back unfinished transactions, including those started directly through PDO or SQL, and returns its remaining borrowed sessions.
+
+Children started through Hypervel's coroutine helpers inherit each application's default connection name at creation. A child started inside `DB::usingConnection('reports', ...)` keeps `reports` after the callback returns. Changing the selection in one coroutine never changes another's. Use [detached background work](/docs/{{version}}/coroutines#detached-background-work) for an independent selection.
 
 A connection and the query builders created from it belong to the coroutine or task that resolved them. Build queries inside each child coroutine instead of passing builders or connections between coroutines, and do not keep them after the coroutine or task finishes. Connections that support early release remain usable across releases within that execution, but throw an exception if asked to borrow another session after it finishes.
 
@@ -673,7 +694,7 @@ Query builders with statement-level options may override the protected `Query\Bu
 
 Custom query execution methods should run `applyBeforeQueryCallbacks()`, then call the protected `prepareForSelect()` method and use the returned builder for both SQL and bindings. It preserves the caller's query while preparing pagination around bounded union members. Drivers with additional row-selection clauses can override `requiresKeysetIsolation()` and `isolateKeysetSelect()` to retain those clauses inside the selected page and request options outside it. When those clauses depend on ordering, call `restoreKeysetOrdering()` on the inner query to preserve which rows they select. `getRawBindings()` describes the caller's clauses; `getBindings()` returns parameters in the order required by the prepared SQL.
 
-Custom Eloquent builders may override the public `ensureCanCreateOrFirst(): void` method to reject helpers that depend on unique-constraint recovery. Both `firstOrCreate` and `createOrFirst` call it before reading or writing, including their relationship forms; `updateOrCreate` and `incrementOrCreate` reach it through those helpers. Helpers delegate to each other, so validation may run more than once per operation; keep overrides side-effect-free. Relationships use the related model's builder, even when the parent uses another driver. The default method imposes no restriction, and ordinary `create`, `save`, and `firstOrNew` are unchanged.
+Custom Eloquent builders may override `ensureCanCreateOrFirst(): void` to reject helpers that depend on unique-constraint recovery. Call `parent::ensureCanCreateOrFirst()` before allowing an operation so it rejects a read-only connection. Both `firstOrCreate` and `createOrFirst` check before reading or writing, including their relationship forms. Related helpers such as `updateOrCreate` can trigger multiple checks, so keep overrides side-effect-free. Relationships use the related model's builder.
 
 The migration repository delegates its table definition to `Schema\Builder::createMigrationRepositoryTable`. A driver may override this method when it needs a different physical schema, while retaining the standard repository and migration commands. Its table must support storing migration names and integer batch numbers; the default definition also includes an auto-incrementing `id`. Repository reads may return batch numbers as integers or numeric strings, depending on the driver, and do not require an `id` column.
 
@@ -793,7 +814,7 @@ namespace App\Http\Controllers;
 use Hypervel\Support\Facades\DB;
 use Hypervel\View\View;
 
-class UserController extends Controller
+class UserController
 {
     /**
      * Show a list of all of the application's users.
@@ -1297,13 +1318,15 @@ You may specify which database connection should be inspected by providing the d
 php artisan db:show --database=pgsql
 ```
 
+The command reports the connection it actually selected, so a name such as `pgsql::read` shows the read endpoint. Of the connection's settings it shows only the database, host, port and username. URLs, passwords and driver options are never printed, in text or JSON.
+
 If you would like to include table row counts and database view details within the output of the command, you may provide the `--counts` and `--views` options, respectively. On large databases, retrieving row counts and view details can be slow:
 
 ```shell
 php artisan db:show --counts --views
 ```
 
-The `db:show` command may also return JSON output using the `--json` option. If you would like to include user-defined database types in the output, you may provide the `--types` option.
+Use `db:show --json` for structured output and `--types` to include user-defined database types. The command reports the selected connection, including its role, and displays the database, host, port and username. It omits connection URLs, passwords and driver options. Omit `--database` to inspect the current default. Supplying it without a name is an error.
 
 In addition, you may use the following `Schema` methods to inspect your database:
 
@@ -1354,7 +1377,7 @@ php artisan db:table users --database=pgsql --json
 <a name="monitoring-your-databases"></a>
 ## Monitoring Your Databases
 
-Using the `db:monitor` Artisan command, you can instruct Hypervel to dispatch a `Hypervel\Database\Events\DatabaseBusy` event if your database is managing more than a specified number of open connections.
+Using the `db:monitor` Artisan command, you can instruct Hypervel to dispatch a `Hypervel\Database\Events\DatabaseBusy` event if your database is managing at least a specified number of open connections.
 
 To get started, you should schedule the `db:monitor` command to [run every minute](/docs/{{version}}/scheduling). The command accepts the names of the database connection configurations that you wish to monitor as well as the maximum number of open connections that should be tolerated before dispatching an event:
 
@@ -1362,7 +1385,7 @@ To get started, you should schedule the `db:monitor` command to [run every minut
 php artisan db:monitor --databases=mysql,pgsql --max=100
 ```
 
-Scheduling this command alone is not enough to trigger a notification alerting you of the number of open connections. When the command encounters a database that has an open connection count that exceeds your threshold, a `DatabaseBusy` event will be dispatched. You should listen for this event within your application's `AppServiceProvider` in order to send a notification to you or your development team:
+Scheduling this command alone is not enough to trigger a notification alerting you of the number of open connections. Without `--databases` the command checks the default connection, and without `--max` it only reports the counts. `--max` must be a whole number, and a blank name in the list fails the command before any database is read. When the command encounters a database whose open connection count is at or above your threshold, a `DatabaseBusy` event will be dispatched. A database whose driver cannot count its connections is shown as `UNAVAILABLE` and never dispatches the event. You should listen for this event within your application's `AppServiceProvider` in order to send a notification to you or your development team:
 
 ```php
 use App\Notifications\DatabaseApproachingMaxConnections;

@@ -214,7 +214,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 By default, the Hypervel exception handler will convert exceptions into an HTTP response for you. However, you are free to register a custom rendering closure for exceptions of a given type. You may accomplish this by using the `render` exception method in your application's `bootstrap/app.php` file.
 
-The closure passed to the `render` method should return an instance of `Hypervel\Http\Response`, which may be generated via the `response` helper. Hypervel will determine what type of exception the closure renders by examining the type-hint of the closure:
+Type the first parameter with the exception to handle. Return a `Symfony\Component\HttpFoundation\Response`, including a JSON response or redirect, or return `null` to continue normal rendering.
 
 ```php
 use App\Exceptions\InvalidOrderException;
@@ -306,58 +306,32 @@ These callbacks run in registration order, just before your `respond` callback. 
 <a name="renderable-exceptions"></a>
 ### Reportable and Renderable Exceptions
 
-Instead of defining custom reporting and rendering behavior in your application's `bootstrap/app.php` file, you may define `report` and `render` methods directly on your application's exceptions. When these methods exist, they will automatically be called by the framework:
+An exception can handle its own reporting or rendering. Omit the method if you always want the default behavior.
+
+- Use `report(): void` for additional reporting. To skip default logging, use a [registered reporter](#reporting-exceptions). The [service container](/docs/{{version}}/container) injects dependencies into `report()`.
+- Return a response from `render()` to handle the request or `false` to use normal rendering.
+
+For example, this exception provides a plain text response for browser requests and lets the application render JSON errors.
 
 ```php
 <?php
+
+declare(strict_types=1);
 
 namespace App\Exceptions;
 
 use Exception;
 use Hypervel\Http\Request;
-use Hypervel\Http\Response;
+use Symfony\Component\HttpFoundation\Response;
 
-class InvalidOrderException extends Exception
+final class InvalidOrderException extends Exception
 {
-    /**
-     * Report the exception.
-     */
-    public function report(): void
+    public function render(Request $request): Response|false
     {
-        // ...
-    }
-
-    /**
-     * Render the exception as an HTTP response.
-     */
-    public function render(Request $request): Response
-    {
-        return response(/* ... */);
+        return $request->expectsJson() ? false : new Response('Invalid order.', 422, ['Content-Type' => 'text/plain']);
     }
 }
 ```
-
-If your exception extends an exception that is already renderable, such as a built-in Hypervel or Symfony exception, you may return `false` from the exception's `render` method to render the exception's default HTTP response:
-
-```php
-/**
- * Render the exception as an HTTP response.
- */
-public function render(Request $request): Response|bool
-{
-    if (/** Determine if the exception needs custom rendering */) {
-
-        return response(/* ... */);
-    }
-
-    return false;
-}
-```
-
-An exception's `report()` method can send additional information to a service. Use a [registered reporter](#reporting-exceptions) to control default logging.
-
-> [!NOTE]
-> You may type-hint any required dependencies of the `report` method and they will automatically be injected into the method by Hypervel's [service container](/docs/{{version}}/container).
 
 <a name="throttling-reported-exceptions"></a>
 ### Throttling Reported Exceptions

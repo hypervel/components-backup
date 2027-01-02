@@ -7,6 +7,7 @@ namespace Hypervel\Console\Scheduling;
 use BadMethodCallException;
 use Carbon\CarbonInterval;
 use Closure;
+use DateInvalidTimeZoneException;
 use DateTimeInterface;
 use DateTimeZone;
 use Hypervel\Bus\DispatchLockContext;
@@ -22,6 +23,8 @@ use Hypervel\Contracts\Events\Dispatcher as EventDispatcher;
 use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Queue\ShouldBeUnique;
 use Hypervel\Contracts\Queue\ShouldQueue;
+use Hypervel\Coroutine\Coroutine;
+use Hypervel\Coroutine\Exceptions\ForeignCancellationException;
 use Hypervel\Queue\CallQueuedClosure;
 use Hypervel\Queue\Events\UniqueJobSkipped;
 use Hypervel\Support\Attributes\BootOnly;
@@ -30,9 +33,12 @@ use Hypervel\Support\Facades\Date;
 use Hypervel\Support\InteractsWithTime;
 use Hypervel\Support\ProcessUtils;
 use Hypervel\Support\Traits\Macroable;
+use InvalidArgumentException;
 use RuntimeException;
 use stdClass;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
+use Symfony\Component\Console\Input\StringInput;
+use Throwable;
 use UnitEnum;
 
 use function array_any;
@@ -40,6 +46,7 @@ use function array_filter;
 use function array_last;
 use function array_pop;
 use function array_values;
+use function func_num_args;
 use function Hypervel\Support\enum_value;
 use function in_array;
 use function is_a;
@@ -89,6 +96,11 @@ class Schedule
      * @var list<Event>
      */
     protected array $events = [];
+
+    /** @var list<callable(self): void> */
+    private array $configurationCallbacks = [];
+
+    private ?Throwable $configurationFailure = null;
 
     /**
      * The event mutex implementation.
@@ -148,11 +160,18 @@ class Schedule
      * Create a new schedule instance.
      *
      * @param null|DateTimeZone|string $timezone the timezone the date should be evaluated on
+     *
+     * @throws DateInvalidTimeZoneException
      */
     public function __construct(
         private readonly CacheManager $cache,
         protected DateTimeZone|string|null $timezone = null
     ) {
+        if (is_string($timezone)) {
+            // Every task inherits this zone, so report a bad name here and not when the scheduler next runs.
+            new DateTimeZone($timezone);
+        }
+
         $this->eventMutex = new EventMutex($cache);
         $this->schedulingMutex = new SchedulingMutex($cache);
     }
@@ -187,22 +206,21 @@ class Schedule
             $command = Container::getInstance()->make($command);
         }
 
+        $description = '';
+
         if ($command instanceof SymfonyCommand) {
-            $event = $this->exec(
-                // @phpstan-ignore argument.type (a command without a name fails on `exec()`'s string parameter)
-                $command->getName(),
-                $parameters,
-                false,
-            );
-
-            if (($description = $command->getDescription()) !== '') {
-                $event->description($description);
-            }
-
-            return $event;
+            $description = $command->getDescription();
+            $command = $command->getName();
         }
 
-        return $this->exec($command, $parameters, false);
+        // @phpstan-ignore argument.type (a command without a name fails on the string parameter)
+        $event = $this->addCommandEvent($command, $parameters, artisan: true);
+
+        if ($description !== '') {
+            $event->description($description);
+        }
+
+        return $event;
     }
 
     /**
@@ -309,21 +327,72 @@ class Schedule
     }
 
     /**
-     * Add a new command event to the schedule.
+     * Add a new shell command event to the schedule.
+     *
+     * @param array<array-key, mixed> $parameters
+     *
+     * @throws InvalidArgumentException
+     */
+    public function exec(string $command, array $parameters = []): Event
+    {
+        if (func_num_args() > 2) {
+            throw new InvalidArgumentException('Schedule::exec() runs a shell command. Schedule an Artisan command with Schedule::command().');
+        }
+
+        return $this->addCommandEvent($command, $parameters, artisan: false);
+    }
+
+    /**
+     * Add a shell or Artisan command event to the schedule.
      *
      * @param array<array-key, mixed> $parameters
      */
-    public function exec(string $command, array $parameters = [], bool $isSystem = true): Event
+    private function addCommandEvent(string $command, array $parameters, bool $artisan): Event
     {
+        $artisanTokens = $artisan ? $this->artisanTokens($command, $parameters) : null;
+
         if ($parameters !== []) {
             $command .= ' ' . $this->compileParameters($parameters);
         }
 
-        $this->events[] = $event = (new Event($this->eventMutex, $command, $this->timezone, $isSystem));
+        $this->events[] = $event = new Event($this->eventMutex, $command, $this->timezone, ! $artisan, $artisanTokens);
 
         $this->mergePendingAttributes($event);
 
         return $event;
+    }
+
+    /**
+     * Get the Artisan command name followed by its literal command-line arguments.
+     *
+     * The scheduled command receives each value exactly as given, with no shell or string parsing.
+     *
+     * @param array<array-key, mixed> $parameters
+     * @return list<string>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function artisanTokens(string $command, array $parameters): array
+    {
+        $tokens = (new StringInput($command))->getRawTokens();
+
+        foreach ($parameters as $key => $value) {
+            // Only "--name=value" keeps a value literal. A plain key would arrive as the argument "key=value",
+            // and a shortcut's value as a separate token the command may read as another option.
+            if (is_string($key) && ! str_starts_with($key, '--')) {
+                throw new InvalidArgumentException("The scheduled command parameter key [{$key}] is not a long option name. Pass an argument or a flag as a list entry, and an option's value under its long name, such as [--queue].");
+            }
+
+            foreach (is_array($value) ? $value : [$value] as $item) {
+                if (! is_string($item) && ! is_int($item) && ! is_float($item)) {
+                    throw new InvalidArgumentException("The scheduled command parameter [{$key}] must be a string or a number. Pass a flag such as [--force] as a list entry.");
+                }
+
+                $tokens[] = is_int($key) ? (string) $item : "{$key}={$item}";
+            }
+        }
+
+        return $tokens;
     }
 
     /**
@@ -340,9 +409,14 @@ class Schedule
         $this->groupStack[] = $this->attributes;
         $this->attributes = null;
 
-        $events($this);
+        try {
+            $events($this);
+        } finally {
+            // Attributes started inside the group and never attached to a task must not reach a later one.
+            $this->attributes = null;
 
-        array_pop($this->groupStack);
+            array_pop($this->groupStack);
+        }
     }
 
     /**
@@ -398,9 +472,16 @@ class Schedule
      * Compile array input for a command.
      *
      * @param array<array-key, mixed> $value
+     *
+     * @throws InvalidArgumentException
      */
     public function compileArrayInput(int|string $key, array $value): string
     {
+        if ($value === []) {
+            // An empty list compiles to nothing, which turns "these and no others" into "no filter".
+            throw new InvalidArgumentException("The scheduled command parameter [{$key}] was given an empty list.");
+        }
+
         $value = (new Collection($value))->map(function ($value) {
             return ProcessUtils::escapeArgument($value);
         });
@@ -467,12 +548,44 @@ class Schedule
     }
 
     /**
+     * Apply the callback once on the next events() read. Read after console startup to include all tasks.
+     *
+     * @internal
+     * @param callable(self): void $callback
+     */
+    #[BootOnly]
+    public function configureUsing(callable $callback): void
+    {
+        $this->configurationCallbacks[] = $callback;
+    }
+
+    /**
      * Get all of the events on the schedule.
      *
      * @return list<Event>
      */
     public function events(): array
     {
+        if ($this->configurationFailure !== null) {
+            throw new RuntimeException('Schedule configuration failed.', previous: $this->configurationFailure);
+        }
+
+        if ($this->configurationCallbacks !== []) {
+            // Callbacks may read and edit existing events. Never replay a partially applied batch.
+            $callbacks = $this->configurationCallbacks;
+            $this->configurationCallbacks = [];
+            try {
+                foreach ($callbacks as $callback) {
+                    $callback($this);
+                }
+            } catch (Throwable $exception) {
+                $this->configurationFailure = Coroutine::causedByCancellation($exception)
+                    ? new ForeignCancellationException('Schedule configuration was canceled.', previous: $exception)
+                    : $exception;
+                throw $exception;
+            }
+        }
+
         if (static::$alwaysOnOneServer) {
             foreach ($this->events as $event) {
                 if ($event instanceof CallbackEvent && $event->description === null) {

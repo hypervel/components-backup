@@ -97,7 +97,7 @@ use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 use Hypervel\Support\Facades\Gate;
 
-class PostController extends Controller
+class PostController
 {
     /**
      * Update the given post.
@@ -342,7 +342,7 @@ You may generate a policy using the `make:policy` Artisan command. The generated
 php artisan make:policy PostPolicy
 ```
 
-The `make:policy` command will generate an empty policy class. If you would like to generate a class with example policy methods related to viewing, creating, updating, and deleting the resource, you may provide a `--model` option when executing the command:
+For a policy with resource methods, pass an existing model with `--model`. The policy uses the default guard’s user type. To select another guard, add `--guard` alongside `--model`. Without a model, the command generates an empty policy and rejects `--guard`.
 
 ```shell
 php artisan make:policy PostPolicy --model=Post
@@ -542,25 +542,15 @@ public function create(User $user): bool
 <a name="guest-users"></a>
 ### Guest Users
 
-By default, all gates and policies automatically return `false` if the incoming HTTP request was not initiated by an authenticated user. However, you may allow these authorization checks to pass through to your gates and policies by declaring an "optional" type-hint or supplying a `null` default value for the user argument definition:
+Use a non-nullable user type for checks that require login. For a check that allows guests, declare a nullable user and handle null explicitly. A `mixed` type or a null default also admits guests. An untyped parameter without a default does not.
 
 ```php
-<?php
-
-namespace App\Policies;
-
 use App\Models\Post;
 use App\Models\User;
 
-class PostPolicy
+public function view(?User $user, Post $post): bool
 {
-    /**
-     * Determine if the given post can be updated by the user.
-     */
-    public function update(?User $user, Post $post): bool
-    {
-        return $user?->id === $post->user_id;
-    }
+    return $post->is_public || ($user !== null && $user->id === $post->user_id);
 }
 ```
 
@@ -834,7 +824,7 @@ use App\Models\Post;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 
-class PostController extends Controller
+class PostController
 {
     /**
      * Update the given post.
@@ -874,7 +864,7 @@ use App\Models\Post;
 use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 
-class PostController extends Controller
+class PostController
 {
     /**
      * Create a post.
@@ -909,7 +899,7 @@ use Hypervel\Http\RedirectResponse;
 use Hypervel\Http\Request;
 use Hypervel\Support\Facades\Gate;
 
-class PostController extends Controller
+class PostController
 {
     /**
      * Update the given blog post.

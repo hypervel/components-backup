@@ -67,7 +67,7 @@ abstract class HasOneOrMany extends Relation
      */
     public function make(array $attributes = []): Model
     {
-        return tap($this->related->newInstance($attributes), function ($instance) {
+        return tap($this->relatedOnQueryConnection()->newInstance($attributes), function ($instance) {
             $this->setForeignAttributesForCreate($instance);
             $this->applyInverseRelationToModel($instance);
         });
@@ -243,7 +243,7 @@ abstract class HasOneOrMany extends Relation
     public function findOrNew(mixed $id, array $columns = ['*']): EloquentCollection|Model
     {
         if (is_null($instance = $this->find($id, $columns))) {
-            $instance = $this->related->newInstance();
+            $instance = $this->relatedOnQueryConnection()->newInstance();
 
             $this->setForeignAttributesForCreate($instance);
         }
@@ -261,7 +261,7 @@ abstract class HasOneOrMany extends Relation
     public function firstOrNew(array $attributes = [], Closure|array $values = []): Model
     {
         if (is_null($instance = $this->where($attributes)->first())) {
-            $instance = $this->related->newInstance(array_replace($attributes, value($values)));
+            $instance = $this->relatedOnQueryConnection()->newInstance(array_replace($attributes, value($values)));
 
             $this->setForeignAttributesForCreate($instance);
         }
@@ -280,7 +280,7 @@ abstract class HasOneOrMany extends Relation
     {
         $this->getQuery()->ensureCanCreateOrFirst();
 
-        if (is_null($instance = (clone $this)->where($attributes)->first())) {
+        if (is_null($instance = (clone $this)->useWritePdo()->where($attributes)->first())) {
             $instance = $this->createOrFirst($attributes, $values);
         }
 
@@ -303,7 +303,7 @@ abstract class HasOneOrMany extends Relation
         try {
             return $this->getQuery()->withSavepointIfNeeded(fn () => $this->create(array_replace($attributes, value($values))));
         } catch (UniqueConstraintViolationException $e) {
-            return $this->useWritePdo()->where($attributes)->first() ?? throw $e;
+            return (clone $this)->useWritePdo()->where($attributes)->first() ?? throw $e;
         }
     }
 
@@ -401,6 +401,7 @@ abstract class HasOneOrMany extends Relation
      */
     public function save(Model $model): Model
     {
+        $this->prepareRelatedSave($model);
         $this->setForeignAttributesForCreate($model);
 
         $model->save();
@@ -462,13 +463,10 @@ abstract class HasOneOrMany extends Relation
      */
     public function create(array $attributes = []): Model
     {
-        return tap($this->related->newInstance($attributes), function ($instance) {
-            $this->setForeignAttributesForCreate($instance);
+        $instance = $this->relatedOnQueryConnection()->newInstance($attributes);
+        $this->save($instance);
 
-            $instance->save();
-
-            $this->applyInverseRelationToModel($instance);
-        });
+        return $instance;
     }
 
     /**
@@ -494,7 +492,7 @@ abstract class HasOneOrMany extends Relation
         $attributes = [$this->getForeignKeyName() => $this->getParentKey()]
             + array_replace($this->getQuery()->pendingAttributes, $attributes);
 
-        return $this->applyInverseRelationToModel($this->related->forceCreate($attributes));
+        return $this->applyInverseRelationToModel($this->relatedOnQueryConnection()->forceCreate($attributes));
     }
 
     /**

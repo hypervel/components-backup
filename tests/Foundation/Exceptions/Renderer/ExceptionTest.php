@@ -37,6 +37,7 @@ class ExceptionTest extends TestCase
             $request,
             new Listener,
             __DIR__,
+            __DIR__ . '/vendor',
             new Redactor(['pin']),
         );
 
@@ -64,6 +65,7 @@ class ExceptionTest extends TestCase
             Request::create('/'),
             $listener,
             __DIR__,
+            __DIR__ . '/vendor',
             new Redactor,
         );
 

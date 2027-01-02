@@ -8,6 +8,7 @@ use Hypervel\Contracts\Console\Kernel as ConsoleKernelContract;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Database\ConnectionName;
+use Hypervel\Database\Migrations\MigrationTarget;
 use Hypervel\Database\Migrations\Migrator;
 use Hypervel\Foundation\Testing\DatabaseMigrations;
 use Hypervel\Foundation\Testing\DatabaseTransactions;
@@ -114,7 +115,12 @@ trait InteractsWithMigrations
      */
     protected function resolvePackageMigrationsOptions(array|string $paths = []): array
     {
-        $options = is_string($paths) || Arr::isList($paths) ? ['--path' => $paths] : $paths;
+        // No paths means the default ones. The migration commands reject an empty list that is supplied.
+        $options = match (true) {
+            $paths === [] => [],
+            is_string($paths) || Arr::isList($paths) => ['--path' => $paths],
+            default => $paths,
+        };
 
         if (isset($options['--realpath']) && ! is_bool($options['--realpath'])) {
             throw new InvalidArgumentException('Expect --realpath to be a boolean.');
@@ -180,17 +186,14 @@ trait InteractsWithMigrations
     {
         /** @var null|string $requestedConnection */
         $requestedConnection = $options['--database'] ?? $app->make('db')->getDefaultConnection();
-        $migrationConnection = Migrator::resolveMigrationConnectionName($requestedConnection);
+        $migrationConnection = $app->make(MigrationTarget::class)->resolve($requestedConnection);
+        $options['--database'] ??= $requestedConnection ?? $migrationConnection;
 
-        if ($migrationConnection !== null) {
-            $options['--database'] ??= $requestedConnection ?? $migrationConnection;
-
-            if (! $this->isTraitManagedDefaultConnection($app, $migrationConnection)) {
-                $this->usesParallelTestingDatabase($app, $migrationConnection);
-            }
-
-            $this->alignParallelTestingConnection($app, $requestedConnection, $migrationConnection);
+        if (! $this->isTraitManagedDefaultConnection($app, $migrationConnection)) {
+            $this->usesParallelTestingDatabase($app, $migrationConnection);
         }
+
+        $this->alignParallelTestingConnection($app, $requestedConnection, $migrationConnection);
 
         $migrator = new MigrateProcessor(
             $this,

@@ -102,11 +102,15 @@ The application skeleton checks source and tests together in `phpstan.neon`:
 
 ```neon
 parameters:
-    level: 5
+    level: 8
     paths:
         - app
+        - bootstrap/app.php
+        - bootstrap/providers.php
         - config
+        - database
         - modules
+        - routes
         - tests
 ```
 
@@ -260,7 +264,7 @@ In application code, PHPStan infers `bool` for `config('feature.enabled')`. Read
 
 PHPStan infers configuration value types through the `config` helper, the `Config` facade and calls such as `app('config')->get('app.name')` that resolve the application's repository. A repository received as a parameter or property, or created with `new Repository($items)`, may hold different values. Those reads keep the repository's declared return types.
 
-PHPStan boots your application to discover its services, authentication guards, commands, views and translations. Run analysis with the same environment locally and in CI, since settings such as `DB_CONNECTION` and `AUTH_MODEL` affect the inferred types. Package analysis uses your Testbench application's registrations.
+PHPStan boots your application to discover its services, authentication guards, commands, views and translations. Run analysis with the same environment locally and in CI, since settings such as `DB_CONNECTION` and `AUTH_MODEL` affect the inferred types. [Package analysis](#analyzing-packages) uses the registrations in `tests/app.php`.
 
 A service resolved using `app(Repository::class)` has the type of its container binding. Helpers such as `response()` and `url()` also return their bound implementations, so those classes' methods and registered macros are available. A value typed as an interface exposes only that interface's methods, even when the bound class has additional methods or macros. Use the concrete type when your code requires them.
 
@@ -723,9 +727,23 @@ A `relation-of<User, 'posts'>` is the relation the model's relationship method d
 <a name="analyzing-packages"></a>
 ### Analyzing Packages
 
-To analyze a package, install `hypervel/testbench` as a development dependency. PHPStan boots your package's providers and uses the environment and discovery settings in `testbench.yaml`. If a provider registers a service or macro only when a feature is enabled, enable it in the YAML file's `env` section. Authentication types come from this application, where `AUTH_MODEL` or the workbench `User` model selects the user model.
+Install `hypervel/testing` as a development dependency. Create `tests/app.php` in the package root. Hypervel checks for `bootstrap/app.php` first, then `tests/app.php` in the working directory. If neither exists, it checks the containing Composer project root.
 
-PHPStan reads the migrations listed under `migrations` as well as Testbench's default migrations. Use a package-relative path such as `workbench/database/migrations` for your package's migrations. Testbench resolves paths starting with `./` or `../` from the test application's base directory. Set `workbench.install` to `false` or `TESTBENCH_WITHOUT_DEFAULT_MIGRATIONS` to `true` to omit the defaults. Setting `migrations: false` turns off both the listed and default Testbench migrations. Migrations registered by providers are still available.
+```php
+<?php
+
+declare(strict_types=1);
+
+use Hypervel\Foundation\Application;
+
+return static fn (string $runtimePath): Application => Application::configure($runtimePath)->create();
+```
+
+Hypervel discovers the package's own providers from `composer.json`. Add other providers with `withProviders()`. To exclude a package, call `$app->make(PackageManifest::class)->ignorePackageDiscoveriesFrom(['vendor/package'])` inside a `$app->beforeBootstrapping(RegisterProviders::class, ...)` callback. Hypervel sets the project root after the entry closure returns, so resolving the manifest in the closure itself fails.
+
+Use `$app->projectPath()` for the Composer root and `$app->basePath()` for the writable application directory. To load settings for analysis, point the application at your environment file with `useEnvironmentPath(__DIR__)` and `loadEnvironmentFrom('analysis.env')` before returning it. Register migrations through a provider or set [migration paths](#migrations-and-schema-dumps) explicitly.
+
+Add `/.cache/hypervel/` to the package's `.gitignore`. PHPStan workers share the package application directory at `.cache/hypervel/analysis/` across runs. Package commands such as `vendor/bin/hypervel route:list` use `.cache/hypervel/cli/` so CLI caches stay separate. Stop the processes using a directory before deleting it to reset that application. PHPStan manages its own result cache separately.
 
 <a name="shipping-analysis-support"></a>
 ### Shipping Analysis Support
@@ -864,10 +882,11 @@ The following sections explain the diagnostics and their remedies. Use this tabl
 | [Sleeping](#sleeping) | `hypervel.rawSleep` |
 | [Worker State](#worker-state) | `hypervel.workerSharedState`, `hypervel.staticStateMutation`, `hypervel.unboundedWorkerCache` |
 | [Restricted Methods](#restricted-methods) | `hypervel.restrictedCall`, `hypervel.restrictedAttribute` |
-| [Removed APIs](#removed-apis) | `hypervel.removedMethod`, `hypervel.extraArguments`, `hypervel.ignoredIterationResult` |
+| [Removed APIs](#removed-apis) | `hypervel.removedMethod`, `hypervel.removedClass`, `hypervel.extraArguments`, `hypervel.ignoredIterationResult` |
 | [Unsupported Methods](#unsupported-methods) | `hypervel.unsupportedCall` |
 | [Runtime Configuration](#runtime-configuration) | `hypervel.runtimeConfigMutation` |
 | [Socialite Providers](#socialite-providers) | `hypervel.socialiteProperty` |
+| [Doctor Diagnostics](#doctor-diagnostics) | `hypervel.diagnosticMetadata` |
 | [Swoole Tables](#swoole-tables) | `hypervel.swooleTableInProvider` |
 | [Binding Cycles](#binding-cycles) | `hypervel.bindingCycle` |
 | [Conditional Bindings](#conditional-bindings) | `hypervel.requestDependentBinding` |
@@ -922,6 +941,8 @@ When a setting accepts several types, such as `false` or a URL, ignore the diagn
 <a name="configuration-values"></a>
 ### Configuration Values
 
+`hypervel.namedConfigEntry` flags dynamic names in paths passed directly to configuration calls for `database.connections`, `database.redis`, `cache.stores`, `auth.guards`, `auth.providers` and `auth.passwords`. Read the map and index it by the literal name, as in `$config->array('database.connections')[$name]`. Otherwise `reports.read` can select the read endpoint of `reports`. When changing an entry in tests, update the map and set it back. The check does not trace paths stored in intermediate variables.
+
 The typed configuration getters, such as `Config::string()` and `config()->integer()`, throw an exception when the value has a different type. The analysis reports a typed getter, or a `collection()` call, whose key can never hold the required type:
 
 ```php
@@ -940,7 +961,7 @@ Use the getter that matches the setting's accepted values, including a nullable 
 
 The analysis also reports a required key that it can prove is absent. Check the key and its configuration. A key the analysis cannot follow keeps the getter's declared type.
 
-Configuration types include the defaults of any package whose configuration your application has not published. When you analyze a package, values merged from package configuration files keep the getter's declared type instead, since the applications using the package replace them. The framework's defaults and your workbench configuration files are still typed. These checks may be disabled using the `checkConfigTypes` parameter.
+Configuration types include the defaults of any package whose configuration your application has not published. When you analyze a package, values merged from package configuration files keep the getter's declared type instead, since the applications using the package replace them. The framework's defaults and the package application's configuration files are still typed. These checks may be disabled using the `checkConfigTypes` parameter.
 
 Your application's configuration files are read from its configuration directory. If they live elsewhere, list the directories using the `configDirectories` parameter, which replaces the default directory and accepts glob patterns:
 
@@ -954,7 +975,7 @@ parameters:
 <a name="typed-configuration-getters"></a>
 ### Typed Configuration Getters
 
-By default, Hypervel reports untyped config reads in applications and packages as `hypervel.untypedConfigRead`. The rule checks `config('key')` and calls to `get()` or `getMany()` on the `Config` facade or a configuration repository. It also checks injected repositories, variable keys and multi-key reads. Array access such as `$config['app.name']` is outside this check.
+By default, Hypervel reports untyped config reads in applications and packages as `hypervel.untypedConfigRead`. The rule checks `config('key')` and calls to `get()` on the `Config` facade or a configuration repository, including injected repositories and variable keys. Array access such as `$config['app.name']` is outside this check.
 
 Choose a [typed getter](/docs/{{version}}/configuration#typed-configuration-values) that matches the values the caller accepts. When analysis can determine the type from the application's configuration, the message names the getter. Without a default, the key must exist. If the setting may be omitted, pass its documented fallback:
 
@@ -1060,6 +1081,8 @@ To fix the diagnostic, add the missing line or correct the key or locale. Keys a
 ### Views
 
 Methods that accept a view name, such as `view()` and `View::make()`, require a view the booted application can find, so a misspelled view name is reported as an `argument.type` error. If a package only registers a view namespace when a command runs or a feature is enabled, the analysis cannot see those views; ignore those calls with a reason.
+
+PHPStan checks string returns from a Blade component’s `render()` method as [`view-string`](#view-string). If you get a `return.type` error, check the view name or return a [`RawTemplate`](/docs/{{version}}/blade#inline-component-views) for inline Blade.
 
 You may also enable the `checkUnusedViews` parameter to report views that no code refers to by a known name, such as a string or a constant. Views rendered by computed names or used by other packages may still be in use, so treat these diagnostics as a list to review rather than proof that a view can be deleted.
 
@@ -1358,7 +1381,7 @@ If a restriction depends on an argument, choose either `whenNotDefault` or `when
 <a name="removed-apis"></a>
 ### Removed APIs
 
-Application and test analysis report removed helpers and methods with `hypervel.removedMethod`. Use the replacement named in the message.
+Application and test analysis report removed helpers and methods with `hypervel.removedMethod` and removed or renamed classes with `hypervel.removedClass`. Use the replacement named in the message. A removed class is reported once on the `use` line that imports it by name, or where a call, `new` or constant read such as `::class` writes a qualified name. Group imports are not checked. For a removed static class, [inject the service](/docs/{{version}}/services) it names.
 
 `hypervel.ignoredIterationResult` flags literal `return false` in inline callbacks to collection `each()` and `eachSpread()` and AI stream `each()`. These methods ignore return values. Use `foreach` and `break` to stop early.
 
@@ -1413,6 +1436,22 @@ protected function getAuthUrl(?string $state): string
 ```
 
 Direct reads and writes of request-specific properties are reported. Use pairs such as `getScopes()` and `setScopes()`, `getRedirectUrl()` and `redirectUrl()`, or `getParameters()` and `with()`. Constructors may set defaults, and a getter override may read them; these uses are not reported. You may disable the check using the `checkSocialiteProviders` parameter.
+
+<a name="doctor-diagnostics"></a>
+### Doctor Diagnostics
+
+Doctor reads a [diagnostic's](/docs/{{version}}/doctor-diagnostics) group, name and package from `#[DiagnosticMetadata]` without building it. A public `$name` or `$group` property or a public `package()` method on a diagnostic is reported, because PHP accepts the member and Doctor ignores it. Move the value to the attribute:
+
+```php
+use Hypervel\Doctor\Attributes\DiagnosticMetadata;
+use Hypervel\Doctor\Diagnostic;
+
+#[DiagnosticMetadata(group: 'storage')]
+final class ImportDirectoryExists extends Diagnostic
+{
+    // ...
+}
+```
 
 <a name="swoole-tables"></a>
 ### Swoole Tables

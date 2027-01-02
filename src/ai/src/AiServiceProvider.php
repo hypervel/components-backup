@@ -26,6 +26,7 @@ use Hypervel\Doctor\Support\Configured;
 use Hypervel\Http\Client\Factory;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Collection;
+use Hypervel\Support\ProviderRegistrations;
 use Hypervel\Support\ServiceProvider;
 use Hypervel\Support\Str;
 use Hypervel\Support\Stringable;
@@ -41,8 +42,9 @@ class AiServiceProvider extends ServiceProvider implements ReportsRedisUsage
 {
     public function reportRedisUsage(RedisUsage $usage): void
     {
-        if ((Configured::array('ai.caching.embeddings')['cache'] ?? false) === true) {
-            $usage->cacheStore(Configured::string('ai.caching.embeddings.store'));
+        $configured = $this->app->make(Configured::class);
+        if (($configured->array('ai.caching.embeddings')['cache'] ?? false) === true) {
+            $usage->cacheStore($configured->string('ai.caching.embeddings.store'));
         }
     }
 
@@ -276,12 +278,7 @@ class AiServiceProvider extends ServiceProvider implements ReportsRedisUsage
             __DIR__ . '/../config/ai.php' => config_path('ai.php'),
         ], ['ai', 'ai-config']);
 
-        $this->publishes([
-            __DIR__ . '/../stubs/agent.stub' => base_path('stubs/agent.stub'),
-            __DIR__ . '/../stubs/structured-agent.stub' => base_path('stubs/structured-agent.stub'),
-            __DIR__ . '/../stubs/tool.stub' => base_path('stubs/tool.stub'),
-            __DIR__ . '/../stubs/agent-middleware.stub' => base_path('stubs/agent-middleware.stub'),
-        ], 'ai-stubs');
+        $this->app->make(ProviderRegistrations::class)->registerStubDirectory(__DIR__ . '/../stubs');
 
         $this->publishesMigrations([
             __DIR__ . '/../database/migrations' => database_path('migrations'),

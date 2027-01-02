@@ -28,7 +28,7 @@ trait ClaimsOneTimeToken
             throw new LogicException('One-time login tokens cannot be consumed inside an application transaction.');
         }
 
-        return $model->getConnection()->transaction(
+        return $model->getConnectionForWrite()->transaction(
             static function () use ($digest, $consumedAt): ?static {
                 $updated = static::query()
                     ->where('token_hash', $digest)

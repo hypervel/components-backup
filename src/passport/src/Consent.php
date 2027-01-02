@@ -145,7 +145,7 @@ class Consent extends Model
     {
         $this->ensureStored(__FUNCTION__);
 
-        $this->getConnection()->transaction(fn () => parent::delete());
+        $this->getConnectionForWrite()->transaction(fn () => parent::delete());
     }
 
     /**

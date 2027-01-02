@@ -8,6 +8,7 @@ use Closure;
 use Hypervel\Contracts\Container\Container;
 use Hypervel\Coroutine\Coroutine;
 use Hypervel\Support\Str;
+use LogicException;
 use Throwable;
 
 use function call_user_func;
@@ -15,6 +16,8 @@ use function getmypid;
 use function is_scalar;
 use function preg_replace;
 use function realpath;
+use function rtrim;
+use function str_ends_with;
 use function sys_get_temp_dir;
 
 class ParallelTesting
@@ -284,6 +287,44 @@ class ParallelTesting
     public function inParallel(): bool
     {
         return ! empty($_SERVER['HYPERVEL_PARALLEL_TESTING']) && $this->token() !== false;
+    }
+
+    /** @internal */
+    public function configureCompiledViews(): void
+    {
+        $path = $this->compiledViewPath();
+        if ($path === null) {
+            return;
+        }
+
+        $config = $this->container->make('config');
+        if ($config->string('view.compiled') === $path) {
+            return;
+        }
+
+        if ($this->container->resolved('blade.compiler')) {
+            throw new LogicException('Blade was resolved before parallel testing could isolate [view.compiled]. Set the path with #[WithConfig] or resolve Blade after defineEnvironment().');
+        }
+
+        $config->set('view.compiled', $path);
+    }
+
+    /** @internal */
+    public function compiledViewPath(): ?string
+    {
+        if (! $this->inParallel()) {
+            return null;
+        }
+
+        $path = $this->container->make('config')->nullableString('view.compiled', null);
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        $path = rtrim($path, '/');
+        $suffix = '/test_' . $this->token();
+
+        return str_ends_with($path, $suffix) ? $path : $path . $suffix;
     }
 
     /**

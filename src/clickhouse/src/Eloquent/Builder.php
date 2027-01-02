@@ -14,7 +14,6 @@ use Hypervel\ClickHouse\Query\QueryOptions;
 use Hypervel\ClickHouse\Query\RawStream;
 use Hypervel\ClickHouse\Query\Result;
 use Hypervel\ClickHouse\Query\ResultStream;
-use Hypervel\Container\Container;
 use Hypervel\Contracts\Database\Query\Expression;
 use Hypervel\Database\Eloquent\Builder as BaseBuilder;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
@@ -74,7 +73,7 @@ class Builder extends BaseBuilder
     {
         $builder = $this->applyScopes();
         $source = $builder->getQuery()->stream($columns);
-        $instance = $builder->newModelInstance();
+        $instance = $builder->newHydrationInstance();
         $preventsLazyLoading = BaseModel::preventsLazyLoading();
         $stream = $source->mapRows(static function (stdClass $row) use ($instance, $preventsLazyLoading) {
             $model = $instance->newFromBuilder($row);
@@ -200,6 +199,8 @@ class Builder extends BaseBuilder
      */
     public function updateMutation(array $values, MutationSync $sync = MutationSync::AllReplicas): MutationResult
     {
+        $this->ensureWritableConnection();
+
         $builder = $this->applyScopes()->withoutGlobalScopes();
 
         return $builder->toBase()->updateMutation($builder->addUpdatedAtColumn($values), $sync);
@@ -210,6 +211,8 @@ class Builder extends BaseBuilder
      */
     public function deleteMutation(MutationSync $sync = MutationSync::AllReplicas): MutationResult
     {
+        $this->ensureWritableConnection();
+
         return $this->toBase()->deleteMutation($sync);
     }
 
@@ -276,28 +279,14 @@ class Builder extends BaseBuilder
     }
 
     /**
-     * Create the ClickHouse cursor paginator, which keeps datetime offsets and microseconds.
-     *
-     * @param EloquentCollection<int, TModel> $items
-     * @param array<string, mixed> $options
-     * @return CursorPaginator<int, TModel, EloquentCollection<int, TModel>>
-     */
-    protected function cursorPaginator(Collection $items, int $perPage, ?Cursor $cursor, array $options): CursorPaginator
-    {
-        return Container::getInstance()->makeWith(CursorPaginator::class, [
-            'items' => $items, 'perPage' => $perPage, 'cursor' => $cursor, 'options' => $options,
-        ]);
-    }
-
-    /**
      * Get a cursor parameter in its storage form, so date casts bind as dates.
      */
-    protected function getCursorParameterBinding(Cursor $cursor, string $parameter): mixed
+    protected function getCursorParameterBinding(Cursor $cursor, string $parameter, bool $fromClient): mixed
     {
         $key = $this->getPagingAttribute($this->model, $parameter);
 
         return $this->getModel()->prepareAttributesForDatabase([
-            $key => parent::getCursorParameterBinding($cursor, $parameter),
+            $key => parent::getCursorParameterBinding($cursor, $parameter, $fromClient),
         ])[$key];
     }
 
@@ -306,6 +295,8 @@ class Builder extends BaseBuilder
      */
     protected function queryForInsert(): QueryBuilder
     {
+        $this->ensureWritableConnection();
+
         $query = $this->toBase();
 
         return $this->insertTable === null ? $query : (clone $query)->from($this->insertTable);

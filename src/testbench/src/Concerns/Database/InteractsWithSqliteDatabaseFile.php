@@ -150,6 +150,9 @@ trait InteractsWithSqliteDatabaseFile
                     "SQLite database [{$database}] is not a local filesystem path."
                 );
             }
+
+            // A relative name would move whatever file has that name in the working directory.
+            SQLiteDatabase::ensureAbsoluteFilename($database);
         }
 
         $originals = [];
@@ -297,9 +300,9 @@ trait InteractsWithSqliteDatabaseFile
 
         $filesystem->delete(
             (new Collection([
-                ...($filesystem->glob(glob_quote(database_path()) . '/database.sqlite*.backup-*') ?: []),
-                ...($filesystem->glob(glob_quote(database_path()) . '/database.sqlite-*') ?: []),
-                ...($filesystem->glob(glob_quote(database_path()) . '/database.sqlite_test_*') ?: []),
+                ...$filesystem->glob(glob_quote(database_path()) . '/database.sqlite*.backup-*'),
+                ...$filesystem->glob(glob_quote(database_path()) . '/database.sqlite-*'),
+                ...$filesystem->glob(glob_quote(database_path()) . '/database.sqlite_test_*'),
             ]))->filter(static fn ($file) => $filesystem->exists($file))
                 ->all()
         );

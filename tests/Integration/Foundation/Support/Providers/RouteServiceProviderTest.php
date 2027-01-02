@@ -6,10 +6,10 @@ namespace Hypervel\Tests\Integration\Foundation\Support\Providers;
 
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
 use Hypervel\Foundation\Application;
-use Hypervel\Foundation\Configuration\Exceptions;
-use Hypervel\Foundation\Configuration\Middleware;
+use Hypervel\Foundation\Configuration\Routing;
 use Hypervel\Foundation\Support\Providers\RouteServiceProvider;
 use Hypervel\Support\Facades\Route;
+use Hypervel\Support\ServiceProvider;
 use Hypervel\Testbench\Attributes\WithConfig;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Testing\Assert;
@@ -31,13 +31,10 @@ class RouteServiceProviderTest extends TestCase
                     Route::get('login', fn () => 'Login')->name('login');
                 }
             )
-            ->withMiddleware(function (Middleware $middleware) {
-            })
-            ->withExceptions(function (Exceptions $exceptions) {
-            })->create();
+            ->create();
     }
 
-    public function testItCanRegisterMultipleRouteServiceProviders(): void
+    public function testRegistersApplicationAndFrameworkProviders(): void
     {
         Assert::assertArraySubset([
             RouteServiceProvider::class => true,
@@ -60,14 +57,14 @@ class RouteServiceProviderTest extends TestCase
     }
 }
 
-class AppRouteServiceProvider extends RouteServiceProvider
+class AppRouteServiceProvider extends ServiceProvider
 {
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void
+    public function boot(Routing $routing): void
     {
-        $this->routes(function () {
+        $routing->beforeLoadingRoutes(function () {
             Route::get('dashboard', fn () => 'Hello')->name('dashboard');
         });
     }

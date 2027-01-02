@@ -137,7 +137,7 @@ The connector generator's `--oauth` option generates an OAuth 2 authorization-co
 php artisan saloon:connector GitHub GitHubConnector --oauth
 ```
 
-Like Hypervel's other generator commands, each generator supports `--target-path` and `--target-namespace`. You may inspect the generated integrations using the `saloon:list` command:
+Pass a [fully qualified class name](/docs/{{version}}/artisan#generator-destinations) to override the integration's default namespace. To inspect integrations in the configured directory, run `saloon:list`.
 
 ```shell
 php artisan saloon:list
@@ -1771,6 +1771,8 @@ $request->authenticate($oauth->accountAuthenticator($account));
 
 Access and refresh tokens use encrypted casts and are hidden from model serialization. Client secrets remain in your application configuration. Reconnect by updating the selected account's credential fields, and disconnect locally by deleting the account. Deletion does not revoke the provider grant. The same owner may have several grants for one provider account, so Saloon does not infer which row a reconnect should replace.
 
+If OAuth accounts and their owners live in separate databases, set the connection on both models. A related model without a connection inherits the other model's connection.
+
 To customize the table, connection or token behavior, extend `Hypervel\Saloon\OAuthAccount` and select the model during provider boot, before using accounts:
 
 ```php
@@ -2589,7 +2591,7 @@ public function middleware(): array
 }
 ```
 
-The middleware catches only `RateLimitReachedException`. Other exceptions continue through the normal queue failure path. Each release consumes a job attempt, so configure the job's `$tries` or `retryUntil` method for the amount of time it may continue waiting on a limited API.
+On a persistent queue, the middleware releases the job only for `RateLimitReachedException`. Each release consumes a job attempt, so set `$tries` or `retryUntil` to cover the wait. The sync, deferred and background queues cannot retry, so the original exception propagates.
 
 <a name="multi-tenant-integrations"></a>
 ## Multi-Tenant Integrations
@@ -2916,11 +2918,7 @@ php artisan vendor:publish --tag=saloon-config
 
 The configuration file contains the fixed HTTP connection, default cache and rate-limiter stores, fixture settings, and generated integration path and namespace.
 
-You may publish the generator stubs using the `saloon-stubs` tag:
-
-```shell
-php artisan vendor:publish --tag=saloon-stubs
-```
+Use [`stub:publish`](/docs/{{version}}/artisan#stub-customization) to customize Saloon generator templates.
 
 Set `saloon.integrations_path` to change where generated files are written. When the path is inside your application directory, generated classes follow it beneath your application's namespace, so `app_path('Integrations')` produces classes in `App\Integrations`. For a path outside the application directory, also set `saloon.integrations_namespace` to the namespace Composer loads from that path.
 

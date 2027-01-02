@@ -13,13 +13,17 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
+use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Filesystem\Filesystem;
+use Hypervel\Passport\Consent;
 use Hypervel\Queue\SerializesAndRestoresModelIdentifiers;
 use Hypervel\Queue\SerializesModels;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Queue;
+use Hypervel\Tenancy\Models\SessionHandoffToken;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Testing\ParallelTesting;
+use InvalidArgumentException;
 use LogicException;
 use PDO;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -141,6 +145,56 @@ class EloquentConnectionRoleTest extends TestCase
         $this->assertSame(DB::connection('roles::write'), $user->role()->getRelated()->getConnection());
         $this->assertSame(DB::connection('0'), $user->belongsTo(ZeroRole::class, 'role_id')->getRelated()->getConnection());
         $this->assertSame(DB::connection('0'), $user->subject()->createModelByType(ZeroRole::class)->getConnection());
+    }
+
+    #[TestWith(['create'])]
+    #[TestWith(['save'])]
+    #[TestWith(['saveOrIgnore'])]
+    #[TestWith(['update'])]
+    #[TestWith(['insert'])]
+    #[TestWith(['truncate'])]
+    #[TestWith(['attach'])]
+    #[TestWith(['make'])]
+    #[TestWith(['factory'])]
+    #[TestWith(['pivot'])]
+    #[TestWith(['restore'])]
+    #[TestWith(['forceDelete'])]
+    #[TestWith(['revokeConsent'])]
+    #[TestWith(['claimToken'])]
+    public function testReaderWritesFailBeforeEventsOrSql(string $operation): void
+    {
+        $reader = DB::connection('roles::read');
+        $reader->enableQueryLog();
+        $reader->beforeStartingTransaction(fn () => $this->fail('Started a transaction on a reader.'));
+        User::saving(static fn () => throw new LogicException('Saving ran on a reader.'));
+        ArchivedUser::restoring(static fn () => throw new LogicException('Restoring ran on a reader.'));
+        ArchivedUser::forceDeleting(static fn () => throw new LogicException('Force deleting ran on a reader.'));
+        $query = User::on('roles::read');
+        $user = (new User(['name' => 'created']))->setConnection('roles::read');
+        $archived = (new ArchivedUser)->setConnection('roles::read');
+        $archived->exists = true;
+
+        try {
+            match ($operation) {
+                'create' => $query->create(['name' => 'created']),
+                'save', 'saveOrIgnore' => $user->{$operation}(),
+                'update' => $query->whereKey(1)->update(['name' => 'updated']),
+                'insert' => $query->insert(['name' => 'inserted']),
+                'truncate' => $query->truncate(),
+                'attach' => $user->roles()->attach(1),
+                'make' => $query->make()->save(),
+                'factory' => DB::usingConnection('roles::read', static fn () => UserFactory::new()->create()),
+                'pivot' => $user->roles()->newPivot()->save(),
+                'restore', 'forceDelete' => $archived->{$operation}(),
+                'revokeConsent' => (new Consent)->setConnection('roles::read')->newFromBuilder()->revoke(),
+                'claimToken' => DB::usingConnection('roles::read', static fn () => SessionHandoffToken::claim('unused')),
+            };
+            $this->fail('A reader accepted a write.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('[roles::read] cannot be used here', $exception->getMessage());
+        }
+
+        $this->assertSame([], $reader->getQueryLog());
     }
 
     public function testModelReadFromReplicaSavesToPrimary(): void
@@ -279,6 +333,11 @@ class User extends Model
     {
         return $this->morphToMany(Role::class, 'taggable');
     }
+}
+
+class ArchivedUser extends User
+{
+    use SoftDeletes;
 }
 
 class Role extends Model

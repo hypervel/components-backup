@@ -549,7 +549,7 @@ class TenancyServiceProvider extends ServiceProvider implements ReportsRedisUsag
                     );
                 }
 
-                // Drop the backing store key so CacheManager::resolve() assigns this store's own name.
+                // Drop the backing store key so the manager assigns the tenant store's own name.
                 $repositoryConfig = $config;
                 unset($repositoryConfig['store']);
 
@@ -869,7 +869,8 @@ class TenancyServiceProvider extends ServiceProvider implements ReportsRedisUsag
 
     public function reportRedisUsage(RedisUsage $usage): void
     {
-        $config = config();
+        $configured = $this->app->make(Configured::class);
+        $config = $this->app->make(ConfigRepository::class);
         $usage->cacheStore($config->string('tenancy.cache.store'));
 
         // Purge clears every tenant store, even if the app never selects it directly.
@@ -877,9 +878,8 @@ class TenancyServiceProvider extends ServiceProvider implements ReportsRedisUsag
         foreach (TenantExternalStatePurger::tenantCacheStores($stores) as $name) {
             $backing = $stores[$name]['store'] ?? null;
             if (! is_string($backing) || $backing === '') {
-                throw new InvalidArgumentException("Tenant cache store [{$name}] must name its backing store.");
+                throw new InvalidArgumentException("Tenant cache store [{$name}] requires a non-empty backing store name.");
             }
-
             $usage->cacheStore($backing);
         }
 
@@ -887,8 +887,8 @@ class TenancyServiceProvider extends ServiceProvider implements ReportsRedisUsag
             $usage->connectionSetting("tenancy.redis.purge_connections.{$index}");
         }
 
-        $usage->cacheLockStore(Configured::string('tenancy.data_operations.lock_store'));
-        $usage->queueConnection(Configured::string('tenancy.data_operations.connection'));
+        $usage->cacheLockStore($configured->string('tenancy.data_operations.lock_store'));
+        $usage->queueConnection($configured->string('tenancy.data_operations.connection'));
     }
 
     /**

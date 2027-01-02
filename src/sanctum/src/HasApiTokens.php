@@ -42,6 +42,7 @@ trait HasApiTokens
         };
 
         static::saved($invalidateTokenableCache);
+        static::counterUpdated($invalidateTokenableCache);
         static::deleted($invalidateTokenableCache);
     }
 

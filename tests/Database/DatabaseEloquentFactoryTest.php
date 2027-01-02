@@ -390,6 +390,19 @@ class DatabaseEloquentFactoryTest extends TestCase
         unset($_SERVER['__test.user.making'], $_SERVER['__test.user.creating']);
     }
 
+    public function testRejectedFactorySaveStopsBeforeChildrenAndCallbacks(): void
+    {
+        Eloquent::setEventDispatcher(new Dispatcher);
+        $failure = new LogicException('Rejected.');
+        User::creating(static fn () => throw $failure);
+        $factory = UserFactory::new()
+            ->has(PostFactory::new()->afterMaking(fn () => $this->fail('Created a child for an unsaved user.')), 'posts')
+            ->afterCreating(fn () => $this->fail('Ran afterCreating for an unsaved user.'));
+
+        $this->expectExceptionObject($failure);
+        $factory->create();
+    }
+
     public function testWithoutAfterMakingRemovesCallbacks(): void
     {
         $user = UserFactory::new()

@@ -288,7 +288,7 @@ abstract class HasOneOrManyThrough extends Relation
     public function findOrNew(mixed $id, array $columns = ['*']): EloquentCollection|Model
     {
         if (is_null($instance = $this->find($id, $columns))) {
-            $instance = $this->related->newInstance();
+            $instance = $this->relatedOnQueryConnection()->newInstance();
         }
 
         return $instance;
@@ -307,7 +307,7 @@ abstract class HasOneOrManyThrough extends Relation
             return $instance;
         }
 
-        return $this->related->newInstance(array_replace($attributes, value($values)));
+        return $this->relatedOnQueryConnection()->newInstance(array_replace($attributes, value($values)));
     }
 
     /**
@@ -321,7 +321,7 @@ abstract class HasOneOrManyThrough extends Relation
     {
         $this->getQuery()->ensureCanCreateOrFirst();
 
-        if (! is_null($instance = (clone $this)->where($this->qualifyRelatedAttributes($attributes))->first())) {
+        if (! is_null($instance = (clone $this)->useWritePdo()->where($this->qualifyRelatedAttributes($attributes))->first())) {
             return $instance;
         }
 
@@ -344,7 +344,7 @@ abstract class HasOneOrManyThrough extends Relation
         try {
             return $this->getQuery()->withSavepointIfNeeded(fn () => $this->create(array_replace($attributes, value($values))));
         } catch (UniqueConstraintViolationException $exception) {
-            return $this->useWritePdo()->where($this->qualifyRelatedAttributes($attributes))->first() ?? throw $exception;
+            return (clone $this)->useWritePdo()->where($this->qualifyRelatedAttributes($attributes))->first() ?? throw $exception;
         }
     }
 
@@ -704,14 +704,17 @@ abstract class HasOneOrManyThrough extends Relation
         }
 
         $key = $model->getKeyName();
+        $query = clone $this->query;
+        $query->getQuery()->requireWriter();
+        $column = $model->getQualifiedKeyName();
 
         // Pluck applies casts; restore binary binding intent for keys selected by the framework.
-        $ids = $this->allRelatedIds()->map(fn ($id) => $model->encodeBinaryAttributeForDatabase($key, $id));
+        $ids = $query->select($column)->pluck($column)->map(fn ($id) => $model->encodeBinaryAttributeForDatabase($key, $id));
 
         // The selection already applied the relation's scopes, including explicit removals.
         $this->updateRelatedKeys(
-            $model->newQueryWithoutRelationships()->withoutGlobalScopes(),
-            $model->getQualifiedKeyName(),
+            $this->relatedOnQueryConnection()->newQueryWithoutRelationships()->withoutGlobalScopes(),
+            $column,
             $ids,
             $columns,
         );

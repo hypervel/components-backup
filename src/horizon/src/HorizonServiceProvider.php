@@ -117,10 +117,6 @@ class HorizonServiceProvider extends ServiceProvider implements ReportsRedisUsag
     {
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__ . '/../stubs/HorizonServiceProvider.stub' => app_path('Providers/HorizonServiceProvider.php'),
-            ], 'horizon-provider');
-
-            $this->publishes([
                 __DIR__ . '/../config/horizon.php' => config_path('horizon.php'),
             ], 'horizon-config');
         }
@@ -139,7 +135,6 @@ class HorizonServiceProvider extends ServiceProvider implements ReportsRedisUsag
                 Console\ContinueSupervisorCommand::class,
                 Console\ForgetFailedCommand::class,
                 Console\HorizonCommand::class,
-                Console\InstallCommand::class,
                 Console\ListCommand::class,
                 Console\ListenCommand::class,
                 Console\PauseCommand::class,
@@ -179,7 +174,7 @@ class HorizonServiceProvider extends ServiceProvider implements ReportsRedisUsag
 
     public function reportRedisUsage(RedisUsage $usage): void
     {
-        $usage->connection('horizon', 'Horizon');
+        $usage->connection('horizon', 'Horizon', primary: true);
     }
 
     /**

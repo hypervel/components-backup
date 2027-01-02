@@ -79,6 +79,17 @@ class StorePasskeyTest extends TestCase
         );
     }
 
+    public function testRejectedRegistrationCannotReturnAnUnsavedPasskey(): void
+    {
+        $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com']);
+        $source = $this->createCredentialSource($user->getPasskeyUserHandle());
+        $failure = new RuntimeException('Rejected.');
+        Passkey::creating(static fn () => throw $failure);
+
+        $this->expectExceptionObject($failure);
+        app(StorePasskey::class)->createPasskey($user, 'Laptop', $source);
+    }
+
     public function testItThrowsExceptionWhenCredentialIsAlreadyRegistered(): void
     {
         $user = User::create([

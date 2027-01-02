@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Database\Console;
 
+use Hypervel\Console\Command;
 use Hypervel\Database\ConnectionResolverInterface;
 use Hypervel\Database\Schema\Builder;
 use Hypervel\Support\Arr;
@@ -20,7 +21,7 @@ use function json_encode;
 use function str_contains;
 use function strtolower;
 
-class TableCommand extends DatabaseInspectionCommand
+class TableCommand extends Command
 {
     /**
      * The name and signature of the console command.
@@ -40,13 +41,13 @@ class TableCommand extends DatabaseInspectionCommand
      */
     public function handle(ConnectionResolverInterface $connections): int
     {
-        $connection = $connections->connection($this->input->getOption('database'));
+        $connection = $connections->connection($this->optionString('database'));
         $tables = (new Collection($connection->getSchemaBuilder()->getTables()))
             ->keyBy('schema_qualified_name')->all();
 
         $tableNames = (new Collection($tables))->keys();
 
-        $tableName = $this->argument('table') ?: search(
+        $tableName = $this->argumentString('table') ?? search(
             'Which table would you like to inspect?',
             fn (string $query) => $tableNames
                 ->filter(fn ($table) => str_contains(strtolower($table), strtolower($query)))
@@ -64,12 +65,10 @@ class TableCommand extends DatabaseInspectionCommand
                     return $index === false ? PHP_INT_MAX : $index;
                 }
             )
-        )->firstWhere('name', $tableName);
+        )->first(static fn (array $table): bool => $table['name'] === $tableName);
 
         if (! $table) {
-            $this->components->warn("Table [{$tableName}] doesn't exist.");
-
-            return self::FAILURE;
+            $this->fail("Table [{$tableName}] doesn't exist.");
         }
 
         [$columns, $indexes, $foreignKeys] = $connection->withoutTablePrefix(function ($connection) use ($table) {

@@ -6,8 +6,12 @@ namespace Hypervel\Database;
 
 use Faker\Factory as FakerFactory;
 use Faker\Generator as FakerGenerator;
+use Hypervel\Console\GeneratorPaths;
+use Hypervel\Contracts\Container\Container;
 use Hypervel\Contracts\Database\ConcurrencyErrorDetector as ConcurrencyErrorDetectorContract;
 use Hypervel\Contracts\Database\LostConnectionDetector as LostConnectionDetectorContract;
+use Hypervel\Contracts\Events\Dispatcher;
+use Hypervel\Contracts\Foundation\Application;
 use Hypervel\Contracts\Queue\EntityResolver;
 use Hypervel\Core\Events\BeforeServerFork;
 use Hypervel\Core\Events\BeforeWorkerStart;
@@ -37,8 +41,10 @@ use Hypervel\Database\Eloquent\QueueEntityResolver;
 use Hypervel\Database\Listeners\DatabaseConnectionLifecycleListener;
 use Hypervel\Database\Migrations\DatabaseMigrationRepository;
 use Hypervel\Database\Migrations\MigrationCreator;
+use Hypervel\Database\Migrations\MigrationTarget;
 use Hypervel\Database\Migrations\Migrator;
 use Hypervel\Database\Schema\SchemaProxy;
+use Hypervel\Support\ProviderRegistrations;
 use Hypervel\Support\ServiceProvider;
 use Swoole\Constant;
 
@@ -68,16 +74,19 @@ class DatabaseServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton('migrator', function ($app) {
+        $this->app->singleton('migrator', static function (Container $app): Migrator {
             return new Migrator(
                 $app->make('migration.repository'),
                 $app->make('db'),
                 $app->make('files'),
+                $app->make(MigrationTarget::class),
+                $app->make(ConnectionScope::class),
+                static fn (): ?Dispatcher => $app->bound(Dispatcher::class) ? $app->make(Dispatcher::class) : null,
             );
         });
 
-        $this->app->singleton('migration.creator', function ($app) {
-            return new MigrationCreator($app->make('files'), $app->basePath('stubs'));
+        $this->app->singleton('migration.creator', static function (Application $app): MigrationCreator {
+            return new MigrationCreator($app->make('files'), $app->make(GeneratorPaths::class)->root . '/stubs');
         });
 
         $this->commands([
@@ -177,6 +186,13 @@ class DatabaseServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            $registrations = $this->app->make(ProviderRegistrations::class);
+            $registrations->registerStubDirectory(__DIR__ . '/Console/Factories/stubs');
+            $registrations->registerStubDirectory(__DIR__ . '/Console/Seeds/stubs');
+            $registrations->registerStubDirectory(__DIR__ . '/Migrations/stubs');
+        }
+
         Model::setConnectionResolver($this->app->make('db'));
         Model::setEventDispatcher($this->app->make('events'));
 

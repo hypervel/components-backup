@@ -6,9 +6,8 @@ namespace Hypervel\Tests\Database;
 
 use Hypervel\Config\Repository;
 use Hypervel\Console\Command;
-use Hypervel\Context\CoroutineContext;
-use Hypervel\Database\ConnectionResolver;
 use Hypervel\Database\ConnectionResolverInterface;
+use Hypervel\Database\ConnectionScope;
 use Hypervel\Database\Console\Seeds\SeedCommand;
 use Hypervel\Database\Console\Seeds\WithoutModelEvents;
 use Hypervel\Database\Eloquent\Model;
@@ -23,6 +22,7 @@ use Hypervel\Tests\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -35,10 +35,13 @@ class SeedCommandTest extends TestCase
 {
     use VerifiesDoubles;
 
+    private ConnectionScope $scope;
+
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->scope = new ConnectionScope;
         RecordsRootSeeder::$instances = [];
     }
 
@@ -50,19 +53,19 @@ class SeedCommandTest extends TestCase
         $seeder->expects('__invoke')->resolves(function (): void {
             Assert::assertSame(
                 'sqlite',
-                CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
+                $this->scope->override(),
                 'Seed connection should be set in Context during seeder invocation',
             );
         });
 
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance('DatabaseSeeder', $seeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(
@@ -71,7 +74,7 @@ class SeedCommandTest extends TestCase
         );
 
         $this->assertNull(
-            CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
+            $this->scope->override(),
             'Context should be cleared after seeding completes',
         );
     }
@@ -81,14 +84,14 @@ class SeedCommandTest extends TestCase
     {
         $seeder = new RecordsRootSeeder;
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-            'Database\Seeders\DatabaseSeeder' => $seeder,
-            RecordsRootSeeder::class => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance('DatabaseSeeder', $seeder);
+        $app->instance('Database\Seeders\DatabaseSeeder', $seeder);
+        $app->instance(RecordsRootSeeder::class, $seeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
         $output = new BufferedOutput;
 
@@ -129,13 +132,13 @@ class SeedCommandTest extends TestCase
     {
         $seeder = new RecordsRootSeeder;
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            ModuleRegistry::class => ModuleFixtures::registry(vendor: ['reports']),
-            $class => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance(ModuleRegistry::class, ModuleFixtures::registry(vendor: ['reports']));
+        $app->instance($class, $seeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
         $output = new BufferedOutput;
 
@@ -171,8 +174,9 @@ class SeedCommandTest extends TestCase
     public function testRootSeederConstructorCanMassAssignModels(): void
     {
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
-        $app = new ApplicationDatabaseSeedStub;
-        $command = new SeedCommand($resolver);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(new ArrayInput([
@@ -188,9 +192,10 @@ class SeedCommandTest extends TestCase
     {
         $exception = new RuntimeException('Seeder resolution failed');
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
-        $app = new ApplicationDatabaseSeedStub;
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
         $app->bind(RecordsRootSeeder::class, fn () => throw $exception);
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
         $output = new BufferedOutput;
 
@@ -216,16 +221,16 @@ class SeedCommandTest extends TestCase
         // Simulate a pre-existing Context override (e.g., from an outer
         // migrator run) — seeding should restore that exact value if the
         // seeder throws, not leak 'sqlite' or clear it entirely.
-        CoroutineContext::set(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY, 'pgsql');
+        $this->scope->setOverride('pgsql');
 
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            ThrowingSeeder::class => new ThrowingSeeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance(ThrowingSeeder::class, new ThrowingSeeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
         $output = new BufferedOutput;
 
@@ -246,7 +251,7 @@ class SeedCommandTest extends TestCase
 
         Assert::assertSame(
             'pgsql',
-            CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
+            $this->scope->override(),
             'Context should be restored to the pre-seed value even on exception',
         );
 
@@ -257,7 +262,7 @@ class SeedCommandTest extends TestCase
 
     public function testWithoutModelEvents(): void
     {
-        $instance = new UserWithoutModelEventsSeeder;
+        $instance = new UserWithoutModelEventsSeeder($this->scope);
 
         $seeder = Double::for($instance)->passthru();
         $seeder->expects('setContainer')->returns($seeder);
@@ -265,15 +270,15 @@ class SeedCommandTest extends TestCase
 
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            UserWithoutModelEventsSeeder::class => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance(UserWithoutModelEventsSeeder::class, $seeder);
 
         $dispatcher = new Dispatcher;
         Model::setEventDispatcher($dispatcher);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(
@@ -292,16 +297,32 @@ class SeedCommandTest extends TestCase
     {
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         SeedCommand::prohibit();
 
         $code = $command->run(new ArrayInput([]), new NullOutput);
+
+        Assert::assertSame(Command::FAILURE, $code);
+    }
+
+    #[TestWith([['class' => '']])]
+    #[TestWith([['--class' => '']])]
+    #[TestWith([['--class' => null]])]
+    public function testABlankSeederClassIsRejectedBeforeSeeding(array $input): void
+    {
+        $resolver = Double::for(ConnectionResolverInterface::class)->strict();
+        $command = new SeedCommand($resolver, $this->scope);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $command->setHypervel($app);
+
+        $code = $command->run(new ArrayInput($input + ['--force' => true]), new NullOutput);
 
         Assert::assertSame(Command::FAILURE, $code);
     }
@@ -319,7 +340,7 @@ class SeedCommandTest extends TestCase
         $seeder->expects('__invoke')->resolves(function (): void {
             Assert::assertSame(
                 'tenant_reporting',
-                CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
+                $this->scope->override(),
                 'Seeder should run with the resolver-derived default in Context',
             );
         });
@@ -327,12 +348,12 @@ class SeedCommandTest extends TestCase
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
         $resolver->expects('getDefaultConnection')->returns('tenant_reporting');
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance('DatabaseSeeder', $seeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(new ArrayInput(['--force' => true]), new NullOutput);
@@ -346,18 +367,18 @@ class SeedCommandTest extends TestCase
         $seeder->expects('__invoke')->resolves(function (): void {
             Assert::assertSame(
                 '0',
-                CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
+                $this->scope->override(),
             );
         });
 
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance('DatabaseSeeder', $seeder);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(
@@ -366,33 +387,16 @@ class SeedCommandTest extends TestCase
         );
     }
 
-    public function testHandleWithEmptyDatabaseOptionUsesResolverDefault(): void
+    public function testHandleRejectsAnEmptyDatabaseOptionBeforeResolvingTheDefault(): void
     {
-        $seeder = Double::for(Seeder::class)->strict();
-        $seeder->expects('setContainer')->returns($seeder);
-        $seeder->expects('setCommand')->returns($seeder);
-        $seeder->expects('__invoke')->resolves(function (): void {
-            Assert::assertSame(
-                'tenant_reporting',
-                CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY),
-            );
-        });
-
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
-        $resolver->expects('getDefaultConnection')->returns('tenant_reporting');
-
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-        ]);
-
-        $command = new SeedCommand($resolver);
+        $resolver->expects('getDefaultConnection')->never();
+        $command = new SeedCommand($resolver, $this->scope);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
         $command->setHypervel($app);
 
-        $command->run(
-            new ArrayInput(['--force' => true, '--database' => '']),
-            new NullOutput,
-        );
+        $this->assertSame(1, $command->run(new ArrayInput(['--force' => true, '--database' => '']), new NullOutput));
     }
 
     public function testHandleDoesNotMutateConfigDatabaseDefault(): void
@@ -408,13 +412,13 @@ class SeedCommandTest extends TestCase
 
         $config = new Repository(['database' => ['default' => 'pgsql']]);
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-            'DatabaseSeeder' => $seeder,
-            'config' => $config,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
+        $app->instance('DatabaseSeeder', $seeder);
+        $app->instance('config', $config);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $command->run(
@@ -433,11 +437,11 @@ class SeedCommandTest extends TestCase
     {
         $resolver = Double::for(ConnectionResolverInterface::class)->strict();
 
-        $app = new ApplicationDatabaseSeedStub([
-            ConnectionResolverInterface::class => $resolver,
-        ]);
+        $app = new Application(__DIR__);
+        $app->instance('env', 'development');
+        $app->instance(ConnectionResolverInterface::class, $resolver);
 
-        $command = new SeedCommand($resolver);
+        $command = new SeedCommand($resolver, $this->scope);
         $command->setHypervel($app);
 
         $input = [
@@ -457,33 +461,18 @@ class SeedCommandTest extends TestCase
     }
 }
 
-class ApplicationDatabaseSeedStub extends Application
-{
-    public function __construct(array $data = [])
-    {
-        $this->instance('env', 'development');
-
-        foreach ($data as $abstract => $instance) {
-            $this->instance($abstract, $instance);
-        }
-
-        static::setInstance($this);
-    }
-
-    public function environment(...$environments): bool|string
-    {
-        return 'development';
-    }
-}
-
 class UserWithoutModelEventsSeeder extends Seeder
 {
     use WithoutModelEvents;
 
+    public function __construct(private readonly ConnectionScope $scope)
+    {
+    }
+
     public function run(): void
     {
         Assert::assertInstanceOf(NullDispatcher::class, Model::getEventDispatcher());
-        Assert::assertSame('sqlite', CoroutineContext::get(ConnectionResolver::DEFAULT_CONNECTION_CONTEXT_KEY));
+        Assert::assertSame('sqlite', $this->scope->override());
     }
 }
 

@@ -41,9 +41,9 @@ You may use the `make:migration` [Artisan command](/docs/{{version}}/artisan) to
 php artisan make:migration create_flights_table
 ```
 
-Hypervel will use the name of the migration to attempt to guess the name of the table and whether or not the migration will be creating a new table. If Hypervel is able to determine the table name from the migration name, Hypervel will pre-fill the generated migration file with the specified table. Otherwise, you may simply specify the table in the migration file manually.
+Hypervel infers the table and operation from the migration name when it can. Blank migrations and table updates throw until you replace the exceptions in `up()` and `down()` with the change and its reversal. This prevents an empty update from being recorded as complete.
 
-If you would like to specify a custom path for the generated migration, you may use the `--path` option when executing the `make:migration` command. The given path should be relative to your application's base path.
+If you would like to specify a custom path for the generated migration, you may use the `--path` option when executing the `make:migration` command. Relative `--path` values for generating and running migrations start at the project root.
 
 > [!NOTE]
 > Migration stubs may be customized using [stub publishing](/docs/{{version}}/artisan#stub-customization).
@@ -181,6 +181,10 @@ If one of your application's database connections should use a different connect
 
 The migration connection must be a terminal target. The target connection may omit `migrations_connection` or point to itself, but connection chains such as `primary` to `schema` to `admin` are not supported.
 
+Hypervel looks up connection names literally, including dots. If `primary` routes migrations to `schema`, selecting `primary::write` runs the migration and its repository on `schema::write`. Inject `Hypervel\Database\Migrations\MigrationTarget` and call `resolve($name)` to inspect that choice without connecting.
+
+Omit `--database` to use the current default. A bare option, a blank name or a `::read` alias is invalid for migrations, wiping and seeding. With `migrate --seed`, only the migration uses the redirect. The seeder runs on the application connection you selected.
+
 Hypervel records migration history in the migrations table on the connection resolved by the command, even when individual migrations run on another connection.
 
 <a name="skipping-migrations"></a>
@@ -219,6 +223,12 @@ php artisan migrate:status
 
 Before the first pending migration, migrations whose `shouldRun` method returns `false` are shown as skipped. Later unapplied migrations remain pending because their conditions may depend on earlier migrations.
 
+Use `--pending` to list only pending migrations. To make a deployment check fail while any are pending, give it the exit code to return, from 1 to 255:
+
+```shell
+php artisan migrate:status --pending=2
+```
+
 If you provide the `--step` option to the `migrate` command, the command will run each migration as its own batch, allowing you to roll back individual migrations later using the `migrate:rollback` command:
 
 ```shell
@@ -245,7 +255,7 @@ To load the schema dump into an empty database without running any outstanding m
 php artisan migrate --schema-only
 ```
 
-If you would like the `migrate` command to return a successful exit code when an error occurs, you may provide the `--graceful` option:
+Use `--graceful` to report migration and seeding errors as warnings and return a successful exit code. This includes declining to create a missing database. The command still fails if you leave `--database`, `--path`, `--schema-path` or `--seeder` blank, decline the production confirmation, or cancel the coroutine.
 
 ```shell
 php artisan migrate --graceful
@@ -303,6 +313,8 @@ You may roll back a specific "batch" of migrations by providing the `batch` opti
 php artisan migrate:rollback --batch=3
 ```
 
+`--step` and `--batch` each take a positive integer and cannot be combined. Anything else, including an empty value, fails the command before it rolls anything back.
+
 If you would like to see the SQL statements that will be executed by the migrations without actually running them, you may provide the `--pretend` flag to the `migrate:rollback` command:
 
 ```shell
@@ -332,6 +344,8 @@ You may roll back and re-migrate a limited number of migrations by providing the
 ```shell
 php artisan migrate:refresh --step=5
 ```
+
+`--step` takes a positive integer. Anything else fails the command, so a mistyped value cannot reset every migration.
 
 <a name="drop-all-tables-migrate"></a>
 #### Drop All Tables and Migrate

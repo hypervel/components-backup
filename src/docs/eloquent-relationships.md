@@ -1250,6 +1250,8 @@ public function imageable(): MorphTo
 }
 ```
 
+By default, a target without a configured connection inherits the source model's connection. If images live in a separate database, use `$this->morphTo('imageable', inheritConnection: false)`. Both lazy and eager loads then use each target's own connection or the application default.
+
 <a name="one-to-many-polymorphic-relations"></a>
 ### One to Many (Polymorphic)
 
@@ -2696,13 +2698,15 @@ When attaching a relationship to a model, you may also pass an array of addition
 $user->roles()->attach($roleId, ['expires' => $expires]);
 ```
 
+If a listener rejects the related model's save, the exception propagates and no pivot row is added. If a custom pivot write throws, earlier changes can persist, including a related row saved before the attachment failed. Wrap the whole operation in a [transaction](/docs/{{version}}/database#database-transactions) if those changes must roll back together.
+
 To create and attach a related model while bypassing mass assignment protection, use `forceCreate`. Its second argument accepts intermediate table attributes. Use `forceCreateQuietly` to also suppress model events:
 
 ```php
 $role = $user->roles()->forceCreate(['name' => 'Editor'], ['expires' => $expires]);
 ```
 
-Sometimes it may be necessary to remove a role from a user. To remove a many-to-many relationship record, use the `detach` method. The `detach` method will delete the appropriate record out of the intermediate table; however, both models will remain in the database:
+`detach()` removes links while keeping both models. It returns the number of rows deleted by SQL. With `using()`, it counts pivot models whose `delete()` completed, even if another request already removed a row. For an exact affected-row count without pivot events, use `$user->roles()->newPivotStatementForId($roleId)->delete()`.
 
 ```php
 // Detach a single role from the user...
@@ -2773,7 +2777,7 @@ $user->roles()->toggle([
 <a name="transactional-pivot-operations"></a>
 #### Transactional Pivot Operations
 
-Each of the pivot operations discussed above also has an `OrFail` variant (`attachOrFail`, `detachOrFail`, `syncOrFail`, `syncWithoutDetachingOrFail`, and `toggleOrFail`) that wraps the operation within a database transaction, so that all changes are automatically rolled back if an exception is thrown:
+Use the `OrFail` variant to run a pivot operation in a transaction. If any write throws, the transaction rolls back the entire operation.
 
 ```php
 $user->roles()->attachOrFail([1, 2, 3]);
@@ -2823,5 +2827,6 @@ class Comment extends Model
 }
 ```
 
-> [!WARNING]
-> Parent model timestamps will only be updated if the child model is updated using Eloquent's `save` method.
+Save or delete the child model to touch its parents. A bulk query update skips model events and parent touches.
+
+If a parent has a `saved` listener or touches another model, Eloquent reads the current parent from the writer. This can add a query even when you loaded the parent earlier. Eloquent leaves your loaded relationships unchanged.

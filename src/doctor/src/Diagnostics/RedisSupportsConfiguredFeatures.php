@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Hypervel\Doctor\Diagnostics;
 
-use Hypervel\Cache\TagMode;
+use Hypervel\Cache\Redis\ReplicaConnection;
+use Hypervel\Cache\Redis\TagIndex;
+use Hypervel\Cache\RedisStore;
+use Hypervel\Contracts\Config\Repository;
 use Hypervel\Coroutine\Coroutine;
+use Hypervel\Doctor\Attributes\DiagnosticMetadata;
 use Hypervel\Doctor\Diagnostic;
 use Hypervel\Doctor\Results\DiagnosticResult;
 use Hypervel\Doctor\Results\Link;
 use Hypervel\Doctor\Results\Message;
 use Hypervel\Doctor\Support\Details;
 use Hypervel\Doctor\Support\RedisConnections;
+use Hypervel\Redis\RedisConfig;
+use Hypervel\Redis\RedisManager;
 use Hypervel\Redis\RedisRequirements;
-use Hypervel\Support\Facades\Redis;
 use InvalidArgumentException;
 use Throwable;
 
@@ -22,11 +27,16 @@ use function implode;
 use function is_string;
 use function phpversion;
 
-class RedisSupportsConfiguredFeatures extends Diagnostic
+#[DiagnosticMetadata(group: 'redis', name: 'Redis supports configured features')]
+final class RedisSupportsConfiguredFeatures extends Diagnostic
 {
-    public string $name = 'Redis supports configured features';
-
-    public string $group = 'redis';
+    public function __construct(
+        private readonly Repository $config,
+        private readonly RedisConnections $redisConnections,
+        private readonly RedisManager $redis,
+        private readonly RedisConfig $redisConfig,
+    ) {
+    }
 
     /**
      * Get the diagnostic's named message definitions.
@@ -50,7 +60,7 @@ class RedisSupportsConfiguredFeatures extends Diagnostic
      */
     public function check(): DiagnosticResult
     {
-        [$connections, $failures] = RedisConnections::resolve();
+        [$connections, $failures] = $this->redisConnections->resolve();
 
         if ($connections === [] && $failures === []) {
             return $this->skip('not-configured');
@@ -63,32 +73,57 @@ class RedisSupportsConfiguredFeatures extends Diagnostic
         foreach ($connections as $name => $uses) {
             $connection = (string) $name;
             $features = [];
+            $indexed = [];
+            $primary = null;
 
-            foreach ($uses as $key => $store) {
+            foreach ($uses as $key => $use) {
+                if ($use['primary']) {
+                    $primary ??= $key;
+                }
+
+                $store = $use['store'];
                 try {
                     if ($store !== null) {
-                        $mode = config()->array('cache.stores')[$store]['tag_mode'] ?? null;
-                        if (is_string($mode)) {
-                            $mode = TagMode::fromConfig($mode);
-                        } elseif ($mode !== null && ! $mode instanceof TagMode) {
-                            throw new InvalidArgumentException('Expected a cache tag mode or null.');
+                        $setting = "cache.stores.{$store}";
+                        $config = $this->config->array('cache.stores')[$store] ?? [];
+                        if (RedisStore::indexesTags($config)) {
+                            $features[] = "cache tags on [{$store}]";
+                            $indexed[$store] = $config;
                         }
 
-                        if ($mode === TagMode::Any) {
-                            $features[] = "cache tags on [{$store}]";
+                        $setting .= '.replica_connection';
+                        if (is_string($config['replica_connection'] ?? null)) {
+                            (new ReplicaConnection($this->redisConfig, $config['replica_connection']))->resolve($connection);
                         }
-                    } elseif ($key === 'session.connection' && config()->boolean('session.track_user_sessions')) {
-                        $features[] = 'user session tracking';
+                    } elseif ($key === 'session.connection') {
+                        $setting = 'session.track_user_sessions';
+                        if ($this->config->boolean($setting)) {
+                            $features[] = 'user session tracking';
+                        }
                     }
                 } catch (InvalidArgumentException $exception) {
-                    $setting = $store === null ? 'session.track_user_sessions' : "cache.stores.{$store}.tag_mode";
                     $failures[$setting] = $exception->getMessage();
                 }
             }
 
             try {
-                $info = RedisRequirements::serverInfo(Redis::connection($connection));
-                $error = RedisRequirements::serverError($info, hashFieldExpiration: $features !== []);
+                $redis = $this->redis->connection($connection);
+                if ($primary !== null) {
+                    $redis->ensurePrimaryReads($primary);
+                }
+
+                if ($indexed !== [] && $redis->isCluster()) {
+                    $clientPrefix = $redis->keyPrefix();
+                    foreach ($indexed as $store => $config) {
+                        try {
+                            TagIndex::usesSingleSlot($clientPrefix . ($config['prefix'] ?? $this->config->string('cache.prefix')));
+                        } catch (InvalidArgumentException $exception) {
+                            $failures["cache.stores.{$store}.prefix"] = $exception->getMessage();
+                        }
+                    }
+                }
+
+                $error = RedisRequirements::connectionError($redis, hashFieldExpiration: $features !== [], indexed: $indexed !== []);
             } catch (Throwable $e) {
                 if (Coroutine::causedByCancellation($e)) {
                     throw $e;

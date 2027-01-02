@@ -15,6 +15,8 @@ use Hypervel\Tests\Passkeys\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use LogicException;
+use RuntimeException;
 
 class DeletePasskeyTest extends TestCase
 {
@@ -60,6 +62,24 @@ class DeletePasskeyTest extends TestCase
             static fn (PasskeyDeleted $event): bool => $event->user->is($user)
                 && $event->passkey->is($passkey),
         );
+
+        $this->assertThrows(fn () => app(DeletePasskey::class)($user, $passkey), LogicException::class, 'unsaved');
+        Event::assertDispatchedTimes(PasskeyDeleted::class, 1);
+    }
+
+    public function testRejectedDeleteDoesNotReportSuccess(): void
+    {
+        $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com']);
+        $passkey = $this->createPasskeyForUser($user, 'keep-me');
+        $failure = new RuntimeException('Rejected.');
+        Passkey::deleting(static fn () => throw $failure);
+        Event::fake([PasskeyDeleted::class]);
+
+        $this->assertThrows(
+            fn () => app(DeletePasskey::class)($user, $passkey),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        Event::assertNotDispatched(PasskeyDeleted::class);
     }
 
     public function testItDeletesAnotherUsersPasskeyForAnActorThatDoesNotOwnPasskeys(): void
