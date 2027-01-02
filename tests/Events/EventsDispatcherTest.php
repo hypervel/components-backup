@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Events\EventsDispatcherTest;
 
+use ArgumentCountError;
 use ArrayObject;
 use Closure;
 use Error;
 use Exception;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Events\ShouldDispatchAfterCommit;
-use Hypervel\Contracts\Events\ShouldNotBeDeferred;
 use Hypervel\Contracts\Queue\ShouldQueue;
 use Hypervel\Coroutine\Exceptions\ChildCancellationException;
 use Hypervel\Database\DatabaseTransactionsManager;
@@ -28,6 +28,7 @@ use Hypervel\Tests\Events\Fixtures\UnlistenedEvent;
 use Hypervel\Tests\Events\Fixtures\UnlistenedStringEvent;
 use Hypervel\Tests\TestCase;
 use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionClass;
 use RuntimeException;
@@ -56,9 +57,7 @@ class EventsDispatcherTest extends TestCase
         $d->listen('foo', function ($foo) {
             $_SERVER['__event.test'] = $foo;
         });
-        $response = $d->dispatch('foo', ['bar']);
-
-        $this->assertEquals([null], $response);
+        $d->dispatch('foo', ['bar']);
         $this->assertSame('bar', $_SERVER['__event.test']);
 
         // we can still add listeners after the event has fired
@@ -70,359 +69,64 @@ class EventsDispatcherTest extends TestCase
         $this->assertSame('barbar', $_SERVER['__event.test']);
     }
 
-    public function testDeferEventExecution(): void
+    public function testDispatchRejectsTheRemovedHaltFlag(): void
     {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo', function ($foo) {
-            $_SERVER['__event.test'] = $foo;
-        });
+        $this->expectException(ArgumentCountError::class);
 
-        $result = $d->defer(function () use ($d) {
-            $d->dispatch('foo', ['bar']);
-            $this->assertArrayNotHasKey('__event.test', $_SERVER);
-
-            return 'callback_result';
-        });
-
-        $this->assertSame('callback_result', $result);
-        $this->assertSame('bar', $_SERVER['__event.test']);
+        (new Dispatcher)->dispatch('foo', [], true); // @phpstan-ignore hypervel.extraArguments (Exercise runtime rejection of the halt flag.)
     }
 
-    public function testDeferredEventReachesAListenerRegisteredBeforeReplay(): void
+    public function testBeforeEventRejectsAfterCommitDispatchWithoutATransaction(): void
     {
-        $d = new Dispatcher;
-        $received = [];
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('ShouldDispatchAfterCommit');
 
-        $d->defer(function () use ($d, &$received) {
-            $this->assertNull($d->dispatch('foo', ['bar']));
-
-            $d->listen('foo', function ($foo) use (&$received) {
-                $received[] = $foo;
-            });
-        });
-
-        $this->assertSame(['bar'], $received);
-    }
-
-    public function testDeferMultipleEvents(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-        $d->listen('foo', function ($value) {
-            $_SERVER['__event.test'][] = $value;
-        });
-        $d->listen('bar', function ($value) {
-            $_SERVER['__event.test'][] = $value;
-        });
-        $d->defer(function () use ($d) {
-            $d->dispatch('foo', ['foo']);
-            $d->dispatch('bar', ['bar']);
-            $this->assertSame([], $_SERVER['__event.test']);
-        });
-
-        $this->assertSame(['foo', 'bar'], $_SERVER['__event.test']);
-    }
-
-    public function testDeferNestedEvents(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-        $d->listen('foo', function ($foo) {
-            $_SERVER['__event.test'][] = $foo;
-        });
-
-        $d->defer(function () use ($d) {
-            $d->dispatch('foo', ['outer1']);
-
-            $d->defer(function () use ($d) {
-                $d->dispatch('foo', ['inner']);
-                $this->assertSame([], $_SERVER['__event.test']);
-            });
-
-            $this->assertSame(['inner'], $_SERVER['__event.test']);
-            $d->dispatch('foo', ['outer2']);
-        });
-
-        $this->assertSame(['inner', 'outer1', 'outer2'], $_SERVER['__event.test']);
-    }
-
-    public function testDeferSpecificEvents(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-
-        $d->listen('foo', function ($foo) {
-            $_SERVER['__event.test'][] = $foo;
-        });
-
-        $d->listen('bar', function ($bar) {
-            $_SERVER['__event.test'][] = $bar;
-        });
-
-        $d->defer(function () use ($d) {
-            $d->dispatch('foo', ['deferred']);
-            $d->dispatch('bar', ['immediate']);
-
-            $this->assertSame(['immediate'], $_SERVER['__event.test']);
-        }, ['foo']);
-
-        $this->assertSame(['immediate', 'deferred'], $_SERVER['__event.test']);
-    }
-
-    public function testDeferSpecificNestedEvents(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-
-        $d->listen('foo', function ($foo) {
-            $_SERVER['__event.test'][] = $foo;
-        });
-
-        $d->listen('bar', function ($bar) {
-            $_SERVER['__event.test'][] = $bar;
-        });
-
-        $d->defer(function () use ($d) {
-            $d->dispatch('foo', ['outer-deferred']);
-            $d->dispatch('bar', ['outer-immediate']);
-
-            $this->assertSame(['outer-immediate'], $_SERVER['__event.test']);
-
-            $d->defer(function () use ($d) {
-                $d->dispatch('foo', ['inner-deferred']);
-                $d->dispatch('bar', ['inner-immediate']);
-
-                $this->assertSame(['outer-immediate', 'inner-immediate'], $_SERVER['__event.test']);
-            }, ['foo']);
-
-            $this->assertSame(['outer-immediate', 'inner-immediate', 'inner-deferred'], $_SERVER['__event.test']);
-        }, ['foo']);
-
-        $this->assertSame(['outer-immediate', 'inner-immediate', 'inner-deferred', 'outer-deferred'], $_SERVER['__event.test']);
-    }
-
-    public function testDeferSpecificObjectEvents(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-
-        $d->listen(DeferTestEvent::class, function () {
-            $_SERVER['__event.test'][] = 'DeferTestEvent';
-        });
-
-        $d->listen(ImmediateTestEvent::class, function () {
-            $_SERVER['__event.test'][] = 'ImmediateTestEvent';
-        });
-
-        $d->defer(function () use ($d) {
-            $d->dispatch(new DeferTestEvent);
-            $d->dispatch(new ImmediateTestEvent);
-
-            $this->assertSame(['ImmediateTestEvent'], $_SERVER['__event.test']);
-        }, [DeferTestEvent::class]);
-
-        $this->assertSame(['ImmediateTestEvent', 'DeferTestEvent'], $_SERVER['__event.test']);
-    }
-
-    public function testDeferDispatchesEventsThatShouldNotBeDeferredImmediately(): void
-    {
-        $_SERVER['__event.test'] = [];
-        $d = new Dispatcher;
-
-        $d->listen(DeferTestEvent::class, function () {
-            $_SERVER['__event.test'][] = 'DeferTestEvent';
-        });
-
-        $d->listen(NotDeferredTestEvent::class, function () {
-            $_SERVER['__event.test'][] = 'NotDeferredTestEvent';
-        });
-
-        $d->defer(function () use ($d) {
-            $d->dispatch(new DeferTestEvent);
-            $d->dispatch(new NotDeferredTestEvent);
-
-            $this->assertSame(['NotDeferredTestEvent'], $_SERVER['__event.test']);
-        });
-
-        $this->assertSame(['NotDeferredTestEvent', 'DeferTestEvent'], $_SERVER['__event.test']);
-
-        $_SERVER['__event.test'] = [];
-
-        $d->defer(function () use ($d) {
-            $d->dispatch(new NotDeferredTestEvent);
-
-            $this->assertSame(['NotDeferredTestEvent'], $_SERVER['__event.test']);
-        }, [NotDeferredTestEvent::class]);
-    }
-
-    public function testHaltingEventExecution(): void
-    {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo', fn ($foo) => $foo);
-        $d->listen('foo', function ($foo) {
-            throw new Exception('should not be called');
-        });
-
-        $response = $d->dispatch('foo', ['bar'], true);
-        $this->assertSame('bar', $response);
-
-        $response = $d->until('foo', ['bar']);
-        $this->assertSame('bar', $response);
-    }
-
-    public function testResponseWhenNoListenersAreSet(): void
-    {
-        $d = new Dispatcher;
-        $response = $d->dispatch('foo');
-
-        $this->assertSame([], $response);
-
-        $response = $d->dispatch('foo', [], true);
-        $this->assertNull($response);
+        (new Dispatcher)->dispatchBefore(new class implements ShouldDispatchAfterCommit {});
     }
 
     public function testListenersSuppliedByASubclassRunWhenNoneAreRegistered(): void
     {
-        $d = new class extends Dispatcher {
+        $dispatcher = new class extends Dispatcher {
+            public array $received = [];
+
             public function getListeners(string $eventName): array
             {
-                return [fn () => 'supplied'];
+                return [function (string $event): void {
+                    $this->received[] = $event;
+                }];
             }
         };
 
-        $this->assertSame(['supplied'], $d->dispatch('foo'));
+        $dispatcher->dispatch('foo');
+        $dispatcher->dispatchBefore('bar');
+
+        $this->assertSame(['foo', 'bar'], $dispatcher->received);
     }
 
-    public function testReturningFalseStopsPropagation(): void
+    public function testListenerResultsDoNotStopPropagation(): void
     {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo', function ($foo) {
-            return $foo;
-        });
+        $dispatcher = new Dispatcher;
+        $received = [];
+        foreach (['text', false, 0, [], '', null] as $result) {
+            $dispatcher->listen('foo', function () use (&$received, $result) {
+                $received[] = $result;
 
-        $d->listen('foo', function ($foo) {
-            $_SERVER['__event.test'] = $foo;
+                return $result;
+            });
+        }
 
-            return false;
-        });
+        $dispatcher->dispatch('foo');
 
-        $d->listen('foo', function ($foo) {
-            throw new Exception('should not be called');
-        });
-
-        $response = $d->dispatch('foo', ['bar']);
-
-        $this->assertSame('bar', $_SERVER['__event.test']);
-        $this->assertEquals(['bar'], $response);
-    }
-
-    public function testReturningFalsyValuesContinuesPropagation(): void
-    {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo', function () {
-            return 0;
-        });
-        $d->listen('foo', function () {
-            return [];
-        });
-        $d->listen('foo', function () {
-            return '';
-        });
-        $d->listen('foo', function () {
-        });
-
-        $response = $d->dispatch('foo', ['bar']);
-
-        $this->assertEquals([0, [], '', null], $response);
+        $this->assertSame(['text', false, 0, [], '', null], $received);
     }
 
     public function testContainerResolutionOfEventHandlersWithDefaultMethods(): void
     {
-        $d = new Dispatcher(new Container);
-        $d->listen('foo', TestEventListener::class);
-        $response = $d->dispatch('foo', ['foo', 'bar']);
-        $this->assertEquals(['baz'], $response);
-    }
+        $dispatcher = new Dispatcher($container = new Container);
+        $dispatcher->listen('foo', TestEventListener::class);
+        $dispatcher->dispatch('foo', ['foo', 'bar']);
 
-    public function testQueuedEventsAreFired(): void
-    {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] = $name;
-        });
-        $d->push('update', ['name' => 'taylor']);
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] .= '_' . $name;
-        });
-
-        $this->assertFalse(isset($_SERVER['__event.test']));
-        $d->flush('update');
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] .= $name;
-        });
-        $this->assertSame('taylor_taylor', $_SERVER['__event.test']);
-    }
-
-    public function testQueuedEventsCanBeForgotten(): void
-    {
-        $_SERVER['__event.test'] = 'unset';
-        $d = new Dispatcher;
-        $d->push('update', ['name' => 'taylor']);
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] = $name;
-        });
-
-        $d->forgetPushed();
-        $d->flush('update');
-        $this->assertSame('unset', $_SERVER['__event.test']);
-    }
-
-    public function testMultiplePushedEventsWillGetFlushed(): void
-    {
-        $_SERVER['__event.test'] = '';
-        $d = new Dispatcher;
-        $d->push('update', ['name' => 'taylor ']);
-        $d->push('update', ['name' => 'otwell']);
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] .= $name;
-        });
-
-        $d->flush('update');
-        $this->assertSame('taylor otwell', $_SERVER['__event.test']);
-    }
-
-    public function testPushedEventsCanBeFlushedRepeatedly(): void
-    {
-        $_SERVER['__event.test'] = '';
-        $d = new Dispatcher;
-        $d->push('update', ['name' => 'taylor']);
-        $d->listen('update', function ($name) {
-            $_SERVER['__event.test'] .= $name;
-        });
-
-        $d->flush('update');
-        $d->flush('update');
-
-        $this->assertSame('taylortaylor', $_SERVER['__event.test']);
-    }
-
-    public function testPushMethodCanAcceptObjectAsPayload(): void
-    {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->push(ExampleEvent::class, $e = new ExampleEvent);
-        $d->listen(ExampleEvent::class, function ($payload) {
-            $_SERVER['__event.test'] = $payload;
-        });
-
-        $d->flush(ExampleEvent::class);
-
-        $this->assertSame($e, $_SERVER['__event.test']);
+        $this->assertSame(['foo', 'bar'], $container->make(TestEventListener::class)->received);
     }
 
     public function testFlushStateClearsMacros(): void
@@ -440,41 +144,19 @@ class EventsDispatcherTest extends TestCase
 
     public function testWildcardListeners(): void
     {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo.bar', function () {
-            $_SERVER['__event.test'] = 'regular';
-        });
-        $d->listen('foo.*', function () {
-            $_SERVER['__event.test'] = 'wildcard';
-        });
-        $d->listen('bar.*', function () {
-            $_SERVER['__event.test'] = 'nope';
-        });
+        $dispatcher = new Dispatcher;
+        $received = [];
+        foreach (['foo.bar', 'foo.*', 'bar.*'] as $pattern) {
+            $dispatcher->listen($pattern, function () use (&$received, $pattern): bool {
+                $received[] = $pattern;
 
-        $response = $d->dispatch('foo.bar');
+                return false;
+            });
+        }
 
-        $this->assertEquals([null, null], $response);
-        $this->assertSame('wildcard', $_SERVER['__event.test']);
-    }
+        $dispatcher->dispatch('foo.bar');
 
-    public function testWildcardListenersWithResponses(): void
-    {
-        unset($_SERVER['__event.test']);
-        $d = new Dispatcher;
-        $d->listen('foo.bar', function () {
-            return 'regular';
-        });
-        $d->listen('foo.*', function () {
-            return 'wildcard';
-        });
-        $d->listen('bar.*', function () {
-            return 'nope';
-        });
-
-        $response = $d->dispatch('foo.bar');
-
-        $this->assertEquals(['regular', 'wildcard'], $response);
+        $this->assertSame(['foo.bar', 'foo.*'], $received);
     }
 
     public function testWildcardListenersCacheFlushing(): void
@@ -559,7 +241,7 @@ class EventsDispatcherTest extends TestCase
         $this->assertTrue($dispatcher->hasWildcardListeners('foo.bar'));
         $this->assertTrue($dispatcher->hasWildcardListeners("foo.\nbar"));
         $this->assertFalse($dispatcher->hasWildcardListeners("foo.\xFF"));
-        $this->assertSame([], $dispatcher->dispatch("foo.\xFF"));
+        $this->assertSame([], $dispatcher->getListeners("foo.\xFF"));
         $this->assertTrue($dispatcher->hasWildcardListeners('hash#event'));
         $this->assertFalse($dispatcher->hasWildcardListeners('fooXbar'));
         $this->assertFalse($dispatcher->hasWildcardListeners('prefix.foo.bar'));
@@ -583,12 +265,22 @@ class EventsDispatcherTest extends TestCase
     public function testOverlappingWildcardsKeepTheirOwnPreparedListeners(): void
     {
         $dispatcher = new Dispatcher;
-        $dispatcher->listen('orders.**', static fn () => 'prefix');
-        $dispatcher->listen('*.paid', static fn () => 'suffix');
+        $received = [];
+        foreach (['orders.**', '*.paid'] as $pattern) {
+            $dispatcher->listen($pattern, function (string $event) use (&$received, $pattern): void {
+                $received[$event][] = $pattern;
+            });
+        }
 
-        $this->assertSame(['prefix', 'suffix'], $dispatcher->dispatch('orders.paid'));
-        $this->assertSame(['prefix'], $dispatcher->dispatch('orders.created'));
-        $this->assertSame(['suffix'], $dispatcher->dispatch('invoices.paid'));
+        $dispatcher->dispatch('orders.paid');
+        $dispatcher->dispatch('orders.created');
+        $dispatcher->dispatch('invoices.paid');
+
+        $this->assertSame([
+            'orders.paid' => ['orders.**', '*.paid'],
+            'orders.created' => ['orders.**'],
+            'invoices.paid' => ['*.paid'],
+        ], $received);
     }
 
     public function testCustomWildcardCompilerControlsTrailingStarPatterns(): void
@@ -602,10 +294,13 @@ class EventsDispatcherTest extends TestCase
                 return parent::compileWildcardPattern($pattern) . 'i';
             }
         };
-        $dispatcher->listen('orders.*', static fn () => 'matched');
+        $dispatcher->listen('orders.*', static function (string $event) use (&$matched): void {
+            $matched = $event;
+        });
 
         $this->assertTrue($dispatcher->hasListeners('Orders.paid'));
-        $this->assertSame(['matched'], $dispatcher->dispatch('Orders.paid'));
+        $dispatcher->dispatch('Orders.paid');
+        $this->assertSame('Orders.paid', $matched);
     }
 
     public function testListenersCanBeFound(): void
@@ -641,12 +336,17 @@ class EventsDispatcherTest extends TestCase
     public function testStringEventWithDifferentCaseFromAnInterfaceOnlyMatchesItsExactName(): void
     {
         $dispatcher = new Dispatcher;
-        $dispatcher->listen('countable', static fn () => 'exact');
+        $count = 0;
+        $dispatcher->listen('countable', static function () use (&$count): void {
+            ++$count;
+        });
 
-        $this->assertSame(['exact'], $dispatcher->dispatch('countable'));
+        $dispatcher->dispatch('countable');
+        $this->assertSame(1, $count);
         $this->assertFalse($dispatcher->hasListeners(ArrayObject::class));
         $this->assertTrue($dispatcher->ignores(ArrayObject::class));
-        $this->assertSame([], $dispatcher->dispatch(new ArrayObject));
+        $dispatcher->dispatch(new ArrayObject);
+        $this->assertSame(1, $count);
     }
 
     public function testInterfaceListenerLookupAutoloadsEventClasses(): void
@@ -1174,22 +874,8 @@ class EventsDispatcherTest extends TestCase
             'handle-1',
             'cons-2-falser',
             'handle-2-falser',
-        ], $_SERVER['__event.test']);
-
-        unset($_SERVER['__event.test']);
-
-        // Halting dispatch stops after first listener returns a non-null value.
-        // TestListener1 was already auto-singletoned above, so only handle runs.
-        $d = new Dispatcher;
-        $d->listen(TestEvent::class, TestListener1::class);
-        $d->listen(TestEvent::class, TestListener2Falser::class);
-        $d->listen(TestEvent::class, TestListener3::class);
-
-        $_SERVER['__event.test'] = [];
-        $d->dispatch(TestEvent::class, halt: true);
-
-        $this->assertEquals([
-            'handle-1',
+            'cons-3',
+            'handle-3',
         ], $_SERVER['__event.test']);
 
         unset($_SERVER['__event.test']);
@@ -1212,7 +898,7 @@ class EventsDispatcherTest extends TestCase
         $d->listen('myEvent', TestListenerInvokey::class);
         $d->listen('myEvent', TestListenerInvokeyHandler::class);
         $d->dispatch('myEvent', 'somePayload');
-        $this->assertEquals(['__construct', '__invoke_somePayload'], $_SERVER['__event.test']);
+        $this->assertEquals(['__construct', '__invoke_somePayload', 'handle'], $_SERVER['__event.test']);
 
         // It falls back to __invoke if the referenced method is not found.
         // TestListenerInvokey was auto-singletoned above — no constructor on reuse.
@@ -1250,8 +936,6 @@ class EventsDispatcherTest extends TestCase
         $this->assertFalse($events->ignores('heard.once'));
         $this->assertFalse($events->ignores('watched.once'));
         $this->assertFalse($events->ignores(AnotherEvent::class));
-        $this->assertTrue($events->defer(fn () => $events->ignores('foo'), ['bar']));
-        $this->assertFalse($events->defer(fn () => $events->ignores('foo')));
         $this->assertFalse((new PreparationCountingDispatcher)->ignores('foo'));
     }
 
@@ -1359,7 +1043,7 @@ class EventsDispatcherTest extends TestCase
         $this->assertSame($observerFailure, $thrown);
     }
 
-    public function testObserverRunsAfterActiveListenersHalt(): void
+    public function testObserverRunsWhenBeforeListenerReturnsAValue(): void
     {
         $d = new Dispatcher;
         $observerInvoked = false;
@@ -1369,9 +1053,13 @@ class EventsDispatcherTest extends TestCase
             $observerInvoked = true;
         });
 
-        $result = $d->until('foo');
+        try {
+            $d->dispatchBefore('foo');
+            $this->fail('The listener returned a value.');
+        } catch (LogicException $exception) {
+            $this->assertStringContainsString('must return nothing', $exception->getMessage());
+        }
 
-        $this->assertSame('halted', $result);
         $this->assertTrue($observerInvoked);
     }
 
@@ -1391,7 +1079,7 @@ class EventsDispatcherTest extends TestCase
 
         $d->dispatch('foo');
 
-        $this->assertFalse($secondListenerInvoked);
+        $this->assertTrue($secondListenerInvoked);
         $this->assertTrue($observerInvoked);
     }
 
@@ -1586,27 +1274,13 @@ class EventsDispatcherTest extends TestCase
         $d = new Dispatcher;
         $d->observe('foo', fn ($event, $payload) => 'should-be-ignored');
 
-        $result = $d->dispatch('foo');
-
-        $this->assertSame([], $result);
-    }
-
-    public function testObserverRunsForDeferredEvents(): void
-    {
-        unset($_SERVER['__observer.deferred']);
-        $d = new Dispatcher;
-
-        $d->observe('foo', function () {
-            $_SERVER['__observer.deferred'] = true;
+        $d->observe('foo', function () use (&$observed): void {
+            $observed = true;
         });
 
-        $d->defer(function () use ($d) {
-            $d->dispatch('foo');
-            $this->assertArrayNotHasKey('__observer.deferred', $_SERVER);
-        });
+        $d->dispatchBefore('foo');
 
-        $this->assertTrue($_SERVER['__observer.deferred']);
-        unset($_SERVER['__observer.deferred']);
+        $this->assertTrue($observed);
     }
 
     public function testForgetClearsObservers(): void
@@ -1742,16 +1416,11 @@ class EventsDispatcherTest extends TestCase
         Container::getInstance()->instance('events', $events);
 
         $captured = null;
-        $events->listen(DispatchableNamedArgumentsEvent::class, function (DispatchableNamedArgumentsEvent $event) use (&$captured): string {
+        $events->listen(DispatchableNamedArgumentsEvent::class, function (DispatchableNamedArgumentsEvent $event) use (&$captured): void {
             $captured = $event;
-
-            return 'dispatched';
         });
 
-        $this->assertSame(
-            ['dispatched'],
-            DispatchableNamedArgumentsEvent::dispatch(second: 'second-value', first: 'first-value')
-        );
+        DispatchableNamedArgumentsEvent::dispatch(second: 'second-value', first: 'first-value');
         $this->assertInstanceOf(DispatchableNamedArgumentsEvent::class, $captured);
         $this->assertSame('first-value', $captured->first);
         $this->assertSame('second-value', $captured->second);
@@ -1777,37 +1446,22 @@ class EventsDispatcherTest extends TestCase
     {
         $events = [];
         $dispatcher = new Dispatcher;
-        $dispatcher->listen(function (ExampleEvent|DeferTestEvent $event) use (&$events): void {
+        $dispatcher->listen(function (ExampleEvent|AnotherEvent $event) use (&$events): void {
             $events[] = $event;
         });
 
         $dispatcher->dispatch($first = new ExampleEvent);
-        $dispatcher->dispatch($second = new DeferTestEvent);
+        $dispatcher->dispatch($second = new AnotherEvent);
 
         $this->assertSame([$first, $second], $events);
     }
 
-    public function testNullDispatcherForwardsGetListenersAndDefer(): void
+    public function testNullDispatcherForwardsGetListeners(): void
     {
         $dispatcher = new Dispatcher;
-        $received = [];
-        $dispatcher->listen('foo', function () use (&$received): void {
-            $received[] = 'fired';
-        });
+        $dispatcher->listen('foo', static fn () => null);
 
-        $nullDispatcher = new NullDispatcher($dispatcher);
-
-        $this->assertCount(1, $nullDispatcher->getListeners('foo'));
-
-        $result = $nullDispatcher->defer(function () use ($dispatcher, &$received): string {
-            $dispatcher->dispatch('foo');
-            $this->assertSame([], $received);
-
-            return 'done';
-        });
-
-        $this->assertSame('done', $result);
-        $this->assertSame(['fired'], $received);
+        $this->assertCount(1, (new NullDispatcher($dispatcher))->getListeners('foo'));
     }
 
     private function arrayPropertyEntryCounts(Dispatcher $dispatcher): array
@@ -1912,9 +1566,11 @@ class OrderedInterfaceEvent implements FirstOrderedEventInterface, SecondOrdered
 
 class TestEventListener
 {
-    public function handle($foo, $bar)
+    public array $received;
+
+    public function handle($foo, $bar): void
     {
-        return 'baz';
+        $this->received = [$foo, $bar];
     }
 
     public function onFooEvent($foo, $bar)
@@ -1997,18 +1653,6 @@ class TestListener3
     {
         $_SERVER['__event.test'][] = 'handle-3';
     }
-}
-
-class DeferTestEvent
-{
-}
-
-class ImmediateTestEvent
-{
-}
-
-class NotDeferredTestEvent implements ShouldNotBeDeferred
-{
 }
 
 class DispatchableNamedArgumentsEvent

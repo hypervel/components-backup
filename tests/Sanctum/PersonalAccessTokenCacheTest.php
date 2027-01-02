@@ -7,7 +7,6 @@ namespace Hypervel\Tests\Sanctum;
 use Hypervel\Cache\CacheManager;
 use Hypervel\Cache\Repository as CacheRepository;
 use Hypervel\Contracts\Foundation\Application as ApplicationContract;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Database\Events\QueryExecuted;
 use Hypervel\Database\Schema\Blueprint;
@@ -426,21 +425,20 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => 1]);
     }
 
-    public function testCanceledTokenCreationCannotReturnCredentials(): void
+    public function testRejectedTokenCreationPreservesNegativeCache(): void
     {
         $owner = TestUser::create(['name' => 'Owner', 'email' => 'owner@example.test', 'password' => 'unused']);
-        PersonalAccessToken::creating(static fn (): false => false);
-
-        $this->expectException(ModelWriteCanceledException::class);
-        $owner->createToken('canceled');
-    }
-
-    public function testCancelledTokenCreationDoesNotInvalidateNegativeCache(): void
-    {
         $this->assertNull(PersonalAccessToken::findToken('1|missing'));
-        PersonalAccessToken::creating(static fn (): false => false);
+        $failure = new RuntimeException('Rejected.');
+        PersonalAccessToken::creating(static function (PersonalAccessToken $token) use ($failure): void {
+            $token->id = 1;
+            throw $failure;
+        });
 
-        $this->createToken(id: 1);
+        $this->assertThrows(
+            fn () => $owner->createToken('rejected'),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
 
         $this->assertNull($this->modelCacheValue('sanctum:1'));
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => 1]);
@@ -674,33 +672,37 @@ class PersonalAccessTokenCacheTest extends DatabaseTestCase
         $this->assertTrue($connection->hasModifiedRecords());
     }
 
-    public function testCancelledLastUsedAtUpdateRestoresAttributeWithoutRefreshingCache(): void
+    public function testRejectedLastUsedAtUpdatePreservesCachedTimestamp(): void
     {
         $this->freezeTime();
 
         $token = $this->createToken();
         $lastUsedAt = now()->subHour();
         $token->forceFill(['last_used_at' => $lastUsedAt])->save();
-        $token = $token->fresh();
+        $plainToken = $token->id . '|secret';
+        $token = PersonalAccessToken::findToken($plainToken);
         $lastUsedAt = $token->last_used_at;
 
-        $this->cacheRepository()->put("sanctum:{$token->id}", $token, 300);
-
-        PersonalAccessToken::updating(function (PersonalAccessToken $token): false {
+        $failure = new RuntimeException('Audit rejected.');
+        PersonalAccessToken::updating(function (PersonalAccessToken $token) use ($failure): void {
             $token->getConnection()->recordsHaveBeenModified();
 
-            return false;
+            throw $failure;
         });
 
-        $token->updateLastUsedAt();
+        try {
+            $token->updateLastUsedAt();
+            $this->fail('Expected the audit rejection.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($failure, $exception);
+        }
 
-        $this->assertTrue($token->last_used_at->equalTo($lastUsedAt));
-        $this->assertTrue($token->fresh()->last_used_at->equalTo($lastUsedAt));
         $this->assertTrue($token->getConnection()->hasModifiedRecords());
-        $this->assertInstanceOf(
-            PersonalAccessToken::class,
-            $this->cacheRepository()->getRaw("sanctum:{$token->id}"),
-        );
+        $this->assertTrue($token->fresh()->last_used_at->equalTo($lastUsedAt));
+
+        DB::enableQueryLog();
+        $this->assertTrue(PersonalAccessToken::findToken($plainToken)->last_used_at->equalTo($lastUsedAt));
+        $this->assertSame(0, $this->countQueriesForTable('personal_access_tokens'));
     }
 
     public function testMissingTokenableIsNotCached(): void

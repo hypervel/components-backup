@@ -51,6 +51,19 @@ class NotificationsIntegrationTest extends TestCase
         $this->assertEquals(SpanStatus::ok(), $span->getStatus());
     }
 
+    public function testConsecutiveNotificationsEachHaveTheirOwnSpan(): void
+    {
+        $transaction = $this->startTransaction();
+
+        $this->sendTestNotification();
+        $this->sendTestNotification();
+
+        $spans = $transaction->getSpanRecorder()->getSpans();
+        $this->assertCount(3, $spans);
+        $this->assertSame($transaction->getSpanId(), $spans[2]->getParentSpanId());
+        $this->assertSame($transaction, SentrySdk::getCurrentHub()->getSpan());
+    }
+
     public function testSkippedNotificationFinishesItsSpanSuccessfully(): void
     {
         $notification = new NotificationsIntegrationTestNotification;

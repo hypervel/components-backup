@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Hypervel\Tests\Passkeys\Feature\Actions;
 
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Passkeys\Actions\StorePasskey;
 use Hypervel\Passkeys\Events\PasskeyRegistered;
 use Hypervel\Passkeys\Exceptions\InvalidPasskeyException;
@@ -80,13 +79,14 @@ class StorePasskeyTest extends TestCase
         );
     }
 
-    public function testCanceledRegistrationCannotReturnAnUnsavedPasskey(): void
+    public function testRejectedRegistrationCannotReturnAnUnsavedPasskey(): void
     {
         $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com']);
         $source = $this->createCredentialSource($user->getPasskeyUserHandle());
-        Passkey::creating(static fn () => false);
+        $failure = new RuntimeException('Rejected.');
+        Passkey::creating(static fn () => throw $failure);
 
-        $this->expectException(ModelWriteCanceledException::class);
+        $this->expectExceptionObject($failure);
         app(StorePasskey::class)->createPasskey($user, 'Laptop', $source);
     }
 

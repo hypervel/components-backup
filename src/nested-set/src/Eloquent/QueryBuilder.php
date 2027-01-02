@@ -1352,12 +1352,13 @@ class QueryBuilder extends EloquentBuilder
         }
 
         if ($parent !== null && $gapCut !== null) {
-            static::saveRepairNode($parent->rawNode( /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
+            $parent->rawNode( /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
                 $parent->getLft(), /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
                 $cut,
                 $parent->getParentId(), /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
                 $parent->getDepth(), /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
-            ));
+            );
+            $parent->save();
 
             ++$changed;
         }
@@ -1395,7 +1396,7 @@ class QueryBuilder extends EloquentBuilder
             }
 
             if ($node->isDirty()) {
-                static::saveRepairNode($node);
+                $node->save();
             }
 
             return $changed;
@@ -1411,7 +1412,7 @@ class QueryBuilder extends EloquentBuilder
             $repaired = $model->newFromBuilder($node);
 
             static::assignRepairNode($repaired, $lft, $rgt, $parentId, $depth);
-            static::saveRepairNode($repaired);
+            $repaired->save();
         }
 
         return $changed;
@@ -1589,22 +1590,6 @@ class QueryBuilder extends EloquentBuilder
     }
 
     /**
-     * Save a node changed during repair.
-     */
-    protected static function saveRepairNode(Model $model): void
-    {
-        if ($model->save()) {
-            return;
-        }
-
-        throw new LogicException(sprintf(
-            'Saving nested set node [%s] with key [%s] during repair was vetoed.',
-            $model::class,
-            $model->getKey() ?? 'null',
-        ));
-    }
-
-    /**
      * Rebuild the tree based on raw data.
      * If item data does not contain primary key, new node will be created.
      *
@@ -1774,7 +1759,7 @@ class QueryBuilder extends EloquentBuilder
 
             $model->fill($itemData);
 
-            static::saveRepairNode($model);
+            $model->save();
             static::addRepairNode($roots, $childrenByParent, $parentOrder, $model, $model->getParentId()); /* @phpstan-ignore method.notFound (HasNode method; a template bound cannot name a trait) */
 
             if ($children === null) {

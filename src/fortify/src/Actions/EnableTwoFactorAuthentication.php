@@ -6,7 +6,6 @@ namespace Hypervel\Fortify\Actions;
 
 use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Fortify\Concerns\DispatchesEvents;
 use Hypervel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Hypervel\Fortify\Events\TwoFactorAuthenticationEnabled;
@@ -44,10 +43,7 @@ class EnableTwoFactorAuthentication
                 || $user->getAttribute('two_factor_confirmed_at') !== null) ? [
                     'two_factor_confirmed_at' => null,
                 ] : []));
-
-            if (! $user->save()) {
-                throw new ModelWriteCanceledException($user, 'two-factor setup');
-            }
+            $user->save();
 
             $this->dispatchIfListening(
                 TwoFactorAuthenticationEnabled::class,

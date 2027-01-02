@@ -37,41 +37,30 @@ During local development, you should set the `APP_DEBUG` environment variable to
 
 In Hypervel, exception reporting is used to log exceptions or send them to an external service like [SonicStack](https://sonicstack.io) or [Sentry](https://github.com/hypervel/sentry). By default, exceptions will be logged based on your [logging](/docs/{{version}}/logging) configuration. However, you are free to log exceptions however you wish.
 
-If you need to report different types of exceptions in different ways, you may use the `report` exception method in your application's `bootstrap/app.php` to register a closure that should be executed when an exception of a given type needs to be reported. Hypervel will determine what type of exception the closure reports by examining the type-hint of the closure:
+Register reporters in `bootstrap/app.php` with `$exceptions->report()`. Type the first parameter to select the exceptions to handle. The optional second parameter receives the log context.
+
+Hypervel calls the [exception's own report method](#renderable-exceptions), then each matching reporter, then the default logger. Return values are ignored. Pass `skipDefaultLog: true` to skip the default logger when that reporter succeeds. Other reporters, including Sentry and OpenTelemetry, still run.
+
+If a filter, throttle, reporter or context callback throws, Hypervel writes the failure to the PHP error log and continues processing the original exception. If the default logger fails, the PHP error log receives both errors and rendering continues. Coroutine cancellation still propagates. An uncaught console exception exits with a failure status even when logging succeeds.
 
 ```php
 use App\Exceptions\InvalidOrderException;
+use Hypervel\Foundation\Configuration\Exceptions;
+use Hypervel\Support\Facades\Log;
 
 ->withExceptions(function (Exceptions $exceptions): void {
-    $exceptions->report(function (InvalidOrderException $e) {
-        // ...
-    });
+    $exceptions->report(static function (InvalidOrderException $exception, array $context): void {
+        Log::channel('orders')->warning($exception->getMessage(), $context);
+    }, skipDefaultLog: true);
 })
 ```
 
-When you register a custom exception reporting callback using the `report` method, Hypervel will still log the exception using the default logging configuration for the application. If you wish to stop the propagation of the exception to the default logging stack, you may use the `stop` method when defining your reporting callback or return `false` from the callback:
-
-```php
-use App\Exceptions\InvalidOrderException;
-
-->withExceptions(function (Exceptions $exceptions): void {
-    $exceptions->report(function (InvalidOrderException $e) {
-        // ...
-    })->stop();
-
-    $exceptions->report(function (InvalidOrderException $e) {
-        return false;
-    });
-})
-```
-
-> [!NOTE]
-> To customize the exception reporting for a given exception, you may also utilize [reportable exceptions](/docs/{{version}}/errors#renderable-exceptions).
+For conditional logging, choose the channel and level inside the reporter. To exclude an exception from all reporting, use `dontReport()` or `dontReportWhen()`.
 
 <a name="global-log-context"></a>
 #### Global Log Context
 
-If available, Hypervel automatically adds the current user's ID to every exception's log message as contextual data. You may define your own global contextual data using the `context` exception method in your application's `bootstrap/app.php` file. This information will be included in every exception's log message written by your application:
+Hypervel includes `userId` only when the default guard has already loaded the user. Reporting never loads a user. Add other fields with `context()` in `bootstrap/app.php`.
 
 ```php
 ->withExceptions(function (Exceptions $exceptions): void {
@@ -129,7 +118,7 @@ public function isValid(string $value): bool
 }
 ```
 
-You may pass an array of contextual data as the second argument to the `report` function. This data is included in the exception's log entry, taking precedence over the global and exception log context, except for the reserved `exception` key. Your exception reporting callbacks receive the complete log context, including this data, as their second argument. The `report_if` and `report_unless` functions accept the same array as their third argument:
+You may pass an array of contextual data as the second argument to the `report` function. This data is included in the exception's log entry, taking precedence over the global and exception log context, except for the reserved `exception` key. Your exception reporting callbacks receive the complete log context, including this data, as their second argument.
 
 ```php
 report($e, ['order_id' => $order->id]);
@@ -138,39 +127,16 @@ report($e, ['order_id' => $order->id]);
 <a name="deduplicating-reported-exceptions"></a>
 #### Deduplicating Reported Exceptions
 
-If you are using the `report` function throughout your application, you may occasionally report the same exception multiple times, creating duplicate entries in your logs.
+Hypervel makes one reporting decision per exception object in the current execution. Reporting it again, even through a different wrapper mapped to the same cause, does not repeat sampling, consume another rate limit or replace the first report's context or severity. Distinct exceptions with the same message are separate reports.
 
-If you would like to ensure that a single instance of an exception is only ever reported once, you may invoke the `dontReportDuplicates` exception method in your application's `bootstrap/app.php` file:
-
-```php
-->withExceptions(function (Exceptions $exceptions): void {
-    $exceptions->dontReportDuplicates();
-})
-```
-
-Now, when the `report` helper is called with the same instance of an exception, only the first call will be reported:
-
-```php
-$original = new RuntimeException('Whoops!');
-
-report($original); // reported
-
-try {
-    throw $original;
-} catch (Throwable $caught) {
-    report($caught); // ignored
-}
-
-report($original); // ignored
-report($caught); // ignored
-```
+Call `report()` directly. Before the first report, `Exceptions::shouldReport($exception)` checks the mapped exception against exclusions without sampling or spending a rate limit. Afterward it returns the recorded decision.
 
 <a name="exception-log-levels"></a>
 ### Exception Log Levels
 
 When messages are written to your application's [logs](/docs/{{version}}/logging), the messages are written at a specified [log level](/docs/{{version}}/logging#log-levels), which indicates the severity or importance of the message being logged.
 
-As noted above, even when you register a custom exception reporting callback using the `report` method, Hypervel will still log the exception using the default logging configuration for the application; however, since the log level can sometimes influence the channels on which a message is logged, you may wish to configure the log level that certain exceptions are logged at.
+The log level can affect which channels receive an exception. Set it by exception class to control how the default logger handles the report.
 
 To accomplish this, you may use the `level` exception method in your application's `bootstrap/app.php` file. This method receives the exception type as its first argument and the log level as its second argument:
 
@@ -183,7 +149,7 @@ use Psr\Log\LogLevel;
 })
 ```
 
-To override the level for a single report, pass a `level` argument to `report`, `report_if`, or `report_unless`. This takes precedence over the level configured for the exception type:
+To override the level for a single report, pass a `level` argument to `report()`. This takes precedence over the level configured for the exception type:
 
 ```php
 use Psr\Log\LogLevel;
@@ -222,17 +188,14 @@ class PodcastProcessingException extends Exception implements ShouldntReport
 }
 ```
 
-If you need even more control over when a particular type of exception is ignored, you may provide a closure to the `dontReportWhen` method:
+Use `dontReportWhen()` to ignore matching exceptions only when a condition holds. Type the parameter to select the exceptions the filter receives.
 
 ```php
 use App\Exceptions\PodcastProcessingException;
-use Throwable;
+use Hypervel\Foundation\Configuration\Exceptions;
 
 ->withExceptions(function (Exceptions $exceptions): void {
-    $exceptions->dontReportWhen(function (Throwable $e) {
-        return $e instanceof PodcastProcessingException &&
-               $e->reason() === 'Subscription expired';
-    });
+    $exceptions->dontReportWhen(static fn (PodcastProcessingException $e): bool => $e->reason() === 'Subscription expired');
 })
 ```
 
@@ -345,7 +308,7 @@ These callbacks run in registration order, just before your `respond` callback. 
 
 An exception can handle its own reporting or rendering. Omit the method if you always want the default behavior.
 
-- Return `false` from `report()` to continue through the normal reporting callbacks and logger. Any other result, including an implicit `null` from a void method, stops reporting. The [service container](/docs/{{version}}/container) injects dependencies into `report()`.
+- Use `report(): void` for additional reporting. To skip default logging, use a [registered reporter](#reporting-exceptions). The [service container](/docs/{{version}}/container) injects dependencies into `report()`.
 - Return a response from `render()` to handle the request or `false` to use normal rendering.
 
 For example, this exception provides a plain text response for browser requests and lets the application render JSON errors.

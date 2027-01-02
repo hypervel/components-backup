@@ -55,36 +55,34 @@ trait SoftDeletes
     /**
      * Force a hard delete on a soft deleted model.
      */
-    public function forceDelete(): int|bool|null
+    public function forceDelete(): void
     {
+        $this->ensureStored(__FUNCTION__);
         $this->getConnectionForWrite();
+        $this->fireModelEvent('forceDeleting', true);
 
-        if ($this->fireModelEvent('forceDeleting') === false) {
-            return false;
+        if (! $this->exists) {
+            return;
         }
 
         $this->forceDeleting = true;
 
         // Reset the flag even when deletion throws, so a later delete() stays a soft delete.
         try {
-            $deleted = $this->delete();
+            $this->delete();
         } finally {
             $this->forceDeleting = false;
         }
 
-        if ($deleted) {
-            $this->fireModelEvent('forceDeleted', false);
-        }
-
-        return $deleted;
+        $this->fireModelEvent('forceDeleted', false);
     }
 
     /**
      * Force a hard delete on a soft deleted model without raising any events.
      */
-    public function forceDeleteQuietly(): int|bool|null
+    public function forceDeleteQuietly(): void
     {
-        return static::withoutEvents(fn () => $this->forceDelete());
+        static::withoutEvents(fn () => $this->forceDelete());
     }
 
     /**
@@ -114,9 +112,8 @@ trait SoftDeletes
         $count = 0;
 
         foreach ($query->get() as $model) {
-            if ($model->forceDelete()) {
-                ++$count;
-            }
+            $model->forceDelete();
+            ++$count;
         }
 
         return $count;
@@ -151,7 +148,7 @@ trait SoftDeletes
 
         $this->{$this->getDeletedAtColumn()} = $time;
 
-        if ($this->usesTimestamps() && ! is_null($updatedAtColumn = $this->getUpdatedAtColumn())) {
+        if ($this->usesTimestamps() && ($updatedAtColumn = $this->getUpdatedAtColumn()) !== null) {
             $this->{$updatedAtColumn} = $time;
 
             $columns[$updatedAtColumn] = $this->fromDateTime($time);
@@ -167,35 +164,24 @@ trait SoftDeletes
     /**
      * Restore a soft-deleted model instance.
      */
-    public function restore(): bool
+    public function restore(): void
     {
+        $this->ensureStored(__FUNCTION__);
         $this->getConnectionForWrite();
-
-        if ($this->fireModelEvent('restoring') === false) {
-            return false;
-        }
+        $this->fireModelEvent('restoring', true);
 
         $this->{$this->getDeletedAtColumn()} = null;
-
-        // Once we have saved the model, we will fire the "restored" event so this
-        // developer will do anything they need to after a restore operation is
-        // totally finished. Then we will return the result of the save call.
-        $this->exists = true;
 
         $previous = $this->beingRestored;
         $this->beingRestored = true;
 
         try {
-            $result = $this->save();
+            $this->save();
         } finally {
             $this->beingRestored = $previous;
         }
 
-        if ($result) {
-            $this->fireModelEvent('restored', false);
-        }
-
-        return $result;
+        $this->fireModelEvent('restored', false);
     }
 
     /**
@@ -209,9 +195,9 @@ trait SoftDeletes
     /**
      * Restore a soft-deleted model instance without raising any events.
      */
-    public function restoreQuietly(): bool
+    public function restoreQuietly(): void
     {
-        return static::withoutEvents(fn () => $this->restore());
+        static::withoutEvents(fn () => $this->restore());
     }
 
     /**

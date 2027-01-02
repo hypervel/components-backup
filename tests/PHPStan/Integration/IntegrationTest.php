@@ -365,16 +365,16 @@ class IntegrationTest extends PHPStanTestCase
             [
                 6 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Builder<App\User>::chunkById() expects model property of App\User|null, string given.'],
                 7 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Builder<App\User>::chunkByIdDesc() expects model property of App\User|null, string given.'],
-                8 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Builder<App\User>::eachById() expects model property of App\User|null, string given.'],
+                8 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Builder<App\User>::chunkById() expects callable(Hypervel\Database\Eloquent\Collection<int, App\User>, int): (Hypervel\Database\Iteration|void|null), Closure(): false given.'],
                 9 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Builder<App\User>::lazyById() expects model property of App\User|null, string given.'],
                 10 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Builder<App\User>::lazyByIdDesc() expects model property of App\User|null, string given.'],
                 11 => ['Parameter #3 $column of static method App\User::chunkById() expects model property of App\User|null, string given.'],
                 12 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::chunkById() expects model property of App\Account|null, string given.'],
                 13 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::chunkById() expects model property of App\Role|null, string given.'],
-                14 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::eachById() expects model property of App\Role|null, string given.'],
+                14 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::chunkById() expects callable(App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>, int): (Hypervel\Database\Iteration|void|null), Closure(): false given.'],
                 15 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role,App\User,Hypervel\Database\Eloquent\Relations\Pivot,string>::lazyById() expects model property of App\Role|null, string given.'],
                 16 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::chunkById() expects model property of App\Transaction|null, string given.'],
-                17 => ['Parameter #3 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::eachById() expects model property of App\Transaction|null, string given.'],
+                17 => ['Parameter #2 $callback of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::chunkById() expects callable(App\TransactionCollection<int, App\Transaction>, int): (Hypervel\Database\Iteration|void|null), Closure(): false given.'],
                 18 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::lazyById() expects model property of App\Transaction|null, string given.'],
                 19 => ['Parameter #2 $column of method Hypervel\Database\Eloquent\Relations\HasOneOrManyThrough<App\Transaction,App\Account,App\User,Hypervel\Database\Eloquent\Collection<int, App\Transaction>>::lazyByIdDesc() expects model property of App\Transaction|null, string given.'],
             ],
@@ -462,6 +462,7 @@ class IntegrationTest extends PHPStanTestCase
                 17 => ['Parameter #1 $columns of method Hypervel\Database\Eloquent\Relations\HasMany<App\Account,App\User>::decrementEach() expects array<model property of App\Account, float|int|numeric-string>, array{foo: 1} given.'],
                 19 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\User>::increment() expects model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
                 20 => ['Parameter #1 $column of method Hypervel\Database\Eloquent\Builder<App\User>::decrement() expects model property of App\User, Hypervel\Contracts\Database\Query\Expression given.'],
+                22 => ['Static call to instance method Hypervel\Database\Eloquent\Model::increment().'],
             ],
         ];
 
@@ -494,8 +495,8 @@ class IntegrationTest extends PHPStanTestCase
         yield 'model-save-options' => [
             __DIR__ . '/data/model-save-options.php',
             [
-                5 => ['Parameter #1 $options of method Hypervel\Database\Eloquent\Model::save() expects array{touch?: bool|null, ...<string, mixed>}, array{touch: \'no\'} given.'],
-                7 => ['Parameter #2 $options of method Hypervel\Database\Eloquent\Model::update() expects array{touch?: bool|null, ...<string, mixed>}, array{touch: \'no\'} given.'],
+                5 => ['Parameter #1 $touch of method Hypervel\Database\Eloquent\Model::save() expects bool, array<string, string> given.'],
+                7 => ['Parameter #2 $touch of method Hypervel\Database\Eloquent\Model::update() expects bool, array<string, string> given.'],
             ],
         ];
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Support\Testing\Fakes;
 
+use ArgumentCountError;
 use Closure;
 use Hypervel\Container\Container;
 use Hypervel\Contracts\Events\Dispatcher as DispatcherContract;
@@ -14,12 +15,13 @@ use Hypervel\Support\Collection;
 use Hypervel\Support\Str;
 use Hypervel\Support\Traits\ForwardsCalls;
 use Hypervel\Support\Traits\ReflectsClosures;
+use LogicException;
 use PHPUnit\Framework\Assert as PHPUnit;
 use ReflectionFunction;
 
 use function array_merge;
 use function count;
-use function func_get_args;
+use function func_num_args;
 use function is_int;
 use function is_object;
 use function is_string;
@@ -311,13 +313,6 @@ class EventFake implements Fake, DispatcherContract
     }
 
     /**
-     * Register an event and payload to be dispatched later.
-     */
-    public function push(string $event, mixed $payload = []): void
-    {
-    }
-
-    /**
      * Register an event subscriber with the dispatcher.
      *
      * This changes the wrapped dispatcher, which is usually the application's worker-shared dispatcher.
@@ -327,27 +322,38 @@ class EventFake implements Fake, DispatcherContract
         $this->dispatcher->subscribe($subscriber);
     }
 
-    /**
-     * Flush a set of pushed events.
-     */
-    public function flush(string $event): void
+    public function dispatch(object|string $event, mixed $payload = []): void
     {
-    }
-
-    /**
-     * Fire an event and call the listeners.
-     */
-    public function dispatch(object|string $event, mixed $payload = [], bool $halt = false): mixed
-    {
-        $name = is_object($event) ? $event::class : (string) $event;
-
-        if ($this->shouldFakeEvent($name, $payload)) {
-            $this->fakeEvent($event, $name, func_get_args());
-
-            return null;
+        if (func_num_args() > 2) {
+            throw new ArgumentCountError('Event dispatch no longer accepts a halt flag. Use a before event to control the operation.');
         }
 
-        return $this->dispatcher->dispatch($event, $payload, $halt);
+        $name = is_object($event) ? $event::class : $event;
+
+        if ($this->shouldFakeEvent($name, $payload)) {
+            $this->fakeEvent($event, $name, func_num_args() === 1 ? [$event] : [$event, $payload]);
+
+            return;
+        }
+
+        $this->dispatcher->dispatch($event, $payload);
+    }
+
+    public function dispatchBefore(object|string $event, mixed $payload = []): void
+    {
+        if ($event instanceof ShouldDispatchAfterCommit) {
+            throw new LogicException('A before event cannot implement ShouldDispatchAfterCommit.');
+        }
+
+        $name = is_object($event) ? $event::class : $event;
+
+        if ($this->shouldFakeEvent($name, $payload)) {
+            $this->events[$name][] = func_num_args() === 1 ? [$event] : [$event, $payload];
+
+            return;
+        }
+
+        $this->dispatcher->dispatchBefore($event, $payload);
     }
 
     /**
@@ -413,42 +419,11 @@ class EventFake implements Fake, DispatcherContract
     }
 
     /**
-     * Forget all events queued via push() in the current coroutine.
-     */
-    public function forgetPushed(): void
-    {
-    }
-
-    /**
      * Get all of the listeners for a given event name.
      */
     public function getListeners(string $eventName): array
     {
         return $this->dispatcher->getListeners($eventName);
-    }
-
-    /**
-     * Execute the given callback while deferring events, then dispatch all deferred events.
-     */
-    public function defer(callable $callback, ?array $events = null): mixed
-    {
-        return $this->dispatcher->defer($callback, $events);
-    }
-
-    /**
-     * Determine if events are being deferred in the current coroutine.
-     */
-    public function isDeferring(): bool
-    {
-        return $this->dispatcher->isDeferring();
-    }
-
-    /**
-     * Dispatch an event and call the listeners.
-     */
-    public function until(object|string $event, mixed $payload = []): mixed
-    {
-        return $this->dispatch($event, $payload, true);
     }
 
     /**

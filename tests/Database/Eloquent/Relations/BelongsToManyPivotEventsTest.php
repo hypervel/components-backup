@@ -6,7 +6,6 @@ namespace Hypervel\Tests\Database\Eloquent\Relations;
 
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
 use Hypervel\Database\Query\Builder as QueryBuilder;
@@ -16,6 +15,7 @@ use Hypervel\Support\Facades\DB;
 use Hypervel\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 
 use function implode;
 use function serialize;
@@ -63,40 +63,41 @@ class BelongsToManyPivotEventsTest extends TestCase
         );
     }
 
-    public function testSyncOrFailRollsBackDetachWhenTheNewPivotIsCanceled(): void
+    public function testSyncOrFailRollsBackDetachWhenTheNewPivotIsRejected(): void
     {
         $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
         $original = PivotEventsTestRole::forceCreate(['name' => 'Editor']);
         $replacement = PivotEventsTestRole::forceCreate(['name' => 'Author']);
         $roles = $user->rolesWithPivot();
         $roles->attach($original);
-        PivotEventsTestCollaborator::creating(static fn () => false);
+        $failure = new RuntimeException('Rejected.');
+        PivotEventsTestCollaborator::creating(static fn () => throw $failure);
 
-        try {
-            $roles->syncOrFail([$replacement->id]);
-            $this->fail('A canceled attachment completed the sync.');
-        } catch (ModelWriteCanceledException) {
-            $this->assertSame([$original->id], $roles->allRelatedIds()->all());
-        }
+        $this->assertThrows(
+            fn () => $roles->syncOrFail([$replacement->id]),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        $this->assertSame([$original->id], $roles->allRelatedIds()->all());
     }
 
     #[TestWith(['update'])]
     #[TestWith(['delete'])]
     #[TestWith(['deleteById'])]
-    public function testSyncReportsCanceledCustomPivotWrites(string $operation): void
+    public function testSyncReportsRejectedCustomPivotWrites(string $operation): void
     {
         $user = PivotEventsTestUser::forceCreate(['name' => 'Test User']);
         $role = PivotEventsTestRole::forceCreate(['name' => 'Editor']);
         $roles = $operation === 'deleteById' ? $user->rolesWithKeyedPivot() : $user->rolesWithPivot();
         $roles->attach($role, ['is_active' => false]);
         $pivot = $roles->getPivotClass();
+        $failure = new RuntimeException('Rejected.');
         if ($operation === 'update') {
-            $pivot::updating(static fn () => false);
+            $pivot::updating(static fn () => throw $failure);
         } else {
-            $pivot::deleting(static fn () => false);
+            $pivot::deleting(static fn () => throw $failure);
         }
 
-        $this->expectException(ModelWriteCanceledException::class);
+        $this->expectExceptionObject($failure);
         $roles->sync($operation === 'update' ? [$role->id => ['is_active' => true]] : []);
     }
 
@@ -358,7 +359,7 @@ class BelongsToManyPivotEventsTest extends TestCase
         $pivot = unserialize(serialize($user->rolesInScopeOne($scope)->firstOrFail()))->pivot;
         $pivot->is_active = false;
 
-        $this->assertTrue($pivot->save());
+        $pivot->save();
         $this->assertDatabaseHas('pivot_events_role_user', [
             'user_id' => $user->id,
             'role_id' => $role->id,
@@ -372,7 +373,7 @@ class BelongsToManyPivotEventsTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->assertSame(1, $pivot->delete());
+        $pivot->delete();
         $this->assertDatabaseMissing('pivot_events_role_user', [
             'user_id' => $user->id,
             'role_id' => $role->id,
@@ -461,7 +462,7 @@ class BelongsToManyPivotEventsTest extends TestCase
 
         $pivot->scope_id = 2;
 
-        $this->assertTrue($pivot->save());
+        $pivot->save();
         $this->assertDatabaseHas('pivot_events_role_user_ids', [
             'id' => $pivot->id,
             'scope_id' => 2,

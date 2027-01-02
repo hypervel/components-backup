@@ -9,10 +9,12 @@ use Carbon\CarbonInterface;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Support\Arr;
 use Hypervel\Support\Facades\Date;
+use InvalidArgumentException;
+use LogicException;
 
 use function array_merge;
 use function array_values;
-use function is_null;
+use function in_array;
 use function is_subclass_of;
 
 trait HasTimestamps
@@ -32,25 +34,35 @@ trait HasTimestamps
      *
      * @param null|array<int, string>|string $attribute
      */
-    public function touch(array|string|null $attribute = null): bool
+    public function touch(array|string|null $attribute = null): void
     {
-        if ($attribute !== null && $attribute !== '' && $attribute !== []) {
-            $time = $this->freshTimestamp();
+        $this->ensureStored(__FUNCTION__);
 
-            foreach (Arr::wrap($attribute) as $column) {
-                $this->{$column} = $time;
+        if ($attribute !== null) {
+            $columns = Arr::wrap($attribute);
+
+            if ($columns === [] || in_array('', $columns, true)) {
+                throw new InvalidArgumentException('Specify non-empty timestamp columns.');
             }
 
-            return $this->save();
+            $time = $this->freshTimestamp();
+
+            foreach ($columns as $column) {
+                $this->{$column} = $time;
+            }
+        } else {
+            if (! $this->hasUpdateTimestamp()) {
+                throw new LogicException('Specify a timestamp column when touching ' . static::class . '.');
+            }
+
+            if (! $this->usesTimestamps()) {
+                return;
+            }
+
+            $this->updateTimestamps();
         }
 
-        if (! $this->usesTimestamps()) {
-            return false;
-        }
-
-        $this->updateTimestamps();
-
-        return $this->save();
+        $this->save();
     }
 
     /**
@@ -58,9 +70,9 @@ trait HasTimestamps
      *
      * @param null|array<int, string>|string $attribute
      */
-    public function touchQuietly(array|string|null $attribute = null): bool
+    public function touchQuietly(array|string|null $attribute = null): void
     {
-        return static::withoutEvents(fn () => $this->touch($attribute));
+        static::withoutEvents(fn () => $this->touch($attribute));
     }
 
     /**
@@ -74,13 +86,13 @@ trait HasTimestamps
 
         $updatedAtColumn = $this->getUpdatedAtColumn();
 
-        if (! is_null($updatedAtColumn) && ! $this->isDirty($updatedAtColumn)) {
+        if ($updatedAtColumn !== null && ! $this->isDirty($updatedAtColumn)) {
             $this->setUpdatedAt($time);
         }
 
         $createdAtColumn = $this->getCreatedAtColumn();
 
-        if (! $this->exists && ! is_null($createdAtColumn) && ! $this->isDirty($createdAtColumn)) {
+        if (! $this->exists && $createdAtColumn !== null && ! $this->isDirty($createdAtColumn)) {
             $this->setCreatedAt($time);
         }
 
@@ -137,6 +149,11 @@ trait HasTimestamps
         return $this->timestamps && ! static::isIgnoringTimestamps($this::class);
     }
 
+    public function hasUpdateTimestamp(): bool
+    {
+        return $this->timestamps && $this->getUpdatedAtColumn() !== null;
+    }
+
     /**
      * Get the name of the "created at" column.
      */
@@ -160,7 +177,7 @@ trait HasTimestamps
     {
         $column = $this->getCreatedAtColumn();
 
-        return $column !== null && $column !== '' ? $this->qualifyColumn($column) : null;
+        return $column !== null ? $this->qualifyColumn($column) : null;
     }
 
     /**
@@ -170,7 +187,7 @@ trait HasTimestamps
     {
         $column = $this->getUpdatedAtColumn();
 
-        return $column !== null && $column !== '' ? $this->qualifyColumn($column) : null;
+        return $column !== null ? $this->qualifyColumn($column) : null;
     }
 
     /**

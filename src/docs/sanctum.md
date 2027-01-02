@@ -157,7 +157,7 @@ If your user model needs to customize Sanctum's token relationship, override the
 <a name="last-used-timestamps"></a>
 ### Last Used Timestamps
 
-By default, Sanctum records the time a personal access token last completed authentication successfully. Rejected or expired tokens do not update the `last_used_at` timestamp, and session authentication is not affected.
+After token validation and `TokenAuthenticated` listeners succeed, Sanctum writes `last_used_at` before returning the user. If the write throws, authentication fails. Rejected or expired tokens and session authentication skip the write.
 
 You may disable these writes using the `SANCTUM_LAST_USED_AT` environment variable:
 
@@ -341,7 +341,7 @@ Route::post('/tokens/create', function (Request $request) {
 });
 ```
 
-If a model listener cancels token creation, `createToken()` throws `Hypervel\Database\Eloquent\ModelWriteCanceledException` before returning any credentials.
+If a listener rejects token creation, `createToken()` propagates the exception without returning credentials.
 
 You may access all of the user's tokens using the `tokens` Eloquent relationship provided by the `HasApiTokens` trait:
 

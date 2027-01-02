@@ -15,10 +15,12 @@ use Hypervel\Database\Eloquent\Relations\MorphTo;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
 use Hypervel\Database\Eloquent\SoftDeletes;
 use Hypervel\Filesystem\Filesystem;
+use Hypervel\Passport\Consent;
 use Hypervel\Queue\SerializesAndRestoresModelIdentifiers;
 use Hypervel\Queue\SerializesModels;
 use Hypervel\Support\Facades\DB;
 use Hypervel\Support\Facades\Queue;
+use Hypervel\Tenancy\Models\SessionHandoffToken;
 use Hypervel\Testbench\TestCase;
 use Hypervel\Testing\ParallelTesting;
 use InvalidArgumentException;
@@ -92,7 +94,11 @@ class EloquentConnectionRoleTest extends TestCase
                     }
 
                     $model = new User(['name' => 'created']);
-                    $this->assertTrue($model->{$creation}());
+                    if ($creation === 'saveOrIgnore') {
+                        $this->assertTrue($model->saveOrIgnore());
+                    } else {
+                        $model->save();
+                    }
 
                     return $model;
                 });
@@ -142,7 +148,8 @@ class EloquentConnectionRoleTest extends TestCase
     }
 
     #[TestWith(['create'])]
-    #[TestWith(['saveOrFail'])]
+    #[TestWith(['save'])]
+    #[TestWith(['saveOrIgnore'])]
     #[TestWith(['update'])]
     #[TestWith(['insert'])]
     #[TestWith(['truncate'])]
@@ -152,20 +159,25 @@ class EloquentConnectionRoleTest extends TestCase
     #[TestWith(['pivot'])]
     #[TestWith(['restore'])]
     #[TestWith(['forceDelete'])]
+    #[TestWith(['revokeConsent'])]
+    #[TestWith(['claimToken'])]
     public function testReaderWritesFailBeforeEventsOrSql(string $operation): void
     {
         $reader = DB::connection('roles::read');
         $reader->enableQueryLog();
+        $reader->beforeStartingTransaction(fn () => $this->fail('Started a transaction on a reader.'));
         User::saving(static fn () => throw new LogicException('Saving ran on a reader.'));
         ArchivedUser::restoring(static fn () => throw new LogicException('Restoring ran on a reader.'));
         ArchivedUser::forceDeleting(static fn () => throw new LogicException('Force deleting ran on a reader.'));
         $query = User::on('roles::read');
         $user = (new User(['name' => 'created']))->setConnection('roles::read');
+        $archived = (new ArchivedUser)->setConnection('roles::read');
+        $archived->exists = true;
 
         try {
             match ($operation) {
                 'create' => $query->create(['name' => 'created']),
-                'saveOrFail' => $user->saveOrFail(),
+                'save', 'saveOrIgnore' => $user->{$operation}(),
                 'update' => $query->whereKey(1)->update(['name' => 'updated']),
                 'insert' => $query->insert(['name' => 'inserted']),
                 'truncate' => $query->truncate(),
@@ -173,7 +185,9 @@ class EloquentConnectionRoleTest extends TestCase
                 'make' => $query->make()->save(),
                 'factory' => DB::usingConnection('roles::read', static fn () => UserFactory::new()->create()),
                 'pivot' => $user->roles()->newPivot()->save(),
-                'restore', 'forceDelete' => (new ArchivedUser)->setConnection('roles::read')->{$operation}(),
+                'restore', 'forceDelete' => $archived->{$operation}(),
+                'revokeConsent' => (new Consent)->setConnection('roles::read')->newFromBuilder()->revoke(),
+                'claimToken' => DB::usingConnection('roles::read', static fn () => SessionHandoffToken::claim('unused')),
             };
             $this->fail('A reader accepted a write.');
         } catch (InvalidArgumentException $exception) {

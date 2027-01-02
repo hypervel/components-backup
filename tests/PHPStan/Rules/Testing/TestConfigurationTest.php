@@ -11,9 +11,11 @@ use PHPStan\Testing\PHPStanTestCase;
 
 use function array_filter;
 use function array_map;
+use function array_slice;
 use function array_unique;
 use function array_values;
 use function dirname;
+use function range;
 
 class TestConfigurationTest extends PHPStanTestCase
 {
@@ -85,11 +87,33 @@ class TestConfigurationTest extends PHPStanTestCase
         );
     }
 
+    public function testIterationHints(): void
+    {
+        $errors = $this->analyseFixture('iteration.php', withExtension: false);
+
+        $this->assertSame([12, 13, 14, 17, 20, 21, 22, 24, 25], array_map(static fn (Error $error) => $error->getLine(), $errors));
+        $this->assertStringContainsString('lazyById()', $errors[1]->getMessage());
+        $this->assertStringContainsString('foreach and break', $errors[3]->getMessage());
+    }
+
+    public function testModelWritesAndEventDispatch(): void
+    {
+        $errors = $this->analyseFixture('model-events.php', withExtension: false);
+
+        $this->assertSame(range(14, 27), array_map(static fn (Error $error) => $error->getLine(), $errors));
+        $this->assertStringContainsString('getConnection()->transaction', $errors[0]->getMessage());
+        $this->assertStringContainsString('dispatchBefore()', $errors[3]->getMessage());
+        $this->assertStringContainsString('after-commit event', $errors[5]->getMessage());
+        foreach (array_slice($errors, 10) as $error) {
+            $this->assertSame('hypervel.extraArguments', $error->getIdentifier());
+        }
+    }
+
     public function testTestAnalysisReportsRemovedCallsAndFiltersUnrelatedSourceRules(): void
     {
         $errors = $this->analyseFixture('removed-helpers.php', withExtension: true);
 
-        $this->assertSame([10, 18, 19, 20, 21, 34, 35, 36, 37, 38, 49, 57, 58, 59, 66, 67, 80, 85, 91, 92, 93, 98, 99, 100, 101, 102, 103, 104, 105, 106, 119, 120, 121, 122, 123, 124, 135, 136, 137, 149, 150, 151, 152], array_map(static fn (Error $error) => $error->getLine(), $errors));
+        $this->assertSame([10, 18, 19, 20, 21, 34, 35, 36, 37, 38, 49, 57, 58, 59, 66, 67, 80, 85, 91, 92, 93, 98, 99, 100, 101, 102, 103, 104, 105, 106, 119, 120, 121, 122, 123, 124, 135, 136, 137, 149, 150, 151, 152, 163, 164, 165, 166, 167, 168, 169, 179, 180], array_map(static fn (Error $error) => $error->getLine(), $errors));
         $this->assertStringContainsString('throw_if() was removed. Use an if statement', $errors[3]->getMessage());
 
         $this->assertStringContainsString('Use acquire()', $errors[5]->getMessage());

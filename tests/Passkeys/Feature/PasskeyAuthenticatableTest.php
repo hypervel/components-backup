@@ -220,16 +220,6 @@ class PasskeyAuthenticatableTest extends TestCase
         }
 
         $this->assertNotNull($user->fresh());
-        $this->assertNotNull($passkey->fresh());
-    }
-
-    public function testCanceledOwnerDeletionKeepsThePasskeys(): void
-    {
-        $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com']);
-        $passkey = $this->createPasskeyForUser($user, 'keep-me');
-        User::deleting(static fn () => false);
-
-        $this->assertFalse($user->delete());
         $this->assertTrue($passkey->is($passkey->fresh()));
     }
 

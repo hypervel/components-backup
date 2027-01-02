@@ -8,6 +8,7 @@ parameters:
 rules:
     - Hypervel\PHPStan\Rules\Testing\RequireExplicitDoubleModeRule
     - Hypervel\PHPStan\Rules\Doctor\DiagnosticMetadataDeclarationRule
+    - Hypervel\PHPStan\Rules\IgnoredIterationResultRule
     - Hypervel\PHPStan\Rules\RemovedClassReferenceRule
     - Hypervel\PHPStan\Rules\RemovedClassRule
     - Hypervel\PHPStan\Rules\RemovedMethodRule
@@ -38,6 +39,7 @@ services:
                 - hypervel.diagnosticMetadata
                 - hypervel.implicitDoubleMode
                 - hypervel.extraArguments
+                - hypervel.ignoredIterationResult
                 - hypervel.removedClass
                 - hypervel.removedMethod
                 - hypervel.objectOffsetAccess

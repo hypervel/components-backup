@@ -6,7 +6,6 @@ namespace Hypervel\Sanctum;
 
 use DateTimeInterface;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Sanctum\Contracts\HasAbilities;
 use Hypervel\Support\Str;
 use UnitEnum;
@@ -116,10 +115,6 @@ trait HasApiTokens
             'abilities' => $abilities,
             'expires_at' => $expiresAt,
         ]);
-
-        if (! $token->exists) {
-            throw new ModelWriteCanceledException($token, 'token creation');
-        }
 
         return new NewAccessToken($token, $token->getKey() . '|' . $plainTextToken);
     }

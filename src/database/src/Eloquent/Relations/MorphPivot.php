@@ -40,6 +40,9 @@ class MorphPivot extends Pivot
         return parent::setKeysForSelectQuery($query);
     }
 
+    /**
+     * @return Builder<static>
+     */
     protected function getDeleteQuery(): Builder
     {
         return parent::getDeleteQuery()->where($this->morphType, $this->morphClass);

@@ -319,9 +319,7 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->firstOrCreate($attributes, $values), function ($instance) {
-            if ($instance->exists) {
-                $instance->restore();
-            }
+            $instance->restore();
         });
     }
 
@@ -339,9 +337,7 @@ abstract class HasOneOrMany extends Relation
         $this->withTrashed();
 
         return tap($this->createOrFirst($attributes, $values), function ($instance) {
-            if ($instance->exists) {
-                $instance->restore();
-            }
+            $instance->restore();
         });
     }
 
@@ -355,7 +351,7 @@ abstract class HasOneOrMany extends Relation
     public function updateOrCreate(array $attributes, Closure|array $values = []): Model
     {
         return tap($this->firstOrCreate($attributes, $values), function ($instance) use ($values) {
-            if ($instance->exists && ! $instance->wasRecentlyCreated) {
+            if (! $instance->wasRecentlyCreated) {
                 $instance->fill(value($values))->save();
             }
         });
@@ -371,7 +367,7 @@ abstract class HasOneOrMany extends Relation
     public function incrementOrCreate(array $attributes, string $column = 'count', float|int $default = 1, float|int $step = 1, array $extra = []): Model
     {
         return tap($this->firstOrCreate($attributes, array_replace($extra, [$column => $default])), function (Model $instance) use ($column, $step, $extra): void {
-            if ($instance->exists && ! $instance->wasRecentlyCreated) {
+            if (! $instance->wasRecentlyCreated) {
                 $instance->increment($column, $step, $extra);
             }
         });
@@ -401,23 +397,25 @@ abstract class HasOneOrMany extends Relation
      * Attach a model instance to the parent model.
      *
      * @param TRelatedModel $model
-     * @return false|TRelatedModel
+     * @return TRelatedModel
      */
-    public function save(Model $model): Model|false
+    public function save(Model $model): Model
     {
         $this->prepareRelatedSave($model);
         $this->setForeignAttributesForCreate($model);
 
-        return $model->save() ? $model : false;
+        $model->save();
+
+        return $model;
     }
 
     /**
      * Attach a model instance without raising any events to the parent model.
      *
      * @param TRelatedModel $model
-     * @return false|TRelatedModel
+     * @return TRelatedModel
      */
-    public function saveQuietly(Model $model): Model|false
+    public function saveQuietly(Model $model): Model
     {
         return Model::withoutEvents(function () use ($model) {
             return $this->save($model);

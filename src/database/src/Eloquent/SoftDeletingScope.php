@@ -91,9 +91,7 @@ class SoftDeletingScope implements Scope
             $builder->withTrashed();
 
             return tap($builder->firstOrCreate($attributes, $values), function ($instance) {
-                if ($instance->exists) {
-                    $instance->restore();
-                }
+                $instance->restore();
             });
         });
     }
@@ -109,9 +107,7 @@ class SoftDeletingScope implements Scope
             $builder->withTrashed();
 
             return tap($builder->createOrFirst($attributes, $values), function ($instance) {
-                if ($instance->exists) {
-                    $instance->restore();
-                }
+                $instance->restore();
             });
         });
     }

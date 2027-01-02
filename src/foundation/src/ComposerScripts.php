@@ -83,7 +83,7 @@ class ComposerScripts
             $eventName = "composer_package.{$name}:pre_uninstall";
 
             $hypervel->make(ProcessDriver::class)->run(
-                static fn (): mixed => app()->make('events')->dispatch($eventName)
+                static fn () => app()->make('events')->dispatch($eventName)
             );
         } catch (ManualProviderUpdateRequired $exception) {
             $event->getIO()->writeError($exception->getMessage());

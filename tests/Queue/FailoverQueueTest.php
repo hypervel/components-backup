@@ -792,18 +792,15 @@ class FailoverQueueFakeDispatcher implements DispatcherContract
     {
     }
 
-    public function until(object|string $event, mixed $payload = []): mixed
+    public function dispatchBefore(object|string $event, mixed $payload = []): void
     {
-        return null;
     }
 
-    public function dispatch(object|string $event, mixed $payload = [], bool $halt = false): mixed
+    public function dispatch(object|string $event, mixed $payload = []): void
     {
         if ($event instanceof QueueFailedOver) {
             $this->failedOverEvents[] = $event;
         }
-
-        return null;
     }
 
     public function getListeners(string $eventName): array
@@ -811,32 +808,7 @@ class FailoverQueueFakeDispatcher implements DispatcherContract
         return [];
     }
 
-    public function defer(callable $callback, ?array $events = null): mixed
-    {
-        return $callback();
-    }
-
-    /**
-     * Determine if events are being deferred in the current coroutine.
-     */
-    public function isDeferring(): bool
-    {
-        return false;
-    }
-
-    public function push(string $event, mixed $payload = []): void
-    {
-    }
-
-    public function flush(string $event): void
-    {
-    }
-
     public function forget(string $event): void
-    {
-    }
-
-    public function forgetPushed(): void
     {
     }
 }

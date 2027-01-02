@@ -271,6 +271,8 @@ Eloquent rejects writes on `::read`, including when it is the scoped default. Us
 
 Rows retrieved through `::read` use the base connection for subsequent operations, so saves reach the primary. A new, unsaved model made on `::read` retains the reader and rejects a save. Build it on a writable connection instead.
 
+To test reader and writer routing with SQLite, use separate database files. In-memory SQLite shares one connection across the base name, `::read` and `::write`, so the aliases cannot simulate a separate reader.
+
 When matching transaction records to a connection, use `$connection->getNameWithReadWriteType()`. The base name alone cannot distinguish `mysql` from `mysql::write`, which can own separate transactions.
 
 <a name="services-that-require-a-writer"></a>

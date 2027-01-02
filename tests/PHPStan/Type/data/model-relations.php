@@ -147,8 +147,8 @@ function test(
     assertType('App\AccountCollection<int, App\Account>', $user->accountsCamel()->createManyQuietly([['name' => 'Main']]));
     assertType('App\Account', $user->accountsCamel()->make());
     assertType('App\Account', $user->accountsCamel()->create());
-    assertType('App\Account|false', $user->accountsCamel()->save(new Account()));
-    assertType('App\Account|false', $user->accountsCamel()->saveQuietly(new Account()));
+    assertType('App\Account', $user->accountsCamel()->save(new Account()));
+    assertType('App\Account', $user->accountsCamel()->saveQuietly(new Account()));
 
     assertType('Hypervel\Database\Eloquent\Relations\BelongsToMany<App\Role, App\User, Hypervel\Database\Eloquent\Relations\Pivot, \'pivot\'>', $user->roles());
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->getResults());
@@ -174,8 +174,8 @@ function test(
     assertType('App\Role', $user->roles()->create());
     assertType('App\Role', $user->roles()->createOrFirst());
     assertType('App\Role', $user->roles()->updateOrCreate([]));
-    assertType('App\Role|false', $user->roles()->save(new Role()));
-    assertType('App\Role|false', $user->roles()->saveQuietly(new Role()));
+    assertType('App\Role', $user->roles()->save(new Role()));
+    assertType('App\Role', $user->roles()->saveQuietly(new Role()));
     $roles = $user->roles()->getResults();
     assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles));
     assertType('array<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->all()));
@@ -415,7 +415,7 @@ function firstWhereCallbacks(User $user, string|null $operator): void
 function chunkCallbacks(User $user): void
 {
     $user->accounts()->chunk(10, fn ($accounts, $page) => assertType('App\AccountCollection<int, App\Account>', $accounts));
-    $user->accounts()->each(fn ($account, $key) => assertType('App\Account', $account));
+    $user->accounts()->lazy()->each(fn ($account, $key) => assertType('App\Account', $account));
 
     $user->roles()->chunk(10, function ($roles, $page) {
         assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $roles);
@@ -429,11 +429,11 @@ function chunkCallbacks(User $user): void
         assertType('App\RoleCollection<int, App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $roles);
         assertType('int', $page);
     });
-    $user->roles()->each(function ($role, $key) {
+    $user->roles()->lazy()->each(function ($role, $key): void {
         assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $role);
         assertType('int', $key);
     });
-    $user->roles()->eachById(function ($role, $key) {
+    $user->roles()->lazyById()->each(function ($role, $key): void {
         assertType('App\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $role);
         assertType('int', $key);
     });
@@ -453,11 +453,11 @@ function chunkCallbacks(User $user): void
         assertType('Hypervel\Database\Eloquent\Collection<int, App\Part>', $parts);
         assertType('int', $page);
     });
-    $user->parts()->each(function ($part, $key) {
+    $user->parts()->lazy()->each(function ($part, $key): void {
         assertType('App\Part', $part);
         assertType('int', $key);
     });
-    $user->parts()->eachById(function ($part, $key) {
+    $user->parts()->lazyById()->each(function ($part, $key): void {
         assertType('App\Part', $part);
         assertType('int', $key);
     });

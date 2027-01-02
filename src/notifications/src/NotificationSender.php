@@ -21,6 +21,7 @@ use Hypervel\Queue\Attributes\Delay;
 use Hypervel\Queue\Attributes\Queue as QueueAttribute;
 use Hypervel\Queue\Attributes\ReadsQueueAttributes;
 use Hypervel\Support\Collection;
+use Hypervel\Support\FailureReporter;
 use Hypervel\Support\Str;
 use Hypervel\Support\Traits\Localizable;
 use Symfony\Component\Mailer\Exception\HttpTransportException;
@@ -180,20 +181,32 @@ class NotificationSender
             return;
         }
 
-        if ($this->events->hasListeners(NotificationDelivered::class)) {
-            $this->events->dispatch(
-                new NotificationDelivered($notifiable, $notification, $channel, $response)
-            );
+        try {
+            if ($this->events->hasListeners(NotificationDelivered::class)) {
+                $this->events->dispatch(
+                    new NotificationDelivered($notifiable, $notification, $channel, $response)
+                );
+            }
+        } catch (Throwable $exception) {
+            FailureReporter::reportUnlessCanceled($exception);
         }
 
-        if (method_exists($notification, 'afterSending')) {
-            $notification->afterSending($notifiable, $channel, $response);
+        try {
+            if (method_exists($notification, 'afterSending')) {
+                $notification->afterSending($notifiable, $channel, $response);
+            }
+        } catch (Throwable $exception) {
+            FailureReporter::reportUnlessCanceled($exception);
         }
 
-        if ($this->events->hasListeners(NotificationSent::class)) {
-            $this->events->dispatch(
-                new NotificationSent($notifiable, $notification, $channel, $response)
-            );
+        try {
+            if ($this->events->hasListeners(NotificationSent::class)) {
+                $this->events->dispatch(
+                    new NotificationSent($notifiable, $notification, $channel, $response)
+                );
+            }
+        } catch (Throwable $exception) {
+            FailureReporter::reportUnlessCanceled($exception);
         }
     }
 
@@ -214,9 +227,10 @@ class NotificationSender
             return true;
         }
 
-        return $this->events->until(
-            new NotificationSending($notifiable, $notification, $channel)
-        ) !== false;
+        $event = new NotificationSending($notifiable, $notification, $channel);
+        $this->events->dispatchBefore($event);
+
+        return ! $event->canceled;
     }
 
     /**

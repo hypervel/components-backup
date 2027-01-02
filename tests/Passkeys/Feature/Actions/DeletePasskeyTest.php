@@ -6,7 +6,6 @@ namespace Hypervel\Tests\Passkeys\Feature\Actions;
 
 use Hypervel\Auth\GenericUser;
 use Hypervel\Contracts\Events\Dispatcher;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Passkeys\Actions\DeletePasskey;
 use Hypervel\Passkeys\Events\PasskeyDeleted;
 use Hypervel\Passkeys\Passkey;
@@ -16,6 +15,8 @@ use Hypervel\Tests\Passkeys\TestCase;
 use JMac\Testing\Double;
 use JMac\Testing\Integrations\PHPUnit\VerifiesDoubles;
 use JMac\Testing\Matching\Argument;
+use LogicException;
+use RuntimeException;
 
 class DeletePasskeyTest extends TestCase
 {
@@ -62,23 +63,23 @@ class DeletePasskeyTest extends TestCase
                 && $event->passkey->is($passkey),
         );
 
-        app(DeletePasskey::class)($user, $passkey);
+        $this->assertThrows(fn () => app(DeletePasskey::class)($user, $passkey), LogicException::class, 'unsaved');
         Event::assertDispatchedTimes(PasskeyDeleted::class, 1);
     }
 
-    public function testCanceledDeleteDoesNotReportSuccess(): void
+    public function testRejectedDeleteDoesNotReportSuccess(): void
     {
         $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com']);
         $passkey = $this->createPasskeyForUser($user, 'keep-me');
-        Passkey::deleting(static fn () => false);
+        $failure = new RuntimeException('Rejected.');
+        Passkey::deleting(static fn () => throw $failure);
         Event::fake([PasskeyDeleted::class]);
 
-        try {
-            app(DeletePasskey::class)($user, $passkey);
-            $this->fail('A canceled deletion reported success.');
-        } catch (ModelWriteCanceledException) {
-            Event::assertNotDispatched(PasskeyDeleted::class);
-        }
+        $this->assertThrows(
+            fn () => app(DeletePasskey::class)($user, $passkey),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        Event::assertNotDispatched(PasskeyDeleted::class);
     }
 
     public function testItDeletesAnotherUsersPasskeyForAnActorThatDoesNotOwnPasskeys(): void

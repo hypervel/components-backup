@@ -152,3 +152,30 @@ function describe(Diagnostic $diagnostic, DiagnosticOutcome $outcome, Diagnostic
     $diagnostic->package();
     $outcome->diagnostic->source();
 }
+
+namespace ReportingConsumer;
+
+use Hypervel\Foundation\Configuration\Exceptions;
+use Hypervel\Foundation\Exceptions\Handler;
+
+function configure(Exceptions $exceptions, Handler $handler): void
+{
+    report_if(true, 'failure');
+    report_unless(false, 'failure');
+    $exceptions->reportable(static fn (\Throwable $exception) => null);
+    $exceptions->renderable(static fn (\Throwable $exception) => null);
+    $handler->dontReportDuplicates();
+    $handler->reportable(static fn (\Throwable $exception) => null)->withoutDefaultLogging();
+    $exceptions->report(static fn (\Throwable $exception) => null)->stop();
+}
+
+namespace ModelAndFileConsumer;
+
+use Hypervel\Ai\Contracts\Files\HasProviderId;
+use Hypervel\Database\Eloquent\Model;
+
+function read(Model $model, HasProviderId $file): void
+{
+    $model->setDateFormat('Y-m-d');
+    $file->id();
+}

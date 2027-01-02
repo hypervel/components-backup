@@ -50,9 +50,7 @@ final class UpdateUserProfileInformation implements UpdatesUserProfileInformatio
             $user->email_verified_at = null;
         }
 
-        if (! $user->save()) {
-            throw new RuntimeException('Profile update was canceled.');
-        }
+        $user->save();
 
         if ($emailChanged && $requiresVerification) {
             $user->sendEmailVerificationNotification();

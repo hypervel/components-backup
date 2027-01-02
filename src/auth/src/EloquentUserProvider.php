@@ -16,7 +16,6 @@ use Hypervel\Contracts\Support\Arrayable;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\Eloquent\Builder;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\Attributes\BootOrTestsOnly;
 use Hypervel\Support\FailureReporter;
@@ -207,9 +206,7 @@ class EloquentUserProvider implements UserProvider
         $user->timestamps = false;
 
         try {
-            if (! $user->save()) {
-                throw new ModelWriteCanceledException($user, 'remember token update');
-            }
+            $user->save();
         } finally {
             $user->timestamps = $timestamps;
         }
@@ -286,9 +283,7 @@ class EloquentUserProvider implements UserProvider
             $user->getAuthPasswordName() => $this->hasher->make($credentials['password']),
         ]);
 
-        if (! $user->save()) {
-            throw new ModelWriteCanceledException($user, 'password rehash');
-        }
+        $user->save();
     }
 
     /**

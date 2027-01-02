@@ -9,7 +9,6 @@ use Hypervel\Database\ConnectionInterface;
 use Hypervel\Database\ConnectionName;
 use Hypervel\Database\Eloquent\Collection as EloquentCollection;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\MorphToMany;
 use Hypervel\Database\Eloquent\Relations\Pivot;
@@ -398,8 +397,8 @@ trait InteractsWithPivotTable
 
         $updated = $pivot !== null && $pivot->forceFill($attributes)->isDirty();
 
-        if ($updated && ! $pivot->save()) {
-            throw new ModelWriteCanceledException($pivot, 'update');
+        if ($updated) {
+            $pivot->save();
         }
 
         if ($touch) {
@@ -460,10 +459,7 @@ trait InteractsWithPivotTable
         );
 
         foreach ($records as $record) {
-            $pivot = $this->newPivot($record, false);
-            if (! $pivot->save()) {
-                throw new ModelWriteCanceledException($pivot, 'attach');
-            }
+            $this->newPivot($record, false)->save();
         }
     }
 
@@ -637,18 +633,13 @@ trait InteractsWithPivotTable
      */
     protected function detachUsingCustomClass(mixed $ids): int
     {
-        $count = 0;
-        foreach ($this->getCurrentlyAttachedPivotsForIds($ids) as $pivot) {
-            $deleted = $pivot->delete();
-            // An executed delete clears exists even if another writer already removed the row.
-            if ($deleted === 0 && $pivot->exists) {
-                throw new ModelWriteCanceledException($pivot, 'detach');
-            }
+        $records = $this->getCurrentlyAttachedPivotsForIds($ids);
 
-            $count += $deleted;
+        foreach ($records as $record) {
+            $record->delete();
         }
 
-        return $count;
+        return $records->count();
     }
 
     /**
@@ -672,16 +663,20 @@ trait InteractsWithPivotTable
     }
 
     /**
-     * Determine whether the relation builds the pivot of a row with the framework's own factory methods.
+     * Only reuse pivot setup when the framework owns both construction and hydration.
      */
-    private function buildsPivotsWithDefaultFactories(): bool
+    private function canCopyPivots(): bool
     {
+        if (! $this->createsDefaultPivots()) {
+            return false;
+        }
+
         if (in_array(static::class, self::BUILT_IN_PIVOT_RELATIONS, true)) {
             return true;
         }
 
-        // A custom relation that reads pivot keys directly can still build its own pivots.
-        return (new ReflectionMethod($this, 'newExistingPivot'))->class === BelongsToMany::class
+        return (new ReflectionMethod($this, 'hydratePivotRelation'))->class === BelongsToMany::class
+            && (new ReflectionMethod($this, 'newExistingPivot'))->class === BelongsToMany::class
             && in_array((new ReflectionMethod($this, 'newPivot'))->class, self::BUILT_IN_PIVOT_RELATIONS, true);
     }
 

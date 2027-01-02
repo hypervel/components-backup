@@ -32,11 +32,14 @@ final class RemovedClassRule implements Rule
 
     /** @var array<string, string> */
     private const array REPLACEMENTS = [
+        'hypervel\ai\responses\addeddocumentresponse' => 'Use Hypervel\Ai\Responses\Data\StoreDocument.',
         'hypervel\console\concerns\createsmatchingtest' => 'Declare --test on your generator command.',
+        'hypervel\contracts\events\shouldnotbedeferred' => 'Remove the marker. The dispatcher no longer buffers events.',
         'hypervel\doctor\facades\doctor' => 'Inject Hypervel\Doctor\Doctor.',
         'hypervel\doctor\support\composer' => 'Inject Hypervel\Support\Composer and call findComposer().',
         'hypervel\domainparser\facades\domainparser' => 'Inject Hypervel\DomainParser\DomainParser.',
         'hypervel\foundation\events\publishingstubs' => 'Call registerStubDirectory() on Hypervel\Support\ProviderRegistrations in your provider.',
+        'hypervel\foundation\exceptions\reportablehandler' => 'Pass skipDefaultLog: true when registering a reporter to suppress default logging.',
         'hypervel\foundation\testing\cachedstate' => 'Use a fresh application for each test.',
         'hypervel\foundation\testing\withcachedcommands' => self::REMOVE_CACHE_TRAIT,
         'hypervel\foundation\testing\withcachedconfig' => self::REMOVE_CACHE_TRAIT,
@@ -45,6 +48,7 @@ final class RemovedClassRule implements Rule
         'hypervel\horizon\horizonapplicationserviceprovider' => 'Call Horizon::auth() in AppServiceProvider.',
         'hypervel\jmespath\facades\jmespath' => 'Inject Hypervel\JmesPath\JmesPath.',
         'hypervel\jmespath\factory' => 'Inject Hypervel\JmesPath\JmesPath.',
+        'hypervel\passport\bridge\persiststokens' => 'Call $token->save() directly.',
         'hypervel\telescope\telescopeapplicationserviceprovider' => 'Call Telescope::auth() in your TelescopeServiceProvider.',
     ];
 

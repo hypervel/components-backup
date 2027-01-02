@@ -59,8 +59,8 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Post', $user->posts()->make());
     assertType('Hypervel\Types\Relations\Post', $user->posts()->findOrNew($post));
     assertType('Hypervel\Types\Relations\Post', $user->posts()->create());
-    assertType('Hypervel\Types\Relations\Post|false', $user->posts()->save(new Post));
-    assertType('Hypervel\Types\Relations\Post|false', $user->posts()->saveQuietly(new Post));
+    assertType('Hypervel\Types\Relations\Post', $user->posts()->save(new Post));
+    assertType('Hypervel\Types\Relations\Post', $user->posts()->saveQuietly(new Post));
     $posts = $user->posts()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Post>', $user->posts()->saveMany($posts));
     assertType('array<int, Hypervel\Types\Relations\Post>', $user->posts()->saveManyQuietly($posts->all()));
@@ -97,8 +97,8 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Types\Relations\Role', $user->roles()->forceCreateQuietly());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->createOrFirst());
     assertType('Hypervel\Types\Relations\Role', $user->roles()->updateOrCreate([]));
-    assertType('Hypervel\Types\Relations\Role|false', $user->roles()->save(new Role));
-    assertType('Hypervel\Types\Relations\Role|false', $user->roles()->saveQuietly(new Role));
+    assertType('Hypervel\Types\Relations\Role', $user->roles()->save(new Role));
+    assertType('Hypervel\Types\Relations\Role', $user->roles()->saveQuietly(new Role));
     $roles = $user->roles()->getResults();
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles));
     assertType('array<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->saveMany($roles->all()));
@@ -114,13 +114,13 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->lazyById());
     assertType('Hypervel\Support\LazyCollection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->cursor());
     assertType('Hypervel\Pagination\LengthAwarePaginator<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>>', $user->roles()->paginate());
-    assertType('Hypervel\Contracts\Pagination\Paginator<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->simplePaginate());
-    assertType('Hypervel\Contracts\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $user->roles()->cursorPaginate(cursor: new Cursor(['id' => 1])));
+    assertType('Hypervel\Pagination\Paginator<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>>', $user->roles()->simplePaginate());
+    assertType('Hypervel\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>>', $user->roles()->cursorPaginate(cursor: new Cursor(['id' => 1])));
     $user->roles()->chunk(1, function ($roles, $page) {
         assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}>', $roles);
         assertType('int', $page);
     });
-    $user->roles()->each(function ($role, $key) {
+    $user->roles()->lazy()->each(function ($role, $key): void {
         assertType('Hypervel\Types\Relations\Role&object{pivot: Hypervel\Database\Eloquent\Relations\Pivot}', $role);
         assertType('int', $key);
     });
@@ -156,8 +156,8 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
     assertType('Hypervel\Database\Eloquent\Relations\HasManyThrough<Hypervel\Types\Relations\Part, Hypervel\Types\Relations\Mechanic, Hypervel\Types\Relations\User>', $user->parts());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>', $user->parts()->getResults());
     assertType('Hypervel\Pagination\LengthAwarePaginator<int, Hypervel\Types\Relations\Part, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>>', $user->parts()->paginate());
-    assertType('Hypervel\Contracts\Pagination\Paginator<int, Hypervel\Types\Relations\Part>', $user->parts()->simplePaginate());
-    assertType('Hypervel\Contracts\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Part>', $user->parts()->cursorPaginate(cursor: new Cursor(['id' => 1])));
+    assertType('Hypervel\Pagination\Paginator<int, Hypervel\Types\Relations\Part, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>>', $user->parts()->simplePaginate());
+    assertType('Hypervel\Pagination\CursorPaginator<int, Hypervel\Types\Relations\Part, Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>>', $user->parts()->cursorPaginate(cursor: new Cursor(['id' => 1])));
     // The parent query of a through relation's existence query is the declaring model's, not the intermediate's.
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\Part>', $user->parts()->getRelationExistenceQuery(Part::query(), User::query()));
     assertType('Hypervel\Database\Eloquent\Builder<Hypervel\Types\Relations\Part>', $user->parts()->getRelationExistenceCountQuery(Part::query(), User::query()));
@@ -169,7 +169,7 @@ function test(User $user, Post $post, Comment $comment, ChildUser $child): void
         assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Part>', $parts);
         assertType('int', $page);
     });
-    $user->parts()->each(function ($part, $key) {
+    $user->parts()->lazy()->each(function ($part, $key): void {
         assertType('Hypervel\Types\Relations\Part', $part);
         assertType('int', $key);
     });
@@ -219,7 +219,7 @@ function customPivotAccessors(User $user, Post $post, string $accessor, bool $co
     assertType('Hypervel\Types\Relations\Role', $roles->firstOrNew());
     assertType('Hypervel\Types\Relations\Role', $roles->firstOrCreate());
     assertType('Hypervel\Types\Relations\Role', $roles->create());
-    assertType('Hypervel\Types\Relations\Role|false', $roles->save(new Role));
+    assertType('Hypervel\Types\Relations\Role', $roles->save(new Role));
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{tenant: Hypervel\Types\Relations\Tenant}>', $roles->get());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{tenant: Hypervel\Types\Relations\Tenant}>', $roles->getResults());
     assertType('Hypervel\Database\Eloquent\Collection<int, Hypervel\Types\Relations\Role&object{tenant: Hypervel\Types\Relations\Tenant}>', $roles->findMany([1, 2]));

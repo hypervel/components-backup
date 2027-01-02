@@ -392,7 +392,7 @@ abstract class Relation implements BuilderContract
 
         $column = $model->getUpdatedAtColumn();
 
-        return $column === null || $column === '' ? [] : [$column => $model->freshTimestampString()];
+        return $column === null ? [] : [$column => $model->freshTimestampString()];
     }
 
     /**

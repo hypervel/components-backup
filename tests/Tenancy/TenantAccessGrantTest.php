@@ -529,7 +529,7 @@ class TenantAccessGrantTest extends TestCase
         $this->expectExceptionMessage('Cannot write ownership column [tenant_id]');
 
         $this->app->make(TenancyManager::class)->withoutTenantScope(
-            fn (): bool => $grant->save(),
+            fn () => $grant->save(),
         );
     }
 
@@ -544,7 +544,7 @@ class TenantAccessGrantTest extends TestCase
         $this->expectException(TenantAccessGrantException::class);
         $this->expectExceptionMessage('cannot change its subject');
 
-        $this->app->make(TenancyManager::class)->withoutTenantScope(fn (): bool => $grant->save());
+        $this->app->make(TenancyManager::class)->withoutTenantScope(fn () => $grant->save());
     }
 
     /**

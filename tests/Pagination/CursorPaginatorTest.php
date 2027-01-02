@@ -467,9 +467,12 @@ class CursorPaginatorTest extends TestCase
 
     public function testDateCursorParametersKeepTheStoredPrecision(): void
     {
-        $model = (new CursorPaginatorModel)->mergeCasts(['published_at' => 'datetime'])->setDateFormat('Y-m-d H:i:s.u');
+        $model = (new CursorPaginatorModel)->mergeCasts(['published_at' => 'datetime']);
         $model->setRawAttributes(['published_at' => '2026-03-04 05:06:07.123456'], true);
-        $pivot = (new Pivot)->mergeCasts(['joined_at' => 'datetime'])->setDateFormat('Y-m-d H:i:s.u');
+        $pivot = new class extends Pivot {
+            protected ?string $dateFormat = 'Y-m-d H:i:s.u';
+        };
+        $pivot->mergeCasts(['joined_at' => 'datetime']);
         $pivot->setTable('role_user');
         $pivot->setRawAttributes(['joined_at' => '2026-03-04 05:06:07.654321'], true);
         $model->setRelation('membership', $pivot);
@@ -660,6 +663,7 @@ class CursorPaginatorTest extends TestCase
 
 class CursorPaginatorModel extends Model
 {
+    protected ?string $dateFormat = 'Y-m-d H:i:s.u';
 }
 
 class CursorPaginatorStringableValue

@@ -140,7 +140,7 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model->timestamps = false;
         $model->name = 'Taylor';
 
-        $this->assertTrue($model->save());
+        $model->save();
         $this->assertTrue($model->exists);
         $this->assertNull($model->getKey());
         $this->assertSame(['name' => 'Taylor'], $model->getAttributes());
@@ -202,7 +202,7 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $record = $model->newQuery()->where('tenant', 'first')->first();
         $record->visits = 2;
 
-        $this->assertTrue($record->save());
+        $record->save();
         $this->assertSame(['first' => 2, 'second' => 1], DB::table('keyless_records')->pluck('visits', 'tenant')->all());
     }
 
@@ -458,7 +458,6 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $model->setKeyName('id');
         $model->setKeyType('int');
         $model->setIncrementing(true);
-        $model->setDateFormat('Y-m-d');
 
         $unserialized = unserialize(serialize($model));
 
@@ -477,7 +476,7 @@ class DatabaseEloquentModelAttributesTest extends TestCase
         $this->assertSame('id', $unserialized->getKeyName());
         $this->assertSame('int', $unserialized->getKeyType());
         $this->assertTrue($unserialized->getIncrementing());
-        $this->assertSame('Y-m-d', $unserialized->getDateFormat());
+        $this->assertSame('U', $unserialized->getDateFormat());
         $this->assertSame(2, SerializableConfiguredModel::$initializerRuns);
     }
 

@@ -4122,7 +4122,7 @@ When a worker releases a job back onto the queue after an exception, the `JobRel
 
 When a job exceeds its timeout, the `JobTimedOut` event provides the `connectionName`, `job`, and `timeout` in seconds. The timeout comes from the job when specified, or from the worker's `--timeout` option otherwise.
 
-Listen for `Hypervel\Queue\Events\Looping` to run before a daemon worker polls the queue. Returning `false` skips that iteration.
+Listen for `Hypervel\Queue\Events\Looping` to run before a daemon worker polls the queue. Call `$event->cancel()` in a synchronous [before-event listener](/docs/{{version}}/events#before-events) to skip that iteration.
 
 The `JobPopping` event is dispatched before a worker attempts to retrieve a job. Its `connectionName` and `queue` properties identify the configured connection and queue selection, which may be a comma-separated list. After a job is retrieved, the `JobPopped` event provides the `connectionName` and `job`.
 

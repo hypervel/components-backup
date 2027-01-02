@@ -22,6 +22,7 @@ use Hypervel\Mail\Events\MessageSent;
 use Hypervel\Mail\Mailables\Address;
 use Hypervel\Support\Attributes\BootOnly;
 use Hypervel\Support\CoroutineCleanup;
+use Hypervel\Support\FailureReporter;
 use Hypervel\Support\HtmlString;
 use Hypervel\Support\Traits\Macroable;
 use Symfony\Component\Mailer\Envelope;
@@ -30,6 +31,7 @@ use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Part\DataPart;
+use Throwable;
 use UnitEnum;
 
 use function array_key_exists;
@@ -287,7 +289,11 @@ class Mailer implements MailerContract, MailQueueContract
             if ($symfonySentMessage) {
                 $sentMessage = new SentMessage($symfonySentMessage);
 
-                $this->dispatchSentEvent($sentMessage, $data);
+                try {
+                    $this->dispatchSentEvent($sentMessage, $data);
+                } catch (Throwable $exception) {
+                    FailureReporter::reportUnlessCanceled($exception);
+                }
 
                 return $sentMessage;
             }
@@ -511,9 +517,10 @@ class Mailer implements MailerContract, MailQueueContract
             return true;
         }
 
-        return $this->events->until(
-            new MessageSending($message, $data)
-        ) !== false;
+        $event = new MessageSending($message, $data);
+        $this->events->dispatchBefore($event);
+
+        return ! $event->canceled;
     }
 
     /**

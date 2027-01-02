@@ -191,15 +191,15 @@ trait HasPermissions
     /**
      * Delete the model and its permission assignments atomically.
      */
-    public function delete(): int|bool|null
+    public function delete(): void
     {
         if (! $this->exists || ! static::shouldDeletePermissionAssignments($this)) {
-            return parent::delete();
+            parent::delete();
+
+            return;
         }
 
-        return $this->getConnectionForWrite()->transaction(
-            fn (): int|bool|null => parent::delete(),
-        );
+        $this->getConnectionForWrite()->transaction(fn () => parent::delete());
     }
 
     /**

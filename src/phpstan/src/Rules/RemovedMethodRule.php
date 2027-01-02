@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hypervel\PHPStan\Rules;
 
+use Hypervel\Ai\Contracts\Files\HasProviderId;
+use Hypervel\Ai\Responses\Data\StoreDocument;
 use Hypervel\ApiClient\PendingRequest as ApiPendingRequest;
 use Hypervel\Auth\EloquentUserProvider;
 use Hypervel\Cache\CacheManager;
@@ -28,14 +30,19 @@ use Hypervel\Contracts\Cache\Factory as CacheFactory;
 use Hypervel\Contracts\Cache\Repository;
 use Hypervel\Contracts\Cache\Store as CacheStore;
 use Hypervel\Contracts\Config\Repository as ConfigRepository;
+use Hypervel\Contracts\Events\Dispatcher as EventDispatcher;
 use Hypervel\Contracts\Pipeline\Pipeline as PipelineContract;
 use Hypervel\Contracts\Routing\UrlGenerator;
 use Hypervel\Contracts\Session\Session;
 use Hypervel\Contracts\View\Factory as ViewFactoryContract;
 use Hypervel\Cookie\Middleware\EncryptCookies;
 use Hypervel\Database\Console\DbCommand;
+use Hypervel\Database\Eloquent\Builder as EloquentBuilder;
+use Hypervel\Database\Eloquent\Model;
+use Hypervel\Database\Eloquent\Relations\Relation;
 use Hypervel\Database\Migrations\MigrationCreator;
 use Hypervel\Database\Migrations\Migrator;
+use Hypervel\Database\Query\Builder as QueryBuilder;
 use Hypervel\Doctor\Diagnostic;
 use Hypervel\Doctor\DiagnosticSource;
 use Hypervel\Doctor\EnvironmentMode;
@@ -96,6 +103,7 @@ use Hypervel\Support\Facades\Artisan;
 use Hypervel\Support\Facades\Blade;
 use Hypervel\Support\Facades\Cache;
 use Hypervel\Support\Facades\Config;
+use Hypervel\Support\Facades\Event as EventFacade;
 use Hypervel\Support\Facades\Exceptions as ExceptionsFacade;
 use Hypervel\Support\Facades\Http;
 use Hypervel\Support\Facades\Pipeline as PipelineFacade;
@@ -134,6 +142,7 @@ use PHPStan\DependencyInjection\RegisteredRule;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
+use PHPStan\Type\TypeCombinator;
 
 use function array_any;
 use function in_array;
@@ -164,6 +173,10 @@ class RemovedMethodRule implements Rule
 
     private const array DATABASE_CLIENT = [[DbCommand::class], 'Register a client resolver with DatabaseCliManager::extend() during boot.'];
 
+    private const array QUERIES = [QueryBuilder::class, EloquentBuilder::class, Model::class, Relation::class];
+
+    private const array EVENT_BUFFER = [[EventDispatcher::class, EventFacade::class], 'Dispatch explicitly after the work succeeds or use an after-commit event.'];
+
     private const array HTTP_CLIENTS = [Http::class, HttpFactory::class, PendingRequest::class, ApiPendingRequest::class, Response::class];
 
     private const string HTTP_ERROR = 'Inspect the response on the request exception. HTTP error messages omit response bodies.';
@@ -179,12 +192,34 @@ class RemovedMethodRule implements Rule
         'hypervel\testbench\artisan' => self::ARTISAN,
         'object_get' => 'Read the property directly and use ?? for a default.',
         'optional' => 'Use ?-> for nullable objects, ?? for array keys or an explicit null check for callbacks.',
+        'report_if' => 'Use an if statement and call report() directly.',
+        'report_unless' => 'Use an if statement and call report() directly.',
         'throw_if' => 'Use an if statement and throw the exception directly.',
         'throw_unless' => 'Negate the condition in an if statement and throw the exception directly.',
     ];
 
     /** @var array<string, array{list<class-string>, string}> */
     private const array METHODS = [
+        'id' => [[StoreDocument::class, HasProviderId::class], 'Read the id property.'],
+        'fileid' => [[StoreDocument::class], 'Read $document->fileId.'],
+        'reportable' => [[Exceptions::class], 'Use report() on the exception configuration.'],
+        'renderable' => [[Exceptions::class], 'Use render() on the exception configuration.'],
+        'withoutdefaultlogging' => [[Exceptions::class, Handler::class, ExceptionsFacade::class], 'Pass skipDefaultLog: true when registering the reporter.'],
+        'stop' => [[Exceptions::class, Handler::class, ExceptionsFacade::class], 'Pass skipDefaultLog: true when registering the reporter. Other reporters still run.'],
+        'dontreportduplicates' => [[Exceptions::class, Handler::class, ExceptionsFacade::class], 'Each exception object is already reported once per execution.'],
+        'setdateformat' => [[Model::class], 'Declare $dateFormat on the model.'],
+        'each' => [self::QUERIES, 'Iterate over lazy() with foreach.'],
+        'eachbyid' => [self::QUERIES, 'Iterate over lazyById() with foreach.'],
+        'chunkmap' => [self::QUERIES, 'Use lazy()->map($callback)->collect().'],
+        'defer' => self::EVENT_BUFFER,
+        'isdeferring' => self::EVENT_BUFFER,
+        'push' => self::EVENT_BUFFER,
+        'flush' => self::EVENT_BUFFER,
+        'forgetpushed' => self::EVENT_BUFFER,
+        'until' => [[EventDispatcher::class, EventFacade::class], 'Use dispatchBefore() and throw or cancel the event to stop the operation.'],
+        'saveorfail' => [[Model::class], 'Use $model->getConnection()->transaction(fn () => $model->save()).'],
+        'updateorfail' => [[Model::class], 'Use $model->getConnection()->transaction(fn () => $model->update($attributes)).'],
+        'deleteorfail' => [[Model::class], 'Use $model->getConnection()->transaction(fn () => $model->delete()).'],
         'before' => [self::QUEUE_MANAGERS, 'Listen for JobProcessing on the event dispatcher.'],
         'after' => [self::QUEUE_MANAGERS, 'Listen for JobProcessed on the event dispatcher.'],
         'exceptionoccurred' => [self::QUEUE_MANAGERS, 'Listen for JobExceptionOccurred on the event dispatcher.'],
@@ -462,7 +497,7 @@ class RemovedMethodRule implements Rule
 
         [$receivers, $replacement] = $entry;
         $receiver = match (true) {
-            $node instanceof MethodCall => $scope->getType($node->var),
+            $node instanceof MethodCall => TypeCombinator::removeNull($scope->getType($node->var)),
             $node->class instanceof Name => $scope->resolveTypeByName($node->class),
             default => $scope->getType($node->class)->getObjectTypeOrClassStringObjectType(),
         };

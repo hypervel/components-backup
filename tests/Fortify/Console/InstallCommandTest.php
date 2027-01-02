@@ -118,16 +118,19 @@ class InstallCommandTest extends TestCase
         require $this->app->path('Actions/Fortify/PasswordValidationRules.php');
         require $this->app->path('Actions/Fortify/CreateNewUser.php');
 
-        User::creating(static fn (): bool => false);
+        $failure = new RuntimeException('Rejected.');
+        User::creating(static fn () => throw $failure);
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessageIsOrContains('Registration was canceled.');
-        (new CreateNewUser)->create([
-            'name' => 'Ada',
-            'email' => 'ada@example.com',
-            'password' => 'test-password',
-            'password_confirmation' => 'test-password',
-        ]);
+        $this->assertThrows(
+            fn () => (new CreateNewUser)->create([
+                'name' => 'Ada',
+                'email' => 'ada@example.com',
+                'password' => 'test-password',
+                'password_confirmation' => 'test-password',
+            ]),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        $this->assertDatabaseMissing('users', ['email' => 'ada@example.com']);
     }
 
     public function testPublishedProfileActionResetsVerificationOnlyWhenTheEmailChanges(): void
@@ -148,6 +151,14 @@ class InstallCommandTest extends TestCase
         $verified = VerificationRequiredUser::forceCreate(UserFactory::new()->raw());
         $action->update($verified, ['name' => 'Other', 'email' => 'other@example.com']);
         $this->assertFalse($verified->refresh()->hasVerifiedEmail());
+        Notification::assertSentToTimes($verified, VerifyEmail::class, 1);
+
+        $failure = new RuntimeException('Rejected.');
+        VerificationRequiredUser::saving(static fn () => throw $failure);
+        $this->assertThrows(
+            fn () => $action->update($verified, ['name' => 'Other', 'email' => 'rejected@example.com']),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
         Notification::assertSentToTimes($verified, VerifyEmail::class, 1);
     }
 

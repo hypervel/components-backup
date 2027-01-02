@@ -729,7 +729,7 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
     {
         $post = Post::create(['title' => Str::random()]);
 
-        GuardedTag::creating(fn () => false);
+        GuardedTag::creating(fn () => $this->fail('Quiet creation fired a listener.'));
 
         $tag = $post->belongsToMany(GuardedTag::class, 'posts_tags', 'post_id', 'tag_id')
             ->forceCreateQuietly(['name' => 'wavez', 'type' => 'featured']);
@@ -1659,6 +1659,10 @@ class EloquentBelongsToManyTest extends DatabaseTestCase
         $tags = $post->tagsWithGlobalScope;
 
         $this->assertEquals(['id' => 1], $tags[0]->getAttributes());
+
+        $relation = $post->tagsWithGlobalScope();
+        $this->assertEquals($post->id, $relation->lazyById()->first()->pivot->post_id);
+        $this->assertEquals($tag->id, $relation->paginate(1)->items()[0]->pivot->tag_id);
     }
 
     public function testPivotDoesntHavePrimaryKey(): void

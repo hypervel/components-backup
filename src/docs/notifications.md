@@ -1880,48 +1880,26 @@ Notification::assertSentOnDemand(
 <a name="notification-sending-event"></a>
 #### Notification Sending Event
 
-When a notification is sending, the `Hypervel\Notifications\Events\NotificationSending` event is dispatched by the notification system. This contains the "notifiable" entity and the notification instance itself. You may create [event listeners](/docs/{{version}}/events) for this event within your application:
+To skip a channel for one recipient, call `cancel()` in a synchronous `NotificationSending` listener. Other listeners still run. The event exposes the `notifiable`, `notification` and `channel`.
 
 ```php
+use App\Models\User;
 use Hypervel\Notifications\Events\NotificationSending;
 
-class CheckNotificationStatus
+final class CheckMailPreference
 {
-    /**
-     * Handle the event.
-     */
     public function handle(NotificationSending $event): void
     {
-        // ...
+        $recipient = $event->notifiable;
+
+        if ($event->channel === 'mail' && $recipient instanceof User && ! $recipient->wantsEmail()) {
+            $event->cancel();
+        }
     }
 }
 ```
 
-The notification will not be sent if an event listener for the `NotificationSending` event returns `false` from its `handle` method:
-
-```php
-/**
- * Handle the event.
- */
-public function handle(NotificationSending $event): bool
-{
-    return false;
-}
-```
-
-Within an event listener, you may access the `notifiable`, `notification`, and `channel` properties on the event to learn more about the notification recipient or the notification itself:
-
-```php
-/**
- * Handle the event.
- */
-public function handle(NotificationSending $event): void
-{
-    // $event->channel
-    // $event->notifiable
-    // $event->notification
-}
-```
+`NotificationSending` and the outcome (`NotificationDelivered`, `NotificationSkipped` or `NotificationFailed`) are dispatched during each delivery attempt.
 
 <a name="notification-skipped-event"></a>
 #### Notification Skipped Event
@@ -1948,7 +1926,11 @@ class LogSkippedNotification
 <a name="notification-delivered-event"></a>
 #### Notification Delivered Event
 
-After the notification channel returns, the `Hypervel\Notifications\Events\NotificationDelivered` event is dispatched before the notification's `afterSending` method and the `NotificationSent` event. This event provides the channel response in addition to the `notifiable`, `notification`, and `channel` properties:
+After the channel returns, Hypervel dispatches `NotificationDelivered`, calls `afterSending()` and dispatches `NotificationSent`, in that order. If a step throws, Hypervel reports the error and continues to the next step. The send still succeeds, including for synchronous callers. Use a queued listener to retry follow-up work independently. Channel failures and coroutine cancellation still propagate.
+
+In tests, capture values in these callbacks and assert them after sending. An assertion inside a callback can fail without failing the test.
+
+Read the channel response from `NotificationDelivered` alongside the recipient, notification and channel.
 
 ```php
 use Hypervel\Notifications\Events\NotificationDelivered;

@@ -7,7 +7,6 @@ namespace Hypervel\Passkeys\Actions;
 use Hypervel\Auth\EloquentUserProvider;
 use Hypervel\Contracts\Auth\StatefulGuard;
 use Hypervel\Database\ConnectionName;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Passkeys\Concerns\DispatchesEvents;
 use Hypervel\Passkeys\Contracts\PasskeyUser;
 use Hypervel\Passkeys\Events\PasskeyVerified;
@@ -243,13 +242,9 @@ class VerifyPasskey
      */
     public function updatePasskey(Passkey $passkey, CredentialRecord $source): void
     {
-        $saved = $passkey->forceFill([
+        $passkey->forceFill([
             'credential' => json_decode(WebAuthn::toJson($source), true, flags: JSON_THROW_ON_ERROR),
             'last_used_at' => Date::now(),
         ])->save();
-
-        if (! $saved) {
-            throw new ModelWriteCanceledException($passkey, 'verification');
-        }
     }
 }

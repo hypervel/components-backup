@@ -11,6 +11,7 @@ use Hypervel\Config\Repository as Config;
 use Hypervel\Container\Container;
 use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Bus\Dispatcher as BusDispatcherContract;
+use Hypervel\Contracts\Debug\ExceptionHandler;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Contracts\Queue\ShouldQueue;
 use Hypervel\Events\Dispatcher as EventDispatcher;
@@ -60,7 +61,7 @@ class NotificationSenderTest extends TestCase
         $bus = Double::for(BusDispatcherContract::class)->strict();
         $bus->expects('dispatch')->never();
         $events = $this->mockEventDispatcher();
-        $events->allows('until')->with(Argument::type(NotificationSending::class))->returns(true);
+        $events->allows('dispatchBefore')->with(Argument::type(NotificationSending::class));
         $events->expects('dispatch')->with(Argument::type(NotificationDelivered::class));
         $events->expects('dispatch')->with(Argument::type(NotificationSent::class));
 
@@ -87,27 +88,14 @@ class NotificationSenderTest extends TestCase
             return $response;
         });
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->with(Argument::type(NotificationSending::class))->resolves(
-            function () use (&$order): bool {
+        $events->expects('dispatchBefore')->with(Argument::type(NotificationSending::class))->resolves(
+            function () use (&$order): void {
                 $order[] = 'sending';
-
-                return true;
             }
         );
         $events->expects('dispatch')->times(2)->resolves(
-            function (object $event) use (&$order, $notifiable, $response): void {
-                $this->assertSame($notifiable, $event->notifiable);
-                $this->assertSame('mail', $event->channel);
-
-                if ($event instanceof NotificationDelivered) {
-                    $this->assertSame($response, $event->response);
-                    $order[] = 'delivered';
-
-                    return;
-                }
-
-                $this->assertInstanceOf(NotificationSent::class, $event);
-                $order[] = 'sent';
+            static function (object $event) use (&$order): void {
+                $order[] = [$event::class, $event->notifiable, $event->channel, $event->response];
             }
         );
 
@@ -117,7 +105,13 @@ class NotificationSenderTest extends TestCase
             $events,
         ))->sendNow($notifiable, $notification, ['mail']);
 
-        $this->assertSame(['sending', 'channel', 'delivered', 'after-sending', 'sent'], $order);
+        $this->assertSame([
+            'sending',
+            'channel',
+            [NotificationDelivered::class, $notifiable, 'mail', $response],
+            'after-sending',
+            [NotificationSent::class, $notifiable, 'mail', $response],
+        ], $order);
     }
 
     public function testShouldSendCancellationDispatchesSkippedWithoutResolvingTheChannel(): void
@@ -135,7 +129,7 @@ class NotificationSenderTest extends TestCase
         $manager = Double::for(ChannelManager::class)->strict();
         $manager->expects('driver')->never();
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->never();
+        $events->expects('dispatchBefore')->never();
         $events->expects('dispatch')->with(Argument::satisfies(
             fn (object $event): bool => $event instanceof NotificationSkipped
                 && $event->notifiable === $notifiable
@@ -154,7 +148,8 @@ class NotificationSenderTest extends TestCase
         $manager = Double::for(ChannelManager::class)->strict();
         $manager->expects('driver')->never();
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->with(Argument::type(NotificationSending::class))->returns(false);
+        $events->expects('dispatchBefore')->with(Argument::type(NotificationSending::class))
+            ->resolves(static fn (NotificationSending $event) => $event->cancel());
         $events->expects('dispatch')->with(Argument::type(NotificationSkipped::class));
 
         (new NotificationSender(
@@ -170,7 +165,7 @@ class NotificationSenderTest extends TestCase
         $manager = Double::for(ChannelManager::class)->strict();
         $manager->expects('driver')->never();
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->with(Argument::type(NotificationSending::class))->throws($exception);
+        $events->expects('dispatchBefore')->with(Argument::type(NotificationSending::class))->throws($exception);
         $events->expects('dispatch')->with(Argument::satisfies(
             fn (object $event): bool => $event instanceof NotificationFailed
                 && $event->data['exception'] === $exception
@@ -220,18 +215,16 @@ class NotificationSenderTest extends TestCase
         $manager->expects('driver')->returns($driver = Double::for(ChannelSpy::class)->strict());
         $driver->expects('send')->returns('response');
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->with(Argument::type(NotificationSending::class))->returns(true);
+        $events->expects('dispatchBefore')->with(Argument::type(NotificationSending::class));
         $events->expects('dispatch')->with(Argument::type(NotificationDelivered::class))->throws($exception);
         $events->expects('dispatch')->never()->with(Argument::type(NotificationFailed::class));
-        $events->expects('dispatch')->never()->with(Argument::type(NotificationSent::class));
+        $events->expects('dispatch')->with(Argument::type(NotificationSent::class));
+        $handler = Double::for(ExceptionHandler::class)->strict();
+        Container::getInstance()->instance(ExceptionHandler::class, $handler);
+        $handler->expects('report')->with(Argument::same($exception));
         $sender = new NotificationSender($manager, Double::for(BusDispatcherContract::class)->strict(), $events);
 
-        try {
-            $sender->sendNow(new AnonymousNotifiable, new Notification, ['mail']);
-            $this->fail('Expected the delivered-listener exception to be rethrown.');
-        } catch (RuntimeException $caught) {
-            $this->assertSame($exception, $caught);
-        }
+        $sender->sendNow(new AnonymousNotifiable, new Notification, ['mail']);
     }
 
     public function testThrowingAfterSendingCallbackIsNotRelabeledAsDeliveryFailure(): void
@@ -244,18 +237,16 @@ class NotificationSenderTest extends TestCase
         $manager->expects('driver')->returns($driver = Double::for(ChannelSpy::class)->strict());
         $driver->expects('send')->returns('response');
         $events = $this->mockEventDispatcher();
-        $events->expects('until')->with(Argument::type(NotificationSending::class))->returns(true);
+        $events->expects('dispatchBefore')->with(Argument::type(NotificationSending::class));
         $events->expects('dispatch')->with(Argument::type(NotificationDelivered::class));
         $events->expects('dispatch')->never()->with(Argument::type(NotificationFailed::class));
-        $events->expects('dispatch')->never()->with(Argument::type(NotificationSent::class));
+        $events->expects('dispatch')->with(Argument::type(NotificationSent::class));
+        $handler = Double::for(ExceptionHandler::class)->strict();
+        Container::getInstance()->instance(ExceptionHandler::class, $handler);
+        $handler->expects('report')->with(Argument::same($exception));
         $sender = new NotificationSender($manager, Double::for(BusDispatcherContract::class)->strict(), $events);
 
-        try {
-            $sender->sendNow(new AnonymousNotifiable, $notification, ['mail']);
-            $this->fail('Expected the after-sending exception to be rethrown.');
-        } catch (RuntimeException $caught) {
-            $this->assertSame($exception, $caught);
-        }
+        $sender->sendNow(new AnonymousNotifiable, $notification, ['mail']);
     }
 
     public function testItCanSendQueuedNotificationsWithAStringVia(): void
@@ -777,7 +768,7 @@ class NotificationSenderTest extends TestCase
         $events->expects('hasListeners')->with(NotificationSending::class)->returns(false);
         $events->expects('hasListeners')->with(NotificationDelivered::class)->returns(false);
         $events->expects('hasListeners')->with(NotificationSent::class)->returns(false);
-        $events->expects('until')->never();
+        $events->expects('dispatchBefore')->never();
         $events->expects('dispatch')->never();
 
         $sender = new NotificationSender($manager, $bus, $events);
@@ -798,7 +789,7 @@ class NotificationSenderTest extends TestCase
         $events = Double::for(Dispatcher::class)->strict();
         $events->expects('hasListeners')->with(NotificationSending::class)->returns(false);
         $events->expects('hasListeners')->with(NotificationFailed::class)->returns(false);
-        $events->expects('until')->never();
+        $events->expects('dispatchBefore')->never();
         $events->expects('dispatch')->never();
 
         $sender = new NotificationSender($manager, $bus, $events);

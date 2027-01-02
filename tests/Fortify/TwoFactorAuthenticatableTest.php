@@ -8,7 +8,6 @@ use Carbon\FactoryImmutable;
 use Hypervel\Auth\Events\PasswordReset;
 use Hypervel\Contracts\Encryption\DecryptException;
 use Hypervel\Database\Eloquent\MissingAttributeException;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Fortify\Actions\CompletePasswordReset;
 use Hypervel\Fortify\Actions\ConfirmTwoFactorAuthentication;
@@ -30,6 +29,7 @@ use Hypervel\Tests\Fortify\Fixtures\UserWithTwoFactor;
 use LogicException;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use UnexpectedValueException;
 
 use function json_encode;
@@ -108,7 +108,7 @@ class TwoFactorAuthenticatableTest extends TestCase
     #[TestWith([ConfirmTwoFactorAuthentication::class, TwoFactorAuthenticationConfirmed::class])]
     #[TestWith([GenerateNewRecoveryCodes::class, RecoveryCodesGenerated::class])]
     #[TestWith([CompletePasswordReset::class, PasswordReset::class])]
-    public function testCanceledSaveStopsTheActionBeforeSuccess(string $action, string $event): void
+    public function testRejectedSaveStopsTheActionBeforeSuccess(string $action, string $event): void
     {
         $otp = TOTP::generate(new FactoryImmutable);
         $user = UserWithTwoFactor::forceCreate([
@@ -116,7 +116,8 @@ class TwoFactorAuthenticatableTest extends TestCase
             'two_factor_secret' => Fortify::currentEncrypter()->encrypt($otp->getSecret()),
         ]);
         Event::fake([$event]);
-        UserWithTwoFactor::saving(static fn (): false => false);
+        $failure = new RuntimeException('Rejected.');
+        UserWithTwoFactor::saving(static fn () => throw $failure);
 
         $execute = $this->app->make($action);
         $this->assertThrows(fn () => match ($action) {
@@ -124,20 +125,21 @@ class TwoFactorAuthenticatableTest extends TestCase
             ConfirmTwoFactorAuthentication::class => $execute($user, $otp->now()),
             EnableTwoFactorAuthentication::class => $execute($user, force: true),
             default => $execute($user),
-        }, ModelWriteCanceledException::class);
+        }, static fn (RuntimeException $exception) => $exception === $failure);
         Event::assertNotDispatched($event);
     }
 
-    public function testCanceledRecoveryCodeSaveLeavesTheCodeUnconsumed(): void
+    public function testRejectedRecoveryCodeSaveLeavesTheCodeUnconsumed(): void
     {
         $user = UserWithTwoFactor::forceCreate([
             'email' => 'owner@example.test',
             'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt('["unused"]'),
         ]);
         Event::fake([RecoveryCodeReplaced::class]);
-        UserWithTwoFactor::saving(static fn (): false => false);
+        $failure = new RuntimeException('Rejected.');
+        UserWithTwoFactor::saving(static fn () => throw $failure);
 
-        $this->assertThrows(fn () => $user->consumeRecoveryCode('unused'), ModelWriteCanceledException::class);
+        $this->assertThrows(fn () => $user->consumeRecoveryCode('unused'), static fn (RuntimeException $exception) => $exception === $failure);
         $this->assertSame(['unused'], $user->recoveryCodes());
         Event::assertNotDispatched(RecoveryCodeReplaced::class);
     }

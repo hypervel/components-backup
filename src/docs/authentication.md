@@ -696,7 +696,7 @@ if (Auth::attempt(['email' => $email, 'password' => $password], $remember)) {
 }
 ```
 
-The Eloquent provider throws `Hypervel\Database\Eloquent\ModelWriteCanceledException` if a model listener cancels the remember token update.
+If a listener rejects the remember token update, the Eloquent provider propagates the exception.
 
 Existing remember cookies stop working when a user's password hash changes or when the application key is rotated.
 
@@ -877,7 +877,7 @@ use Hypervel\Support\Facades\Auth;
 Auth::logoutOtherDevices($currentPassword);
 ```
 
-`logoutOtherDevices()` forces a password rehash so other sessions fail the password hash check. If a model listener cancels a password rehash during login or device logout, the Eloquent provider throws `Hypervel\Database\Eloquent\ModelWriteCanceledException`. The previous hash remains in storage.
+`logoutOtherDevices()` forces a password rehash so other sessions fail the password hash check. If a `saving` or `updating` listener rejects the rehash during login or device logout, the exception propagates and the stored hash stays unchanged.
 
 <a name="password-confirmation"></a>
 ## Password Confirmation

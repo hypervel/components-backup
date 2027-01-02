@@ -9,7 +9,6 @@ use Hypervel\Contracts\Auth\Authenticatable;
 use Hypervel\Contracts\Config\Repository as Config;
 use Hypervel\Contracts\Events\Dispatcher;
 use Hypervel\Database\Eloquent\Model;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Hypervel\Fortify\Contracts\TwoFactorAuthenticationUser;
 use Hypervel\Fortify\Events\RecoveryCodeReplaced;
@@ -130,11 +129,10 @@ trait TwoFactorAuthenticatable
 
             $encryptedCodes = Fortify::currentEncrypter()->encrypt(json_encode($codes, JSON_THROW_ON_ERROR));
 
-            if (! $user->forceFill([
+            $user->forceFill([
                 'two_factor_recovery_codes' => $encryptedCodes,
-            ])->save()) {
-                throw new ModelWriteCanceledException($user, 'recovery code replacement');
-            }
+            ]);
+            $user->save();
 
             $this->forceFill([
                 'two_factor_recovery_codes' => $encryptedCodes,

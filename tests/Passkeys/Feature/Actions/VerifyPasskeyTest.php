@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Hypervel\Tests\Passkeys\Feature\Actions;
 
 use Hypervel\Contracts\Events\Dispatcher;
-use Hypervel\Database\Eloquent\ModelWriteCanceledException;
 use Hypervel\Passkeys\Actions\VerifyPasskey;
 use Hypervel\Passkeys\Events\PasskeyVerified;
 use Hypervel\Passkeys\Exceptions\InvalidPasskeyException;
@@ -98,21 +97,21 @@ class VerifyPasskeyTest extends TestCase
         );
     }
 
-    public function testCanceledCounterUpdateStopsVerification(): void
+    public function testRejectedCounterUpdateStopsVerification(): void
     {
         [$user, $credentialId] = $this->createStoredPasskeyCredential();
-        Passkey::updating(static fn () => false);
+        $failure = new RuntimeException('Rejected.');
+        Passkey::updating(static fn () => throw $failure);
         $credential = PublicKeyCredential::create('public-key', $credentialId, $this->createStub(AuthenticatorAssertionResponse::class));
         $action = Double::for(new VerifyPasskey)->passthru();
         $action->expects('validate')->returns($this->createCredentialSource($user->getPasskeyUserHandle(), $credentialId, counter: 1));
         Event::fake([PasskeyVerified::class]);
 
-        try {
-            $action($credential, $this->createRequestOptions());
-            $this->fail('Verification completed without saving the counter.');
-        } catch (ModelWriteCanceledException) {
-            Event::assertNotDispatched(PasskeyVerified::class);
-        }
+        $this->assertThrows(
+            fn () => $action($credential, $this->createRequestOptions()),
+            static fn (RuntimeException $exception): bool => $exception === $failure
+        );
+        Event::assertNotDispatched(PasskeyVerified::class);
     }
 
     public function testItThrowsExceptionWhenResponseIsNotAnAssertionResponse(): void

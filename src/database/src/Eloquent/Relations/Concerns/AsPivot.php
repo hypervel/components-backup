@@ -152,31 +152,21 @@ trait AsPivot
         return $this->setKeysForSelectQuery($query);
     }
 
-    /**
-     * Delete the pivot model record from the database.
-     *
-     * Returns affected row count (int) rather than bool|null because pivots
-     * use query builder deletion with compound keys.
-     */
-    public function delete(): int
+    public function delete(): void
     {
         if ($this->primaryKey !== null && isset($this->attributes[$this->getKeyName()])) {
-            return (int) parent::delete();
+            parent::delete();
+
+            return;
         }
 
+        $this->ensureStored(__FUNCTION__);
         $this->getConnectionForWrite();
-
-        if ($this->fireModelEvent('deleting') === false) {
-            return 0;
-        }
-
+        $this->fireModelEvent('deleting', true);
         $this->touchOwners();
-
-        return tap($this->getDeleteQuery()->delete(), function () {
-            $this->exists = false;
-
-            $this->fireModelEvent('deleted', false);
-        });
+        $this->getDeleteQuery()->delete();
+        $this->exists = false;
+        $this->fireModelEvent('deleted', false);
     }
 
     /**
@@ -362,7 +352,6 @@ trait AsPivot
         // An insert would also write the creation column, even if only updated_at was selected.
         return $exists
             || ($column = $this->getCreatedAtColumn()) === null
-            || $column === ''
             || array_key_exists($column, $attributes);
     }
 
@@ -380,13 +369,13 @@ trait AsPivot
         $attributes ??= $this->attributes;
         $createdAt = $this->getCreatedAtColumn();
 
-        if ($createdAt !== null && $createdAt !== '' && array_key_exists($createdAt, $attributes)) {
+        if ($createdAt !== null && array_key_exists($createdAt, $attributes)) {
             return true;
         }
 
         $updatedAt = $this->getUpdatedAtColumn();
 
-        return $updatedAt !== null && $updatedAt !== '' && array_key_exists($updatedAt, $attributes);
+        return $updatedAt !== null && array_key_exists($updatedAt, $attributes);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hypervel\Events;
 
+use ArgumentCountError;
 use Closure;
 use Error;
 use Hypervel\Bus\DebounceLock;
@@ -11,14 +12,12 @@ use Hypervel\Bus\DispatchLockContext;
 use Hypervel\Bus\UniqueLock;
 use Hypervel\Cache\CacheManager;
 use Hypervel\Container\Container;
-use Hypervel\Context\CoroutineContext;
 use Hypervel\Contracts\Broadcasting\Factory as BroadcastFactory;
 use Hypervel\Contracts\Broadcasting\ShouldBroadcast;
 use Hypervel\Contracts\Container\Container as ContainerContract;
 use Hypervel\Contracts\Events\Dispatcher as DispatcherContract;
 use Hypervel\Contracts\Events\ShouldDispatchAfterCommit;
 use Hypervel\Contracts\Events\ShouldHandleEventsAfterCommit;
-use Hypervel\Contracts\Events\ShouldNotBeDeferred;
 use Hypervel\Contracts\Queue\Factory as QueueFactory;
 use Hypervel\Contracts\Queue\ShouldBeEncrypted;
 use Hypervel\Contracts\Queue\ShouldBeUnique;
@@ -66,8 +65,8 @@ use function call_user_func;
 use function class_exists;
 use function class_implements;
 use function func_get_args;
+use function func_num_args;
 use function Hypervel\Support\enum_value;
-use function in_array;
 use function interface_exists;
 use function is_a;
 use function is_array;
@@ -90,55 +89,6 @@ class Dispatcher implements DispatcherContract
     use ReadsQueueAttributes;
     use ReflectsClosures;
     use ResolvesQueueRoutes;
-
-    /**
-     * Context key prefix for whether event deferral is active.
-     */
-    protected const string DEFERRING_CONTEXT_KEY_PREFIX = '__events.deferring.';
-
-    /**
-     * Context key prefix for the queue of deferred events.
-     */
-    protected const string DEFERRED_EVENTS_CONTEXT_KEY_PREFIX = '__events.deferred_events.';
-
-    /**
-     * Context key prefix for the list of event classes to defer.
-     */
-    protected const string EVENTS_TO_DEFER_CONTEXT_KEY_PREFIX = '__events.events_to_defer.';
-
-    /**
-     * Context key prefix for events queued via push() and dispatched via flush().
-     */
-    protected const string PUSHED_EVENTS_CONTEXT_KEY_PREFIX = '__events.pushed.';
-
-    /**
-     * The number of dispatchers created in this worker.
-     *
-     * Each dispatcher takes the next number for its context keys, so two dispatchers used in
-     * one coroutine never share pushed or deferred events. It is never reset: an object ID can
-     * be reused while an earlier dispatcher's state is still in a coroutine's context.
-     */
-    private static int $contextKeyCount = 0;
-
-    /**
-     * The context key for whether event deferral is active.
-     */
-    private readonly string $deferringContextKey;
-
-    /**
-     * The context key for the queue of deferred events.
-     */
-    private readonly string $deferredEventsContextKey;
-
-    /**
-     * The context key for the list of event classes to defer.
-     */
-    private readonly string $eventsToDeferContextKey;
-
-    /**
-     * The context key for events queued via push() and dispatched via flush().
-     */
-    private readonly string $pushedEventsContextKey;
 
     /**
      * The IoC container instance.
@@ -236,21 +186,12 @@ class Dispatcher implements DispatcherContract
      */
     protected $transactionManagerResolver;
 
-    // Deferred event state is stored in Context (__events.deferring, __events.deferred_events,
-    // __events.events_to_defer) for coroutine safety. See defer() and shouldDeferEvent().
-
     /**
      * Create a new event dispatcher instance.
      */
     public function __construct(?ContainerContract $container = null)
     {
         $this->container = $container ?: Container::getInstance();
-
-        $id = ++self::$contextKeyCount;
-        $this->deferringContextKey = self::DEFERRING_CONTEXT_KEY_PREFIX . $id;
-        $this->deferredEventsContextKey = self::DEFERRED_EVENTS_CONTEXT_KEY_PREFIX . $id;
-        $this->eventsToDeferContextKey = self::EVENTS_TO_DEFER_CONTEXT_KEY_PREFIX . $id;
-        $this->pushedEventsContextKey = self::PUSHED_EVENTS_CONTEXT_KEY_PREFIX . $id;
     }
 
     /**
@@ -329,10 +270,8 @@ class Dispatcher implements DispatcherContract
      * lifetime; per-request registration races across coroutines.
      *
      * Observers receive dispatched events but are not counted by hasListeners().
-     * They run after active listener processing ends, including ordinary listener
-     * failure, do not participate in halt or propagation-stop semantics, and run
-     * synchronously (no queue support). Every observer is attempted before the
-     * first ordinary observer failure is rethrown. Cancellation stops observation.
+     * They run synchronously after listeners, even on ordinary listener failure.
+     * The first failure is rethrown after all observers run. Cancellation stops observation.
      *
      * Use this for observability tooling (tracing, metrics, logging) that must
      * not influence whether guarded events fire.
@@ -423,8 +362,7 @@ class Dispatcher implements DispatcherContract
             && ! isset($this->observers[$eventName])
             && ($this->wildcards === [] || ! $this->hasWildcardListeners($eventName))
             && ($this->observerWildcards === [] || ! $this->hasWildcardObservers($eventName))
-            && ($this->interfaceListeners === [] || ! $this->hasInterfaceListeners($eventName))
-            && ! $this->shouldDeferEvent($eventName);
+            && ($this->interfaceListeners === [] || ! $this->hasInterfaceListeners($eventName));
     }
 
     /**
@@ -499,29 +437,6 @@ class Dispatcher implements DispatcherContract
     }
 
     /**
-     * Register an event and payload to be fired later.
-     */
-    public function push(string $event, mixed $payload = []): void
-    {
-        CoroutineContext::override($this->pushedEventsContextKey, function (?array $events) use ($event, $payload) {
-            $events ??= [];
-            $events[$event][] = $payload;
-
-            return $events;
-        });
-    }
-
-    /**
-     * Flush a set of pushed events.
-     */
-    public function flush(string $event): void
-    {
-        foreach (CoroutineContext::get($this->pushedEventsContextKey, [])[$event] ?? [] as $payload) {
-            $this->dispatch($event, $payload);
-        }
-    }
-
-    /**
      * Register an event subscriber with the dispatcher.
      *
      * Subscriber registrations persist on the singleton Dispatcher for the worker
@@ -563,64 +478,33 @@ class Dispatcher implements DispatcherContract
         return $subscriber;
     }
 
-    /**
-     * Fire an event until the first non-null response is returned.
-     */
-    public function until(object|string $event, mixed $payload = []): mixed
+    public function dispatchBefore(object|string $event, mixed $payload = []): void
     {
-        return $this->dispatch($event, $payload, true);
+        if ($event instanceof ShouldDispatchAfterCommit) {
+            throw new LogicException('A before event cannot implement ShouldDispatchAfterCommit.');
+        }
+
+        [$name, $arguments] = $this->parseEventAndPayload($event, $payload);
+        $this->invokeListenersAndObservers($name, $arguments, before: true);
     }
 
-    /**
-     * Fire an event and call the listeners.
-     */
-    public function dispatch(object|string $event, mixed $payload = [], bool $halt = false): mixed
+    public function dispatch(object|string $event, mixed $payload = []): void
     {
-        // When the given "event" is actually an object, we will assume it is an event
-        // object, and use the class as the event name and this event itself as the
-        // payload to the handler, which makes object-based events quite simple.
-        [$parsedEvent, $parsedPayload] = $this->parseEventAndPayload($event, $payload);
+        if (func_num_args() > 2) {
+            throw new ArgumentCountError('Event dispatch no longer accepts a halt flag. Use a before event to control the operation.');
+        }
 
-        // Deferred connection setup or cleanup could affect the next borrower.
-        if ($this->shouldDeferEvent($parsedEvent) && ! $event instanceof ShouldNotBeDeferred) {
-            CoroutineContext::override($this->deferredEventsContextKey, function (?array $events) use ($event, $payload, $halt) {
-                $events = $events ?? [];
-                $events[] = [$event, $payload, $halt];
+        [$name, $arguments] = $this->parseEventAndPayload($event, $payload);
 
-                return $events;
+        if ($event instanceof ShouldDispatchAfterCommit && ($transactions = $this->resolveTransactionManager()) !== null) {
+            $transactions->addCallback(function () use ($name, $arguments) {
+                $this->invokeListenersAndObservers($name, $arguments);
             });
 
-            return null;
+            return;
         }
 
-        // If the event is not intended to be dispatched unless the current database
-        // transaction is successful, we'll register a callback which will handle
-        // dispatching this event on the next successful DB transaction commit.
-        if (is_object($event)
-            && $parsedPayload[0] instanceof ShouldDispatchAfterCommit
-            && ! is_null($transactions = $this->resolveTransactionManager())) {
-            $transactions->addCallback(function () use ($parsedEvent, $parsedPayload, $halt) {
-                $this->invokeListenersAndObservers($parsedEvent, $parsedPayload, $halt);
-            });
-
-            return null;
-        }
-
-        // A model fires many events with no active listeners. Passive observers still
-        // receive them, and a dispatcher subclass may supply listeners of its own.
-        if (static::class === self::class
-            && ! isset($this->listeners[$parsedEvent])
-            && $this->wildcards === []
-            && $this->interfaceListeners === []
-            && ! (($parsedPayload[0] ?? null) instanceof ShouldBroadcast)) {
-            if ($this->observerWildcards !== [] || isset($this->observers[$parsedEvent])) {
-                $this->invokeObservers($parsedEvent, $parsedPayload);
-            }
-
-            return $halt ? null : [];
-        }
-
-        return $this->invokeListenersAndObservers($parsedEvent, $parsedPayload, $halt);
+        $this->invokeListenersAndObservers($name, $arguments);
     }
 
     /**
@@ -628,7 +512,7 @@ class Dispatcher implements DispatcherContract
      *
      * @param array<array-key, mixed> $payload
      */
-    protected function invokeListeners(string $event, array $payload, bool $halt = false): mixed
+    protected function invokeListeners(string $event, array $payload, bool $before): void
     {
         if ($this->shouldBroadcast($payload)) {
             // Broadcasting is a dispatch side effect, not a listener. Broadcast
@@ -636,29 +520,13 @@ class Dispatcher implements DispatcherContract
             $this->broadcastEvent($payload[0]);
         }
 
-        $responses = [];
-
         foreach ($this->getListeners($event) as $listener) {
-            $response = $listener($event, $payload);
+            $response = $listener($event, $payload, $before);
 
-            // If a response is returned from the listener and event halting is enabled
-            // we will just return this response, and not call the rest of the event
-            // listeners. Otherwise we will add the response on the response list.
-            if ($halt && ! is_null($response)) {
-                return $response;
+            if ($before && $response !== null) {
+                throw new LogicException("Listeners for [{$event}] must return nothing. Throw to stop the operation or call cancel() on a cancelable event.");
             }
-
-            // If a boolean false is returned from a listener, we will stop propagating
-            // the event to any further listeners down in the chain, else we keep on
-            // looping through the listeners and firing every one in our sequence.
-            if ($response === false) {
-                break;
-            }
-
-            $responses[] = $response;
         }
-
-        return $halt ? null : $responses;
     }
 
     /**
@@ -669,10 +537,23 @@ class Dispatcher implements DispatcherContract
      *
      * @param array<array-key, mixed> $payload
      */
-    protected function invokeListenersAndObservers(string $event, array $payload, bool $halt = false): mixed
+    protected function invokeListenersAndObservers(string $event, array $payload, bool $before = false): void
     {
+        // A model fires many events with no active listeners. Subclasses can supply their own.
+        if (static::class === self::class
+            && ! isset($this->listeners[$event])
+            && $this->wildcards === []
+            && $this->interfaceListeners === []
+            && ! (($payload[0] ?? null) instanceof ShouldBroadcast)) {
+            if ($this->observerWildcards !== [] || isset($this->observers[$event])) {
+                $this->invokeObservers($event, $payload);
+            }
+
+            return;
+        }
+
         try {
-            $result = $this->invokeListeners($event, $payload, $halt);
+            $this->invokeListeners($event, $payload, $before);
         } catch (Throwable $exception) {
             if (Coroutine::causedByCancellation($exception)) {
                 throw $exception;
@@ -694,14 +575,11 @@ class Dispatcher implements DispatcherContract
         if (static::class !== self::class || $this->observerWildcards !== [] || isset($this->observers[$event])) {
             $this->invokeObservers($event, $payload);
         }
-
-        return $result;
     }
 
     /**
      * Invoke passive observers for the event.
      *
-     * Observers do not participate in halt or propagation-stop semantics.
      * Every observer is attempted after ordinary failure, their return values are
      * ignored, and the first ordinary failure is rethrown. Cancellation stops the
      * observer sequence immediately.
@@ -1037,8 +915,8 @@ class Dispatcher implements DispatcherContract
             ? $this->parseClassCallable($listener)
             : null;
 
-        return function ($event, $payload) use ($listener, $wildcard, $parsed) {
-            $callable = $this->createClassCallable($parsed ?? $listener);
+        return function ($event, $payload, bool $before = false) use ($listener, $wildcard, $parsed) {
+            $callable = $this->createClassCallable($parsed ?? $listener, $before);
 
             return $wildcard ? $callable($event, $payload) : $callable(...array_values($payload));
         };
@@ -1049,7 +927,7 @@ class Dispatcher implements DispatcherContract
      *
      * @param array{class-string, string}|string $listener
      */
-    protected function createClassCallable(array|string $listener): callable
+    protected function createClassCallable(array|string $listener, bool $before): callable
     {
         [$class, $method] = is_array($listener)
             ? $listener
@@ -1070,8 +948,7 @@ class Dispatcher implements DispatcherContract
         }
 
         // @phpstan-ignore return.type (method_exists confirmed the listener method)
-        return $this->handlerShouldBeDispatchedAfterDatabaseTransactions($listener)
-                && ! in_array($method, ['creating', 'updating', 'saving', 'deleting', 'restoring', 'forceDeleting'])
+        return ! $before && $this->handlerShouldBeDispatchedAfterDatabaseTransactions($listener)
             ? $this->createCallbackForListenerRunningAfterCommits($listener, $method)
             : [$listener, $method];
     }
@@ -1365,14 +1242,6 @@ class Dispatcher implements DispatcherContract
     }
 
     /**
-     * Forget all events queued via push() in the current coroutine.
-     */
-    public function forgetPushed(): void
-    {
-        CoroutineContext::set($this->pushedEventsContextKey, []);
-    }
-
-    /**
      * Get the queue implementation from the resolver.
      */
     protected function resolveQueue(): QueueFactory
@@ -1432,58 +1301,6 @@ class Dispatcher implements DispatcherContract
         $this->transactionManagerResolver = $resolver;
 
         return $this;
-    }
-
-    /**
-     * Execute the given callback while deferring events, then dispatch all deferred events.
-     */
-    public function defer(callable $callback, ?array $events = null): mixed
-    {
-        $wasDeferring = CoroutineContext::get($this->deferringContextKey, false);
-        $previousDeferredEvents = CoroutineContext::get($this->deferredEventsContextKey, []);
-        $previousEventsToDefer = CoroutineContext::get($this->eventsToDeferContextKey);
-
-        CoroutineContext::set($this->deferringContextKey, true);
-        CoroutineContext::set($this->deferredEventsContextKey, []);
-        CoroutineContext::set($this->eventsToDeferContextKey, $events);
-
-        try {
-            $result = $callback();
-
-            CoroutineContext::set($this->deferringContextKey, false);
-
-            foreach (CoroutineContext::get($this->deferredEventsContextKey, []) as $args) {
-                $this->dispatch(...$args);
-            }
-
-            return $result;
-        } finally {
-            CoroutineContext::set($this->deferringContextKey, $wasDeferring);
-            CoroutineContext::set($this->deferredEventsContextKey, $previousDeferredEvents);
-            CoroutineContext::set($this->eventsToDeferContextKey, $previousEventsToDefer);
-        }
-    }
-
-    /**
-     * Determine if events are being deferred in the current coroutine.
-     */
-    public function isDeferring(): bool
-    {
-        return CoroutineContext::get($this->deferringContextKey, false);
-    }
-
-    /**
-     * Determine if the given event should be deferred.
-     */
-    protected function shouldDeferEvent(string $event): bool
-    {
-        if (! CoroutineContext::get($this->deferringContextKey, false)) {
-            return false;
-        }
-
-        $eventsToDefer = CoroutineContext::get($this->eventsToDeferContextKey);
-
-        return $eventsToDefer === null || in_array($event, $eventsToDefer);
     }
 
     /**

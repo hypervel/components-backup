@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Hypervel\Events;
 
+use ArgumentCountError;
 use Closure;
 use Hypervel\Contracts\Events\Dispatcher as DispatcherContract;
 use Hypervel\Support\Traits\ForwardsCalls;
+
+use function func_num_args;
 
 class NullDispatcher implements DispatcherContract
 {
@@ -28,24 +31,18 @@ class NullDispatcher implements DispatcherContract
     /**
      * Don't fire an event.
      */
-    public function dispatch(object|string $event, mixed $payload = [], bool $halt = false): mixed
+    public function dispatch(object|string $event, mixed $payload = []): void
     {
-        return null;
-    }
-
-    /**
-     * Don't register an event and payload to be fired later.
-     */
-    public function push(string $event, mixed $payload = []): void
-    {
+        if (func_num_args() > 2) {
+            throw new ArgumentCountError('Event dispatch no longer accepts a halt flag. Use a before event to control the operation.');
+        }
     }
 
     /**
      * Don't dispatch an event.
      */
-    public function until(object|string $event, mixed $payload = []): mixed
+    public function dispatchBefore(object|string $event, mixed $payload = []): void
     {
-        return null;
     }
 
     /**
@@ -85,22 +82,6 @@ class NullDispatcher implements DispatcherContract
     }
 
     /**
-     * Execute the given callback while deferring events, then dispatch all deferred events.
-     */
-    public function defer(callable $callback, ?array $events = null): mixed
-    {
-        return $this->dispatcher->defer($callback, $events);
-    }
-
-    /**
-     * Determine if events are being deferred in the current coroutine.
-     */
-    public function isDeferring(): bool
-    {
-        return $this->dispatcher->isDeferring();
-    }
-
-    /**
      * Register an event subscriber with the dispatcher.
      *
      * This changes the wrapped dispatcher, which is usually the application's worker-shared dispatcher.
@@ -111,14 +92,6 @@ class NullDispatcher implements DispatcherContract
     }
 
     /**
-     * Flush a set of pushed events.
-     */
-    public function flush(string $event): void
-    {
-        $this->dispatcher->flush($event);
-    }
-
-    /**
      * Remove a set of listeners from the dispatcher.
      *
      * This changes the wrapped dispatcher, which is usually the application's worker-shared dispatcher.
@@ -126,14 +99,6 @@ class NullDispatcher implements DispatcherContract
     public function forget(string $event): void
     {
         $this->dispatcher->forget($event);
-    }
-
-    /**
-     * Forget all events queued via push() in the current coroutine.
-     */
-    public function forgetPushed(): void
-    {
-        $this->dispatcher->forgetPushed();
     }
 
     /**

@@ -493,9 +493,13 @@ if (! function_exists('event')) {
     /**
      * Dispatch an event and call the listeners.
      */
-    function event(mixed ...$args): mixed
+    function event(object|string $event, mixed $payload = []): void
     {
-        return app('events')->dispatch(...$args);
+        if (func_num_args() > 2) {
+            throw new ArgumentCountError('Event dispatch no longer accepts a halt flag. Use a before event to control the operation.');
+        }
+
+        app('events')->dispatch($event, $payload);
     }
 }
 
@@ -712,36 +716,6 @@ if (! function_exists('report')) {
         }
 
         app(ExceptionHandlerContract::class)->report($exception, $context, $level);
-    }
-}
-
-if (! function_exists('report_if')) {
-    /**
-     * Report an exception if the given condition is true.
-     *
-     * @param array<array-key, mixed> $context
-     * @param null|LogLevel::* $level
-     */
-    function report_if(bool $boolean, string|Throwable $exception, array $context = [], ?string $level = null): void
-    {
-        if ($boolean) {
-            report($exception, $context, $level);
-        }
-    }
-}
-
-if (! function_exists('report_unless')) {
-    /**
-     * Report an exception unless the given condition is true.
-     *
-     * @param array<array-key, mixed> $context
-     * @param null|LogLevel::* $level
-     */
-    function report_unless(bool $boolean, string|Throwable $exception, array $context = [], ?string $level = null): void
-    {
-        if (! $boolean) {
-            report($exception, $context, $level);
-        }
     }
 }
 

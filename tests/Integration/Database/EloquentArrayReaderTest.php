@@ -16,6 +16,7 @@ use Hypervel\Database\Eloquent\Relations\BelongsTo;
 use Hypervel\Database\Eloquent\Relations\BelongsToMany;
 use Hypervel\Database\Eloquent\Relations\HasMany;
 use Hypervel\Database\Eloquent\Relations\HasManyThrough;
+use Hypervel\Database\Iteration;
 use Hypervel\Database\MultipleRecordsFoundException;
 use Hypervel\Database\Schema\Blueprint;
 use Hypervel\Support\Collection as BaseCollection;
@@ -117,10 +118,9 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         $this->assertTrue($query->asArray()->get()[0]['reviews_count']);
 
         $plain = Book::orderBy('id');
-        $this->assertSame($plain->get()->toArray(), $plain->asArray()->get()->all());
-        Book::withoutTimestamps(function () use ($plain): void {
-            $this->assertSame($plain->get()->toArray(), $plain->asArray()->get()->all());
-        });
+        $expected = $plain->get()->toArray();
+        $this->assertSame($expected, $plain->asArray()->get()->all());
+        $this->assertSame($expected, Book::withoutTimestamps(fn () => $plain->asArray()->get()->all()));
 
         $numeric = Book::select('title as 42')->orderBy('id');
         $this->assertSame([['A'], ['B'], ['C'], ['D'], ['E']], $numeric->asArray()->get()->all());
@@ -244,10 +244,10 @@ class EloquentArrayReaderTest extends DatabaseTestCase
         }
 
         $this->assertSame((clone $reviews)->simplePaginate(1)->toArray(), $reviews->asArray()->simplePaginate(1)->toArray());
-        $this->assertFalse($reviews->asArray()->chunk(1, function (BaseCollection $rows): bool {
+        $this->assertFalse($reviews->asArray()->chunk(1, function (BaseCollection $rows): Iteration {
             $this->assertSame(1, (int) $rows[0]['hypervel_through_key']);
 
-            return false;
+            return Iteration::Stop;
         }));
     }
 
@@ -313,7 +313,7 @@ class EloquentArrayReaderTest extends DatabaseTestCase
             $pages[$page] = $records->pluck('title')->all();
         }));
         $this->assertSame([1 => ['B', 'C'], 2 => ['D']], $pages);
-        $this->assertFalse($reader->chunk(1, fn () => false));
+        $this->assertFalse($reader->chunk(1, fn () => Iteration::Stop));
 
         $reader = Book::query()->asArray();
         foreach (['chunkById' => 'lazyById', 'chunkByIdDesc' => 'lazyByIdDesc'] as $chunk => $lazy) {
